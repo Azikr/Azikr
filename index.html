@@ -1755,7 +1755,8 @@
         if (ui.selection.kind === 'rcd') {
           const gIdx = state.rcdGroups.findIndex(g => g.id === ui.selection.id);
           if (gIdx === -1) {
-            ui.selection = { kind: 'panel', id: null };
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
             return renderInspector(analysis);
           }
           const g = state.rcdGroups[gIdx];
@@ -1810,12 +1811,15 @@
           document.getElementById('inp-r-type').addEventListener('change', e => updR(x => x.type = e.target.value));
           document.getElementById('btn-r-add-circuit').addEventListener('click', () => addNewCircuit(g.id));
           document.getElementById('btn-r-del').addEventListener('click', () => {
+            closeInspector();
+            document.getElementById('export-dropdown').classList.add('hidden');
             commitChange(() => {
               state.rcdGroups.splice(gIdx, 1);
               const fallback = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
               state.circuits.forEach(c => { if (c.rcdGroupId === g.id) c.rcdGroupId = fallback; });
-              ui.selection = { kind: 'panel', id: null };
+              ui.selection = { kind: 'none', id: null };
             });
+            setView('canvas');
             showToast('קבוצת הפחת נמחקה');
           });
           return;
