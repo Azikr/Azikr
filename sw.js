@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v4';
+const CACHE_NAME = 'sld-cad-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,15 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res && res.status === 200 ? cache.put(url, res) : null))
+            .catch(() => cache.add(url).catch(() => {}))
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -26,13 +34,13 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first for HTML/CSS so mobile installs auto-update when online, with instant offline cache fallback
+// Network-first (revalidating HTTP cache) for HTML/CSS so mobile installs auto-update immediately when online, with offline fallback
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const isDocOrStyle = event.request.mode === 'navigate' || event.request.url.endsWith('.html') || event.request.url.endsWith('.css');
   if (isDocOrStyle) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();

@@ -176,8 +176,8 @@
         <input id="input-load-json" type="file" accept=".json" class="hidden" />
       </div>
 
-      <!-- Mobile Inspector Toggle -->
-      <button id="btn-toggle-inspector" class="lg:hidden text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+      <!-- Inspector Toggle -->
+      <button id="btn-toggle-inspector" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
         מאפיינים
       </button>
     </div>
@@ -335,13 +335,13 @@
     </main>
 
     <!-- Right-side (in LTR) / Left-side (in RTL) Context Inspector -->
-    <aside id="inspector-panel" class="hidden lg:flex flex-col w-80 xl:w-96 shrink-0 bg-[var(--card)] border-r border-[var(--border)] overflow-hidden z-30 fixed lg:static inset-y-0 left-0 shadow-xl lg:shadow-none">
+    <aside id="inspector-panel" class="hidden flex-col w-80 xl:w-96 shrink-0 bg-[var(--card)] border-r border-[var(--border)] overflow-hidden z-30 fixed lg:static inset-y-0 left-0 shadow-xl lg:shadow-none">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <span id="inspector-badge" class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)] shrink-0">לוח</span>
           <h2 id="inspector-title" class="text-sm font-bold truncate">מאפייני הלוח</h2>
         </div>
-        <button id="btn-close-inspector" class="lg:hidden text-xs px-2 py-1 rounded hover:bg-[var(--secondary)]">✕ סגור</button>
+        <button id="btn-close-inspector" class="text-xs px-2 py-1 rounded hover:bg-[var(--secondary)]">✕ סגור</button>
       </div>
       <div id="inspector-body" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs"></div>
     </aside>
@@ -1535,10 +1535,18 @@
         const title = document.getElementById('inspector-title');
         const body = document.getElementById('inspector-body');
 
+        if (ui.selection.kind === 'none') {
+          badge.textContent = 'לוח';
+          title.textContent = 'מאפיינים';
+          body.innerHTML = '<div class="py-8 text-center text-[var(--muted-foreground)]">בחר מעגל, קבוצת פחת או הגדרות לוח לעריכה.</div>';
+          return;
+        }
+
         if (ui.selection.kind === 'circuit') {
           const idx = state.circuits.findIndex(c => c.id === ui.selection.id);
           if (idx === -1) {
-            ui.selection = { kind: 'panel', id: null };
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
             return renderInspector(analysis);
           }
           const c = state.circuits[idx];
@@ -1732,14 +1740,12 @@
             showToast('המעגל שוכפל');
           });
           document.getElementById('btn-c-del').addEventListener('click', () => {
+            closeInspector();
+            document.getElementById('export-dropdown').classList.add('hidden');
             commitChange(() => {
               state.circuits.splice(idx, 1);
-              ui.selection = { kind: 'panel', id: null };
+              ui.selection = { kind: 'none', id: null };
             });
-            const p = document.getElementById('inspector-panel');
-            p.classList.add('hidden');
-            p.classList.remove('flex');
-            document.getElementById('export-dropdown').classList.add('hidden');
             setView('canvas');
             showToast('המעגל נמחק');
           });
@@ -2309,11 +2315,24 @@
       // =========================================================================
       // USER ACTIONS & NAVIGATION
       // =========================================================================
-      function selectEntity(kind, id, openMobileInspector) {
+      function openInspector() {
+        const p = document.getElementById('inspector-panel');
+        p.classList.remove('hidden');
+        p.classList.add('flex');
+        if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+      }
+
+      function closeInspector() {
+        const p = document.getElementById('inspector-panel');
+        p.classList.add('hidden');
+        p.classList.remove('flex', 'lg:flex');
+        if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+      }
+
+      function selectEntity(kind, id, shouldOpenInspector) {
         ui.selection = { kind, id };
-        if (openMobileInspector && window.innerWidth < 1024) {
-          document.getElementById('inspector-panel').classList.remove('hidden');
-          document.getElementById('inspector-panel').classList.add('flex');
+        if (shouldOpenInspector) {
+          openInspector();
         }
         renderAll();
       }
@@ -2581,17 +2600,20 @@
         navigator.clipboard?.writeText(text).then(() => showToast('רשימת הציוד הועתקה ללוח')).catch(() => showToast('לא ניתן להעתיק אוטומטית'));
       });
 
-      // Mobile inspector toggle
+      // Inspector toggle
       document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
         const p = document.getElementById('inspector-panel');
-        p.classList.toggle('hidden');
-        p.classList.toggle('flex');
+        if (p.classList.contains('hidden')) {
+          if (ui.selection.kind === 'none') {
+            ui.selection = { kind: 'panel', id: null };
+            renderAll();
+          }
+          openInspector();
+        } else {
+          closeInspector();
+        }
       });
-      document.getElementById('btn-close-inspector').addEventListener('click', () => {
-        const p = document.getElementById('inspector-panel');
-        p.classList.add('hidden');
-        p.classList.remove('flex');
-      });
+      document.getElementById('btn-close-inspector').addEventListener('click', closeInspector);
 
       // Keyboard shortcuts (Ctrl+Z / Ctrl+Y)
       window.addEventListener('keydown', (e) => {
@@ -2611,6 +2633,7 @@
       // Initial boot
       updateUndoRedoButtons();
       setView('canvas');
+      if (window.innerWidth >= 1024) openInspector();
       renderAll();
       setTimeout(fitToViewport, 60);
 
@@ -2656,8 +2679,18 @@
       });
 
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController && !swReloaded) {
+            swReloaded = true;
+            window.location.reload();
+          }
+        });
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+            .then((reg) => reg.update().catch(() => {}))
+            .catch(() => {});
         });
       }
     })();
