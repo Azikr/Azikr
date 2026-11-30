@@ -86,50 +86,6 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 
-    /* Business Card Modal */
-    .bp-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(15, 23, 42, 0.55);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .bp-modal-backdrop.hidden {
-      display: none;
-    }
-    .bp-modal-card {
-      width: 100%;
-      max-width: 440px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--card);
-      color: var(--foreground);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
-    }
-    .bp-logo-box {
-      width: 112px;
-      height: 68px;
-      border-radius: 8px;
-      border: 1px dashed var(--border);
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      flex-shrink: 0;
-      padding: 4px;
-    }
-    .bp-logo-box img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-
     /* Print Stylesheet for crisp A4/A3 landscape PDF output */
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
@@ -196,7 +152,6 @@
         </button>
         <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 w-48 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-lg py-1 z-50 text-xs">
           <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
-          <button id="act-business-card" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">🪪 כרטיס עסק ולוגו קבוע</button>
           <div class="my-1 border-t border-[var(--border)]"></div>
           <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
             <span>הורד שרטוט SVG</span>
@@ -242,7 +197,6 @@
             <button id="btn-sel-panel" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">הגדרות לוח וראשי</button>
             <button id="btn-add-rcd" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">+ קבוצת פחת</button>
             <button id="btn-auto-balance" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">⚖ איזון פאזות אוטומטי</button>
-            <button id="btn-business-card" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🪪 כרטיס עסק ולוגו</button>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <label class="flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-[var(--secondary)]">
@@ -396,69 +350,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="no-print fixed bottom-12 right-4 px-4 py-2 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
-  <!-- Business Card & Permanent Logo Modal -->
-  <div id="modal-business-card" class="no-print bp-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bp-modal-title">
-    <div class="bp-modal-card">
-      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-sm">🪪</span>
-          <h2 id="bp-modal-title" class="text-sm font-bold truncate">כרטיס עסק ולוגו קבוע בשרטוט</h2>
-        </div>
-        <button id="btn-bp-close" class="text-xs px-2 py-1 rounded hover:bg-[var(--secondary)]">✕ סגור</button>
-      </div>
-      <div class="p-4 space-y-3 text-xs">
-        <p class="text-[var(--muted-foreground)] leading-tight">
-          שמור פעם אחת את פרטי החשמלאי והלוגו העסקי במכשיר — הם יופיעו אוטומטית במסגרת הכותרת (Title Block) של כל שרטוט, תמונה ו-PDF.
-        </p>
-
-        <!-- Logo upload & preview -->
-        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-center gap-3">
-          <div id="bp-logo-preview" class="bp-logo-box">
-            <span class="text-[var(--muted-foreground)] text-center leading-tight">ללא לוגו</span>
-          </div>
-          <div class="flex-1 min-w-0 space-y-2">
-            <div class="font-semibold">לוגו עסקי</div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button id="btn-bp-upload-logo" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">העלה לוגו</button>
-              <button id="btn-bp-remove-logo" type="button" class="hidden px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">הסר לוגו</button>
-            </div>
-            <div class="text-[var(--muted-foreground)] leading-tight">PNG / JPG / SVG (מוקטן אוטומטית לשמירה מקומית)</div>
-            <input id="inp-bp-logo-file" type="file" accept="image/*" class="hidden" />
-          </div>
-        </div>
-
-        <div>
-          <label for="inp-bp-name" class="block text-[var(--muted-foreground)] mb-1">שם החשמלאי / שם העסק</label>
-          <input id="inp-bp-name" type="text" placeholder="לדוגמה: ישראל ישראלי — עבודות חשמל" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label for="inp-bp-license" class="block text-[var(--muted-foreground)] mb-1">מספר רישיון חשמלאי</label>
-            <input id="inp-bp-license" type="text" placeholder="לדוגמה: 098765" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-          </div>
-          <div>
-            <label for="inp-bp-phone" class="block text-[var(--muted-foreground)] mb-1">טלפון</label>
-            <input id="inp-bp-phone" type="tel" placeholder="050-1234567" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-          </div>
-        </div>
-
-        <label class="flex items-center justify-between cursor-pointer pt-1">
-          <span>הצג אוטומטית בכותרת כל שרטוט ו-PDF</span>
-          <input id="inp-bp-enabled" type="checkbox" class="accent-[var(--primary)]" checked />
-        </label>
-
-        <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
-          <button id="btn-bp-clear" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]">נקה הכל</button>
-          <div class="flex items-center gap-2">
-            <button id="btn-bp-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">ביטול</button>
-            <button id="btn-bp-save" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">שמור קבוע</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script>
     (function () {
       'use strict';
@@ -467,7 +358,6 @@
       // CONSTANTS & ISRAELI ELECTRICAL STANDARDS
       // =========================================================================
       const STORAGE_KEY = 'antigravity_sld_cad_v1';
-      const PROFILE_STORAGE_KEY = 'antigravity_sld_business_profile_v1';
 
       const LOAD_ICONS = [
         { id: 'lighting', label: 'תאורה (מאור)' },
@@ -521,83 +411,6 @@
       }
 
       // =========================================================================
-      // PERMANENT BUSINESS CARD & LOGO PROFILE (localStorage)
-      // =========================================================================
-      function defaultBusinessProfile() {
-        return { name: '', license: '', phone: '', logoDataUrl: '', enabled: true };
-      }
-
-      function loadBusinessProfile() {
-        try {
-          const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-          if (!raw) return defaultBusinessProfile();
-          const parsed = JSON.parse(raw);
-          return {
-            name: typeof parsed.name === 'string' ? parsed.name : '',
-            license: typeof parsed.license === 'string' ? parsed.license : '',
-            phone: typeof parsed.phone === 'string' ? parsed.phone : '',
-            logoDataUrl: typeof parsed.logoDataUrl === 'string' ? parsed.logoDataUrl : '',
-            enabled: parsed.enabled !== false
-          };
-        } catch {
-          return defaultBusinessProfile();
-        }
-      }
-
-      function saveBusinessProfile(profile) {
-        try {
-          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-          return true;
-        } catch {
-          return false;
-        }
-      }
-
-      let businessProfile = loadBusinessProfile();
-
-      function hasActiveBusinessProfile() {
-        return businessProfile.enabled !== false && Boolean(
-          (businessProfile.name && businessProfile.name.trim()) ||
-          (businessProfile.license && businessProfile.license.trim()) ||
-          (businessProfile.phone && businessProfile.phone.trim()) ||
-          businessProfile.logoDataUrl
-        );
-      }
-
-      // Normalize uploaded logo into a crisp, compact transparent PNG data URL (CORS-safe for SVG/PNG/PDF)
-      function processLogoFile(file, onDone, onErr) {
-        const reader = new FileReader();
-        reader.onerror = () => onErr && onErr('שגיאה בקריאת קובץ התמונה');
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => onErr && onErr('קובץ תמונה לא נתמך');
-          img.onload = () => {
-            const renderScaled = (maxW, maxH) => {
-              const iw = img.naturalWidth || img.width || maxW;
-              const ih = img.naturalHeight || img.height || maxH;
-              const ratio = Math.min(1, maxW / iw, maxH / ih);
-              const w = Math.max(1, Math.round(iw * ratio));
-              const h = Math.max(1, Math.round(ih * ratio));
-              const canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              ctx.clearRect(0, 0, w, h);
-              ctx.drawImage(img, 0, 0, w, h);
-              return canvas.toDataURL('image/png');
-            };
-            let dataUrl = renderScaled(320, 140);
-            if (dataUrl.length > 260000) {
-              dataUrl = renderScaled(220, 100);
-            }
-            onDone(dataUrl);
-          };
-          img.src = String(reader.result);
-        };
-        reader.readAsDataURL(file);
-      }
-
-      // =========================================================================
       // EMPTY BOARD INITIALIZER (ALWAYS STARTS BLANK)
       // =========================================================================
       function createEmptyBoard() {
@@ -606,7 +419,7 @@
           meta: {
             projectName: 'פרויקט חדש',
             panelName: 'לוח חשמל חדש',
-            designer: businessProfile.enabled !== false ? (businessProfile.name || '') : '',
+            designer: '',
             date: today,
             rev: 'A',
             systemType: '3P',
@@ -1188,8 +1001,7 @@
 
         const topOff = state.meta.hasTransferSwitch ? 64 : 0;
         const tableH = showTable ? 192 : 0;
-        const bpActive = hasActiveBusinessProfile();
-        const titleBlockH = bpActive ? 88 : 74;
+        const titleBlockH = 74;
 
         // Vertical landmarks
         const yFeedTop = 48;
@@ -1286,7 +1098,7 @@
           return `<text x="${x}" y="${y}" direction="ltr" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${content}</text>`;
         }
 
-        let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block; direction:ltr; background:var(--cad-bg);">`;
+        let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block; direction:ltr; background:var(--cad-bg);">`;
         svg += exportStyle;
 
         // Sheet background
@@ -1677,94 +1489,38 @@
         // =====================================================================
         const tbLeft = 28;
         const tbW = W - 56;
-        const c1 = tbLeft + tbW * (bpActive ? 0.33 : 0.22);
-        const c2 = tbLeft + tbW * (bpActive ? 0.56 : 0.48);
-        const c3 = tbLeft + tbW * (bpActive ? 0.78 : 0.74);
-        const tbY1 = yTitleTop + (bpActive ? 26 : 23);
-        const tbY2 = yTitleTop + (bpActive ? 49 : 43);
-        const tbY3 = yTitleTop + (bpActive ? 70 : 61);
-
+        svg += `<g class="svg-clickable" data-kind="panel">`;
         svg += `<rect x="${tbLeft}" y="${yTitleTop}" width="${tbW}" height="${titleBlockH}" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="1.4"/>`;
+
+        const c1 = tbLeft + tbW * 0.22;
+        const c2 = tbLeft + tbW * 0.48;
+        const c3 = tbLeft + tbW * 0.74;
         svg += `<line x1="${c1}" y1="${yTitleTop}" x2="${c1}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
         svg += `<line x1="${c2}" y1="${yTitleTop}" x2="${c2}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
         svg += `<line x1="${c3}" y1="${yTitleTop}" x2="${c3}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
 
-        // Boxes 2–4: Panel / System / Load Summary (click opens Panel Settings)
-        svg += `<g class="svg-clickable" data-kind="panel">`;
-        svg += `<rect x="${c1}" y="${yTitleTop}" width="${tbLeft + tbW - c1}" height="${titleBlockH}" fill="transparent"/>`;
-
         // Box 4 (Rightmost): Project & Panel Name
-        svg += svgTextHe(tbLeft + tbW - 14, tbY1, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'שם פרויקט ולוח:');
-        svg += svgTextHe(tbLeft + tbW - 14, tbY2, 'left-of', 'font-size="14" font-weight="700" fill="var(--cad-ink)"', esc(state.meta.panelName));
-        svg += svgTextHe(tbLeft + tbW - 14, tbY3, 'left-of', 'font-size="12" fill="var(--cad-muted)"', esc(state.meta.projectName));
+        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'שם פרויקט ולוח:');
+        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 43, 'left-of', 'font-size="14" font-weight="700" fill="var(--cad-ink)"', esc(state.meta.panelName));
+        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 61, 'left-of', 'font-size="12" fill="var(--cad-muted)"', esc(state.meta.projectName));
 
         // Box 3: Electrical System Specs
-        svg += svgTextHe(c3 - 14, tbY1, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'נתוני הזנה ושיטת הגנה:');
-        svg += svgTextLtr(c3 - 14, tbY2, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${esc(sysVoltage)} | ${esc(state.meta.earthing)}`);
-        svg += svgTextLtr(c3 - 14, tbY3, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Main: ${esc(mb.poles)} ${mb.amps}A | ${esc(state.meta.incomingCable)}`);
+        svg += svgTextHe(c3 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'נתוני הזנה ושיטת הגנה:');
+        svg += svgTextLtr(c3 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${esc(sysVoltage)} | ${esc(state.meta.earthing)}`);
+        svg += svgTextLtr(c3 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Main: ${esc(mb.poles)} ${mb.amps}A | ${esc(state.meta.incomingCable)}`);
 
         // Box 2: Load Summary
-        svg += svgTextHe(c2 - 14, tbY1, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `סיכום עומסים (מקדם ביקוש ${state.meta.diversityFactor}):`);
-        svg += svgTextLtr(c2 - 14, tbY2, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P = ${analysis.totalKw.toFixed(1)} kW | Imax = ${analysis.maxPhaseDemand.toFixed(1)} A`);
+        svg += svgTextHe(c2 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `סיכום עומסים (מקדם ביקוש ${state.meta.diversityFactor}):`);
+        svg += svgTextLtr(c2 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P = ${analysis.totalKw.toFixed(1)} kW | Imax = ${analysis.maxPhaseDemand.toFixed(1)} A`);
         const phText = state.meta.systemType === '3P'
           ? `L1:${analysis.phaseAmpsDemand.L1.toFixed(1)}A  L2:${analysis.phaseAmpsDemand.L2.toFixed(1)}A  L3:${analysis.phaseAmpsDemand.L3.toFixed(1)}A`
           : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A (1~)`;
-        svg += svgTextLtr(c2 - 14, tbY3, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', phText);
-        svg += `</g>`;
+        svg += svgTextLtr(c2 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', phText);
 
-        // Box 1 (Leftmost): Business Card & Logo + Date/Rev (click opens Business Card Modal)
-        svg += `<g class="svg-clickable" data-kind="business-card">`;
-        svg += `<rect x="${tbLeft}" y="${yTitleTop}" width="${c1 - tbLeft}" height="${titleBlockH}" fill="transparent"/>`;
-        if (bpActive) {
-          const hasLogo = Boolean(businessProfile.logoDataUrl);
-          const logoBoxX = tbLeft + 8;
-          const logoBoxY = yTitleTop + 8;
-          const logoBoxW = 86;
-          const logoBoxH = titleBlockH - 16;
-          if (hasLogo) {
-            svg += `<rect x="${logoBoxX}" y="${logoBoxY}" width="${logoBoxW}" height="${logoBoxH}" rx="4" fill="#ffffff" stroke="var(--cad-grid)" stroke-width="0.9"/>`;
-            svg += `<image x="${logoBoxX + 3}" y="${logoBoxY + 3}" width="${logoBoxW - 6}" height="${logoBoxH - 6}" preserveAspectRatio="xMidYMid meet" href="${esc(businessProfile.logoDataUrl)}" xlink:href="${esc(businessProfile.logoDataUrl)}"/>`;
-          }
-
-          const clipLeft = hasLogo ? (logoBoxX + logoBoxW + 6) : (tbLeft + 8);
-          const clipW = Math.max(40, (c1 - 8) - clipLeft);
-          const textRightX = c1 - 12;
-          svg += `<defs><clipPath id="bp-tb-clip"><rect x="${clipLeft}" y="${yTitleTop + 2}" width="${clipW}" height="${titleBlockH - 4}"/></clipPath></defs>`;
-
-          const bpLines = [];
-          const displayName = (state.meta.designer || businessProfile.name || '').trim();
-          if (displayName) {
-            bpLines.push({ dir: 'he', attrs: 'font-size="13" font-weight="700" fill="var(--cad-ink)"', text: esc(displayName) });
-          }
-          if (businessProfile.license && businessProfile.license.trim()) {
-            bpLines.push({ dir: 'he', attrs: 'font-size="11.5" fill="var(--cad-ink)"', text: `רישיון חשמלאי: \u2066${esc(businessProfile.license.trim())}\u2069` });
-          }
-          if (businessProfile.phone && businessProfile.phone.trim()) {
-            bpLines.push({ dir: 'he', attrs: 'font-size="11.5" fill="var(--cad-muted)"', text: `טל': \u2066${esc(businessProfile.phone.trim())}\u2069` });
-          }
-          bpLines.push({ dir: 'ltr', attrs: 'font-size="11" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', text: `${esc(state.meta.date)} • REV ${esc(state.meta.rev)}` });
-
-          const yMaps = {
-            1: [yTitleTop + 50],
-            2: [yTitleTop + 34, yTitleTop + 62],
-            3: [yTitleTop + 25, yTitleTop + 48, yTitleTop + 71],
-            4: [yTitleTop + 20, yTitleTop + 38, yTitleTop + 56, yTitleTop + 74]
-          };
-          const ys = yMaps[bpLines.length] || yMaps[4];
-          svg += `<g clip-path="url(#bp-tb-clip)">`;
-          bpLines.forEach((ln, i) => {
-            if (ln.dir === 'ltr') {
-              svg += svgTextLtr(textRightX, ys[i], 'left-of', ln.attrs, ln.text);
-            } else {
-              svg += svgTextHe(textRightX, ys[i], 'left-of', ln.attrs, ln.text);
-            }
-          });
-          svg += `</g>`;
-        } else {
-          svg += svgTextHe(c1 - 14, tbY1, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `מתכנן: ${esc(state.meta.designer)}`);
-          svg += svgTextLtr(c1 - 14, tbY2, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `Date: ${esc(state.meta.date)}`);
-          svg += svgTextLtr(c1 - 14, tbY3, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-01`);
-        }
+        // Box 1 (Leftmost): Designer, Date, Rev
+        svg += svgTextHe(c1 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `מתכנן: ${esc(state.meta.designer)}`);
+        svg += svgTextLtr(c1 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `Date: ${esc(state.meta.date)}`);
+        svg += svgTextLtr(c1 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-01`);
         svg += `</g>`;
 
         svg += `</svg>`;
@@ -2096,26 +1852,6 @@
               </div>
             </div>
 
-            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold">🪪 כרטיס עסק ולוגו קבוע</span>
-                <button id="btn-m-edit-bp" type="button" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">ערוך</button>
-              </div>
-              ${hasActiveBusinessProfile() ? `
-                <div class="flex items-center gap-2.5">
-                  ${businessProfile.logoDataUrl ? `<img src="${esc(businessProfile.logoDataUrl)}" alt="לוגו" style="width:48px;height:32px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:4px;padding:2px;flex-shrink:0;" />` : ''}
-                  <div class="min-w-0 leading-tight space-y-1">
-                    ${businessProfile.name ? `<div class="font-semibold truncate">${esc(businessProfile.name)}</div>` : ''}
-                    <div class="text-[var(--muted-foreground)] truncate">
-                      ${[businessProfile.license ? 'רישיון ' + esc(businessProfile.license) : '', businessProfile.phone ? esc(businessProfile.phone) : ''].filter(Boolean).join(' • ') || 'מוצג בכותרת כל שרטוט'}
-                    </div>
-                  </div>
-                </div>
-              ` : `
-                <div class="text-[var(--muted-foreground)] leading-tight">הגדר פעם אחת שם חשמלאי, רישיון, טלפון ולוגו שיופיעו אוטומטית בכל שרטוט ו-PDF.</div>
-              `}
-            </div>
-
             <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
               <div class="font-semibold">מערכת והזנה ראשית</div>
               <div class="grid grid-cols-2 gap-2.5">
@@ -2217,8 +1953,6 @@
         `;
 
         const updM = (fn) => commitChange(() => fn(state.meta));
-        const editBpBtn = document.getElementById('btn-m-edit-bp');
-        if (editBpBtn) editBpBtn.addEventListener('click', openBusinessCardModal);
         document.getElementById('inp-m-panel').addEventListener('change', e => updM(x => x.panelName = e.target.value));
         document.getElementById('inp-m-proj').addEventListener('change', e => updM(x => x.projectName = e.target.value));
         document.getElementById('inp-m-des').addEventListener('change', e => updM(x => x.designer = e.target.value));
@@ -2423,10 +2157,6 @@
             if (isDraggingMoved) return;
             e.stopPropagation();
             const kind = el.getAttribute('data-kind');
-            if (kind === 'business-card') {
-              openBusinessCardModal();
-              return;
-            }
             const id = el.getAttribute('data-id') || null;
             selectEntity(kind, id, true);
           });
@@ -2761,97 +2491,8 @@
         const analysis = analyzePanel();
         const host = document.getElementById('print-sheet-host');
         host.innerHTML = generateSLDSVG(analysis, true);
-        setTimeout(() => window.print(), 60);
+        window.print();
       }
-
-      // =========================================================================
-      // BUSINESS CARD & PERMANENT LOGO MODAL
-      // =========================================================================
-      let bpDraftLogo = '';
-
-      function syncBpLogoPreview() {
-        const preview = document.getElementById('bp-logo-preview');
-        const removeBtn = document.getElementById('btn-bp-remove-logo');
-        if (bpDraftLogo) {
-          preview.innerHTML = `<img src="${esc(bpDraftLogo)}" alt="לוגו עסקי" />`;
-          removeBtn.classList.remove('hidden');
-        } else {
-          preview.innerHTML = `<span class="text-[var(--muted-foreground)] text-center leading-tight">ללא לוגו</span>`;
-          removeBtn.classList.add('hidden');
-        }
-      }
-
-      function openBusinessCardModal() {
-        const modal = document.getElementById('modal-business-card');
-        document.getElementById('inp-bp-name').value = businessProfile.name || '';
-        document.getElementById('inp-bp-license').value = businessProfile.license || '';
-        document.getElementById('inp-bp-phone').value = businessProfile.phone || '';
-        document.getElementById('inp-bp-enabled').checked = businessProfile.enabled !== false;
-        bpDraftLogo = businessProfile.logoDataUrl || '';
-        syncBpLogoPreview();
-        modal.classList.remove('hidden');
-      }
-
-      function closeBusinessCardModal() {
-        document.getElementById('modal-business-card').classList.add('hidden');
-      }
-
-      document.getElementById('btn-bp-close').addEventListener('click', closeBusinessCardModal);
-      document.getElementById('btn-bp-cancel').addEventListener('click', closeBusinessCardModal);
-      document.getElementById('modal-business-card').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) closeBusinessCardModal();
-      });
-      document.getElementById('btn-bp-upload-logo').addEventListener('click', () => {
-        document.getElementById('inp-bp-logo-file').click();
-      });
-      document.getElementById('inp-bp-logo-file').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        processLogoFile(
-          file,
-          (dataUrl) => {
-            bpDraftLogo = dataUrl;
-            syncBpLogoPreview();
-            showToast('הלוגו נטען — לחץ "שמור קבוע" לשמירה');
-          },
-          (errMsg) => showToast(errMsg || 'לא ניתן לטעון את התמונה')
-        );
-        e.target.value = '';
-      });
-      document.getElementById('btn-bp-remove-logo').addEventListener('click', () => {
-        bpDraftLogo = '';
-        syncBpLogoPreview();
-      });
-      document.getElementById('btn-bp-clear').addEventListener('click', () => {
-        document.getElementById('inp-bp-name').value = '';
-        document.getElementById('inp-bp-license').value = '';
-        document.getElementById('inp-bp-phone').value = '';
-        document.getElementById('inp-bp-enabled').checked = true;
-        bpDraftLogo = '';
-        syncBpLogoPreview();
-      });
-      document.getElementById('btn-bp-save').addEventListener('click', () => {
-        const prevName = (businessProfile.name || '').trim();
-        const nextProfile = {
-          name: document.getElementById('inp-bp-name').value.trim(),
-          license: document.getElementById('inp-bp-license').value.trim(),
-          phone: document.getElementById('inp-bp-phone').value.trim(),
-          logoDataUrl: bpDraftLogo,
-          enabled: document.getElementById('inp-bp-enabled').checked
-        };
-        if (!saveBusinessProfile(nextProfile)) {
-          showToast('שגיאה בשמירה (ייתכן שהלוגו גדול מדי או שאחסון מקומי חסום)');
-          return;
-        }
-        businessProfile = nextProfile;
-        if (!state.meta.designer || state.meta.designer.trim() === prevName) {
-          state.meta.designer = nextProfile.enabled ? nextProfile.name : '';
-        }
-        closeBusinessCardModal();
-        renderAll();
-        if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
-        showToast(hasActiveBusinessProfile() ? 'כרטיס העסק והלוגו נשמרו ויופיעו בכל שרטוט' : 'הגדרות כרטיס העסק עודכנו');
-      });
 
       // =========================================================================
       // EVENT WIRING
@@ -2864,7 +2505,6 @@
       document.getElementById('btn-add-rcd').addEventListener('click', addNewRcdGroup);
       document.getElementById('btn-sel-panel').addEventListener('click', () => selectEntity('panel', null, true));
       document.getElementById('btn-auto-balance').addEventListener('click', autoBalancePhases);
-      document.getElementById('btn-business-card').addEventListener('click', openBusinessCardModal);
       document.getElementById('btn-checks-autobalance').addEventListener('click', autoBalancePhases);
       document.getElementById('stat-issues-btn').addEventListener('click', () => setView('checks'));
 
@@ -2908,7 +2548,6 @@
         setTimeout(fitToViewport, 40);
         showToast('נפתח קובץ שרטוט ריק');
       });
-      document.getElementById('act-business-card').addEventListener('click', openBusinessCardModal);
       document.getElementById('act-export-svg').addEventListener('click', exportSVG);
       document.getElementById('act-export-png').addEventListener('click', exportPNG);
       document.getElementById('act-share-png').addEventListener('click', sharePNG);
@@ -2980,12 +2619,8 @@
       });
       document.getElementById('btn-close-inspector').addEventListener('click', closeInspector);
 
-      // Keyboard shortcuts (Escape / Ctrl+Z / Ctrl+Y)
+      // Keyboard shortcuts (Ctrl+Z / Ctrl+Y)
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !document.getElementById('modal-business-card').classList.contains('hidden')) {
-          closeBusinessCardModal();
-          return;
-        }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
           e.preventDefault();
           if (e.shiftKey) redo(); else undo();
