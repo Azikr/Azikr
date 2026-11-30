@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle technical blueprint inner frame -->
+  <rect x="44" y="44" width="424" height="424" rx="76" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="6"/>
+  <!-- Incoming trunk -->
+  <line x1="256" y1="88" x2="256" y2="148" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <!-- 3-phase ticks -->
+  <line x1="234" y1="118" x2="278" y2="102" stroke="#93c5fd" stroke-width="7" stroke-linecap="round"/>
+  <line x1="234" y1="138" x2="278" y2="122" stroke="#93c5fd" stroke-width="7" stroke-linecap="round"/>
+  <!-- IEC Main Breaker symbol -->
+  <line x1="242" y1="138" x2="270" y2="166" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="270" y1="138" x2="242" y2="166" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="220" y1="158" x2="256" y2="236" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="256" cy="236" r="10" fill="#ffffff"/>
+  <line x1="256" y1="236" x2="256" y2="294" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <!-- Main Horizontal Busbar -->
+  <line x1="112" y1="294" x2="400" y2="294" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/>
+  <!-- 3 Outgoing Feeders -->
+  <circle cx="152" cy="294" r="11" fill="#93c5fd"/>
+  <circle cx="256" cy="294" r="11" fill="#93c5fd"/>
+  <circle cx="360" cy="294" r="11" fill="#93c5fd"/>
+  <line x1="152" y1="294" x2="152" y2="394" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="256" y1="294" x2="256" y2="394" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="360" y1="294" x2="360" y2="394" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <!-- Load terminals (lamp, lightning, socket) -->
+  <circle cx="152" cy="404" r="22" fill="#1e3a8a" stroke="#ffffff" stroke-width="9"/>
+  <circle cx="256" cy="404" r="22" fill="#facc15" stroke="#ffffff" stroke-width="9"/>
+  <circle cx="360" cy="404" r="22" fill="#1e3a8a" stroke="#ffffff" stroke-width="9"/>
+</svg>
