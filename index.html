@@ -2354,10 +2354,6 @@
           state.circuits.push(newCirc);
           ui.selection = { kind: 'circuit', id: newCirc.id };
         });
-        if (window.innerWidth < 1024) {
-          document.getElementById('inspector-panel').classList.remove('hidden');
-          document.getElementById('inspector-panel').classList.add('flex');
-        }
         if (state.circuits.length === 1) setTimeout(fitToViewport, 20);
         showToast(`נוסף מעגל ${nextNum}`);
       }
