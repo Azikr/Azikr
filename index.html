@@ -42,6 +42,9 @@
     .svg-clickable.is-selected .selected-ring {
       opacity: 1;
     }
+    .cad-viewport.fp-mode-place { cursor: crosshair; }
+    .cad-viewport.fp-mode-wall { cursor: crosshair; }
+    .fp-resize-handle { cursor: nesw-resize; }
     /* Paper mode override scoped strictly to the SVG drawing sheet */
     .cad-paper-mode {
       --cad-bg: #ffffff;
@@ -128,6 +131,7 @@
     <!-- Main View Switcher -->
     <nav class="flex items-center bg-[var(--background)] border border-[var(--border)] rounded-lg p-0.5 text-xs overflow-x-auto whitespace-nowrap">
       <button data-view="canvas" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">שרטוט חד-קווי</button>
+      <button data-view="floorplan" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">תכנית בית</button>
       <button data-view="table" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">טבלת מעגלים</button>
       <button data-view="checks" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5">
         <span>בדיקות וכמויות</span>
@@ -335,6 +339,56 @@
           </div>
         </div>
       </section>
+
+      <!-- VIEW 4: HOUSE FLOOR PLAN & CIRCUIT PLACEMENT -->
+      <section id="view-floorplan" class="hidden flex-1 flex flex-col min-h-0">
+        <!-- Floor Plan Sub-Toolbar -->
+        <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
+              <button data-fp-tool="select" class="fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר / הזז</button>
+              <button data-fp-tool="place" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ הצב נקודה</button>
+              <button data-fp-tool="wall" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
+            </div>
+            <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
+            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:165px"></select>
+            <select id="fp-symbol-select" title="סמל נקודת חשמל" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:140px"></select>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-fp-bg" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🖼️ רקע תכנית</button>
+            <button id="btn-fp-bg-clear" class="hidden px-2 py-1 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">הסר רקע</button>
+            <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
+            <label class="flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-[var(--secondary)]">
+              <input id="chk-fp-lines" type="checkbox" class="accent-[var(--primary)]" />
+              <span>קווי הזנה</span>
+            </label>
+            <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
+              <button id="btn-fp-zoom-out" title="הקטן" class="px-2 py-1 hover:bg-[var(--secondary)]">−</button>
+              <button id="btn-fp-zoom-fit" title="התאם למסך" class="px-2 py-1 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:50px">100%</button>
+              <button id="btn-fp-zoom-in" title="הגדל" class="px-2 py-1 hover:bg-[var(--secondary)]">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floor Plan SVG Pan/Zoom Viewport -->
+        <div id="fp-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+          <div id="fp-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
+            <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
+          </div>
+          <div id="fp-hint" class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            בחר "+ חדר" או "רקע תכנית", ואז "⚡ הצב נקודה" להצבת מעגלים על התכנית
+          </div>
+        </div>
+
+        <!-- Bottom Floor Plan Summary Bar -->
+        <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
+          <div class="flex items-center gap-4 flex-wrap">
+            <span>חדרים: <strong id="fp-stat-rooms" class="font-mono ltr-num">0</strong></span>
+            <span>נקודות חשמל: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
+          </div>
+          <div id="fp-stat-breakdown" class="flex items-center gap-2 flex-wrap text-[var(--muted-foreground)]"></div>
+        </footer>
+      </section>
     </main>
 
     <!-- Right-side (in LTR) / Left-side (in RTL) Context Inspector -->
@@ -442,8 +496,69 @@
             hasMeter: false
           },
           rcdGroups: [],
-          circuits: []
+          circuits: [],
+          floorPlan: createEmptyFloorPlan()
         };
+      }
+
+      const FP_W = 1200;
+      const FP_H = 820;
+      const FP_SYMBOLS = [
+        { id: 'socket', label: 'שקע רגיל', short: 'שקע' },
+        { id: 'power', label: 'שקע כוח', short: 'כוח' },
+        { id: 'wp_socket', label: 'שקע מוגן מים (IP55)', short: 'מוגן מים' },
+        { id: 'light', label: 'גוף תאורה (מנורה)', short: 'תאורה' },
+        { id: 'switch', label: 'מפסק תאורה', short: 'מפסק' },
+        { id: 'ac', label: 'מזגן', short: 'מזגן' },
+        { id: 'boiler', label: 'דוד שמש / חימום', short: 'דוד' },
+        { id: 'stove', label: 'כיריים / תנור', short: 'כיריים' },
+        { id: 'ev', label: 'עמדת טעינה (EV)', short: 'EV' },
+        { id: 'shutter', label: 'תריס חשמלי', short: 'תריס' },
+        { id: 'comm', label: 'תקשורת / TV', short: 'תקשורת' }
+      ];
+      const FP_ROOM_PRESETS = ['סלון', 'מטבח', 'חדר שינה', 'ממ"ד', 'אמבטיה', 'שירותים', 'מסדרון', 'מרפסת'];
+
+      function createEmptyFloorPlan() {
+        return {
+          bgImage: '',
+          bgOpacity: 0.45,
+          showLines: false,
+          rooms: [],
+          walls: [],
+          panelPos: { x: 120, y: 120 },
+          points: []
+        };
+      }
+
+      function ensureFloorPlan() {
+        if (!state.floorPlan || typeof state.floorPlan !== 'object') {
+          state.floorPlan = createEmptyFloorPlan();
+        }
+        const fp = state.floorPlan;
+        if (!Array.isArray(fp.rooms)) fp.rooms = [];
+        if (!Array.isArray(fp.walls)) fp.walls = [];
+        if (!Array.isArray(fp.points)) fp.points = [];
+        if (!fp.panelPos || typeof fp.panelPos.x !== 'number') fp.panelPos = { x: 120, y: 120 };
+        if (typeof fp.bgOpacity !== 'number') fp.bgOpacity = 0.45;
+        return fp;
+      }
+
+      function defaultFpSymbolForCircuit(c) {
+        if (!c) return 'socket';
+        const map = {
+          lighting: 'light',
+          socket: 'socket',
+          ac: 'ac',
+          boiler: 'boiler',
+          stove: 'stove',
+          ev: 'ev',
+          shutter: 'shutter',
+          comm: 'comm',
+          motor: 'power',
+          subpanel: 'power',
+          general: 'socket'
+        };
+        return map[c.icon] || 'socket';
       }
 
       function getMainRcd() {
@@ -472,13 +587,19 @@
       // =========================================================================
       let state = createEmptyBoard();
       let ui = {
-        view: 'canvas', // 'canvas' | 'table' | 'checks'
-        selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd'
+        view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
+        selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall'
         paperMode: true,
         showTable: true,
         zoom: 1,
         panX: 24,
         panY: 16,
+        fpTool: 'select', // 'select' | 'place' | 'wall'
+        fpCircuitId: 'none',
+        fpSymbol: 'socket',
+        fpZoom: 1,
+        fpPanX: 20,
+        fpPanY: 16,
         search: '',
         filterPhase: 'all'
       };
@@ -1645,6 +1766,251 @@
       }
 
       // =========================================================================
+      // HOUSE FLOOR PLAN SVG RENDERER (ARCHITECTURAL ELECTRICAL PLAN)
+      // =========================================================================
+      function renderFpSymbol(sym, x, y, col) {
+        const bg = 'var(--cad-bg)';
+        let s = `<circle cx="${x}" cy="${y}" r="14" fill="${bg}" fill-opacity="0.92" stroke="${col}" stroke-width="1.4"/>`;
+        switch (sym) {
+          case 'socket':
+            s += `<path d="M ${x - 7} ${y + 3} A 7 7 0 0 1 ${x + 7} ${y + 3}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+            s += `<line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y - 10}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+            s += `<line x1="${x - 7}" y1="${y + 3}" x2="${x + 7}" y2="${y + 3}" stroke="${col}" stroke-width="1.6"/>`;
+            break;
+          case 'power':
+            s += `<path d="M ${x - 7} ${y + 3} A 7 7 0 0 1 ${x + 7} ${y + 3} Z" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="2"/>`;
+            s += `<line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y - 10}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+            s += `<line x1="${x - 4}" y1="${y - 7}" x2="${x + 4}" y2="${y - 7}" stroke="${col}" stroke-width="1.6"/>`;
+            break;
+          case 'wp_socket':
+            s += `<path d="M ${x - 6} ${y + 1} A 6 6 0 0 1 ${x + 6} ${y + 1}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+            s += `<line x1="${x}" y1="${y - 5}" x2="${x}" y2="${y - 9}" stroke="${col}" stroke-width="1.8"/>`;
+            s += `<text x="${x}" y="${y + 9.5}" text-anchor="middle" font-size="7.5" font-weight="800" font-family="monospace" fill="${col}">WP</text>`;
+            break;
+          case 'light':
+            s += `<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+            s += `<line x1="${x - 5.5}" y1="${y - 5.5}" x2="${x + 5.5}" y2="${y + 5.5}" stroke="${col}" stroke-width="1.8"/>`;
+            s += `<line x1="${x + 5.5}" y1="${y - 5.5}" x2="${x - 5.5}" y2="${y + 5.5}" stroke="${col}" stroke-width="1.8"/>`;
+            break;
+          case 'switch':
+            s += `<circle cx="${x - 3}" cy="${y + 4}" r="3.5" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+            s += `<line x1="${x - 0.5}" y1="${y + 1.5}" x2="${x + 7}" y2="${y - 7}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+            s += `<line x1="${x + 4}" y1="${y - 9}" x2="${x + 8.5}" y2="${y - 5}" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`;
+            break;
+          case 'ac':
+            s += `<rect x="${x - 9}" y="${y - 6}" width="18" height="12" rx="2" fill="none" stroke="${col}" stroke-width="1.7"/>`;
+            s += `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="monospace" fill="${col}">AC</text>`;
+            break;
+          case 'boiler':
+            s += `<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="${col}" stroke-width="1.7"/>`;
+            s += `<path d="M ${x - 4} ${y - 2} Q ${x - 2} ${y - 5} ${x} ${y - 2} T ${x + 4} ${y - 2}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+            s += `<path d="M ${x - 4} ${y + 3} Q ${x - 2} ${y} ${x} ${y + 3} T ${x + 4} ${y + 3}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
+            break;
+          case 'stove':
+            s += `<rect x="${x - 8}" y="${y - 8}" width="16" height="16" rx="2" fill="none" stroke="${col}" stroke-width="1.6"/>`;
+            s += `<circle cx="${x - 3.5}" cy="${y - 3.5}" r="2" fill="${col}"/>`;
+            s += `<circle cx="${x + 3.5}" cy="${y - 3.5}" r="2" fill="${col}"/>`;
+            s += `<circle cx="${x - 3.5}" cy="${y + 3.5}" r="2" fill="${col}"/>`;
+            s += `<circle cx="${x + 3.5}" cy="${y + 3.5}" r="2" fill="${col}"/>`;
+            break;
+          case 'ev':
+            s += `<rect x="${x - 9}" y="${y - 6}" width="18" height="12" rx="2" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-width="1.7"/>`;
+            s += `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="monospace" fill="${col}">EV</text>`;
+            break;
+          case 'shutter':
+            s += `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="1.5" fill="none" stroke="${col}" stroke-width="1.6"/>`;
+            s += `<path d="M ${x} ${y - 4.5} L ${x - 3.5} ${y - 1} H ${x + 3.5} Z M ${x} ${y + 4.5} L ${x - 3.5} ${y + 1} H ${x + 3.5} Z" fill="${col}"/>`;
+            break;
+          case 'comm':
+            s += `<polygon points="${x},${y - 8} ${x + 8},${y + 6} ${x - 8},${y + 6}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linejoin="round"/>`;
+            s += `<circle cx="${x}" cy="${y + 2}" r="1.8" fill="${col}"/>`;
+            break;
+          default:
+            s += `<circle cx="${x}" cy="${y}" r="5" fill="${col}"/>`;
+        }
+        return s;
+      }
+
+      function generateFloorPlanSVG(forExport, wallDraft) {
+        const fp = ensureFloorPlan();
+        const W = FP_W;
+        const H = FP_H;
+        const footerH = 54;
+        const planTop = 24;
+        const planLeft = 24;
+        const planW = W - 48;
+        const planH = H - footerH - 40;
+
+        const exportStyle = forExport ? `
+          <style>
+            svg {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+              --cad-bg: #ffffff;
+              --cad-ink: #111827;
+              --cad-muted: #4b5563;
+              --cad-grid: #e5e7eb;
+              --cad-border: #1f2937;
+              --cad-table-head: #f3f4f6;
+              --cad-table-stripe: #f9fafb;
+              --cad-bus: #0f172a;
+              --cad-rcd-bg: #eff6ff;
+              --cad-rcd-stroke: #2563eb;
+              --cad-sel: #2563eb;
+              --cad-l1: #92400e;
+              --cad-l2: #1f2937;
+              --cad-l3: #1d4ed8;
+              --cad-3p: #047857;
+              --cad-warn: #d97706;
+              --cad-err: #dc2626;
+            }
+          </style>
+        ` : '';
+
+        function svgTextHe(x, y, side, attrs, content) {
+          const anchor = side === 'right-of' ? 'end' : (side === 'left-of' ? 'start' : 'middle');
+          return `<text x="${x}" y="${y}" direction="rtl" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${content}</text>`;
+        }
+        function svgTextLtr(x, y, side, attrs, content) {
+          const anchor = side === 'right-of' ? 'start' : (side === 'left-of' ? 'end' : 'middle');
+          return `<text x="${x}" y="${y}" direction="ltr" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${content}</text>`;
+        }
+
+        // Map circuits to number + color
+        const circMeta = new Map();
+        state.circuits.forEach((c, idx) => {
+          const cIs3P = isThreePhasePoles(c.poles);
+          const ph = cIs3P ? '3~' : (state.meta.systemType === '3P' ? c.phase : 'L1');
+          circMeta.set(c.id, { num: idx + 1, name: c.name, color: phaseColorVar(ph, cIs3P) });
+        });
+
+        let svg = `<svg id="fp-svg-root" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block; direction:ltr; background:var(--cad-bg);">`;
+        svg += exportStyle;
+        svg += `<defs>
+          <pattern id="fp-grid-minor" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="var(--cad-grid)" stroke-width="0.6"/>
+          </pattern>
+          <pattern id="fp-grid-major" width="100" height="100" patternUnits="userSpaceOnUse">
+            <rect width="100" height="100" fill="url(#fp-grid-minor)"/>
+            <path d="M 100 0 L 0 0 0 100" fill="none" stroke="var(--cad-grid)" stroke-width="1.15"/>
+          </pattern>
+          <clipPath id="fp-plan-clip"><rect x="${planLeft}" y="${planTop}" width="${planW}" height="${planH}"/></clipPath>
+        </defs>`;
+
+        // Sheet & CAD border
+        svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="var(--cad-bg)"/>`;
+        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="var(--cad-border)" stroke-width="1.8"/>`;
+        svg += `<rect x="${planLeft}" y="${planTop}" width="${planW}" height="${planH}" fill="url(#fp-grid-major)" stroke="var(--cad-border)" stroke-width="1"/>`;
+
+        svg += `<g clip-path="url(#fp-plan-clip)">`;
+
+        // Optional uploaded background image (architect plan / photo)
+        if (fp.bgImage) {
+          svg += `<image x="${planLeft}" y="${planTop}" width="${planW}" height="${planH}" preserveAspectRatio="xMidYMid meet" opacity="${fp.bgOpacity}" href="${esc(fp.bgImage)}" xlink:href="${esc(fp.bgImage)}" style="pointer-events:none;"/>`;
+        }
+
+        // Empty hint when no rooms, walls, bgImage, or points
+        if (!forExport && fp.rooms.length === 0 && fp.walls.length === 0 && !fp.bgImage && fp.points.length === 0) {
+          const cx = planLeft + planW / 2;
+          const cy = planTop + planH / 2;
+          svg += `<rect x="${cx - 240}" y="${cy - 54}" width="480" height="108" rx="12" fill="var(--cad-bg)" fill-opacity="0.92" stroke="var(--cad-grid)" stroke-width="1.5" stroke-dasharray="6,4"/>`;
+          svg += svgTextHe(cx, cy - 12, 'center', 'font-size="15" font-weight="700" fill="var(--cad-ink)"', 'תכנית חשמל לבית');
+          svg += svgTextHe(cx, cy + 14, 'center', 'font-size="12" fill="var(--cad-muted)"', 'לחץ על "+ חדר" לבניית חדרים או "🖼️ רקע תכנית" להעלאת שרטוט קיים');
+          svg += svgTextHe(cx, cy + 34, 'center', 'font-size="12" fill="var(--cad-muted)"', 'לאחר מכן בחר "⚡ הצב נקודה" למיקום מעגלי הלוח על התכנית');
+        }
+
+        // 1. Rooms
+        fp.rooms.forEach(r => {
+          const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+          const wM = (r.w / 40).toFixed(1);
+          const hM = (r.h / 40).toFixed(1);
+          svg += `<g class="fp-draggable" data-fp-kind="room" data-fp-id="${esc(r.id)}" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+          svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="var(--cad-table-stripe)" fill-opacity="${fp.bgImage ? '0.35' : '0.82'}" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '4.5' : '3.6'}"/>`;
+          svg += svgTextHe(r.x + r.w / 2, r.y + r.h / 2 - 4, 'center', 'font-size="14" font-weight="700" fill="var(--cad-ink)" style="pointer-events:none;"', esc(r.name || 'חדר'));
+          svg += svgTextLtr(r.x + r.w / 2, r.y + r.h / 2 + 15, 'center', 'font-size="11" font-family="monospace" fill="var(--cad-muted)" style="pointer-events:none;"', `${wM}m × ${hM}m`);
+          if (!forExport && ui.fpTool === 'select') {
+            // Bottom-left resize handle
+            svg += `<rect class="fp-resize-handle" data-fp-resize="${esc(r.id)}" x="${r.x + r.w - 11}" y="${r.y + r.h - 11}" width="11" height="11" rx="2" fill="${isSel ? 'var(--cad-sel)' : 'var(--cad-muted)'}" fill-opacity="0.85"/>`;
+          }
+          svg += `</g>`;
+        });
+
+        // 2. Custom Walls
+        fp.walls.forEach(w => {
+          const isSel = !forExport && ui.selection.kind === 'fp-wall' && ui.selection.id === w.id;
+          svg += `<g data-fp-kind="wall" data-fp-id="${esc(w.id)}" style="cursor:${ui.fpTool === 'select' ? 'pointer' : 'inherit'};">`;
+          svg += `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="transparent" stroke-width="14"/>`;
+          svg += `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '5.5' : '4.5'}" stroke-linecap="square"/>`;
+          svg += `</g>`;
+        });
+
+        // Live wall drawing preview
+        if (wallDraft) {
+          svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="var(--cad-sel)" stroke-width="4" stroke-dasharray="6,4" stroke-linecap="square"/>`;
+        }
+
+        // 3. Optional feeder lines from Electrical Panel to points
+        if (fp.showLines) {
+          fp.points.forEach(pt => {
+            const cm = circMeta.get(pt.circuitId);
+            const col = cm ? cm.color : 'var(--cad-muted)';
+            svg += `<line x1="${fp.panelPos.x}" y1="${fp.panelPos.y}" x2="${pt.x}" y2="${pt.y}" stroke="${col}" stroke-width="1.3" stroke-dasharray="5,4" opacity="0.65" style="pointer-events:none;"/>`;
+          });
+        }
+
+        // 4. Electrical Panel Symbol on Floor Plan (draggable!)
+        const px = fp.panelPos.x;
+        const py = fp.panelPos.y;
+        svg += `<g data-fp-kind="panel" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+        svg += `<rect x="${px - 24}" y="${py - 12}" width="48" height="24" rx="2" fill="var(--cad-bg)" stroke="var(--cad-bus)" stroke-width="2.2"/>`;
+        svg += `<polygon points="${px - 24},${py - 12} ${px + 24},${py - 12} ${px - 24},${py + 12}" fill="var(--cad-bus)"/>`;
+        svg += `<rect x="${px - 32}" y="${py + 14}" width="64" height="16" rx="4" fill="var(--cad-bg)" fill-opacity="0.92" stroke="var(--cad-bus)" stroke-width="1"/>`;
+        svg += svgTextHe(px, py + 26, 'center', 'font-size="10.5" font-weight="700" fill="var(--cad-ink)" style="pointer-events:none;"', 'לוח חשמל');
+        svg += `</g>`;
+
+        // 5. Electrical Points
+        fp.points.forEach(pt => {
+          const isSel = !forExport && ui.selection.kind === 'fp-point' && ui.selection.id === pt.id;
+          const cm = circMeta.get(pt.circuitId);
+          const col = cm ? cm.color : 'var(--cad-rcd-stroke)';
+          svg += `<g data-fp-kind="point" data-fp-id="${esc(pt.id)}" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+          if (isSel) {
+            svg += `<circle cx="${pt.x}" cy="${pt.y}" r="20" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="4,3"/>`;
+          }
+          svg += renderFpSymbol(pt.symbol, pt.x, pt.y, col);
+          if (cm) {
+            svg += `<rect x="${pt.x - 14}" y="${pt.y - 31}" width="28" height="15" rx="4" fill="${col}"/>`;
+            svg += svgTextLtr(pt.x, pt.y - 20, 'center', 'font-size="10" font-family="monospace" font-weight="700" fill="#ffffff" style="pointer-events:none;"', `Q${cm.num}`);
+          }
+          if (pt.label && pt.label.trim()) {
+            const lbl = pt.label.trim().slice(0, 18);
+            svg += svgTextHe(pt.x, pt.y + 27, 'center', 'font-size="10.5" font-weight="600" fill="var(--cad-ink)" style="pointer-events:none;"', esc(lbl));
+          }
+          svg += `</g>`;
+        });
+
+        svg += `</g>`; // end plan clip
+
+        // 6. Bottom Legend & Title Strip
+        const yFoot = H - footerH - 14;
+        svg += `<rect x="${planLeft}" y="${yFoot}" width="${planW}" height="${footerH}" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="1.3"/>`;
+        svg += svgTextHe(planLeft + planW - 14, yFoot + 22, 'left-of', 'font-size="13" font-weight="700" fill="var(--cad-ink)"', `תכנית חשמל — ${esc(state.meta.panelName)}`);
+        svg += svgTextHe(planLeft + planW - 14, yFoot + 41, 'left-of', 'font-size="11.5" fill="var(--cad-muted)"', `${esc(state.meta.projectName)}  •  קנה מידה סכמטי (משבצת = 0.5m)`);
+
+        const counts = {};
+        fp.points.forEach(p => { counts[p.symbol] = (counts[p.symbol] || 0) + 1; });
+        const summaryParts = FP_SYMBOLS.filter(s => counts[s.id]).map(s => `${s.short}: ${counts[s.id]}`);
+        const summaryStr = summaryParts.length ? summaryParts.join(' • ') : 'טרם הוצבו נקודות חשמל';
+        svg += svgTextHe(planLeft + planW / 2, yFoot + 22, 'center', 'font-size="11.5" font-weight="700" fill="var(--cad-ink)"', `סה"כ נקודות בתכנית: ${fp.points.length}  |  חדרים: ${fp.rooms.length}`);
+        svg += svgTextHe(planLeft + planW / 2, yFoot + 41, 'center', 'font-size="11" fill="var(--cad-muted)"', esc(summaryStr));
+
+        svg += svgTextLtr(planLeft + 14, yFoot + 22, 'right-of', 'font-size="11.5" font-family="monospace" fill="var(--cad-ink)"', `Date: ${esc(state.meta.date)}`);
+        svg += svgTextLtr(planLeft + 14, yFoot + 41, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • PLAN-01`);
+
+        svg += `</svg>`;
+        return svg;
+      }
+
+      // =========================================================================
       // INSPECTOR PANEL RENDERER
       // =========================================================================
       function renderInspector(analysis) {
@@ -1655,7 +2021,154 @@
         if (ui.selection.kind === 'none') {
           badge.textContent = 'לוח';
           title.textContent = 'מאפיינים';
-          body.innerHTML = '<div class="py-8 text-center text-[var(--muted-foreground)]">בחר מעגל, קבוצת פחת או הגדרות לוח לעריכה.</div>';
+          body.innerHTML = '<div class="py-8 text-center text-[var(--muted-foreground)]">בחר מעגל, קבוצת פחת או רכיב בתכנית הבית לעריכה.</div>';
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-point') {
+          const fp = ensureFloorPlan();
+          const pIdx = fp.points.findIndex(p => p.id === ui.selection.id);
+          if (pIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const pt = fp.points[pIdx];
+          const symObj = FP_SYMBOLS.find(s => s.id === pt.symbol) || FP_SYMBOLS[0];
+          badge.textContent = 'נקודה';
+          title.textContent = symObj.label;
+
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סמל נקודת חשמל</label>
+                <select id="inp-fpp-sym" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  ${FP_SYMBOLS.map(s => `<option value="${s.id}" ${pt.symbol === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">שיוך למעגל בלוח</label>
+                <select id="inp-fpp-circ" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="none" ${!pt.circuitId || pt.circuitId === 'none' ? 'selected' : ''}>ללא שיוך למעגל</option>
+                  ${state.circuits.map((c, i) => `<option value="${esc(c.id)}" ${pt.circuitId === c.id ? 'selected' : ''}>Q${i + 1} — ${esc(c.name)} (${c.amps}A)</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">תווית / הערה קצרה (אופציונלי)</label>
+                <input id="inp-fpp-label" type="text" value="${esc(pt.label || '')}" placeholder="לדוגמה: מעל שיש / גובה 110" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+              </div>
+              <div class="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
+                <button id="btn-fpp-dup" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל נקודה</button>
+                <button id="btn-fpp-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק נקודה</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inp-fpp-sym').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].symbol = e.target.value; }));
+          document.getElementById('inp-fpp-circ').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].circuitId = e.target.value; }));
+          document.getElementById('inp-fpp-label').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].label = e.target.value; }));
+          document.getElementById('btn-fpp-dup').addEventListener('click', () => {
+            commitChange(() => {
+              const cur = ensureFloorPlan().points[pIdx];
+              const copy = { ...cur, id: uid('pt'), x: Math.min(FP_W - 40, cur.x + 30), y: Math.min(FP_H - 90, cur.y + 30) };
+              ensureFloorPlan().points.push(copy);
+              ui.selection = { kind: 'fp-point', id: copy.id };
+            });
+            showToast('הנקודה שוכפלה');
+          });
+          document.getElementById('btn-fpp-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().points.splice(pIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('הנקודה נמחקה');
+          });
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-room') {
+          const fp = ensureFloorPlan();
+          const rIdx = fp.rooms.findIndex(r => r.id === ui.selection.id);
+          if (rIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const r = fp.rooms[rIdx];
+          badge.textContent = 'חדר';
+          title.textContent = r.name || 'חדר';
+
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">שם החדר</label>
+                <input id="inp-fpr-name" type="text" value="${esc(r.name || '')}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${FP_ROOM_PRESETS.map(p => `<button type="button" data-room-preset="${esc(p)}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">${esc(p)}</button>`).join('')}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">רוחב (מטר)</label>
+                  <input id="inp-fpr-w" type="number" step="0.5" min="1.5" max="25" value="${(r.w / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                </div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">אורך (מטר)</label>
+                  <input id="inp-fpr-h" type="number" step="0.5" min="1.5" max="16" value="${(r.h / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--border)]">
+                <button id="btn-fpr-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק חדר</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inp-fpr-name').addEventListener('change', e => commitChange(() => { ensureFloorPlan().rooms[rIdx].name = e.target.value; }));
+          body.querySelectorAll('button[data-room-preset]').forEach(btn => {
+            btn.addEventListener('click', () => commitChange(() => { ensureFloorPlan().rooms[rIdx].name = btn.getAttribute('data-room-preset'); }));
+          });
+          document.getElementById('inp-fpr-w').addEventListener('change', e => commitChange(() => {
+            const m = Math.max(1.5, Math.min(25, Number(e.target.value) || 4));
+            ensureFloorPlan().rooms[rIdx].w = Math.round(m * 40);
+          }));
+          document.getElementById('inp-fpr-h').addEventListener('change', e => commitChange(() => {
+            const m = Math.max(1.5, Math.min(16, Number(e.target.value) || 3.5));
+            ensureFloorPlan().rooms[rIdx].h = Math.round(m * 40);
+          }));
+          document.getElementById('btn-fpr-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().rooms.splice(rIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('החדר נמחק');
+          });
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-wall') {
+          const fp = ensureFloorPlan();
+          const wIdx = fp.walls.findIndex(w => w.id === ui.selection.id);
+          if (wIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          badge.textContent = 'קיר';
+          title.textContent = 'קיר פנימי';
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="text-[var(--muted-foreground)]">קיר מצויר על גבי תכנית הבית.</div>
+              <button id="btn-fpw-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק קיר</button>
+            </div>
+          `;
+          document.getElementById('btn-fpw-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().walls.splice(wIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('הקיר נמחק');
+          });
           return;
         }
 
@@ -2444,9 +2957,402 @@
         // Update other views & Inspector
         renderScheduleTable(analysis);
         renderChecksAndBOM(analysis);
+        renderFloorPlan();
         renderInspector(analysis);
         applyTransform();
       }
+
+      // =========================================================================
+      // FLOOR PLAN VIEW CONTROLLER (PAN / ZOOM / DRAG / RESIZE / PLACE / WALLS)
+      // =========================================================================
+      const fpViewport = document.getElementById('fp-viewport');
+      const fpStage = document.getElementById('fp-stage');
+      const fpSvgHost = document.getElementById('fp-svg-host');
+      const fpCircuitSel = document.getElementById('fp-circuit-select');
+      const fpSymbolSel = document.getElementById('fp-symbol-select');
+
+      fpSymbolSel.innerHTML = FP_SYMBOLS.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
+      fpSymbolSel.value = ui.fpSymbol;
+
+      function applyFpTransform() {
+        fpStage.style.transform = `translate(${ui.fpPanX}px, ${ui.fpPanY}px) scale(${ui.fpZoom})`;
+        document.getElementById('btn-fp-zoom-fit').textContent = Math.round(ui.fpZoom * 100) + '%';
+      }
+
+      function fitFpToViewport() {
+        const vw = fpViewport.clientWidth || 900;
+        const vh = fpViewport.clientHeight || 560;
+        const scale = Math.min((vw - 32) / FP_W, (vh - 32) / FP_H, 1.15);
+        ui.fpZoom = Math.max(0.25, Math.min(2.4, scale));
+        ui.fpPanX = Math.max(12, (vw - FP_W * ui.fpZoom) / 2);
+        ui.fpPanY = Math.max(12, (vh - FP_H * ui.fpZoom) / 2);
+        applyFpTransform();
+      }
+
+      function setFpTool(tool) {
+        ui.fpTool = tool;
+        document.querySelectorAll('.fp-tool-btn').forEach(btn => {
+          const active = btn.getAttribute('data-fp-tool') === tool;
+          btn.className = active
+            ? 'fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors border-r border-[var(--border)]'
+            : 'fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
+        });
+        fpViewport.classList.toggle('fp-mode-place', tool === 'place');
+        fpViewport.classList.toggle('fp-mode-wall', tool === 'wall');
+        const hint = document.getElementById('fp-hint');
+        if (tool === 'place') {
+          hint.textContent = 'לחץ בכל מקום על תכנית הבית כדי להציב נקודת חשמל משויכת למעגל הנבחר';
+        } else if (tool === 'wall') {
+          hint.textContent = 'לחץ וגרור על התכנית לציור קיר פנימי (נצמד לרשת)';
+        } else {
+          hint.textContent = 'גרור חדרים, נקודות או את לוח החשמל • לחץ על רכיב לעריכה • גרור פינת חדר לשינוי גודל';
+        }
+        renderFloorPlan();
+      }
+
+      function syncFpCircuitSelect() {
+        const validIds = new Set(state.circuits.map(c => c.id));
+        if (ui.fpCircuitId !== 'none' && !validIds.has(ui.fpCircuitId)) {
+          ui.fpCircuitId = state.circuits[0] ? state.circuits[0].id : 'none';
+        } else if (ui.fpCircuitId === 'none' && state.circuits.length > 0 && !fpCircuitSel.dataset.userSetNone) {
+          ui.fpCircuitId = state.circuits[0].id;
+        }
+        fpCircuitSel.innerHTML = `<option value="none">ללא שיוך למעגל</option>` +
+          state.circuits.map((c, i) => `<option value="${esc(c.id)}">Q${i + 1} — ${esc(c.name)}</option>`).join('');
+        fpCircuitSel.value = ui.fpCircuitId;
+      }
+
+      function renderFloorPlan(wallDraft) {
+        const fp = ensureFloorPlan();
+        syncFpCircuitSelect();
+        fpSvgHost.className = (ui.paperMode ? 'cad-paper-mode' : 'cad-theme-mode') + ' shadow-md rounded-sm overflow-hidden';
+        fpSvgHost.innerHTML = generateFloorPlanSVG(false, wallDraft);
+        document.getElementById('chk-fp-lines').checked = Boolean(fp.showLines);
+        document.getElementById('btn-fp-bg-clear').classList.toggle('hidden', !fp.bgImage);
+
+        document.getElementById('fp-stat-rooms').textContent = fp.rooms.length;
+        document.getElementById('fp-stat-points').textContent = fp.points.length;
+        const counts = {};
+        fp.points.forEach(p => { counts[p.symbol] = (counts[p.symbol] || 0) + 1; });
+        const parts = FP_SYMBOLS.filter(s => counts[s.id]).map(s => `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">${esc(s.short)}: <strong>${counts[s.id]}</strong></span>`);
+        document.getElementById('fp-stat-breakdown').innerHTML = parts.length ? parts.join('') : '<span>הצב נקודות על התכנית לספירה אוטומטית</span>';
+      }
+
+      function fpClientToSvg(clientX, clientY) {
+        const svgEl = document.getElementById('fp-svg-root');
+        if (!svgEl) return { x: 200, y: 200 };
+        const rect = svgEl.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * FP_W;
+        const y = ((clientY - rect.top) / rect.height) * FP_H;
+        return {
+          x: Math.max(30, Math.min(FP_W - 30, Math.round(x / 10) * 10)),
+          y: Math.max(30, Math.min(FP_H - 78, Math.round(y / 10) * 10))
+        };
+      }
+
+      function addFpRoom() {
+        const fp = ensureFloorPlan();
+        const idx = fp.rooms.length;
+        const presets = ['סלון', 'מטבח', 'חדר שינה 1', 'חדר שינה 2', 'אמבטיה', 'ממ"ד', 'מסדרון', 'מרפסת'];
+        const col = idx % 3;
+        const row = Math.floor(idx / 3) % 2;
+        const newRoom = {
+          id: uid('rm'),
+          name: presets[idx] || `חדר ${idx + 1}`,
+          x: 160 + col * 280,
+          y: 120 + row * 240,
+          w: 240,
+          h: 200
+        };
+        commitChange(() => {
+          ensureFloorPlan().rooms.push(newRoom);
+        });
+        showToast(`נוסף חדר "${newRoom.name}" — גרור למיקום הרצוי`);
+      }
+
+      const fpPointers = new Map();
+      let fpAction = null;
+      let fpPinchDist = 0, fpPinchZoom = 1, fpPinchMidX = 0, fpPinchMidY = 0, fpPinchPanX = 0, fpPinchPanY = 0;
+
+      function getFpPinchMetrics() {
+        const pts = Array.from(fpPointers.values());
+        const rect = fpViewport.getBoundingClientRect();
+        return {
+          dist: Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+          midX: (pts[0].x + pts[1].x) / 2 - rect.left,
+          midY: (pts[0].y + pts[1].y) / 2 - rect.top
+        };
+      }
+
+      fpViewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        fpPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (fpPointers.size === 2) {
+          fpAction = null;
+          const m = getFpPinchMetrics();
+          fpPinchDist = m.dist;
+          fpPinchZoom = ui.fpZoom;
+          fpPinchMidX = m.midX;
+          fpPinchMidY = m.midY;
+          fpPinchPanX = ui.fpPanX;
+          fpPinchPanY = ui.fpPanY;
+          return;
+        }
+
+        const svgPt = fpClientToSvg(e.clientX, e.clientY);
+
+        if (ui.fpTool === 'place') {
+          const newPt = {
+            id: uid('pt'),
+            x: svgPt.x,
+            y: svgPt.y,
+            symbol: ui.fpSymbol,
+            circuitId: ui.fpCircuitId,
+            label: ''
+          };
+          commitChange(() => {
+            ensureFloorPlan().points.push(newPt);
+          });
+          const symObj = FP_SYMBOLS.find(s => s.id === newPt.symbol);
+          showToast(`הוצבה נקודה: ${symObj ? symObj.short : 'נקודה'}`);
+          return;
+        }
+
+        if (ui.fpTool === 'wall') {
+          fpAction = { type: 'draw-wall', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          return;
+        }
+
+        const fp = ensureFloorPlan();
+        const resizeEl = e.target.closest && e.target.closest('[data-fp-resize]');
+        if (resizeEl) {
+          const id = resizeEl.getAttribute('data-fp-resize');
+          const rm = fp.rooms.find(r => r.id === id);
+          if (rm) {
+            fpAction = { type: 'resize-room', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origW: rm.w, origH: rm.h, moved: false, snapshot: JSON.stringify(state) };
+            return;
+          }
+        }
+
+        const itemEl = e.target.closest && e.target.closest('[data-fp-kind]');
+        if (itemEl) {
+          const kind = itemEl.getAttribute('data-fp-kind');
+          const id = itemEl.getAttribute('data-fp-id');
+          if (kind === 'point') {
+            const pt = fp.points.find(p => p.id === id);
+            if (pt) {
+              fpAction = { type: 'drag-point', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: pt.x, origY: pt.y, moved: false, snapshot: JSON.stringify(state) };
+              return;
+            }
+          } else if (kind === 'panel') {
+            fpAction = { type: 'drag-panel', startSvgX: svgPt.x, startSvgY: svgPt.y, origX: fp.panelPos.x, origY: fp.panelPos.y, moved: false, snapshot: JSON.stringify(state) };
+            return;
+          } else if (kind === 'room') {
+            const rm = fp.rooms.find(r => r.id === id);
+            if (rm) {
+              fpAction = { type: 'drag-room', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: rm.x, origY: rm.y, moved: false, snapshot: JSON.stringify(state) };
+              return;
+            }
+          } else if (kind === 'wall') {
+            selectEntity('fp-wall', id, true);
+            return;
+          }
+        }
+
+        fpAction = { type: 'pan', startX: e.clientX, startY: e.clientY, panX: ui.fpPanX, panY: ui.fpPanY, moved: false };
+        fpViewport.classList.add('grabbing');
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!fpPointers.has(e.pointerId)) return;
+        fpPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (fpPointers.size === 2) {
+          const m = getFpPinchMetrics();
+          const newZoom = Math.max(0.25, Math.min(2.6, fpPinchZoom * (m.dist / fpPinchDist)));
+          const ratio = newZoom / fpPinchZoom;
+          ui.fpZoom = newZoom;
+          ui.fpPanX = m.midX - (fpPinchMidX - fpPinchPanX) * ratio;
+          ui.fpPanY = m.midY - (fpPinchMidY - fpPinchPanY) * ratio;
+          applyFpTransform();
+          return;
+        }
+
+        if (!fpAction) return;
+        if (fpAction.type === 'pan') {
+          const dx = e.clientX - fpAction.startX;
+          const dy = e.clientY - fpAction.startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) fpAction.moved = true;
+          if (fpAction.moved) {
+            ui.fpPanX = fpAction.panX + dx;
+            ui.fpPanY = fpAction.panY + dy;
+            applyFpTransform();
+          }
+          return;
+        }
+
+        const svgPt = fpClientToSvg(e.clientX, e.clientY);
+        const fp = ensureFloorPlan();
+
+        if (fpAction.type === 'draw-wall') {
+          let x2 = svgPt.x;
+          let y2 = svgPt.y;
+          if (Math.abs(x2 - fpAction.x1) < 16) x2 = fpAction.x1;
+          else if (Math.abs(y2 - fpAction.y1) < 16) y2 = fpAction.y1;
+          fpAction.x2 = x2;
+          fpAction.y2 = y2;
+          renderFloorPlan(fpAction);
+          return;
+        }
+
+        const dx = svgPt.x - fpAction.startSvgX;
+        const dy = svgPt.y - fpAction.startSvgY;
+        if (Math.abs(dx) >= 10 || Math.abs(dy) >= 10) fpAction.moved = true;
+        if (!fpAction.moved) return;
+
+        if (fpAction.type === 'drag-point') {
+          const pt = fp.points.find(p => p.id === fpAction.id);
+          if (pt) {
+            pt.x = Math.max(30, Math.min(FP_W - 30, fpAction.origX + dx));
+            pt.y = Math.max(30, Math.min(FP_H - 78, fpAction.origY + dy));
+            renderFloorPlan();
+          }
+        } else if (fpAction.type === 'drag-panel') {
+          fp.panelPos.x = Math.max(54, Math.min(FP_W - 54, fpAction.origX + dx));
+          fp.panelPos.y = Math.max(40, Math.min(FP_H - 94, fpAction.origY + dy));
+          renderFloorPlan();
+        } else if (fpAction.type === 'drag-room') {
+          const rm = fp.rooms.find(r => r.id === fpAction.id);
+          if (rm) {
+            rm.x = Math.max(24, Math.min(FP_W - 24 - rm.w, fpAction.origX + dx));
+            rm.y = Math.max(24, Math.min(FP_H - 72 - rm.h, fpAction.origY + dy));
+            renderFloorPlan();
+          }
+        } else if (fpAction.type === 'resize-room') {
+          const rm = fp.rooms.find(r => r.id === fpAction.id);
+          if (rm) {
+            rm.w = Math.max(60, Math.min(FP_W - 24 - rm.x, fpAction.origW + dx));
+            rm.h = Math.max(60, Math.min(FP_H - 72 - rm.y, fpAction.origH + dy));
+            renderFloorPlan();
+          }
+        }
+      });
+
+      function onFpPointerEnd(e) {
+        if (!fpPointers.has(e.pointerId)) return;
+        fpPointers.delete(e.pointerId);
+
+        if (fpPointers.size === 0) {
+          fpViewport.classList.remove('grabbing');
+          const act = fpAction;
+          fpAction = null;
+          if (!act) return;
+
+          if (act.type === 'draw-wall') {
+            if (Math.hypot(act.x2 - act.x1, act.y2 - act.y1) >= 20) {
+              commitChange(() => {
+                ensureFloorPlan().walls.push({ id: uid('wl'), x1: act.x1, y1: act.y1, x2: act.x2, y2: act.y2 });
+              });
+              showToast('נוסף קיר');
+            } else {
+              renderFloorPlan();
+            }
+            return;
+          }
+
+          if (act.type === 'drag-point' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
+            if (act.moved && act.snapshot) {
+              historyStack.push(act.snapshot);
+              if (historyStack.length > 40) historyStack.shift();
+              redoStack.length = 0;
+              updateUndoRedoButtons();
+              renderAll();
+            } else if (!act.moved) {
+              if (act.type === 'drag-point') selectEntity('fp-point', act.id, true);
+              else if (act.type === 'drag-room') selectEntity('fp-room', act.id, true);
+              else if (act.type === 'drag-panel') selectEntity('panel', null, true);
+            }
+          }
+        }
+      }
+      window.addEventListener('pointerup', onFpPointerEnd);
+      window.addEventListener('pointercancel', onFpPointerEnd);
+
+      fpViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = fpViewport.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const prevZoom = ui.fpZoom;
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        ui.fpZoom = Math.max(0.25, Math.min(2.6, prevZoom * factor));
+        ui.fpPanX = mx - (mx - ui.fpPanX) * (ui.fpZoom / prevZoom);
+        ui.fpPanY = my - (my - ui.fpPanY) * (ui.fpZoom / prevZoom);
+        applyFpTransform();
+      }, { passive: false });
+
+      // Floor Plan Toolbar Wiring
+      document.querySelectorAll('.fp-tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => setFpTool(btn.getAttribute('data-fp-tool')));
+      });
+      document.getElementById('btn-fp-add-room').addEventListener('click', addFpRoom);
+      fpCircuitSel.addEventListener('change', (e) => {
+        ui.fpCircuitId = e.target.value;
+        fpCircuitSel.dataset.userSetNone = ui.fpCircuitId === 'none' ? '1' : '';
+        const circ = state.circuits.find(c => c.id === ui.fpCircuitId);
+        if (circ) {
+          ui.fpSymbol = defaultFpSymbolForCircuit(circ);
+          fpSymbolSel.value = ui.fpSymbol;
+        }
+      });
+      fpSymbolSel.addEventListener('change', (e) => {
+        ui.fpSymbol = e.target.value;
+      });
+      document.getElementById('chk-fp-lines').addEventListener('change', (e) => {
+        commitChange(() => { ensureFloorPlan().showLines = e.target.checked; });
+      });
+      document.getElementById('btn-fp-bg').addEventListener('click', () => {
+        document.getElementById('input-fp-bg').click();
+      });
+      document.getElementById('input-fp-bg').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1400, maxH = 1000;
+            const ratio = Math.min(1, maxW / (img.naturalWidth || maxW), maxH / (img.naturalHeight || maxH));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.naturalWidth || maxW) * ratio));
+            canvas.height = Math.max(1, Math.round((img.naturalHeight || maxH) * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            commitChange(() => { ensureFloorPlan().bgImage = dataUrl; });
+            showToast('תמונת רקע נטענה בהצלחה');
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+      document.getElementById('btn-fp-bg-clear').addEventListener('click', () => {
+        commitChange(() => { ensureFloorPlan().bgImage = ''; });
+        showToast('תמונת הרקע הוסרה');
+      });
+      document.getElementById('btn-fp-zoom-in').addEventListener('click', () => {
+        ui.fpZoom = Math.min(2.6, ui.fpZoom * 1.15);
+        applyFpTransform();
+      });
+      document.getElementById('btn-fp-zoom-out').addEventListener('click', () => {
+        ui.fpZoom = Math.max(0.25, ui.fpZoom / 1.15);
+        applyFpTransform();
+      });
+      document.getElementById('btn-fp-zoom-fit').addEventListener('click', fitFpToViewport);
 
       // =========================================================================
       // PAN & ZOOM ENGINE (MOUSE + TOUCH PINCH-TO-ZOOM)
@@ -2572,6 +3478,7 @@
         p.classList.remove('hidden');
         p.classList.add('flex');
         if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
 
       function closeInspector() {
@@ -2579,6 +3486,7 @@
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
         if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
 
       function selectEntity(kind, id, shouldOpenInspector) {
@@ -2591,7 +3499,7 @@
 
       function setView(viewName) {
         ui.view = viewName;
-        ['canvas', 'table', 'checks'].forEach(v => {
+        ['canvas', 'floorplan', 'table', 'checks'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (v === viewName) el.classList.remove('hidden');
           else el.classList.add('hidden');
@@ -2603,6 +3511,7 @@
             : 'view-tab px-3 py-1.5 rounded-md font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-1.5';
         });
         if (viewName === 'canvas') setTimeout(fitToViewport, 30);
+        else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
 
       function addNewCircuit(preferredRcdId, count, keepSelection) {
@@ -2686,49 +3595,53 @@
       }
 
       function exportSVG() {
-        const analysis = analyzePanel();
-        const svgText = generateSLDSVG(analysis, true);
-        downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'single_line_diagram.svg');
-        showToast('קובץ שרטוט SVG הורד בהצלחה');
+        const isFp = ui.view === 'floorplan';
+        const svgText = isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true);
+        const fname = isFp ? 'house_electrical_plan.svg' : 'single_line_diagram.svg';
+        downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), fname);
+        showToast(isFp ? 'תכנית הבית הורדה כקובץ SVG' : 'קובץ שרטוט SVG הורד בהצלחה');
       }
 
       function renderPngBlob(cb) {
-        const analysis = analyzePanel();
-        const svgText = generateSLDSVG(analysis, true);
+        const isFp = ui.view === 'floorplan';
+        const svgText = isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true);
+        const w = isFp ? FP_W : lastSvgWidth;
+        const h = isFp ? FP_H : lastSvgHeight;
         const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(svgBlob);
         const img = new Image();
         img.onload = () => {
           const scale = 2;
           const canvas = document.createElement('canvas');
-          canvas.width = lastSvgWidth * scale;
-          canvas.height = lastSvgHeight * scale;
+          canvas.width = w * scale;
+          canvas.height = h * scale;
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.scale(scale, scale);
           ctx.drawImage(img, 0, 0);
           URL.revokeObjectURL(url);
-          canvas.toBlob((blob) => cb(blob), 'image/png');
+          canvas.toBlob((blob) => cb(blob, isFp), 'image/png');
         };
         img.src = url;
       }
 
       function exportPNG() {
-        renderPngBlob((blob) => {
-          if (blob) downloadBlob(blob, 'single_line_diagram.png');
-          showToast('תמונת PNG ברזולוציה גבוהה הורדה');
+        renderPngBlob((blob, isFp) => {
+          if (blob) downloadBlob(blob, isFp ? 'house_electrical_plan.png' : 'single_line_diagram.png');
+          showToast(isFp ? 'תמונת PNG של תכנית הבית הורדה' : 'תמונת PNG ברזולוציה גבוהה הורדה');
         });
       }
 
       function sharePNG() {
-        renderPngBlob(async (blob) => {
+        renderPngBlob(async (blob, isFp) => {
           if (!blob) return;
-          const file = new File([blob], 'single_line_diagram.png', { type: 'image/png' });
+          const fname = isFp ? 'house_electrical_plan.png' : 'single_line_diagram.png';
+          const file = new File([blob], fname, { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
               await navigator.share({
-                title: state.meta.panelName || 'שרטוט חשמל חד-קווי',
+                title: isFp ? `תכנית חשמל — ${state.meta.panelName}` : (state.meta.panelName || 'שרטוט חשמל חד-קווי'),
                 text: `${state.meta.panelName} — ${state.meta.projectName}`,
                 files: [file]
               });
@@ -2738,16 +3651,16 @@
               if (err && err.name === 'AbortError') return;
             }
           }
-          downloadBlob(blob, 'single_line_diagram.png');
+          downloadBlob(blob, fname);
           showToast('שיתוף ישיר לא נתמך בדפדפן זה — התמונה הורדה');
         });
       }
 
       function printDiagram() {
-        const analysis = analyzePanel();
+        const isFp = ui.view === 'floorplan';
         const host = document.getElementById('print-sheet-host');
-        host.innerHTML = generateSLDSVG(analysis, true);
-        window.print();
+        host.innerHTML = isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true);
+        setTimeout(() => window.print(), 60);
       }
 
       // =========================================================================
@@ -2828,9 +3741,13 @@
             if (!parsed || !parsed.meta || !Array.isArray(parsed.circuits)) throw new Error('Invalid');
             commitChange(() => {
               state = parsed;
+              ensureFloorPlan();
               ui.selection = { kind: 'panel', id: null };
             });
-            setTimeout(fitToViewport, 40);
+            setTimeout(() => {
+              if (ui.view === 'floorplan') fitFpToViewport();
+              else fitToViewport();
+            }, 40);
             showToast('הפרויקט נטען בהצלחה');
           } catch {
             showToast('שגיאה: קובץ JSON לא תקין');
@@ -2891,6 +3808,7 @@
 
       window.addEventListener('resize', () => {
         if (ui.view === 'canvas') fitToViewport();
+        else if (ui.view === 'floorplan') fitFpToViewport();
       });
 
       // Initial boot
