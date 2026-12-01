@@ -348,10 +348,16 @@
             <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
               <button data-fp-tool="select" class="fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר / הזז</button>
               <button data-fp-tool="place" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ הצב נקודה</button>
+              <button data-fp-tool="opening" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🚪 פתח / דלת / חלון</button>
               <button data-fp-tool="wall" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
             </div>
             <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
-            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:165px"></select>
+            <select id="fp-opening-select" title="סוג פתח בקיר" class="hidden px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
+              <option value="door">🚪 דלת</option>
+              <option value="window">🪟 חלון</option>
+              <option value="opening">⬜ פתח מעבר</option>
+            </select>
+            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:190px"></select>
             <select id="fp-symbol-select" title="סמל נקודת חשמל" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:140px"></select>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
@@ -376,15 +382,16 @@
             <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
           <div id="fp-hint" class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            בחר "+ חדר" או "רקע תכנית", ואז "⚡ הצב נקודה" להצבת מעגלים על התכנית
+            בחר "+ חדר" (חפיפת חדרים מסירה קיר פנימי אוטומטית) • "🚪 פתח/דלת/חלון" • "⚡ הצב נקודה"
           </div>
         </div>
 
         <!-- Bottom Floor Plan Summary Bar -->
         <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
-          <div class="flex items-center gap-4 flex-wrap">
+          <div class="flex items-center gap-3 flex-wrap">
             <span>חדרים: <strong id="fp-stat-rooms" class="font-mono ltr-num">0</strong></span>
-            <span>נקודות חשמל: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
+            <span>נקודות: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
+            <button id="fp-sync-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity"></button>
           </div>
           <div id="fp-stat-breakdown" class="flex items-center gap-2 flex-wrap text-[var(--muted-foreground)]"></div>
         </footer>
@@ -525,6 +532,7 @@
           showLines: false,
           rooms: [],
           walls: [],
+          openings: [],
           panelPos: { x: 120, y: 120 },
           points: []
         };
@@ -537,10 +545,96 @@
         const fp = state.floorPlan;
         if (!Array.isArray(fp.rooms)) fp.rooms = [];
         if (!Array.isArray(fp.walls)) fp.walls = [];
+        if (!Array.isArray(fp.openings)) fp.openings = [];
         if (!Array.isArray(fp.points)) fp.points = [];
         if (!fp.panelPos || typeof fp.panelPos.x !== 'number') fp.panelPos = { x: 120, y: 120 };
         if (typeof fp.bgOpacity !== 'number') fp.bgOpacity = 0.45;
         return fp;
+      }
+
+      function roomsStrictlyOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function findRoomAtPoint(fp, x, y) {
+        for (let i = fp.rooms.length - 1; i >= 0; i--) {
+          const r = fp.rooms[i];
+          if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+        }
+        return null;
+      }
+
+      function snapOpeningToNearestWall(fp, x, y, fallbackOrient) {
+        const segs = [];
+        fp.rooms.forEach(r => {
+          segs.push({ orient: 'h', x1: r.x, x2: r.x + r.w, y: r.y });
+          segs.push({ orient: 'h', x1: r.x, x2: r.x + r.w, y: r.y + r.h });
+          segs.push({ orient: 'v', y1: r.y, y2: r.y + r.h, x: r.x });
+          segs.push({ orient: 'v', y1: r.y, y2: r.y + r.h, x: r.x + r.w });
+        });
+        fp.walls.forEach(w => {
+          if (Math.abs(w.y2 - w.y1) <= Math.abs(w.x2 - w.x1)) {
+            segs.push({ orient: 'h', x1: Math.min(w.x1, w.x2), x2: Math.max(w.x1, w.x2), y: (w.y1 + w.y2) / 2 });
+          } else {
+            segs.push({ orient: 'v', y1: Math.min(w.y1, w.y2), y2: Math.max(w.y1, w.y2), x: (w.x1 + w.x2) / 2 });
+          }
+        });
+        let best = null;
+        let bestDist = 28;
+        segs.forEach(s => {
+          if (s.orient === 'h') {
+            const cx = Math.max(s.x1, Math.min(s.x2, x));
+            const d = Math.hypot(x - cx, y - s.y);
+            if (d < bestDist) { bestDist = d; best = { x: Math.round(cx / 5) * 5, y: Math.round(s.y), orient: 'h' }; }
+          } else {
+            const cy = Math.max(s.y1, Math.min(s.y2, y));
+            const d = Math.hypot(x - s.x, y - cy);
+            if (d < bestDist) { bestDist = d; best = { x: Math.round(s.x), y: Math.round(cy / 5) * 5, orient: 'v' }; }
+          }
+        });
+        return best || { x, y, orient: fallbackOrient || 'h' };
+      }
+
+      function buildCircuitFromFpPoint(symbol, roomName) {
+        const is3P = state.meta.systemType === '3P';
+        const defaultRcd = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
+        const nextNum = state.circuits.length + 1;
+        const phases = ['L1', 'L2', 'L3'];
+        const nextPhase = is3P ? phases[(nextNum - 1) % 3] : 'L1';
+        const suffix = roomName ? ` — ${roomName}` : ` ${nextNum}`;
+        const presets = {
+          light:     { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          switch:    { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          socket:    { name: `שקעים${suffix}`,       amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+          power:     { name: `שקע כוח${suffix}`,     amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.5, icon: 'socket' },
+          wp_socket: { name: `שקע מוגן מים${suffix}`,amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+          ac:        { name: `מזגן${suffix}`,        amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.2, icon: 'ac' },
+          boiler:    { name: `דוד שמש${suffix}`,     amps: 16, poles: '2P', sec: 2.5, cores: 3, kw: 2.5, icon: 'boiler' },
+          stove:     { name: `כיריים${suffix}`,      amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 7.2 : 3.0, icon: 'stove' },
+          ev:        { name: `עמדת טעינה EV${suffix}`,amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 11.0 : 3.6, icon: 'ev', hasSeriesRcd: true },
+          shutter:   { name: `תריסים${suffix}`,      amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.6, icon: 'shutter' },
+          comm:      { name: `תקשורת${suffix}`,      amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'comm' }
+        };
+        const pr = presets[symbol] || presets.socket;
+        const cIs3P = isThreePhasePoles(pr.poles);
+        return {
+          id: uid('c'),
+          name: pr.name,
+          rcdGroupId: pr.hasSeriesRcd ? 'none' : defaultRcd,
+          device: 'MCB',
+          poles: pr.poles,
+          amps: pr.amps,
+          curve: 'C',
+          phase: cIs3P ? '3~' : nextPhase,
+          cableType: 'H07V-U (בצינור)',
+          cores: pr.cores,
+          crossSection: pr.sec,
+          install: 'צינור סמוי',
+          kw: pr.kw,
+          icon: pr.icon,
+          hasSeriesRcd: Boolean(pr.hasSeriesRcd),
+          seriesRcd: pr.hasSeriesRcd ? { amps: 40, ma: 30, type: 'A' } : undefined
+        };
       }
 
       function defaultFpSymbolForCircuit(c) {
@@ -588,14 +682,15 @@
       let state = createEmptyBoard();
       let ui = {
         view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
-        selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall'
+        selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening'
         paperMode: true,
         showTable: true,
         zoom: 1,
         panX: 24,
         panY: 16,
-        fpTool: 'select', // 'select' | 'place' | 'wall'
-        fpCircuitId: 'none',
+        fpTool: 'select', // 'select' | 'place' | 'opening' | 'wall'
+        fpOpeningType: 'door', // 'door' | 'window' | 'opening'
+        fpCircuitId: '__new__',
         fpSymbol: 'socket',
         fpZoom: 1,
         fpPanX: 20,
@@ -1918,20 +2013,68 @@
           svg += svgTextHe(cx, cy + 34, 'center', 'font-size="12" fill="var(--cad-muted)"', 'לאחר מכן בחר "⚡ הצב נקודה" למיקום מעגלי הלוח על התכנית');
         }
 
-        // 1. Rooms
+        // 1. Rooms (with automatic interior wall removal where rooms strictly overlap!)
+        const roomVisited = new Array(fp.rooms.length).fill(false);
+        const roomComponents = [];
+        for (let i = 0; i < fp.rooms.length; i++) {
+          if (roomVisited[i]) continue;
+          const comp = [];
+          const q = [i];
+          roomVisited[i] = true;
+          while (q.length) {
+            const cur = q.shift();
+            comp.push(fp.rooms[cur]);
+            for (let j = 0; j < fp.rooms.length; j++) {
+              if (!roomVisited[j] && roomsStrictlyOverlap(fp.rooms[cur], fp.rooms[j])) {
+                roomVisited[j] = true;
+                q.push(j);
+              }
+            }
+          }
+          roomComponents.push(comp);
+        }
+
+        // 1a. Room fills & interactive drag/resize hit areas
+        fp.rooms.forEach(r => {
+          const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+          svg += `<g class="fp-draggable" data-fp-kind="room" data-fp-id="${esc(r.id)}" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+          svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="var(--cad-table-stripe)" fill-opacity="${fp.bgImage ? '0.32' : '0.84'}" stroke="${isSel ? 'var(--cad-sel)' : 'none'}" stroke-width="${isSel ? '2' : '0'}" stroke-dasharray="${isSel ? '5,3' : ''}"/>`;
+          svg += `</g>`;
+        });
+
+        // 1b. Room outer walls (overlapping interior wall segments erased via per-component SVG mask)
+        roomComponents.forEach((comp, cIdx) => {
+          if (comp.length === 1) {
+            const r = comp[0];
+            const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+            svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '4.5' : '3.6'}" style="pointer-events:none;"/>`;
+          } else {
+            const maskId = `fp-room-merge-${cIdx}`;
+            svg += `<defs><mask id="${maskId}">`;
+            svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="white"/>`;
+            comp.forEach(r => {
+              svg += `<rect x="${r.x + 1.8}" y="${r.y + 1.8}" width="${Math.max(0, r.w - 3.6)}" height="${Math.max(0, r.h - 3.6)}" fill="black"/>`;
+            });
+            svg += `</mask></defs>`;
+            svg += `<g mask="url(#${maskId})" style="pointer-events:none;">`;
+            comp.forEach(r => {
+              const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+              svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '4.5' : '3.6'}"/>`;
+            });
+            svg += `</g>`;
+          }
+        });
+
+        // 1c. Room labels & resize handles
         fp.rooms.forEach(r => {
           const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
           const wM = (r.w / 40).toFixed(1);
           const hM = (r.h / 40).toFixed(1);
-          svg += `<g class="fp-draggable" data-fp-kind="room" data-fp-id="${esc(r.id)}" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
-          svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="var(--cad-table-stripe)" fill-opacity="${fp.bgImage ? '0.35' : '0.82'}" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '4.5' : '3.6'}"/>`;
           svg += svgTextHe(r.x + r.w / 2, r.y + r.h / 2 - 4, 'center', 'font-size="14" font-weight="700" fill="var(--cad-ink)" style="pointer-events:none;"', esc(r.name || 'חדר'));
           svg += svgTextLtr(r.x + r.w / 2, r.y + r.h / 2 + 15, 'center', 'font-size="11" font-family="monospace" fill="var(--cad-muted)" style="pointer-events:none;"', `${wM}m × ${hM}m`);
           if (!forExport && ui.fpTool === 'select') {
-            // Bottom-left resize handle
             svg += `<rect class="fp-resize-handle" data-fp-resize="${esc(r.id)}" x="${r.x + r.w - 11}" y="${r.y + r.h - 11}" width="11" height="11" rx="2" fill="${isSel ? 'var(--cad-sel)' : 'var(--cad-muted)'}" fill-opacity="0.85"/>`;
           }
-          svg += `</g>`;
         });
 
         // 2. Custom Walls
@@ -1947,6 +2090,42 @@
         if (wallDraft) {
           svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="var(--cad-sel)" stroke-width="4" stroke-dasharray="6,4" stroke-linecap="square"/>`;
         }
+
+        // 2b. Wall Openings: Doors, Windows & Passages
+        fp.openings.forEach(op => {
+          const isSel = !forExport && ui.selection.kind === 'fp-opening' && ui.selection.id === op.id;
+          const len = Number(op.len) || 40;
+          const half = len / 2;
+          const rot = op.orient === 'v' ? 90 : 0;
+          const flip = op.flip === -1 ? -1 : 1;
+          const strokeCol = isSel ? 'var(--cad-sel)' : 'var(--cad-border)';
+
+          svg += `<g data-fp-kind="opening" data-fp-id="${esc(op.id)}" transform="translate(${op.x},${op.y}) rotate(${rot})" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+          // Transparent generous hit area
+          svg += `<rect x="${-half - 4}" y="${op.type === 'door' ? (flip > 0 ? -10 : -len - 4) : -12}" width="${len + 8}" height="${op.type === 'door' ? len + 14 : 24}" fill="transparent"/>`;
+          // Clean cutout over underlying wall
+          svg += `<rect x="${-half}" y="-5" width="${len}" height="10" fill="var(--cad-bg)"/>`;
+          // Wall jamb caps
+          svg += `<line x1="${-half}" y1="-4.5" x2="${-half}" y2="4.5" stroke="${strokeCol}" stroke-width="2.2"/>`;
+          svg += `<line x1="${half}" y1="-4.5" x2="${half}" y2="4.5" stroke="${strokeCol}" stroke-width="2.2"/>`;
+
+          if (op.type === 'window') {
+            svg += `<rect x="${-half}" y="-3.5" width="${len}" height="7" fill="var(--cad-rcd-bg)" stroke="${strokeCol}" stroke-width="1.3"/>`;
+            svg += `<line x1="${-half}" y1="0" x2="${half}" y2="0" stroke="var(--cad-rcd-stroke)" stroke-width="1.6"/>`;
+          } else if (op.type === 'door') {
+            const dy = flip * len;
+            const sweep = flip > 0 ? 0 : 1;
+            svg += `<line x1="${-half}" y1="0" x2="${-half}" y2="${dy}" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round"/>`;
+            svg += `<path d="M ${-half} ${dy} A ${len} ${len} 0 0 ${sweep} ${half} 0" fill="none" stroke="${strokeCol}" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+          } else {
+            // Open passage
+            svg += `<line x1="${-half}" y1="0" x2="${half}" y2="0" stroke="var(--cad-grid)" stroke-width="1" stroke-dasharray="3,3"/>`;
+          }
+          if (isSel) {
+            svg += `<rect x="${-half - 4}" y="-8" width="${len + 8}" height="16" rx="3" fill="none" stroke="var(--cad-sel)" stroke-width="1.6" stroke-dasharray="3,2"/>`;
+          }
+          svg += `</g>`;
+        });
 
         // 3. Optional feeder lines from Electrical Panel to points
         if (fp.showLines) {
@@ -2035,11 +2214,24 @@
           }
           const pt = fp.points[pIdx];
           const symObj = FP_SYMBOLS.find(s => s.id === pt.symbol) || FP_SYMBOLS[0];
-          badge.textContent = 'נקודה';
+          const cIdx = state.circuits.findIndex(c => c.id === pt.circuitId);
+          const linkedCirc = cIdx >= 0 ? state.circuits[cIdx] : null;
+          const sameCircCount = linkedCirc ? fp.points.filter(p => p.circuitId === linkedCirc.id).length : 0;
+          badge.textContent = linkedCirc ? `Q${cIdx + 1}` : 'נקודה';
           title.textContent = symObj.label;
 
           body.innerHTML = `
             <div class="space-y-3">
+              ${linkedCirc ? `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold truncate">מעגל מקושר בלוח: Q${cIdx + 1}</span>
+                    <button id="btn-fpp-goto-circ" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium shrink-0">ערוך בלוח</button>
+                  </div>
+                  <div class="text-[var(--muted-foreground)] truncate">${esc(linkedCirc.name)} • <span class="font-mono ltr-num">${esc(linkedCirc.poles)} ${linkedCirc.amps}A • ${linkedCirc.crossSection}mm²</span></div>
+                  <div class="text-[var(--muted-foreground)]">נקודות משויכות למעגל זה בתכנית: <strong class="font-mono ltr-num">${sameCircCount}</strong></div>
+                </div>
+              ` : ''}
               <div>
                 <label class="block text-[var(--muted-foreground)] mb-1">סמל נקודת חשמל</label>
                 <select id="inp-fpp-sym" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
@@ -2049,7 +2241,7 @@
               <div>
                 <label class="block text-[var(--muted-foreground)] mb-1">שיוך למעגל בלוח</label>
                 <select id="inp-fpp-circ" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                  <option value="none" ${!pt.circuitId || pt.circuitId === 'none' ? 'selected' : ''}>ללא שיוך למעגל</option>
+                  <option value="__new__">+ צור מעגל חדש בלוח ושייך אליו</option>
                   ${state.circuits.map((c, i) => `<option value="${esc(c.id)}" ${pt.circuitId === c.id ? 'selected' : ''}>Q${i + 1} — ${esc(c.name)} (${c.amps}A)</option>`).join('')}
                 </select>
               </div>
@@ -2059,12 +2251,33 @@
               </div>
               <div class="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
                 <button id="btn-fpp-dup" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל נקודה</button>
-                <button id="btn-fpp-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק נקודה</button>
+                <button id="btn-fpp-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק נקודה מהתכנית</button>
+                ${linkedCirc ? `<button id="btn-fpp-del-both" class="w-full px-3 py-1.5 rounded-lg bg-[var(--error)] text-white hover:opacity-90 font-medium">מחק מעגל Q${cIdx + 1} מהלוח ומהתכנית</button>` : ''}
               </div>
             </div>
           `;
+          const gotoCircBtn = document.getElementById('btn-fpp-goto-circ');
+          if (gotoCircBtn && linkedCirc) {
+            gotoCircBtn.addEventListener('click', () => {
+              selectEntity('circuit', linkedCirc.id, true);
+            });
+          }
           document.getElementById('inp-fpp-sym').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].symbol = e.target.value; }));
-          document.getElementById('inp-fpp-circ').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].circuitId = e.target.value; }));
+          document.getElementById('inp-fpp-circ').addEventListener('change', e => {
+            if (e.target.value === '__new__') {
+              const curPt = ensureFloorPlan().points[pIdx];
+              const rm = findRoomAtPoint(ensureFloorPlan(), curPt.x, curPt.y);
+              const newC = buildCircuitFromFpPoint(curPt.symbol, rm ? rm.name : '');
+              commitChange(() => {
+                state.circuits.push(newC);
+                ensureFloorPlan().points[pIdx].circuitId = newC.id;
+              });
+              ui.fpCircuitId = newC.id;
+              showToast(`נוצר מעגל Q${state.circuits.length} בלוח ושויך לנקודה`);
+            } else {
+              commitChange(() => { ensureFloorPlan().points[pIdx].circuitId = e.target.value; });
+            }
+          });
           document.getElementById('inp-fpp-label').addEventListener('change', e => commitChange(() => { ensureFloorPlan().points[pIdx].label = e.target.value; }));
           document.getElementById('btn-fpp-dup').addEventListener('click', () => {
             commitChange(() => {
@@ -2082,6 +2295,81 @@
               ui.selection = { kind: 'none', id: null };
             });
             showToast('הנקודה נמחקה');
+          });
+          const delBothBtn = document.getElementById('btn-fpp-del-both');
+          if (delBothBtn && linkedCirc) {
+            delBothBtn.addEventListener('click', () => {
+              const delId = linkedCirc.id;
+              closeInspector();
+              commitChange(() => {
+                const ci = state.circuits.findIndex(c => c.id === delId);
+                if (ci !== -1) state.circuits.splice(ci, 1);
+                ensureFloorPlan().points = ensureFloorPlan().points.filter(p => p.circuitId !== delId);
+                ui.selection = { kind: 'none', id: null };
+              });
+              showToast('המעגל וכל נקודותיו נמחקו מהלוח ומהתכנית');
+            });
+          }
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-opening') {
+          const fp = ensureFloorPlan();
+          const oIdx = fp.openings.findIndex(o => o.id === ui.selection.id);
+          if (oIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const op = fp.openings[oIdx];
+          const typeNames = { door: 'דלת', window: 'חלון', opening: 'פתח מעבר' };
+          badge.textContent = 'פתח';
+          title.textContent = typeNames[op.type] || 'פתח';
+
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סוג פתח</label>
+                <select id="inp-fpo-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="door" ${op.type === 'door' ? 'selected' : ''}>🚪 דלת</option>
+                  <option value="window" ${op.type === 'window' ? 'selected' : ''}>🪟 חלון</option>
+                  <option value="opening" ${op.type === 'opening' ? 'selected' : ''}>⬜ פתח מעבר פתוח</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">רוחב פתח (מטר)</label>
+                <input id="inp-fpo-len" type="number" step="0.1" min="0.5" max="4.0" value="${((Number(op.len) || 40) / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+              </div>
+              <div class="flex gap-2">
+                <button id="btn-fpo-rot" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">↻ סובב 90°</button>
+                ${op.type === 'door' ? `<button id="btn-fpo-flip" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">⇄ הפוך פתיחה</button>` : ''}
+              </div>
+              <div class="pt-3 border-t border-[var(--border)]">
+                <button id="btn-fpo-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק פתח</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inp-fpo-type').addEventListener('change', e => commitChange(() => { ensureFloorPlan().openings[oIdx].type = e.target.value; }));
+          document.getElementById('inp-fpo-len').addEventListener('change', e => commitChange(() => {
+            const m = Math.max(0.5, Math.min(4.0, Number(e.target.value) || 0.9));
+            ensureFloorPlan().openings[oIdx].len = Math.round(m * 40);
+          }));
+          document.getElementById('btn-fpo-rot').addEventListener('click', () => commitChange(() => {
+            const cur = ensureFloorPlan().openings[oIdx];
+            cur.orient = cur.orient === 'v' ? 'h' : 'v';
+          }));
+          const flipBtn = document.getElementById('btn-fpo-flip');
+          if (flipBtn) flipBtn.addEventListener('click', () => commitChange(() => {
+            const cur = ensureFloorPlan().openings[oIdx];
+            cur.flip = cur.flip === -1 ? 1 : -1;
+          }));
+          document.getElementById('btn-fpo-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().openings.splice(oIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('הפתח נמחק');
           });
           return;
         }
@@ -2425,14 +2713,17 @@
             showToast('המעגל שוכפל');
           });
           document.getElementById('btn-c-del').addEventListener('click', () => {
+            const delId = c.id;
+            const removedPts = ensureFloorPlan().points.filter(p => p.circuitId === delId).length;
             closeInspector();
             document.getElementById('export-dropdown').classList.add('hidden');
             commitChange(() => {
               state.circuits.splice(idx, 1);
+              ensureFloorPlan().points = ensureFloorPlan().points.filter(p => p.circuitId !== delId);
               ui.selection = { kind: 'none', id: null };
             });
             setView('canvas');
-            showToast('המעגל נמחק');
+            showToast(removedPts ? `המעגל נמחק (והוסרו ${removedPts} נקודות מתכנית הבית)` : 'המעגל נמחק');
           });
           return;
         }
@@ -2792,10 +3083,14 @@
             : `${c.device === 'Timer' ? 'Timer+MCB' : c.device === 'TimerContactor' ? 'Timer+KM+MCB' : c.device} ${c.poles} ${c.amps}A ${c.curve}`;
           const cableText = c.device === 'Reserve' ? '—' : `${c.cableType.split(' ')[0]} ${c.cores}×${c.crossSection}mm²`;
           const kwText = c.device === 'Reserve' ? '—' : Number(c.kw || 0).toFixed(1);
+          const fpPtCount = ensureFloorPlan().points.filter(p => p.circuitId === c.id).length;
+          const fpBadge = fpPtCount > 0
+            ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-mono ltr-num" style="margin-right:6px" title="נקודות ממוקמות בתכנית הבית">📍${fpPtCount}</span>`
+            : '';
           return `
             <tr data-cid="${esc(c.id)}" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition-colors ${selectedCls}">
               <td class="py-2.5 px-3 font-mono font-bold ltr-num">${idx + 1}</td>
-              <td class="py-2.5 px-3 font-medium">${esc(c.name)}</td>
+              <td class="py-2.5 px-3 font-medium">${esc(c.name)}${fpBadge}</td>
               <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${esc(rcdLabel)}</td>
               <td class="py-2.5 px-3 font-mono ltr-num">${esc(devText)}</td>
               <td class="py-2.5 px-3 font-mono font-bold ltr-num">${esc(ph)}</td>
@@ -2989,6 +3284,8 @@
         applyFpTransform();
       }
 
+      const fpOpeningSel = document.getElementById('fp-opening-select');
+
       function setFpTool(tool) {
         ui.fpTool = tool;
         document.querySelectorAll('.fp-tool-btn').forEach(btn => {
@@ -2997,28 +3294,38 @@
             ? 'fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors border-r border-[var(--border)]'
             : 'fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
         });
-        fpViewport.classList.toggle('fp-mode-place', tool === 'place');
+        fpViewport.classList.toggle('fp-mode-place', tool === 'place' || tool === 'opening');
         fpViewport.classList.toggle('fp-mode-wall', tool === 'wall');
+        fpOpeningSel.classList.toggle('hidden', tool !== 'opening');
         const hint = document.getElementById('fp-hint');
         if (tool === 'place') {
-          hint.textContent = 'לחץ בכל מקום על תכנית הבית כדי להציב נקודת חשמל משויכת למעגל הנבחר';
+          hint.textContent = 'לחץ בכל מקום בתכנית להצבת נקודת חשמל — אם בחרת "+ מעגל חדש בלוח" המעגל ייווצר אוטומטית בלוח!';
+        } else if (tool === 'opening') {
+          hint.textContent = 'לחץ על כל קיר של חדר או קיר פנימי כדי להציב דלת, חלון או פתח מעבר (נצמד ומסתובב אוטומטית)';
         } else if (tool === 'wall') {
           hint.textContent = 'לחץ וגרור על התכנית לציור קיר פנימי (נצמד לרשת)';
         } else {
-          hint.textContent = 'גרור חדרים, נקודות או את לוח החשמל • לחץ על רכיב לעריכה • גרור פינת חדר לשינוי גודל';
+          hint.textContent = 'גרור חדרים (חפיפה מסירה קיר פנימי אוטומטית!), פתחים, נקודות או את הלוח • לחץ לעריכה';
         }
         renderFloorPlan();
       }
 
       function syncFpCircuitSelect() {
+        const fp = ensureFloorPlan();
+        const ptCounts = new Map();
+        fp.points.forEach(p => { if (p.circuitId) ptCounts.set(p.circuitId, (ptCounts.get(p.circuitId) || 0) + 1); });
+
         const validIds = new Set(state.circuits.map(c => c.id));
-        if (ui.fpCircuitId !== 'none' && !validIds.has(ui.fpCircuitId)) {
-          ui.fpCircuitId = state.circuits[0] ? state.circuits[0].id : 'none';
-        } else if (ui.fpCircuitId === 'none' && state.circuits.length > 0 && !fpCircuitSel.dataset.userSetNone) {
-          ui.fpCircuitId = state.circuits[0].id;
+        if (ui.fpCircuitId !== '__new__' && !validIds.has(ui.fpCircuitId)) {
+          const firstUnplaced = state.circuits.find(c => c.device !== 'Reserve' && !ptCounts.has(c.id));
+          ui.fpCircuitId = firstUnplaced ? firstUnplaced.id : (state.circuits[0] ? state.circuits[0].id : '__new__');
         }
-        fpCircuitSel.innerHTML = `<option value="none">ללא שיוך למעגל</option>` +
-          state.circuits.map((c, i) => `<option value="${esc(c.id)}">Q${i + 1} — ${esc(c.name)}</option>`).join('');
+        fpCircuitSel.innerHTML = `<option value="__new__">+ מעגל חדש בלוח (אוטומטי)</option>` +
+          state.circuits.map((c, i) => {
+            const cnt = ptCounts.get(c.id) || 0;
+            const mark = cnt > 0 ? `✓ (${cnt})` : '○ טרם מוקם';
+            return `<option value="${esc(c.id)}">Q${i + 1} — ${esc(c.name)} [${mark}]</option>`;
+          }).join('');
         fpCircuitSel.value = ui.fpCircuitId;
       }
 
@@ -3032,6 +3339,24 @@
 
         document.getElementById('fp-stat-rooms').textContent = fp.rooms.length;
         document.getElementById('fp-stat-points').textContent = fp.points.length;
+
+        // Live bidirectional Panel <-> Floor Plan sync badge
+        const activeCircs = state.circuits.filter(c => c.device !== 'Reserve');
+        const placedIds = new Set(fp.points.map(p => p.circuitId).filter(Boolean));
+        const placedCount = activeCircs.filter(c => placedIds.has(c.id)).length;
+        const syncBtn = document.getElementById('fp-sync-btn');
+        if (activeCircs.length === 0) {
+          syncBtn.textContent = '⚡ סנכרון מלא פעיל (הצבת נקודה תיצור מעגל בלוח)';
+          syncBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--primary)] hover:opacity-85 transition-opacity';
+        } else if (placedCount === activeCircs.length) {
+          syncBtn.textContent = `✓ מסונכרן מלא (${placedCount}/${activeCircs.length} מעגלים בבית)`;
+          syncBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)] hover:opacity-85 transition-opacity';
+        } else {
+          const remaining = activeCircs.length - placedCount;
+          syncBtn.textContent = `סנכרון לוח: ${placedCount}/${activeCircs.length} (חסרים ${remaining} — לחץ להצבה)`;
+          syncBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--warning)] hover:opacity-85 transition-opacity';
+        }
+
         const counts = {};
         fp.points.forEach(p => { counts[p.symbol] = (counts[p.symbol] || 0) + 1; });
         const parts = FP_SYMBOLS.filter(s => counts[s.id]).map(s => `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">${esc(s.short)}: <strong>${counts[s.id]}</strong></span>`);
@@ -3067,7 +3392,7 @@
         commitChange(() => {
           ensureFloorPlan().rooms.push(newRoom);
         });
-        showToast(`נוסף חדר "${newRoom.name}" — גרור למיקום הרצוי`);
+        showToast(`נוסף חדר "${newRoom.name}" — חפיפה עם חדר אחר תסיר את הקיר ביניהם`);
       }
 
       const fpPointers = new Map();
@@ -3101,21 +3426,57 @@
         }
 
         const svgPt = fpClientToSvg(e.clientX, e.clientY);
+        const fp = ensureFloorPlan();
 
         if (ui.fpTool === 'place') {
+          let targetCircId = ui.fpCircuitId;
+          let autoCreated = null;
+          if (!targetCircId || targetCircId === '__new__' || targetCircId === 'none' || !state.circuits.some(c => c.id === targetCircId)) {
+            const room = findRoomAtPoint(fp, svgPt.x, svgPt.y);
+            autoCreated = buildCircuitFromFpPoint(ui.fpSymbol, room ? room.name : '');
+            targetCircId = autoCreated.id;
+          }
           const newPt = {
             id: uid('pt'),
             x: svgPt.x,
             y: svgPt.y,
             symbol: ui.fpSymbol,
-            circuitId: ui.fpCircuitId,
+            circuitId: targetCircId,
             label: ''
           };
           commitChange(() => {
+            if (autoCreated) state.circuits.push(autoCreated);
             ensureFloorPlan().points.push(newPt);
           });
-          const symObj = FP_SYMBOLS.find(s => s.id === newPt.symbol);
-          showToast(`הוצבה נקודה: ${symObj ? symObj.short : 'נקודה'}`);
+          if (autoCreated) {
+            ui.fpCircuitId = autoCreated.id;
+            syncFpCircuitSelect();
+            showToast(`נוצר מעגל Q${state.circuits.length} (${autoCreated.name}) בלוח והוצב בתכנית`);
+          } else {
+            const cIdx = state.circuits.findIndex(c => c.id === targetCircId);
+            const symObj = FP_SYMBOLS.find(s => s.id === newPt.symbol);
+            showToast(`הוצב ${symObj ? symObj.short : 'נקודה'} על מעגל Q${cIdx + 1}`);
+          }
+          return;
+        }
+
+        if (ui.fpTool === 'opening') {
+          const snapped = snapOpeningToNearestWall(fp, svgPt.x, svgPt.y, 'h');
+          const defLens = { door: 36, window: 56, opening: 48 };
+          const typeNames = { door: 'דלת', window: 'חלון', opening: 'פתח מעבר' };
+          const newOp = {
+            id: uid('op'),
+            type: ui.fpOpeningType || 'door',
+            x: snapped.x,
+            y: snapped.y,
+            len: defLens[ui.fpOpeningType] || 40,
+            orient: snapped.orient,
+            flip: 1
+          };
+          commitChange(() => {
+            ensureFloorPlan().openings.push(newOp);
+          });
+          showToast(`נוסף ${typeNames[newOp.type] || 'פתח'} על הקיר`);
           return;
         }
 
@@ -3124,7 +3485,6 @@
           return;
         }
 
-        const fp = ensureFloorPlan();
         const resizeEl = e.target.closest && e.target.closest('[data-fp-resize]');
         if (resizeEl) {
           const id = resizeEl.getAttribute('data-fp-resize');
@@ -3143,6 +3503,12 @@
             const pt = fp.points.find(p => p.id === id);
             if (pt) {
               fpAction = { type: 'drag-point', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: pt.x, origY: pt.y, moved: false, snapshot: JSON.stringify(state) };
+              return;
+            }
+          } else if (kind === 'opening') {
+            const op = fp.openings.find(o => o.id === id);
+            if (op) {
+              fpAction = { type: 'drag-opening', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: op.x, origY: op.y, origOrient: op.orient, moved: false, snapshot: JSON.stringify(state) };
               return;
             }
           } else if (kind === 'panel') {
@@ -3218,6 +3584,15 @@
             pt.y = Math.max(30, Math.min(FP_H - 78, fpAction.origY + dy));
             renderFloorPlan();
           }
+        } else if (fpAction.type === 'drag-opening') {
+          const op = fp.openings.find(o => o.id === fpAction.id);
+          if (op) {
+            const snapped = snapOpeningToNearestWall(fp, fpAction.origX + dx, fpAction.origY + dy, fpAction.origOrient);
+            op.x = Math.max(30, Math.min(FP_W - 30, snapped.x));
+            op.y = Math.max(30, Math.min(FP_H - 78, snapped.y));
+            op.orient = snapped.orient;
+            renderFloorPlan();
+          }
         } else if (fpAction.type === 'drag-panel') {
           fp.panelPos.x = Math.max(54, Math.min(FP_W - 54, fpAction.origX + dx));
           fp.panelPos.y = Math.max(40, Math.min(FP_H - 94, fpAction.origY + dy));
@@ -3261,7 +3636,7 @@
             return;
           }
 
-          if (act.type === 'drag-point' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
+          if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
             if (act.moved && act.snapshot) {
               historyStack.push(act.snapshot);
               if (historyStack.length > 40) historyStack.shift();
@@ -3270,6 +3645,7 @@
               renderAll();
             } else if (!act.moved) {
               if (act.type === 'drag-point') selectEntity('fp-point', act.id, true);
+              else if (act.type === 'drag-opening') selectEntity('fp-opening', act.id, true);
               else if (act.type === 'drag-room') selectEntity('fp-room', act.id, true);
               else if (act.type === 'drag-panel') selectEntity('panel', null, true);
             }
@@ -3296,10 +3672,29 @@
       document.querySelectorAll('.fp-tool-btn').forEach(btn => {
         btn.addEventListener('click', () => setFpTool(btn.getAttribute('data-fp-tool')));
       });
+      fpOpeningSel.addEventListener('change', (e) => {
+        ui.fpOpeningType = e.target.value;
+      });
+      document.getElementById('fp-sync-btn').addEventListener('click', () => {
+        const fp = ensureFloorPlan();
+        const placedIds = new Set(fp.points.map(p => p.circuitId).filter(Boolean));
+        const nextUnplaced = state.circuits.find(c => c.device !== 'Reserve' && !placedIds.has(c.id));
+        if (nextUnplaced) {
+          ui.fpCircuitId = nextUnplaced.id;
+          ui.fpSymbol = defaultFpSymbolForCircuit(nextUnplaced);
+          fpSymbolSel.value = ui.fpSymbol;
+          setFpTool('place');
+          const cIdx = state.circuits.findIndex(c => c.id === nextUnplaced.id);
+          showToast(`בחר מיקום בבית עבור מעגל Q${cIdx + 1} — ${nextUnplaced.name}`);
+        } else {
+          ui.fpCircuitId = '__new__';
+          setFpTool('place');
+          showToast('כל מעגלי הלוח מוקמו! לחיצה בתכנית תיצור מעגל חדש בלוח');
+        }
+      });
       document.getElementById('btn-fp-add-room').addEventListener('click', addFpRoom);
       fpCircuitSel.addEventListener('change', (e) => {
         ui.fpCircuitId = e.target.value;
-        fpCircuitSel.dataset.userSetNone = ui.fpCircuitId === 'none' ? '1' : '';
         const circ = state.circuits.find(c => c.id === ui.fpCircuitId);
         if (circ) {
           ui.fpSymbol = defaultFpSymbolForCircuit(circ);
