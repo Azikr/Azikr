@@ -220,6 +220,7 @@
         <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <button id="btn-sel-panel" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">הגדרות לוח וראשי</button>
+            <button id="btn-smart-circuit-canvas" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition-opacity">⚡ אשף מעגל חכם</button>
             <button id="btn-add-rcd" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">+ קבוצת פחת</button>
             <button id="btn-auto-balance" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">⚖ איזון פאזות אוטומטי</button>
           </div>
@@ -278,7 +279,8 @@
               <option value="3~">תלת-פאזי (3~)</option>
             </select>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-smart-circuit-table" class="text-xs font-semibold px-3 py-1.5 rounded-lg border text-[var(--primary)] hover:bg-[var(--secondary)]" style="border-color:var(--primary);">⚡ אשף מעגל חכם</button>
             <input id="inp-table-add-count" type="number" min="1" max="24" value="1" title="כמות מעגלים להוספה" class="text-xs text-center bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 ltr-num" style="width:56px" />
             <button id="btn-table-add" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">+ הוסף מעגלים</button>
           </div>
@@ -295,6 +297,7 @@
                   <th class="py-2.5 px-3 font-semibold">פאזה</th>
                   <th class="py-2.5 px-3 font-semibold">כבל / חתך</th>
                   <th class="py-2.5 px-3 font-semibold">הספק (kW)</th>
+                  <th class="py-2.5 px-3 font-semibold">אורך / מפל מתח</th>
                   <th class="py-2.5 px-3 font-semibold">תקינות</th>
                   <th class="py-2.5 px-3 font-semibold text-left">פעולות</th>
                 </tr>
@@ -315,7 +318,7 @@
                 <h2 class="text-sm font-bold">איזון עומסים בין פאזות (L1 / L2 / L3)</h2>
                 <p class="text-xs text-[var(--muted-foreground)]">חישוב זרם נומינלי וזרם ביקוש לפי מקדם בו-זמניות</p>
               </div>
-              <button id="btn-checks-autobalance" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">⚖ אזן פאזות אוטומטית</button>
+              <button id="btn-checks-autobalance" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">⚖ אזן פאזות (לפני/אחרי)</button>
             </div>
             <div id="phase-bars-container" class="space-y-3 pt-1"></div>
           </div>
@@ -325,12 +328,70 @@
             <div class="flex items-center justify-between">
               <div>
                 <h2 class="text-sm font-bold">בדיקות תקינות לפי חוק החשמל</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">התאמת חתך מוליכים למא"ז/מאמ"ת, זרם פחת ועומס ראשי</p>
+                <p class="text-xs text-[var(--muted-foreground)]">התאמת חתך מוליכים, מפל מתח (ΔU%), זרם פחת ועומס ראשי</p>
               </div>
               <span id="checks-summary-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
             </div>
             <div id="checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
           </div>
+        </div>
+
+        <!-- Quick Interactive Voltage Drop Calculator (Israeli Standard) -->
+        <div id="vd-calc-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold">🔥 מחשבון מפל מתח ובחירת חתך כבל (חוק החשמל)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">מחשב מפל מתח באחוזים ובוולטים (נחושת/אלומיניום, חד/תלת-פאזי) וממליץ על חתך מוליך תקני (עד 3% מאור / 5% כוח)</p>
+            </div>
+          </div>
+          <div class="grid gap-2.5 text-xs" style="grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));">
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">סוג הזנה</label>
+              <select id="vdc-sys" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <option value="1P">חד-פאזי (230V)</option>
+                <option value="3P">תלת-פאזי (400V)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">סוג עומס (סף תקן)</label>
+              <select id="vdc-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <option value="power">כוח / שקעים / EV (עד 5%)</option>
+                <option value="lighting">תאורה / מאור (עד 3%)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">הספק עומס (kW)</label>
+              <input id="vdc-kw" type="number" step="0.1" min="0.1" max="200" value="3.5" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל (מטר)</label>
+              <input id="vdc-len" type="number" step="1" min="1" max="500" value="35" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
+              <select id="vdc-cond" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <option value="Cu">נחושת (Cu)</option>
+                <option value="Al">אלומיניום (Al)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">חתך נבדק (mm²)</label>
+              <select id="vdc-sec" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num">
+                <option value="1.5">1.5 mm²</option>
+                <option value="2.5" selected>2.5 mm²</option>
+                <option value="4">4 mm²</option>
+                <option value="6">6 mm²</option>
+                <option value="10">10 mm²</option>
+                <option value="16">16 mm²</option>
+                <option value="25">25 mm²</option>
+                <option value="35">35 mm²</option>
+                <option value="50">50 mm²</option>
+                <option value="70">70 mm²</option>
+                <option value="95">95 mm²</option>
+              </select>
+            </div>
+          </div>
+          <div id="vdc-result" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2"></div>
         </div>
 
         <!-- Auto Bill of Materials (BOM) -->
@@ -618,6 +679,78 @@
         </div>
       </div>
       <div id="wall-elev-host" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-[var(--background)]"></div>
+    </div>
+  </div>
+
+  <!-- Before / After Auto Phase Optimizer Modal -->
+  <div id="phase-balance-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(680px, 96vw); max-height:90vh;">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold">⚖ אופטימיזציית פאזות</span>
+          <strong class="text-sm">השוואת לפני / אחרי (L1 / L2 / L3)</strong>
+        </div>
+        <button id="btn-pb-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+      </div>
+      <div id="phase-balance-body" class="flex-1 overflow-auto p-4 space-y-4 text-xs bg-[var(--background)]"></div>
+      <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)]">
+        <span id="pb-footer-note" class="text-[var(--muted-foreground)]">השינוי נשמר בהיסטוריית הביטול (Ctrl+Z)</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-pb-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
+          <button id="btn-pb-apply" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ אשר והחל איזון</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Auto Circuit & EV Wizard Modal -->
+  <div id="smart-circuit-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(740px, 96vw); max-height:92vh;">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">⚡ אשף מעגל חכם</span>
+          <strong class="text-sm">בחירת מא"ז, פחת, כבל ופאזה אוטומטית (כולל EV)</strong>
+        </div>
+        <button id="btn-sc-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+      </div>
+      <div class="flex-1 overflow-auto p-4 space-y-4 text-xs bg-[var(--background)]">
+        <div>
+          <div class="font-semibold mb-1" style="margin-bottom:8px;">1. בחר סוג צרכן (תקינה ישראלית):</div>
+          <div id="sc-presets-grid" class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill, minmax(132px, 1fr));"></div>
+        </div>
+        <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+          <div class="font-semibold">2. נתוני התקנה (המערכת מחשבת אוטומטית את שאר הפרמטרים):</div>
+          <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));">
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">שם המעגל</label>
+              <input id="inp-sc-name" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">הספק משוער (kW)</label>
+              <input id="inp-sc-kw" type="number" step="0.1" min="0.1" max="100" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל משוער (מ׳)</label>
+              <input id="inp-sc-len" type="number" step="1" min="1" max="300" value="18" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
+              <select id="inp-sc-cond" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <option value="Cu">נחושת (Cu)</option>
+                <option value="Al">אלומיניום (Al)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="sc-preview-card" class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2"></div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)]">
+        <span class="text-[var(--muted-foreground)]">הפאזה נבחרת אוטומטית לפאזה הפחות עמוסה בלוח</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-sc-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
+          <button id="btn-sc-add" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">+ הוסף מעגל ללוח</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2076,6 +2209,84 @@
       }
 
       // =========================================================================
+      // STAGE 1 PRO ENGINEERING ENGINE: VOLTAGE DROP, PHASE OPTIMIZER & SMART WIZARD
+      // =========================================================================
+
+      // Compute realistic furthest cable run length (meters) for a circuit from all Floor Plans (points + routed conduits)
+      function getFloorPlanCircuitLengthM(circuitId) {
+        if (!circuitId) return 0;
+        let maxM = 0;
+        const floors = ensureFloorPlans();
+        floors.forEach((fl, floorIdx) => {
+          const riseM = floorIdx * 3.5;
+          (fl.conduits || []).forEach(cd => {
+            if (cd.circuitId === circuitId) {
+              const len = conduitLengthMeters(fl, cd) + riseM + 2.0;
+              if (len > maxM) maxM = len;
+            }
+          });
+          (fl.points || []).forEach(pt => {
+            if (pt.circuitId === circuitId) {
+              const len = estimateCableLengthMeters(fl, pt) + riseM;
+              if (len > maxM) maxM = len;
+            }
+          });
+        });
+        return maxM > 0 ? Math.round(maxM) : 0;
+      }
+
+      // Israeli Standard Voltage Drop Calculator (Cu rho70=0.0217, Al rho70=0.0355, cosPhi=0.95)
+      function calculateVoltageDrop(opts) {
+        const cosPhi = 0.95;
+        const is3P = Boolean(opts.is3P);
+        const isLighting = Boolean(opts.isLighting);
+        const lengthM = Math.max(0, Number(opts.lengthM) || 0);
+        const conductor = opts.conductor === 'Al' ? 'Al' : 'Cu';
+        const rho = conductor === 'Al' ? 0.0355 : 0.0217;
+        const sec = Math.max(0.5, Number(opts.crossSection) || 2.5);
+        const amps = Math.max(1, Number(opts.amps) || 16);
+        const kw = Math.max(0, Number(opts.kw) || 0);
+        const vNom = is3P ? 400 : 230;
+        // Design current Ib: from kW when specified, else 80% of breaker In
+        const ib = kw > 0
+          ? (is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi))
+          : amps * 0.8;
+        const factor = is3P ? Math.sqrt(3) : 2;
+        const duV = lengthM > 0 ? (factor * lengthM * ib * rho * cosPhi) / sec : 0;
+        const duPct = (duV / vNom) * 100;
+        const limitPct = isLighting ? 3.0 : 5.0;
+
+        // Minimum standard cross-section meeting BOTH breaker ampacity & Israeli voltage drop limit
+        const minByBreaker = minCrossSectionForBreaker(amps);
+        const minByAl = conductor === 'Al' ? Math.max(16, minByBreaker) : minByBreaker;
+        let recommendedSec = CROSS_SECTIONS[CROSS_SECTIONS.length - 1];
+        for (let i = 0; i < CROSS_SECTIONS.length; i++) {
+          const cand = CROSS_SECTIONS[i];
+          if (cand < minByAl) continue;
+          const candPct = lengthM > 0 ? (((factor * lengthM * ib * rho * cosPhi) / cand) / vNom) * 100 : 0;
+          if (candPct <= limitPct) {
+            recommendedSec = cand;
+            break;
+          }
+        }
+        let severity = 'ok';
+        if (duPct > limitPct) severity = 'error';
+        else if (!isLighting && duPct > 3.0) severity = 'warning';
+
+        return {
+          lengthM,
+          conductor,
+          ib,
+          duV,
+          duPct,
+          limitPct,
+          recommendedSec,
+          ok: duPct <= limitPct,
+          severity
+        };
+      }
+
+      // =========================================================================
       // ENGINEERING ANALYSIS & VALIDATION
       // =========================================================================
       function analyzePanel() {
@@ -2087,6 +2298,7 @@
         const phaseKw = { L1: 0, L2: 0, L3: 0 };
         const phaseAmpsNominal = { L1: 0, L2: 0, L3: 0 };
         const circuitIssues = new Map(); // circuitId -> [{severity, msg}]
+        const vdMap = new Map();         // circuitId -> voltage drop result
         const issues = [];
 
         const mainIn = Number(state.meta.mainBreaker.amps) || 40;
@@ -2194,6 +2406,44 @@
             issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
           }
 
+          // EV Charger Israeli Standard check (Type B RCD or Type A + 6mA DC)
+          if (c.icon === 'ev') {
+            const grp = validRcdMap.get(c.rcdGroupId);
+            const hasTypeB = (sr && sr.type === 'B') || (grp && grp.type === 'B');
+            if (!hasTypeB) {
+              const msg = `מעגל ${cNum} (${c.name}): עמדת טעינה EV דורשת פחת Type B (או Type A עם גילוי זליגת 6mA DC מובנה בעמדה).`;
+              cList.push({ severity: 'warning', msg });
+              issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+            }
+          }
+
+          // Voltage Drop calculation (uses explicit lengthM, or auto Floor Plan run, or 15m default)
+          const fpAutoLen = getFloorPlanCircuitLengthM(c.id);
+          const explicitLen = Number(c.lengthM) || 0;
+          const effLen = explicitLen > 0 ? explicitLen : (fpAutoLen > 0 ? fpAutoLen : 15);
+          const vd = calculateVoltageDrop({
+            lengthM: effLen,
+            kw,
+            amps: Number(c.amps) || 16,
+            is3P: cIs3P,
+            crossSection: Number(c.crossSection) || 2.5,
+            conductor: c.conductor === 'Al' ? 'Al' : 'Cu',
+            isLighting: c.icon === 'lighting'
+          });
+          vd.lenSource = explicitLen > 0 ? 'manual' : (fpAutoLen > 0 ? 'floorplan' : 'default');
+          vd.fpAutoLen = fpAutoLen;
+          vdMap.set(c.id, vd);
+
+          if (!vd.ok) {
+            const msg = `מעגל ${cNum} (${c.name}): מפל מתח חורג ${vd.duPct.toFixed(1)}% (${vd.duV.toFixed(1)}V באורך ${effLen}m, מותר ≤${vd.limitPct}%) — מומלץ להגדיל חתך ל-${vd.recommendedSec}mm².`;
+            cList.push({ severity: 'error', msg });
+            issues.push({ severity: 'error', target: { kind: 'circuit', id: c.id }, msg });
+          } else if (vd.severity === 'warning') {
+            const msg = `מעגל ${cNum} (${c.name}): מפל מתח גבוה יחסית ${vd.duPct.toFixed(1)}% (${effLen}m) — לשקול הגדלת חתך ל-${Math.max(Number(c.crossSection), vd.recommendedSec)}mm².`;
+            cList.push({ severity: 'warning', msg });
+            issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+          }
+
           // Phase accumulation
           if (cIs3P) {
             const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
@@ -2259,32 +2509,216 @@
           imbalancePct,
           issues,
           circuitIssues,
+          vdMap,
           errorCount,
           warnCount
         };
       }
 
-      // Greedy LPT Auto-Balancer for 1-phase circuits
-      function autoBalancePhases() {
+      // Compute Before / After Phase Optimization Plan (LPT Greedy + Local Swap Refinement)
+      function computeOptimizedPhases() {
+        const cosPhi = 0.95;
+        const df = Number(state.meta.diversityFactor) || 0.7;
+        const calcStats = (phaseOverrides) => {
+          const kwMap = { L1: 0, L2: 0, L3: 0 };
+          const ampsNom = { L1: 0, L2: 0, L3: 0 };
+          state.circuits.forEach(c => {
+            if (c.device === 'Reserve') return;
+            const kw = Math.max(0, Number(c.kw) || 0);
+            if (isThreePhasePoles(c.poles)) {
+              const iPh = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
+              ['L1', 'L2', 'L3'].forEach(p => { ampsNom[p] += iPh; kwMap[p] += kw / 3; });
+            } else {
+              const ph = (phaseOverrides && phaseOverrides.get(c.id)) || (['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1');
+              const iPh = (kw * 1000) / (230 * cosPhi);
+              ampsNom[ph] += iPh;
+              kwMap[ph] += kw;
+            }
+          });
+          const ampsDem = { L1: ampsNom.L1 * df, L2: ampsNom.L2 * df, L3: ampsNom.L3 * df };
+          const maxA = Math.max(ampsDem.L1, ampsDem.L2, ampsDem.L3);
+          const minA = Math.min(ampsDem.L1, ampsDem.L2, ampsDem.L3);
+          const imb = maxA > 0.1 ? ((maxA - minA) / maxA) * 100 : 0;
+          return { kwMap, ampsNom, ampsDem, maxA, minA, imb };
+        };
+
+        const before = calcStats(null);
+        const singlePhase = state.circuits
+          .map((c, idx) => ({ c, idx }))
+          .filter(({ c }) => c.device !== 'Reserve' && !isThreePhasePoles(c.poles));
+
+        // 1. Largest-Processing-Time-First greedy assignment
+        const sorted = [...singlePhase].sort((a, b) => ((Number(b.c.kw) || 0) - (Number(a.c.kw) || 0)) || ((Number(b.c.amps) || 0) - (Number(a.c.amps) || 0)));
+        const loads = { L1: 0, L2: 0, L3: 0 };
+        const proposed = new Map();
+        sorted.forEach(({ c }) => {
+          const w = (Number(c.kw) || 0) > 0 ? Number(c.kw) : (Number(c.amps) * 0.15);
+          let minPh = 'L1';
+          if (loads.L2 < loads[minPh]) minPh = 'L2';
+          if (loads.L3 < loads[minPh]) minPh = 'L3';
+          proposed.set(c.id, minPh);
+          loads[minPh] += w;
+        });
+
+        // 2. Local pairwise swap refinement to further reduce max-min spread
+        const spreadOf = (m) => {
+          const s = calcStats(m);
+          return s.maxA - s.minA;
+        };
+        let bestSpread = spreadOf(proposed);
+        for (let pass = 0; pass < 4; pass++) {
+          let improvedPass = false;
+          for (let i = 0; i < singlePhase.length; i++) {
+            const ci = singlePhase[i].c;
+            const curPh = proposed.get(ci.id);
+            for (const candPh of ['L1', 'L2', 'L3']) {
+              if (candPh === curPh) continue;
+              proposed.set(ci.id, candPh);
+              const sp = spreadOf(proposed);
+              if (sp + 0.05 < bestSpread) {
+                bestSpread = sp;
+                improvedPass = true;
+                break;
+              } else {
+                proposed.set(ci.id, curPh);
+              }
+            }
+          }
+          if (!improvedPass) break;
+        }
+
+        const after = calcStats(proposed);
+        const moves = [];
+        singlePhase.forEach(({ c, idx }) => {
+          const from = ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1';
+          const to = proposed.get(c.id) || from;
+          if (from !== to) moves.push({ id: c.id, num: idx + 1, name: c.name, kw: Number(c.kw) || 0, from, to });
+        });
+        return { before, after, proposed, moves, improved: after.imb + 0.5 < before.imb || moves.length > 0 };
+      }
+
+      let pendingPhasePlan = null;
+      function autoBalancePhases(silent) {
         if (state.meta.systemType !== '3P') {
           showToast('לוח חד-פאזי — כל המעגלים על פאזה L1');
           return;
         }
-        commitChange(() => {
-          const singlePhase = state.circuits.filter(c => !isThreePhasePoles(c.poles));
-          // Sort descending by kW (fallback to breaker amps)
-          const sorted = [...singlePhase].sort((a, b) => ((b.kw || 0) - (a.kw || 0)) || ((b.amps || 0) - (a.amps || 0)));
-          const loads = { L1: 0, L2: 0, L3: 0 };
-          sorted.forEach(c => {
-            const weight = (Number(c.kw) || 0) > 0 ? Number(c.kw) : (Number(c.amps) * 0.15);
-            let minPh = 'L1';
-            if (loads.L2 < loads[minPh]) minPh = 'L2';
-            if (loads.L3 < loads[minPh]) minPh = 'L3';
-            c.phase = minPh;
-            loads[minPh] += weight;
+        const plan = computeOptimizedPhases();
+        if (silent) {
+          commitChange(() => {
+            state.circuits.forEach(c => {
+              if (plan.proposed.has(c.id)) c.phase = plan.proposed.get(c.id);
+            });
           });
+          showToast('הפאזות L1 / L2 / L3 אוזנו אוטומטית');
+          return;
+        }
+        pendingPhasePlan = plan;
+        openPhaseBalanceModal(plan);
+      }
+
+      // Israeli Standard Smart Auto Circuit & EV Load Presets
+      const SMART_CIRCUIT_PRESETS = [
+        { id: 'lighting',  icon: 'lighting', label: '💡 תאורה / מאור',      defName: 'תאורה',              poles: '1P', amps: 10, curve: 'C', kw: 0.8,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+        { id: 'sockets',   icon: 'socket',   label: '🔌 שקעים כללי',        defName: 'שקעים כללי',         poles: '1P', amps: 16, curve: 'C', kw: 2.2,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+        { id: 'power',     icon: 'socket',   label: '🍳 שקע כוח (תנור/מדיח)', defName: 'שקע כוח מטבח',      poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 16, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+        { id: 'boiler',    icon: 'boiler',   label: '🚿 דוד שמש / חימום',   defName: 'דוד שמש',            poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+        { id: 'ac_1p',     icon: 'ac',       label: '❄️ מזגן עילי (1P)',    defName: 'מזגן עילי',          poles: '1P', amps: 16, curve: 'C', kw: 2.0,  len: 20, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+        { id: 'ac_3p',     icon: 'ac',       label: '❄️ מזגן מיני מרכזי (3P)', defName: 'מזגן מיני מרכזי', poles: '3P', amps: 16, curve: 'C', kw: 5.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+        { id: 'induction', icon: 'stove',    label: '🔥 כיריים אינדוקציה',  defName: 'כיריים אינדוקציה',   poles: '3P', amps: 16, curve: 'C', kw: 7.4,  len: 15, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+        { id: 'ev_11',     icon: 'ev',       label: '🚗 עמדת EV 11kW',      defName: 'עמדת טעינה EV 11kW', poles: '3P', amps: 20, curve: 'C', kw: 11.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+        { id: 'ev_22',     icon: 'ev',       label: '⚡ עמדת EV 22kW',      defName: 'עמדת טעינה EV 22kW', poles: '3P', amps: 32, curve: 'C', kw: 22.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+        { id: 'shutter',   icon: 'shutter',  label: '🪟 תריסים / תקשורת',   defName: 'תריסים חשמליים',     poles: '1P', amps: 10, curve: 'C', kw: 0.6,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
+      ];
+
+      // Auto-select Israeli MCB, Cable Cross-Section, RCD Type, Phase & EV DLM recommendations!
+      function computeSmartCircuitSpec(presetId, kwInput, lengthMInput, conductorInput, customName) {
+        const preset = SMART_CIRCUIT_PRESETS.find(p => p.id === presetId) || SMART_CIRCUIT_PRESETS[0];
+        const panelIs3P = state.meta.systemType === '3P';
+        const is3P = preset.is3P && panelIs3P;
+        const kw = Math.max(0.1, Number(kwInput) || preset.kw);
+        const lengthM = Math.max(1, Number(lengthMInput) || preset.len);
+        const conductor = conductorInput === 'Al' ? 'Al' : 'Cu';
+        const cosPhi = 0.95;
+
+        // Design current Ib
+        const ib = is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi);
+        // For EV continuous loads (>=3h), apply 1.15× continuous margin; otherwise pick next standard rating >= Ib
+        const reqAmps = preset.ev ? ib * 1.15 : ib;
+        const stdAmps = RATINGS.find(a => a >= Math.max(preset.amps, reqAmps)) || RATINGS[RATINGS.length - 1];
+
+        // Calculate voltage drop & pick smallest standard cross-section that passes BOTH ampacity & ΔU% limit!
+        const vdInit = calculateVoltageDrop({
+          lengthM, kw, amps: stdAmps, is3P,
+          crossSection: minCrossSectionForBreaker(stdAmps),
+          conductor,
+          isLighting: preset.icon === 'lighting'
         });
-        showToast('הפאזות L1 / L2 / L3 אוזנו אוטומטית');
+        const chosenSec = vdInit.recommendedSec;
+        const vdFinal = calculateVoltageDrop({
+          lengthM, kw, amps: stdAmps, is3P,
+          crossSection: chosenSec,
+          conductor,
+          isLighting: preset.icon === 'lighting'
+        });
+
+        // Pick least-loaded phase automatically for 1-phase circuits
+        let chosenPhase = is3P ? '3~' : 'L1';
+        if (!is3P && panelIs3P) {
+          const an = analyzePanel();
+          chosenPhase = 'L1';
+          if (an.phaseAmpsDemand.L2 < an.phaseAmpsDemand[chosenPhase]) chosenPhase = 'L2';
+          if (an.phaseAmpsDemand.L3 < an.phaseAmpsDemand[chosenPhase]) chosenPhase = 'L3';
+        }
+
+        // Pick best RCD group or series Type B RCD for EV
+        const notes = [];
+        let rcdGroupId = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
+        let hasSeriesRcd = false;
+        let seriesRcd = null;
+        if (preset.ev) {
+          const typeBGroup = state.rcdGroups.find(g => g.type === 'B');
+          if (typeBGroup) {
+            rcdGroupId = typeBGroup.id;
+          } else {
+            rcdGroupId = 'none';
+            hasSeriesRcd = true;
+            seriesRcd = { amps: Math.max(40, stdAmps), ma: 30, type: 'B' };
+          }
+          const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+          if (!panelIs3P) {
+            notes.push('⚠ לוח חד-פאזי: טעינה תלת-פאזית (11/22kW) מחייבת הסבה ללוח 3×400V; בלוח זה הותאם לעמדה חד-פאזית.');
+          } else if (stdAmps >= mainIn || (ib > mainIn * 0.65)) {
+            notes.push(`⚠ חיבור ראשי ${mainIn}A: מומלץ להתקין מנהל עומסים דינמי (DLM) או לשקול הגדלת חיבור ל-${Math.max(40, stdAmps + 8)}A.`);
+          }
+          notes.push('✓ נבחר פחת טורי 30mA Type B תקני (הגנה מפני זליגת DC בעמדות טעינה).');
+        }
+        if (chosenSec > minCrossSectionForBreaker(stdAmps)) {
+          notes.push(`📏 חתך הכבל הוגדל אוטומטית ל-${chosenSec}mm² עקב מפל מתח באורך ${lengthM}m.`);
+        }
+
+        return {
+          preset,
+          name: (customName && customName.trim()) ? customName.trim() : preset.defName,
+          icon: preset.icon,
+          device: 'MCB',
+          poles: is3P ? '3P' : '1P',
+          amps: stdAmps,
+          curve: preset.curve,
+          kw,
+          lengthM,
+          conductor,
+          cableType: conductor === 'Al' ? 'XLPE (שחור)' : preset.cable,
+          cores: is3P ? 5 : 3,
+          crossSection: chosenSec,
+          install: preset.ev ? 'בצינור / תעלה' : 'בקיר (בצינור)',
+          phase: chosenPhase,
+          rcdGroupId,
+          hasSeriesRcd,
+          seriesRcd,
+          vd: vdFinal,
+          notes
+        };
       }
 
       // =========================================================================
@@ -5133,7 +5567,7 @@
               </div>
 
               <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
-                <div class="font-semibold text-[var(--foreground)]">כבל ומוליכים</div>
+                <div class="font-semibold text-[var(--foreground)]">כבל, מוליכים ומפל מתח</div>
                 <div class="grid grid-cols-2 gap-2.5">
                   <div>
                     <label class="block text-[var(--muted-foreground)] mb-1">סוג כבל</label>
@@ -5159,7 +5593,41 @@
                       ${CROSS_SECTIONS.map(s => `<option value="${s}" ${Number(c.crossSection) === s ? 'selected' : ''}>${s} mm²</option>`).join('')}
                     </select>
                   </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל (מטר)</label>
+                    <input id="inp-c-len" type="number" step="1" min="0" max="500" value="${Number(c.lengthM) || ''}" placeholder="${(() => { const vd = analysis.vdMap && analysis.vdMap.get(c.id); return vd ? `${vd.lengthM} (אוטו׳)` : '15'; })()}" ${c.device === 'Reserve' ? 'disabled' : ''} class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num disabled:opacity-50" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
+                    <select id="inp-c-cond" ${c.device === 'Reserve' ? 'disabled' : ''} class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] disabled:opacity-50">
+                      <option value="Cu" ${c.conductor !== 'Al' ? 'selected' : ''}>נחושת (Cu)</option>
+                      <option value="Al" ${c.conductor === 'Al' ? 'selected' : ''}>אלומיניום (Al)</option>
+                    </select>
+                  </div>
                 </div>
+                ${(() => {
+                  const vd = analysis.vdMap && analysis.vdMap.get(c.id);
+                  if (!vd || c.device === 'Reserve') return '';
+                  const clr = vd.severity === 'error' ? 'var(--error)' : (vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+                  const srcLbl = vd.lenSource === 'floorplan' ? 'מתכנית הבית' : (vd.lenSource === 'manual' ? 'ידני' : 'ברירת מחדל 15m');
+                  const needUpgrade = vd.recommendedSec > Number(c.crossSection);
+                  return `
+                    <div class="p-2.5 rounded-lg bg-[var(--background)] border space-y-1.5" style="border-color:${clr};">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold">מפל מתח (ΔU):</span>
+                        <strong class="font-mono ltr-num" style="color:${clr};">${vd.duPct.toFixed(2)}% (${vd.duV.toFixed(1)}V) ${vd.ok ? '✓' : '⚠ חורג!'}</strong>
+                      </div>
+                      <div class="text-[var(--muted-foreground)] flex items-center justify-between gap-1 flex-wrap">
+                        <span>אורך: <strong class="font-mono ltr-num">${vd.lengthM}m</strong> (${srcLbl})</span>
+                        <span>סף תקן: <strong class="font-mono ltr-num">≤${vd.limitPct}%</strong> • מומלץ: <strong class="font-mono ltr-num">${vd.recommendedSec}mm²</strong></span>
+                      </div>
+                      <div class="flex gap-1.5 flex-wrap">
+                        ${vd.fpAutoLen > 0 ? `<button id="btn-c-pull-len" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">📍 משוך אורך מהתכנית (${vd.fpAutoLen}m)</button>` : ''}
+                        ${needUpgrade ? `<button id="btn-c-fix-sec" type="button" class="flex-1 px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✨ הגדל ל-${vd.recommendedSec}mm²</button>` : ''}
+                      </div>
+                    </div>
+                  `;
+                })()}
               </div>
 
               <div class="pt-3 border-t border-[var(--border)] flex flex-wrap gap-2">
@@ -5228,6 +5696,31 @@
           document.getElementById('inp-c-install').addEventListener('change', e => updateField(x => x.install = e.target.value));
           document.getElementById('inp-c-cores').addEventListener('change', e => updateField(x => x.cores = Number(e.target.value)));
           document.getElementById('inp-c-sec').addEventListener('change', e => updateField(x => x.crossSection = Number(e.target.value)));
+          document.getElementById('inp-c-len').addEventListener('change', e => updateField(x => {
+            const v = Number(e.target.value);
+            x.lengthM = (isFinite(v) && v > 0) ? Math.round(v) : 0;
+          }));
+          document.getElementById('inp-c-cond').addEventListener('change', e => updateField(x => x.conductor = e.target.value));
+          const pullLenBtn = document.getElementById('btn-c-pull-len');
+          if (pullLenBtn) {
+            pullLenBtn.addEventListener('click', () => {
+              const vd = analysis.vdMap && analysis.vdMap.get(c.id);
+              if (vd && vd.fpAutoLen > 0) {
+                updateField(x => { x.lengthM = vd.fpAutoLen; });
+                showToast(`נמשך אורך כבל (${vd.fpAutoLen}m) מתכנית הבית`);
+              }
+            });
+          }
+          const fixSecBtn = document.getElementById('btn-c-fix-sec');
+          if (fixSecBtn) {
+            fixSecBtn.addEventListener('click', () => {
+              const vd = analysis.vdMap && analysis.vdMap.get(c.id);
+              if (vd && vd.recommendedSec) {
+                updateField(x => { x.crossSection = vd.recommendedSec; });
+                showToast(`חתך הכבל עודכן ל-${vd.recommendedSec}mm² בהתאם לחישוב מפל המתח!`);
+              }
+            });
+          }
 
           document.getElementById('btn-c-move-prev').addEventListener('click', () => {
             if (idx > 0) commitChange(() => {
@@ -5596,7 +6089,7 @@
           });
 
         if (!rows.length) {
-          tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-[var(--muted-foreground)]">לא נמצאו מעגלים תואמים.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-[var(--muted-foreground)]">לא נמצאו מעגלים תואמים.</td></tr>`;
           return;
         }
 
@@ -5622,8 +6115,16 @@
           const devText = c.device === 'Reserve'
             ? `עתודה (${c.poles} ${c.amps}A)`
             : `${c.device === 'Timer' ? 'Timer+MCB' : c.device === 'TimerContactor' ? 'Timer+KM+MCB' : c.device} ${c.poles} ${c.amps}A ${c.curve}`;
-          const cableText = c.device === 'Reserve' ? '—' : `${c.cableType.split(' ')[0]} ${c.cores}×${c.crossSection}mm²`;
+          const cableText = c.device === 'Reserve' ? '—' : `${c.cableType.split(' ')[0]} ${c.cores}×${c.crossSection}mm²${c.conductor === 'Al' ? ' Al' : ''}`;
           const kwText = c.device === 'Reserve' ? '—' : Number(c.kw || 0).toFixed(1);
+          const vd = analysis.vdMap && analysis.vdMap.get(c.id);
+          const vdHtml = (!vd || c.device === 'Reserve')
+            ? '—'
+            : (() => {
+              const col = vd.severity === 'error' ? 'var(--error)' : (vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+              const srcIc = vd.lenSource === 'floorplan' ? '📍' : '';
+              return `<span class="font-mono ltr-num font-semibold" style="color:${col};" title="מפל מתח ${vd.duV.toFixed(1)}V • מומלץ ${vd.recommendedSec}mm²">${srcIc}${vd.lengthM}m • ${vd.duPct.toFixed(1)}%</span>`;
+            })();
           const fpPtCount = ensureFloorPlan().points.filter(p => p.circuitId === c.id).length;
           const fpBadge = fpPtCount > 0
             ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-mono ltr-num" style="margin-right:6px" title="נקודות ממוקמות בתכנית הבית">📍${fpPtCount}</span>`
@@ -5637,6 +6138,7 @@
               <td class="py-2.5 px-3 font-mono font-bold ltr-num">${esc(ph)}</td>
               <td class="py-2.5 px-3 font-mono ltr-num">${esc(cableText)}</td>
               <td class="py-2.5 px-3 font-mono ltr-num">${esc(kwText)}</td>
+              <td class="py-2.5 px-3">${vdHtml}</td>
               <td class="py-2.5 px-3">${statusHtml}</td>
               <td class="py-2.5 px-3 text-left">
                 <button data-edit-cid="${esc(c.id)}" class="px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--background)]">ערוך</button>
@@ -5650,6 +6152,189 @@
             selectEntity('circuit', tr.getAttribute('data-cid'), true);
           });
         });
+      }
+
+      // Quick Standalone Voltage Drop Calculator (inside Checks View)
+      function renderQuickVdCalc() {
+        const resEl = document.getElementById('vdc-result');
+        if (!resEl) return;
+        const sys = document.getElementById('vdc-sys').value;
+        const type = document.getElementById('vdc-type').value;
+        const kw = Math.max(0.1, Number(document.getElementById('vdc-kw').value) || 3.5);
+        const len = Math.max(1, Number(document.getElementById('vdc-len').value) || 35);
+        const cond = document.getElementById('vdc-cond').value;
+        const sec = Number(document.getElementById('vdc-sec').value) || 2.5;
+        const is3P = sys === '3P';
+        const ib = is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * 0.95) : (kw * 1000) / (230 * 0.95);
+        const estAmps = RATINGS.find(a => a >= ib) || RATINGS[RATINGS.length - 1];
+        const vd = calculateVoltageDrop({
+          lengthM: len,
+          kw,
+          amps: estAmps,
+          is3P,
+          crossSection: sec,
+          conductor: cond,
+          isLighting: type === 'lighting'
+        });
+        const col = vd.severity === 'error' ? 'var(--error)' : (vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+        const statusTxt = vd.ok ? (vd.severity === 'warning' ? '⚠ תקין אך קרוב לגבול' : '✓ עומד בתקן חוק החשמל') : `❌ חורג מהתקן (מותר ≤${vd.limitPct}%)`;
+        resEl.innerHTML = `
+          <div class="flex items-center gap-3 flex-wrap">
+            <span>זרם עבודה: <strong class="font-mono ltr-num">${vd.ib.toFixed(1)}A</strong> (מא"ז מומלץ: <strong class="font-mono ltr-num">${estAmps}A</strong>)</span>
+            <span>מפל מתח: <strong class="font-mono ltr-num text-sm" style="color:${col};">${vd.duPct.toFixed(2)}% (${vd.duV.toFixed(1)}V)</strong></span>
+          </div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span>חתך כבל נדרש: <strong class="font-mono ltr-num px-2 py-0.5 rounded bg-[var(--secondary)]">${vd.recommendedSec} mm² ${cond}</strong></span>
+            <span class="font-bold" style="color:${col};">${statusTxt}</span>
+          </div>
+        `;
+      }
+
+      // Before / After Phase Optimizer Modal Renderer
+      function openPhaseBalanceModal(plan) {
+        const mod = document.getElementById('phase-balance-modal');
+        const body = document.getElementById('phase-balance-body');
+        const applyBtn = document.getElementById('btn-pb-apply');
+        const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+        const phases = [
+          { key: 'L1', label: 'L1 (R)', color: 'var(--warning)' },
+          { key: 'L2', label: 'L2 (S)', color: 'var(--chart-2)' },
+          { key: 'L3', label: 'L3 (T)', color: 'var(--chart-1)' }
+        ];
+        const renderBars = (stats) => phases.map(p => {
+          const dem = stats.ampsDem[p.key];
+          const pct = Math.min(100, (dem / Math.max(1, mainIn)) * 100);
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between font-mono ltr-num">
+                <span class="font-bold">${p.label}</span>
+                <span>${dem.toFixed(1)}A (${stats.kwMap[p.key].toFixed(1)} kW)</span>
+              </div>
+              <div class="w-full rounded-full bg-[var(--secondary)] overflow-hidden" style="height:8px;">
+                <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%; background:${p.color};"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const beforeImb = plan.before.imb.toFixed(0);
+        const afterImb = plan.after.imb.toFixed(0);
+        const improvedBadge = plan.moves.length === 0
+          ? `<span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] font-bold" style="color:var(--success);">✓ הפאזות כבר מאוזנות בצורה אופטימלית!</span>`
+          : `<span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] font-bold" style="color:var(--success);">אי-איזון יורד מ-${beforeImb}% ← ל-${afterImb}% (${plan.moves.length} העברות)</span>`;
+
+        body.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">זרם ביקוש לפי מפסק ראשי <strong class="font-mono ltr-num">${mainIn}A</strong>:</span>
+            ${improvedBadge}
+          </div>
+          <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));">
+            <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs">לפני האיזון</strong>
+                <span class="font-mono ltr-num font-bold" style="color:${plan.before.imb > 25 ? 'var(--error)' : 'var(--muted-foreground)'};">אי-איזון ${beforeImb}%</span>
+              </div>
+              ${renderBars(plan.before)}
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--card)] border space-y-2.5" style="border-color:var(--success);">
+              <div class="flex items-center justify-between">
+                <strong class="text-xs" style="color:var(--success);">אחרי האופטימיזציה ✨</strong>
+                <span class="font-mono ltr-num font-bold" style="color:var(--success);">אי-איזון ${afterImb}%</span>
+              </div>
+              ${renderBars(plan.after)}
+            </div>
+          </div>
+          ${plan.moves.length > 0 ? `
+            <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+              <div class="font-semibold">מעגלים שיועברו בין הפאזות (${plan.moves.length}):</div>
+              <div class="space-y-1 overflow-y-auto" style="max-height:160px;">
+                ${plan.moves.map(mv => `
+                  <div class="flex items-center justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">
+                    <span><strong class="font-mono ltr-num">Q${mv.num}</strong> — ${esc(mv.name)} <span class="text-[var(--muted-foreground)] font-mono ltr-num">(${mv.kw.toFixed(1)}kW)</span></span>
+                    <span class="font-mono ltr-num font-bold">${mv.from} → <span style="color:var(--primary);">${mv.to}</span></span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        `;
+        if (applyBtn) applyBtn.disabled = plan.moves.length === 0;
+        mod.classList.remove('hidden');
+      }
+
+      // Smart Auto Circuit & EV Wizard Controller
+      let activeSmartPresetId = 'sockets';
+      function renderSmartCircuitPreview() {
+        const nameVal = document.getElementById('inp-sc-name').value;
+        const kwVal = document.getElementById('inp-sc-kw').value;
+        const lenVal = document.getElementById('inp-sc-len').value;
+        const condVal = document.getElementById('inp-sc-cond').value;
+        const spec = computeSmartCircuitSpec(activeSmartPresetId, kwVal, lenVal, condVal, nameVal);
+        const card = document.getElementById('sc-preview-card');
+        if (!card) return;
+        const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+        const rcdTxt = spec.hasSeriesRcd
+          ? `פחת טורי 30mA Type ${spec.seriesRcd.type} (${spec.seriesRcd.amps}A)`
+          : (state.rcdGroups.find(g => g.id === spec.rcdGroupId)?.name || 'פחת קבוצתי Type A');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <strong class="text-xs">3. מפרט אוטומטי שנבחר לפי חוק החשמל:</strong>
+            <span class="font-mono ltr-num font-bold" style="color:${vdCol};">ΔU = ${spec.vd.duPct.toFixed(2)}% (${spec.vd.duV.toFixed(1)}V) ${spec.vd.ok ? '✓ תקין' : '⚠'}</span>
+          </div>
+          <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));">
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">מא"ז (MCB)</div>
+              <strong class="font-mono ltr-num">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">כבל וחתך</div>
+              <strong class="font-mono ltr-num">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">הגנת פחת</div>
+              <strong>${esc(rcdTxt)}</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">פאזה מאוזנת</div>
+              <strong class="font-mono ltr-num">${esc(spec.phase)}</strong>
+            </div>
+          </div>
+          ${spec.notes.length ? `
+            <div class="space-y-1 pt-1">
+              ${spec.notes.map(n => `<div class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="color:${n.startsWith('⚠') ? 'var(--warning)' : 'var(--foreground)'};">${esc(n)}</div>`).join('')}
+            </div>
+          ` : ''}
+        `;
+        return spec;
+      }
+
+      function selectSmartPreset(presetId) {
+        activeSmartPresetId = presetId;
+        const pr = SMART_CIRCUIT_PRESETS.find(p => p.id === presetId) || SMART_CIRCUIT_PRESETS[0];
+        document.getElementById('inp-sc-name').value = pr.defName;
+        document.getElementById('inp-sc-kw').value = pr.kw;
+        document.getElementById('inp-sc-len').value = pr.len;
+        document.getElementById('inp-sc-cond').value = 'Cu';
+        document.querySelectorAll('[data-sc-preset]').forEach(btn => {
+          const active = btn.getAttribute('data-sc-preset') === presetId;
+          btn.className = active
+            ? 'px-2 py-2 rounded-lg text-right font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
+            : 'px-2 py-2 rounded-lg text-right border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition-colors';
+        });
+        renderSmartCircuitPreview();
+      }
+
+      function openSmartCircuitModal() {
+        const grid = document.getElementById('sc-presets-grid');
+        if (grid && !grid.children.length) {
+          grid.innerHTML = SMART_CIRCUIT_PRESETS.map(p => `<button type="button" data-sc-preset="${esc(p.id)}" class="px-2 py-2 rounded-lg text-right border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition-colors">${esc(p.label)}</button>`).join('');
+          grid.querySelectorAll('[data-sc-preset]').forEach(btn => {
+            btn.addEventListener('click', () => selectSmartPreset(btn.getAttribute('data-sc-preset')));
+          });
+        }
+        selectSmartPreset(activeSmartPresetId || 'sockets');
+        document.getElementById('smart-circuit-modal').classList.remove('hidden');
       }
 
       function renderChecksAndBOM(analysis) {
@@ -7737,11 +8422,92 @@
         const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-table-add-count').value, 10) || 1));
         addNewCircuit(null, cnt, false);
       });
+      document.getElementById('btn-smart-circuit-canvas').addEventListener('click', openSmartCircuitModal);
+      document.getElementById('btn-smart-circuit-table').addEventListener('click', openSmartCircuitModal);
       document.getElementById('btn-add-rcd').addEventListener('click', addNewRcdGroup);
       document.getElementById('btn-sel-panel').addEventListener('click', () => selectEntity('panel', null, true));
-      document.getElementById('btn-auto-balance').addEventListener('click', autoBalancePhases);
-      document.getElementById('btn-checks-autobalance').addEventListener('click', autoBalancePhases);
+      document.getElementById('btn-auto-balance').addEventListener('click', () => autoBalancePhases(false));
+      document.getElementById('btn-checks-autobalance').addEventListener('click', () => autoBalancePhases(false));
       document.getElementById('stat-issues-btn').addEventListener('click', () => setView('checks'));
+
+      // Stage 1: Quick Voltage Drop Calculator Wiring
+      ['vdc-sys', 'vdc-type', 'vdc-kw', 'vdc-len', 'vdc-cond', 'vdc-sec'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', renderQuickVdCalc);
+          el.addEventListener('change', renderQuickVdCalc);
+        }
+      });
+      renderQuickVdCalc();
+
+      // Stage 1: Before / After Phase Optimizer Modal Wiring
+      const closePbModal = () => {
+        document.getElementById('phase-balance-modal').classList.add('hidden');
+        pendingPhasePlan = null;
+      };
+      document.getElementById('btn-pb-close').addEventListener('click', closePbModal);
+      document.getElementById('btn-pb-cancel').addEventListener('click', closePbModal);
+      document.getElementById('phase-balance-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'phase-balance-modal') closePbModal();
+      });
+      document.getElementById('btn-pb-apply').addEventListener('click', () => {
+        if (pendingPhasePlan && pendingPhasePlan.moves.length > 0) {
+          const plan = pendingPhasePlan;
+          commitChange(() => {
+            state.circuits.forEach(c => {
+              if (plan.proposed.has(c.id)) c.phase = plan.proposed.get(c.id);
+            });
+          });
+          showToast(`הפאזות אוזנו! אי-איזון ירד מ-${plan.before.imb.toFixed(0)}% ל-${plan.after.imb.toFixed(0)}%`);
+        }
+        closePbModal();
+      });
+
+      // Stage 1: Smart Auto Circuit & EV Wizard Modal Wiring
+      const closeScModal = () => document.getElementById('smart-circuit-modal').classList.add('hidden');
+      document.getElementById('btn-sc-close').addEventListener('click', closeScModal);
+      document.getElementById('btn-sc-cancel').addEventListener('click', closeScModal);
+      document.getElementById('smart-circuit-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'smart-circuit-modal') closeScModal();
+      });
+      ['inp-sc-name', 'inp-sc-kw', 'inp-sc-len', 'inp-sc-cond'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', renderSmartCircuitPreview);
+          el.addEventListener('change', renderSmartCircuitPreview);
+        }
+      });
+      document.getElementById('btn-sc-add').addEventListener('click', () => {
+        const spec = renderSmartCircuitPreview();
+        if (!spec) return;
+        const newCirc = {
+          id: uid('c'),
+          name: spec.name,
+          icon: spec.icon,
+          device: spec.device,
+          poles: spec.poles,
+          amps: spec.amps,
+          curve: spec.curve,
+          ka: 6,
+          rcdGroupId: spec.rcdGroupId,
+          hasSeriesRcd: spec.hasSeriesRcd,
+          seriesRcd: spec.seriesRcd || undefined,
+          phase: spec.phase,
+          kw: spec.kw,
+          lengthM: spec.lengthM,
+          conductor: spec.conductor,
+          cableType: spec.cableType,
+          cores: spec.cores,
+          crossSection: spec.crossSection,
+          install: spec.install
+        };
+        commitChange(() => {
+          state.circuits.push(newCirc);
+        });
+        closeScModal();
+        setTimeout(fitToViewport, 30);
+        showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
+      });
 
       document.getElementById('btn-undo').addEventListener('click', undo);
       document.getElementById('btn-redo').addEventListener('click', redo);
@@ -7901,11 +8667,15 @@
           return;
         }
 
-        // Close Wall Elevation Modal on Escape
-        const elevMod = document.getElementById('wall-elev-modal');
-        if (e.key === 'Escape' && elevMod && !elevMod.classList.contains('hidden')) {
-          elevMod.classList.add('hidden');
-          return;
+        // Close active modals on Escape
+        if (e.key === 'Escape') {
+          for (const mid of ['wall-elev-modal', 'phase-balance-modal', 'smart-circuit-modal']) {
+            const m = document.getElementById(mid);
+            if (m && !m.classList.contains('hidden')) {
+              m.classList.add('hidden');
+              return;
+            }
+          }
         }
 
         if (ui.view !== 'floorplan') return;
