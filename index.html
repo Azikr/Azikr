@@ -3088,27 +3088,28 @@
           }
           svg += renderFpSymbol(pt.symbol, pt.x, pt.y, col, ang, false);
 
-          // Smart callout offset cleanly into the room away from the wall
+          // Smart callout offset cleanly into the room — pill edge always stays outside the symbol!
+          const qTxt = cm ? `Q${cm.num}` : '';
+          const hTxt = (pt.height || '').trim();
+          const fullTxt = cm ? (hTxt ? `${qTxt} ${hTxt}` : qTxt) : hTxt;
+          const pillW = fullTxt ? Math.max(24, Math.round(fullTxt.length * 5.6 + 10)) : 24;
           let tx = pt.x;
-          let ty = pt.y + 24;
+          let ty = pt.y + 28;
           if (isWall) {
-            if (ang === 0)        { tx = pt.x;      ty = pt.y + 24; }
-            else if (ang === 180) { tx = pt.x;      ty = pt.y - 21; }
-            else if (ang === 90)  { tx = pt.x - 24; ty = pt.y + 3;  }
-            else if (ang === 270) { tx = pt.x + 24; ty = pt.y + 3;  }
+            if (ang === 0)        { tx = pt.x;                  ty = pt.y + 28; }
+            else if (ang === 180) { tx = pt.x;                  ty = pt.y - 23; }
+            else if (ang === 90)  { tx = pt.x - 19 - pillW / 2; ty = pt.y + 3;  }
+            else if (ang === 270) { tx = pt.x + 19 + pillW / 2; ty = pt.y + 3;  }
           } else {
-            tx = pt.x + 17;
-            ty = pt.y - 10;
+            tx = pt.x + 13 + pillW / 2;
+            ty = pt.y - 4;
           }
 
           if (cm) {
-            const qTxt = `Q${cm.num}`;
-            const hTxt = (pt.height || '').trim();
-            const pillW = hTxt ? 54 : 24;
-            svg += `<rect x="${tx - pillW / 2}" y="${ty - 9.5}" width="${pillW}" height="12.5" rx="2.5" fill="var(--cad-bg)" fill-opacity="0.92" stroke="${col}" stroke-width="0.9" style="pointer-events:none;"/>`;
-            svg += svgTextLtr(tx, ty - 0.5, 'center', `font-size="8.6" font-family="monospace" font-weight="700" fill="${col}" style="pointer-events:none;"`, hTxt ? `${qTxt} ${esc(hTxt)}` : qTxt);
-          } else if ((pt.height || '').trim()) {
-            svg += svgTextLtr(tx, ty, 'center', `font-size="8.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)" style="pointer-events:none;"`, esc(pt.height.trim()));
+            svg += `<rect x="${tx - pillW / 2}" y="${ty - 9.5}" width="${pillW}" height="12.5" rx="2.5" fill="var(--cad-bg)" fill-opacity="0.94" stroke="${col}" stroke-width="0.9" style="pointer-events:none;"/>`;
+            svg += svgTextLtr(tx, ty - 0.5, 'center', `font-size="8.6" font-family="monospace" font-weight="700" fill="${col}" style="pointer-events:none;"`, esc(fullTxt));
+          } else if (hTxt) {
+            svg += svgTextLtr(tx, ty, 'center', `font-size="8.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)" style="pointer-events:none;"`, esc(hTxt));
           }
           if (pt.label && pt.label.trim()) {
             const lbl = pt.label.trim().slice(0, 16);
