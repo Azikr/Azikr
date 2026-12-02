@@ -89,10 +89,10 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 
-    /* Print Stylesheet for crisp A4/A3 landscape PDF output */
+    /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
-      body { background: #ffffff !important; color: #000000 !important; }
+      body { background: #ffffff !important; color: #000000 !important; height: auto !important; overflow: visible !important; }
       .no-print { display: none !important; }
       #print-sheet-host {
         display: block !important;
@@ -100,12 +100,25 @@
         height: auto !important;
         overflow: visible !important;
         background: #ffffff !important;
+        color: #111827 !important;
       }
       #print-sheet-host svg {
         width: 100% !important;
         height: auto !important;
         max-height: 190mm !important;
       }
+      .print-page {
+        page-break-after: always;
+        break-after: page;
+        padding: 4mm 0;
+      }
+      .print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .print-tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; direction: rtl; }
+      .print-tbl th, .print-tbl td { border: 1px solid #9ca3af; padding: 4px 6px; text-align: right; }
+      .print-tbl th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
 </head>
@@ -170,8 +183,12 @@
             <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
           </button>
           <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הדפסה / PDF</span>
+            <span>הדפסה / PDF (מסך נוכחי)</span>
             <span class="text-[var(--muted-foreground)] font-mono">A4</span>
+          </button>
+          <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+            <span>📑 תיק תכנון מלא</span>
+            <span class="font-mono">PDF</span>
           </button>
           <div class="my-1 border-t border-[var(--border)]"></div>
           <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור קובץ פרויקט (JSON)</button>
@@ -338,6 +355,68 @@
             </table>
           </div>
         </div>
+
+        <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
+        <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold">בדיקות תקינות לתכנית הבית (חוק החשמל)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">בדיקת אזורי רטיבות (IP55), קווי כוח ייעודיים, עומס נקודות למעגל וקווי פיקוד בכל הקומות</p>
+            </div>
+            <span id="fp-checks-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div id="fp-checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+        </div>
+
+        <!-- Floor Plan Room-by-Room BOQ & Cable Length Estimator -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold">כתב כמויות נקודות לפי חדרים ואומדן כבלים (מ׳)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">סיכום אוטומטי מכל הקומות בתכנית הבית — כולל הערכת אורך צנרת וכבלים לפי חתך</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="fp-boq-summary-pill" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)]"></span>
+              <button id="btn-copy-fp-boq" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">העתק כתב כמויות</button>
+              <button id="btn-checks-dossier" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">📑 הדפס תיק תכנון מלא</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div class="overflow-x-auto">
+              <h3 class="text-xs font-bold mb-1 text-[var(--muted-foreground)]">פירוט נקודות חשמל לפי קומה וחדר</h3>
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-2 px-2.5 font-semibold">קומה / חדר</th>
+                    <th class="py-2 px-2 font-semibold">שקעים</th>
+                    <th class="py-2 px-2 font-semibold">כוח/IP</th>
+                    <th class="py-2 px-2 font-semibold">תאורה</th>
+                    <th class="py-2 px-2 font-semibold">מפסקים</th>
+                    <th class="py-2 px-2 font-semibold">מיזוג/כבד</th>
+                    <th class="py-2 px-2 font-semibold">אחר</th>
+                    <th class="py-2 px-2 font-semibold">סה"כ</th>
+                  </tr>
+                </thead>
+                <tbody id="fp-boq-rooms-tbody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+            <div class="overflow-x-auto">
+              <h3 class="text-xs font-bold mb-1 text-[var(--muted-foreground)]">אומדן אורך כבלים וצנרת במטרים (כולל ירידות קיר + 15%)</h3>
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-2 px-3 font-semibold">סוג כבל / מוליך</th>
+                    <th class="py-2 px-3 font-semibold">חתך</th>
+                    <th class="py-2 px-3 font-semibold">מעגלים</th>
+                    <th class="py-2 px-3 font-semibold">אורך משוער (מ׳)</th>
+                  </tr>
+                </thead>
+                <tbody id="fp-boq-cables-tbody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- VIEW 4: PRO ARCHITECTURAL HOUSE FLOOR PLAN -->
@@ -346,12 +425,14 @@
         <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
-              <button data-fp-tool="select" class="fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר</button>
-              <button data-fp-tool="place" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ נקודה</button>
-              <button data-fp-tool="wire" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">〰️ פיקוד</button>
-              <button data-fp-tool="opening" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🚪 פתח</button>
-              <button data-fp-tool="wall" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
-              <button data-fp-tool="furn" class="fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🛋️ ריהוט</button>
+              <button data-fp-tool="select" class="fp-tool-btn px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר</button>
+              <button data-fp-tool="place" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ נקודה</button>
+              <button data-fp-tool="wire" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">〰️ פיקוד</button>
+              <button data-fp-tool="opening" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🚪 פתח</button>
+              <button data-fp-tool="wall" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
+              <button data-fp-tool="furn" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🛋️ ריהוט</button>
+              <button data-fp-tool="measure" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">📏 מדידה</button>
+              <button data-fp-tool="note" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">💬 הערה</button>
             </div>
             <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
             <select id="fp-template-select" title="טען תבנית דירה מוכנה" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
@@ -359,7 +440,7 @@
               <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
               <option value="apt4">דירת 4 חדרים + ממ"ד</option>
               <option value="studio">יחידת דיור / סטודיו</option>
-              <option value="clear">נקה תכנית בית</option>
+              <option value="clear">נקה קומה נוכחית</option>
             </select>
             <select id="fp-opening-select" title="סוג פתח בקיר" class="hidden px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
               <option value="door">🚪 דלת</option>
@@ -375,11 +456,12 @@
               <option value="toilet">אסלה</option>
               <option value="shower">מקלחון / אמבטיה</option>
             </select>
-            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:190px"></select>
+            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:185px"></select>
             <select id="fp-symbol-select" title="סמל נקודת חשמל תקני" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:155px"></select>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btn-fp-bg" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🖼️ רקע</button>
+            <button id="btn-fp-bg" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🖼️ רקע</button>
+            <button id="btn-fp-calibrate" title="כיול קנה מידה לפי אורך קיר אמיתי" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🎯 כיול קנ"מ</button>
             <button id="btn-fp-bg-clear" class="hidden px-2 py-1 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">הסר רקע</button>
             <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
             <label class="flex items-center gap-1 cursor-pointer px-1.5 py-1 rounded hover:bg-[var(--secondary)]">
@@ -398,6 +480,16 @@
           </div>
         </div>
 
+        <!-- Multi-Floor Switcher Strip -->
+        <div id="fp-floors-bar" class="bg-[var(--background)] border-b border-[var(--border)] px-3 py-1 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto">
+          <div id="fp-floors-tabs" class="flex items-center gap-1 whitespace-nowrap"></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="fp-scale-badge" class="font-mono ltr-num text-[var(--muted-foreground)] px-1.5 py-0.5 rounded bg-[var(--secondary)]">1m=40px</span>
+            <button id="btn-fp-rename-floor" title="שנה שם קומה" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">✏️ שם קומה</button>
+            <button id="btn-fp-del-floor" title="מחק קומה נוכחית" class="hidden px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק קומה</button>
+          </div>
+        </div>
+
         <!-- Floor Plan SVG Pan/Zoom Viewport -->
         <div id="fp-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
           <div id="fp-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
@@ -410,10 +502,11 @@
 
         <!-- Bottom Floor Plan Summary Bar -->
         <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
-          <div class="flex items-center gap-3 flex-wrap">
+          <div class="flex items-center gap-2.5 flex-wrap">
             <span>חדרים: <strong id="fp-stat-rooms" class="font-mono ltr-num">0</strong></span>
             <span>נקודות: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
             <button id="fp-sync-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity"></button>
+            <button id="fp-checks-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)] hover:opacity-85 transition-opacity"></button>
           </div>
           <div id="fp-stat-breakdown" class="flex items-center gap-2 flex-wrap text-[var(--muted-foreground)]"></div>
         </footer>
@@ -501,6 +594,7 @@
       // =========================================================================
       function createEmptyBoard() {
         const today = new Date().toISOString().slice(0, 10);
+        const firstFloor = createEmptyFloorPlan('קומת קרקע');
         return {
           meta: {
             projectName: 'פרויקט חדש',
@@ -526,7 +620,9 @@
           },
           rcdGroups: [],
           circuits: [],
-          floorPlan: createEmptyFloorPlan()
+          floorPlans: [firstFloor],
+          activeFloorIdx: 0,
+          floorPlan: firstFloor
         };
       }
 
@@ -539,24 +635,31 @@
       const FP_PLAN_H = FP_H - 48;                // 812
 
       const FP_SYMBOLS = [
-        { id: 'socket',      label: 'שקע שירות יחיד',        short: 'שקע',      wall: true,  defH: 'h=30'  },
-        { id: 'socket2',     label: 'שקע כפול (×2)',          short: 'שקע ×2',   wall: true,  defH: 'h=30'  },
-        { id: 'power',       label: 'שקע כוח (16A)',          short: 'כוח',      wall: true,  defH: 'h=30'  },
-        { id: 'wp_socket',   label: 'שקע מוגן מים (IP55)',    short: 'מוגן מים', wall: true,  defH: 'h=110' },
-        { id: 'light',       label: 'גוף תאורה תקרה',         short: 'תאורה',    wall: false, defH: ''      },
-        { id: 'wall_light',  label: 'גוף תאורה קיר (אפליק)',  short: 'אפליק',    wall: true,  defH: 'h=210' },
-        { id: 'spot',        label: 'ספוט / תאורה שקועה',     short: 'ספוט',     wall: false, defH: ''      },
-        { id: 'switch',      label: 'מפסק יחיד (1)',          short: 'מפסק',     wall: true,  defH: 'h=110' },
-        { id: 'switch2',     label: 'מפסק כפול (2)',          short: 'מפסק ×2',  wall: true,  defH: 'h=110' },
-        { id: 'switch_2way', label: 'מפסק מחליף (6)',         short: 'מחליף',    wall: true,  defH: 'h=110' },
-        { id: 'ac',          label: 'נקודת מיזוג (AC)',       short: 'מזגן',     wall: true,  defH: 'h=230' },
-        { id: 'boiler',      label: 'דוד שמש / מפסק דוד',     short: 'דוד',      wall: true,  defH: 'h=130' },
-        { id: 'stove',       label: 'כיריים / תנור',          short: 'כיריים',   wall: false, defH: 'h=60'  },
-        { id: 'ev',          label: 'עמדת טעינה (EV)',        short: 'EV',       wall: true,  defH: 'h=120' },
-        { id: 'shutter',     label: 'מפסק תריס חשמלי',        short: 'תריס',     wall: true,  defH: 'h=110' },
-        { id: 'comm',        label: 'תקשורת / אינטרנט / TV',  short: 'תקשורת',   wall: true,  defH: 'h=30'  }
+        { id: 'socket',      label: 'שקע שירות יחיד',        short: 'שקע',         wall: true,  defH: 'h=30',  cat: 'socket' },
+        { id: 'socket2',     label: 'שקע כפול (×2)',          short: 'שקע ×2',      wall: true,  defH: 'h=30',  cat: 'socket' },
+        { id: 'power',       label: 'שקע כוח (16A)',          short: 'כוח',         wall: true,  defH: 'h=30',  cat: 'power'  },
+        { id: 'wp_socket',   label: 'שקע מוגן מים (IP55)',    short: 'מוגן מים',    wall: true,  defH: 'h=110', cat: 'power'  },
+        { id: 'light',       label: 'גוף תאורה תקרה',         short: 'תאורה',       wall: false, defH: '',      cat: 'light'  },
+        { id: 'wall_light',  label: 'גוף תאורה קיר (אפליק)',  short: 'אפליק',       wall: true,  defH: 'h=210', cat: 'light'  },
+        { id: 'spot',        label: 'ספוט / תאורה שקועה',     short: 'ספוט',        wall: false, defH: '',      cat: 'light'  },
+        { id: 'switch',      label: 'מפסק יחיד (1)',          short: 'מפסק',        wall: true,  defH: 'h=110', cat: 'switch' },
+        { id: 'switch2',     label: 'מפסק כפול (2)',          short: 'מפסק ×2',     wall: true,  defH: 'h=110', cat: 'switch' },
+        { id: 'switch_2way', label: 'מפסק מחליף (6)',         short: 'מחליף',       wall: true,  defH: 'h=110', cat: 'switch' },
+        { id: 'ac',          label: 'נקודת מיזוג (AC)',       short: 'מזגן',        wall: true,  defH: 'h=230', cat: 'heavy'  },
+        { id: 'boiler',      label: 'דוד שמש / מפסק דוד',     short: 'דוד',         wall: true,  defH: 'h=130', cat: 'heavy'  },
+        { id: 'stove',       label: 'כיריים / תנור',          short: 'כיריים',      wall: false, defH: 'h=60',  cat: 'heavy'  },
+        { id: 'ev',          label: 'עמדת טעינה (EV)',        short: 'EV',          wall: true,  defH: 'h=120', cat: 'heavy'  },
+        { id: 'motor',       label: 'מנוע / משאבה (M)',       short: 'מנוע',        wall: false, defH: 'h=40',  cat: 'heavy'  },
+        { id: 'subpanel',    label: 'לוח משנה (DB)',          short: 'לוח משנה',    wall: true,  defH: 'h=150', cat: 'heavy'  },
+        { id: 'shutter',     label: 'מפסק תריס חשמלי',        short: 'תריס',        wall: true,  defH: 'h=110', cat: 'other'  },
+        { id: 'comm',        label: 'תקשורת / אינטרנט / TV',  short: 'תקשורת',      wall: true,  defH: 'h=30',  cat: 'other'  },
+        { id: 'emergency',   label: 'תאורת חירום',            short: 'חירום',       wall: true,  defH: 'h=220', cat: 'light'  },
+        { id: 'smoke',       label: 'גלאי עשן / אזעקה',       short: 'גלאי עשן',    wall: false, defH: '',      cat: 'other'  },
+        { id: 'intercom',    label: 'אינטרקום / פעמון',       short: 'אינטרקום',    wall: true,  defH: 'h=140', cat: 'other'  },
+        { id: 'junction',    label: 'קופסת חיבורים (JB)',     short: 'קופסת חיבור', wall: false, defH: 'h=230', cat: 'other'  }
       ];
       const FP_ROOM_PRESETS = ['סלון', 'מטבח', 'חדר שינה', 'ממ"ד', 'אמבטיה', 'שירותים', 'מסדרון', 'מרפסת'];
+      const FP_FLOOR_PRESETS = ['קומת קרקע', 'קומה א׳', 'קומה ב׳', 'חצר / גג', 'מרתף / חניה'];
       const FP_FURN_DEFS = {
         kitchen:  { label: 'שיש מטבח + כיור', w: 140, h: 32 },
         sofa:     { label: 'ספה',             w: 110, h: 42 },
@@ -567,8 +670,11 @@
         shower:   { label: 'מקלחון / אמבטיה', w: 54,  h: 54 }
       };
 
-      function createEmptyFloorPlan() {
+      function createEmptyFloorPlan(name) {
         return {
+          id: uid('fl'),
+          name: name || 'קומת קרקע',
+          pxPerMeter: 40,
           bgImage: '',
           bgOpacity: 0.45,
           showLines: false,
@@ -578,27 +684,65 @@
           openings: [],
           wires: [],
           furniture: [],
+          notes: [],
+          measures: [],
           panelPos: { x: FP_PLAN_LEFT + 90, y: FP_PLAN_TOP + 80 },
           points: []
         };
       }
 
-      function ensureFloorPlan() {
-        if (!state.floorPlan || typeof state.floorPlan !== 'object') {
-          state.floorPlan = createEmptyFloorPlan();
-        }
-        const fp = state.floorPlan;
+      function normalizeFloorPlanObj(fp, fallbackName) {
+        if (!fp || typeof fp !== 'object') return createEmptyFloorPlan(fallbackName);
+        if (!fp.id) fp.id = uid('fl');
+        if (!fp.name) fp.name = fallbackName || 'קומת קרקע';
+        if (typeof fp.pxPerMeter !== 'number' || !isFinite(fp.pxPerMeter) || fp.pxPerMeter < 8 || fp.pxPerMeter > 300) fp.pxPerMeter = 40;
         if (!Array.isArray(fp.rooms)) fp.rooms = [];
         if (!Array.isArray(fp.walls)) fp.walls = [];
         if (!Array.isArray(fp.openings)) fp.openings = [];
         if (!Array.isArray(fp.wires)) fp.wires = [];
         if (!Array.isArray(fp.furniture)) fp.furniture = [];
+        if (!Array.isArray(fp.notes)) fp.notes = [];
+        if (!Array.isArray(fp.measures)) fp.measures = [];
         if (!Array.isArray(fp.points)) fp.points = [];
         if (!fp.panelPos || typeof fp.panelPos.x !== 'number') fp.panelPos = { x: FP_PLAN_LEFT + 90, y: FP_PLAN_TOP + 80 };
         if (fp.panelPos.x < FP_PLAN_LEFT + 20) fp.panelPos.x = FP_PLAN_LEFT + 90;
         if (typeof fp.bgOpacity !== 'number') fp.bgOpacity = 0.45;
         if (typeof fp.showDims !== 'boolean') fp.showDims = true;
         return fp;
+      }
+
+      function ensureFloorPlans() {
+        if (!Array.isArray(state.floorPlans) || state.floorPlans.length === 0) {
+          const initial = (state.floorPlan && typeof state.floorPlan === 'object')
+            ? normalizeFloorPlanObj(state.floorPlan, 'קומת קרקע')
+            : createEmptyFloorPlan('קומת קרקע');
+          state.floorPlans = [initial];
+          state.activeFloorIdx = 0;
+        } else {
+          state.floorPlans = state.floorPlans.map((fl, i) => normalizeFloorPlanObj(fl, FP_FLOOR_PRESETS[i] || `קומה ${i + 1}`));
+        }
+        if (typeof state.activeFloorIdx !== 'number' || state.activeFloorIdx < 0 || state.activeFloorIdx >= state.floorPlans.length) {
+          state.activeFloorIdx = 0;
+        }
+        state.floorPlan = state.floorPlans[state.activeFloorIdx];
+        return state.floorPlans;
+      }
+
+      function ensureFloorPlan() {
+        const floors = ensureFloorPlans();
+        return floors[state.activeFloorIdx] || floors[0];
+      }
+
+      function getAllFloorPoints() {
+        const res = [];
+        ensureFloorPlans().forEach((fl, floorIdx) => {
+          fl.points.forEach(pt => res.push({ floor: fl, floorIdx, pt }));
+        });
+        return res;
+      }
+
+      function fpPxPerM(fp) {
+        return (fp && typeof fp.pxPerMeter === 'number' && fp.pxPerMeter >= 8) ? fp.pxPerMeter : 40;
       }
 
       function isWetRoom(r) {
@@ -691,17 +835,255 @@
 
       function estimateCableLengthMeters(fp, pt) {
         if (!fp || !fp.panelPos || !pt) return 0;
-        // 40px = 1m, Manhattan orthogonal routing + 2.5m vertical wall/ceiling drops
-        const horizM = (Math.abs(pt.x - fp.panelPos.x) + Math.abs(pt.y - fp.panelPos.y)) / 40;
+        const pxM = fpPxPerM(fp);
+        const horizM = (Math.abs(pt.x - fp.panelPos.x) + Math.abs(pt.y - fp.panelPos.y)) / pxM;
         return Math.round((horizM + 2.5) * 2) / 2;
       }
 
-      function buildApartmentTemplate(key) {
+      // =========================================================================
+      // SMART ISRAELI ELECTRICAL CODE CHECKS FOR HOUSE FLOOR PLANS (ALL FLOORS)
+      // =========================================================================
+      function analyzeFloorPlanChecks() {
+        const floors = ensureFloorPlans();
+        const issues = [];
+        const flaggedPointIds = new Map(); // pt.id -> 'error' | 'warn'
+        const flagPt = (id, sev) => {
+          const prev = flaggedPointIds.get(id);
+          if (!prev || (prev !== 'error' && sev === 'error')) flaggedPointIds.set(id, sev);
+        };
+
+        const circIndexMap = new Map(state.circuits.map((c, idx) => [c.id, { c, num: idx + 1 }]));
+        const allPts = getAllFloorPoints();
+
+        // Count points per circuit across ALL floors
+        const ptsByCirc = new Map();
+        allPts.forEach(entry => {
+          if (!entry.pt.circuitId) return;
+          if (!ptsByCirc.has(entry.pt.circuitId)) ptsByCirc.set(entry.pt.circuitId, []);
+          ptsByCirc.get(entry.pt.circuitId).push(entry);
+        });
+
+        const dedicatedSyms = new Set(['ac', 'boiler', 'stove', 'ev', 'motor', 'subpanel']);
+        const regularSockets = new Set(['socket', 'socket2', 'power']);
+        const allSocketSyms = new Set(['socket', 'socket2', 'power', 'wp_socket']);
+        const switchSyms = new Set(['switch', 'switch2', 'switch_2way']);
+        const lightSyms = new Set(['light', 'wall_light', 'spot']);
+
+        // 1. Per-floor & per-point spatial checks
+        floors.forEach((fl, floorIdx) => {
+          const flPrefix = floors.length > 1 ? `[${fl.name}] ` : '';
+          const wiredPtIds = new Set();
+          fl.wires.forEach(w => { wiredPtIds.add(w.fromId); wiredPtIds.add(w.toId); });
+
+          fl.points.forEach(pt => {
+            const room = findRoomAtPoint(fl, pt.x, pt.y);
+            const sym = FP_SYMBOLS.find(s => s.id === pt.symbol) || { short: 'נקודה' };
+            const cInfo = circIndexMap.get(pt.circuitId);
+            const qStr = cInfo ? ` (Q${cInfo.num})` : '';
+
+            // Rule A: Regular non-IP socket inside a wet room
+            if (room && isWetRoom(room) && regularSockets.has(pt.symbol)) {
+              flagPt(pt.id, 'error');
+              issues.push({
+                severity: 'error',
+                floorIdx,
+                floorName: fl.name,
+                roomName: room.name,
+                targetKind: 'fp-point',
+                targetId: pt.id,
+                msg: `${flPrefix}${sym.short}${qStr} בתוך חדר רטוב "${room.name}" — חוק החשמל מחייב שקע מוגן מים (IP55) והרחקה מאזורי 0/1`
+              });
+            }
+
+            // Rule B: Switch not connected via command wire to any light
+            if (switchSyms.has(pt.symbol) && !wiredPtIds.has(pt.id)) {
+              flagPt(pt.id, 'warn');
+              issues.push({
+                severity: 'warn',
+                floorIdx,
+                floorName: fl.name,
+                roomName: room ? room.name : '',
+                targetKind: 'fp-point',
+                targetId: pt.id,
+                msg: `${flPrefix}${sym.short}${qStr}${room ? ` ב"${room.name}"` : ''} אינו מחובר בקו פיקוד לאף גוף תאורה (השתמש בכלי "〰️ פיקוד")`
+              });
+            }
+          });
+
+          // Rule C: Room with ceiling/wall lights but no switch at all
+          fl.rooms.forEach(r => {
+            const roomPts = fl.points.filter(p => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+            const hasLight = roomPts.some(p => lightSyms.has(p.symbol));
+            const hasSwitchOrWire = roomPts.some(p => switchSyms.has(p.symbol) || (lightSyms.has(p.symbol) && wiredPtIds.has(p.id)));
+            if (hasLight && !hasSwitchOrWire) {
+              issues.push({
+                severity: 'warn',
+                floorIdx,
+                floorName: fl.name,
+                roomName: r.name,
+                targetKind: 'fp-room',
+                targetId: r.id,
+                msg: `${flPrefix}בחדר "${r.name}" הוצבה תאורה אך לא הוצב מפסק הדלקה או קו פיקוד`
+              });
+            }
+          });
+        });
+
+        // 2. Cross-floor Circuit Rules
+        ptsByCirc.forEach((entries, cid) => {
+          const cInfo = circIndexMap.get(cid);
+          if (!cInfo) return;
+
+          // Rule D: Dedicated heavy appliance sharing a circuit with other points
+          const heavyEntry = entries.find(e => dedicatedSyms.has(e.pt.symbol));
+          if (heavyEntry && entries.length > 1) {
+            const sym = FP_SYMBOLS.find(s => s.id === heavyEntry.pt.symbol) || { short: 'צרכן כוח' };
+            flagPt(heavyEntry.pt.id, 'warn');
+            issues.push({
+              severity: 'warn',
+              floorIdx: heavyEntry.floorIdx,
+              floorName: heavyEntry.floor.name,
+              roomName: '',
+              targetKind: 'fp-point',
+              targetId: heavyEntry.pt.id,
+              msg: `מעגל Q${cInfo.num} (${cInfo.c.name}): צרכן כוח ייעודי (${sym.short}) חולק קו עם עוד ${entries.length - 1} נקודות — מומלץ קו נפרד ישירות מהלוח`
+            });
+          }
+
+          // Rule E: Too many sockets (>8) on a single circuit
+          const sockCount = entries.filter(e => allSocketSyms.has(e.pt.symbol)).length;
+          if (sockCount > 8) {
+            issues.push({
+              severity: 'warn',
+              floorIdx: entries[0].floorIdx,
+              floorName: entries[0].floor.name,
+              roomName: '',
+              targetKind: 'circuit',
+              targetId: cid,
+              msg: `מעגל Q${cInfo.num} (${cInfo.c.name}) מזין ${sockCount} שקעים — מומלץ לפצל לשני מעגלים (עד 8 שקעים למעגל 16A)`
+            });
+          }
+        });
+
+        const errorCount = issues.filter(i => i.severity === 'error').length;
+        const warnCount = issues.filter(i => i.severity === 'warn').length;
+        return { issues, errorCount, warnCount, flaggedPointIds };
+      }
+
+      // =========================================================================
+      // ROOM-BY-ROOM ELECTRICAL BOQ & CABLE LENGTH ESTIMATOR (ALL FLOORS)
+      // =========================================================================
+      function computeFloorPlanBOQ() {
+        const floors = ensureFloorPlans();
+        const multiFloor = floors.length > 1;
+        const roomRows = [];
+        let totalPoints = 0;
+
+        floors.forEach(fl => {
+          const buckets = new Map();
+          const getBucket = (key, label) => {
+            if (!buckets.has(key)) {
+              buckets.set(key, { key, floorName: fl.name, label, socket: 0, power: 0, light: 0, sw: 0, heavy: 0, other: 0, total: 0 });
+            }
+            return buckets.get(key);
+          };
+          fl.rooms.forEach(r => {
+            getBucket(r.id, multiFloor ? `${fl.name} — ${r.name || 'חדר'}` : (r.name || 'חדר'));
+          });
+          fl.points.forEach(pt => {
+            totalPoints++;
+            const r = findRoomAtPoint(fl, pt.x, pt.y);
+            const b = r
+              ? getBucket(r.id, multiFloor ? `${fl.name} — ${r.name || 'חדר'}` : (r.name || 'חדר'))
+              : getBucket('__none__', multiFloor ? `${fl.name} — חוץ / כללי` : 'חוץ / ללא חדר');
+            const meta = FP_SYMBOLS.find(s => s.id === pt.symbol);
+            const cat = meta ? meta.cat : 'other';
+            if (cat === 'socket') b.socket++;
+            else if (cat === 'power') b.power++;
+            else if (cat === 'light') b.light++;
+            else if (cat === 'switch') b.sw++;
+            else if (cat === 'heavy') b.heavy++;
+            else b.other++;
+            b.total++;
+          });
+          buckets.forEach(b => {
+            if (b.total > 0 || fl.rooms.some(r => r.id === b.key)) roomRows.push(b);
+          });
+        });
+
+        // Cable length estimation by cableType + cores×crossSection using nearest-neighbor orthogonal chain per floor & circuit
+        const cableGroups = new Map();
+        let totalCableMeters = 0;
+        const circMap = new Map(state.circuits.map(c => [c.id, c]));
+
+        floors.forEach((fl, flIdx) => {
+          const pxM = fpPxPerM(fl);
+          const byCirc = new Map();
+          fl.points.forEach(pt => {
+            if (!pt.circuitId) return;
+            if (!byCirc.has(pt.circuitId)) byCirc.set(pt.circuitId, []);
+            byCirc.get(pt.circuitId).push(pt);
+          });
+          byCirc.forEach((pts, cid) => {
+            const c = circMap.get(cid);
+            if (!c) return;
+            const remaining = pts.slice();
+            let cur = { x: fl.panelPos.x, y: fl.panelPos.y };
+            let chainPx = 0;
+            while (remaining.length) {
+              let bestIdx = 0;
+              let bestD = Infinity;
+              for (let i = 0; i < remaining.length; i++) {
+                const d = Math.abs(remaining[i].x - cur.x) + Math.abs(remaining[i].y - cur.y);
+                if (d < bestD) { bestD = d; bestIdx = i; }
+              }
+              const next = remaining.splice(bestIdx, 1)[0];
+              chainPx += bestD;
+              cur = next;
+            }
+            // Add vertical floor rise if on upper floor (+3.5m per floor index) + 2.5m drop per point + 15% routing slack
+            const rawM = (chainPx / pxM) + (flIdx * 3.5) + (pts.length * 2.5);
+            const estM = Math.ceil(rawM * 1.15);
+            totalCableMeters += estM;
+
+            const specKey = `${c.cableType}|${c.cores}x${c.crossSection}`;
+            if (!cableGroups.has(specKey)) {
+              cableGroups.set(specKey, {
+                cableType: c.cableType || 'H07V-U',
+                spec: `${c.cores}×${c.crossSection}mm²`,
+                circuits: new Set(),
+                meters: 0
+              });
+            }
+            const g = cableGroups.get(specKey);
+            g.circuits.add(cid);
+            g.meters += estM;
+          });
+        });
+
+        const cableRows = Array.from(cableGroups.values()).map(g => ({
+          cableType: g.cableType,
+          spec: g.spec,
+          circuitCount: g.circuits.size,
+          meters: g.meters
+        })).sort((a, b) => b.meters - a.meters);
+
+        return { roomRows, cableRows, totalPoints, totalCableMeters };
+      }
+
+      function buildApartmentTemplate(key, floorName) {
         const ox = FP_PLAN_LEFT + 110; // ~390
         const oy = FP_PLAN_TOP + 86;   // ~110
+        const base = {
+          id: uid('fl'),
+          name: floorName || 'קומת קרקע',
+          pxPerMeter: 40,
+          bgImage: '', bgOpacity: 0.45, showLines: false, showDims: true,
+          walls: [], wires: [], notes: [], measures: [], points: []
+        };
         if (key === 'apt3') {
           return {
-            bgImage: '', bgOpacity: 0.45, showLines: false, showDims: true,
+            ...base,
             panelPos: { x: ox + 455, y: oy + 14 },
             rooms: [
               { id: uid('rm'), name: 'סלון',        x: ox + 360, y: oy,       w: 360, h: 260 },
@@ -713,7 +1095,6 @@
               { id: uid('rm'), name: 'שירותים',     x: ox + 140, y: oy + 210, w: 120, h: 140, wet: true },
               { id: uid('rm'), name: 'חדר שינה 2',  x: ox,       y: oy + 350, w: 260, h: 180 }
             ],
-            walls: [],
             openings: [
               { id: uid('op'), type: 'door',    x: ox + 530, y: oy,       len: 40, orient: 'h', flip: 1 },
               { id: uid('op'), type: 'window',  x: ox + 720, y: oy + 120, len: 88, orient: 'v', flip: 1 },
@@ -735,14 +1116,12 @@
               { id: uid('fn'), type: 'shower',   x: ox + 12,  y: oy + 222, w: 54,  h: 54, rot: 0 },
               { id: uid('fn'), type: 'toilet',   x: ox + 185, y: oy + 220, w: 26,  h: 34, rot: 0 },
               { id: uid('fn'), type: 'bed',      x: ox + 24,  y: oy + 415, w: 80,  h: 92, rot: 90 }
-            ],
-            wires: [],
-            points: []
+            ]
           };
         }
         if (key === 'apt4') {
           return {
-            bgImage: '', bgOpacity: 0.45, showLines: false, showDims: true,
+            ...base,
             panelPos: { x: ox + 540, y: oy + 14 },
             rooms: [
               { id: uid('rm'), name: 'סלון',        x: ox + 440, y: oy,       w: 380, h: 260 },
@@ -754,7 +1133,6 @@
               { id: uid('rm'), name: 'אמבטיה',      x: ox + 200, y: oy + 185, w: 140, h: 170, wet: true },
               { id: uid('rm'), name: 'חדר ילדים',   x: ox,       y: oy + 355, w: 340, h: 185 }
             ],
-            walls: [],
             openings: [
               { id: uid('op'), type: 'door',    x: ox + 610, y: oy,       len: 40, orient: 'h', flip: 1 },
               { id: uid('op'), type: 'window',  x: ox + 820, y: oy + 120, len: 92, orient: 'v', flip: 1 },
@@ -777,21 +1155,18 @@
               { id: uid('fn'), type: 'wardrobe', x: ox + 220, y: oy + 10,  w: 96,  h: 26, rot: 0 },
               { id: uid('fn'), type: 'shower',   x: ox + 215, y: oy + 200, w: 54,  h: 54, rot: 0 },
               { id: uid('fn'), type: 'toilet',   x: ox + 295, y: oy + 310, w: 26,  h: 34, rot: 0 }
-            ],
-            wires: [],
-            points: []
+            ]
           };
         }
         // Studio / unit
         return {
-          bgImage: '', bgOpacity: 0.45, showLines: false, showDims: true,
+          ...base,
           panelPos: { x: ox + 360, y: oy + 14 },
           rooms: [
             { id: uid('rm'), name: 'חלל מגורים + מטבח', x: ox + 220, y: oy,       w: 400, h: 320 },
             { id: uid('rm'), name: 'חדר שינה',          x: ox,       y: oy,       w: 220, h: 200 },
             { id: uid('rm'), name: 'מקלחת ושירותים',    x: ox,       y: oy + 200, w: 220, h: 120, wet: true }
           ],
-          walls: [],
           openings: [
             { id: uid('op'), type: 'door',   x: ox + 430, y: oy,       len: 40, orient: 'h', flip: 1 },
             { id: uid('op'), type: 'window', x: ox + 620, y: oy + 150, len: 88, orient: 'v', flip: 1 },
@@ -805,9 +1180,7 @@
             { id: uid('fn'), type: 'bed',     x: ox + 22,  y: oy + 50,  w: 80,  h: 92, rot: 90 },
             { id: uid('fn'), type: 'shower',  x: ox + 12,  y: oy + 214, w: 54,  h: 54, rot: 0 },
             { id: uid('fn'), type: 'toilet',  x: ox + 110, y: oy + 212, w: 26,  h: 34, rot: 0 }
-          ],
-          wires: [],
-          points: []
+          ]
         };
       }
 
@@ -819,22 +1192,28 @@
         const nextPhase = is3P ? phases[(nextNum - 1) % 3] : 'L1';
         const suffix = roomName ? ` — ${roomName}` : ` ${nextNum}`;
         const presets = {
-          light:       { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
-          wall_light:  { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.6, icon: 'lighting' },
-          spot:        { name: `תאורת ספוטים${suffix}`,amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
-          switch:      { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
-          switch2:     { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
-          switch_2way: { name: `תאורה${suffix}`,       amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
-          socket:      { name: `שקעים${suffix}`,       amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
-          socket2:     { name: `שקעים${suffix}`,       amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
-          power:       { name: `שקע כוח${suffix}`,     amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.5, icon: 'socket' },
-          wp_socket:   { name: `שקע מוגן מים${suffix}`,amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
-          ac:          { name: `מזגן${suffix}`,        amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.2, icon: 'ac' },
-          boiler:      { name: `דוד שמש${suffix}`,     amps: 16, poles: '2P', sec: 2.5, cores: 3, kw: 2.5, icon: 'boiler' },
-          stove:       { name: `כיריים${suffix}`,      amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 7.2 : 3.0, icon: 'stove' },
-          ev:          { name: `עמדת טעינה EV${suffix}`,amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 11.0 : 3.6, icon: 'ev', hasSeriesRcd: true },
-          shutter:     { name: `תריסים${suffix}`,      amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.6, icon: 'shutter' },
-          comm:        { name: `תקשורת${suffix}`,      amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'comm' }
+          light:       { name: `תאורה${suffix}`,          amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          wall_light:  { name: `תאורה${suffix}`,          amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.6, icon: 'lighting' },
+          spot:        { name: `תאורת ספוטים${suffix}`,   amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          emergency:   { name: `תאורת חירום${suffix}`,    amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'lighting' },
+          switch:      { name: `תאורה${suffix}`,          amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          switch2:     { name: `תאורה${suffix}`,          amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          switch_2way: { name: `תאורה${suffix}`,          amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.8, icon: 'lighting' },
+          socket:      { name: `שקעים${suffix}`,          amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+          socket2:     { name: `שקעים${suffix}`,          amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+          power:       { name: `שקע כוח${suffix}`,        amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.5, icon: 'socket' },
+          wp_socket:   { name: `שקע מוגן מים${suffix}`,   amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+          ac:          { name: `מזגן${suffix}`,           amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.2, icon: 'ac' },
+          boiler:      { name: `דוד שמש${suffix}`,        amps: 16, poles: '2P', sec: 2.5, cores: 3, kw: 2.5, icon: 'boiler' },
+          stove:       { name: `כיריים${suffix}`,         amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 7.2 : 3.0, icon: 'stove' },
+          ev:          { name: `עמדת טעינה EV${suffix}`,  amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 11.0 : 3.6, icon: 'ev', hasSeriesRcd: true },
+          motor:       { name: `מנוע / משאבה${suffix}`,   amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: 2.2, icon: 'motor' },
+          subpanel:    { name: `הזנה ללוח משנה${suffix}`, amps: 25, poles: is3P ? '3P' : '1P', sec: 6,   cores: is3P ? 5 : 3, kw: is3P ? 10.0 : 4.5, icon: 'subpanel' },
+          shutter:     { name: `תריסים${suffix}`,         amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.6, icon: 'shutter' },
+          comm:        { name: `תקשורת${suffix}`,         amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'comm' },
+          smoke:       { name: `גילוי אש / אזעקה${suffix}`,amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.2, icon: 'comm' },
+          intercom:    { name: `אינטרקום / פעמון${suffix}`,amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.2, icon: 'comm' },
+          junction:    { name: `קופסת חיבורים${suffix}`,  amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.5, icon: 'general' }
         };
         const pr = presets[symbol] || presets.socket;
         const cIs3P = isThreePhasePoles(pr.poles);
@@ -869,8 +1248,8 @@
           ev: 'ev',
           shutter: 'shutter',
           comm: 'comm',
-          motor: 'power',
-          subpanel: 'power',
+          motor: 'motor',
+          subpanel: 'subpanel',
           general: 'socket'
         };
         return map[c.icon] || 'socket';
@@ -2204,6 +2583,17 @@
             inner += `<rect x="-11" y="1" width="22" height="12" rx="2" fill="${col}" fill-opacity="0.16" stroke="${col}" stroke-width="1.8"/>`;
             inner += `<g transform="translate(0,7)${counterRot}"><text x="0" y="2.8" text-anchor="middle" font-size="7.8" font-weight="800" font-family="monospace" fill="${col}">EV</text></g>`;
             break;
+          case 'motor':
+            // Electric motor / pump (IEC M circle)
+            inner += `<circle cx="0" cy="0" r="9.5" fill="${bg}" stroke="${col}" stroke-width="1.9"/>`;
+            inner += `<text x="0" y="3.5" text-anchor="middle" font-size="10.5" font-weight="800" font-family="monospace" fill="${col}">M</text>`;
+            break;
+          case 'subpanel':
+            // Sub-distribution board (DB) half-filled architectural box
+            inner += `<rect x="-13" y="0" width="26" height="11" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+            inner += `<polygon points="-13,0 13,0 -13,11" fill="${col}"/>`;
+            inner += `<g transform="translate(0,17)${counterRot}"><text x="0" y="2.5" text-anchor="middle" font-size="7" font-weight="800" font-family="monospace" fill="${col}">DB</text></g>`;
+            break;
           case 'shutter':
             // Electric rolling shutter switch
             inner += `<rect x="-7" y="1" width="14" height="13.5" rx="1.5" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
@@ -2213,6 +2603,33 @@
             // Telecom / Ethernet / TV architectural triangle
             inner += `<polygon points="0,13.5 -7.5,1 7.5,1" fill="${bg}" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>`;
             inner += `<polygon points="0,13.5 0,1 7.5,1" fill="${col}" fill-opacity="0.45"/>`;
+            break;
+          case 'emergency':
+            // Emergency exit / backup luminaire (half-filled architectural rectangle)
+            inner += `<rect x="-11" y="1" width="22" height="10" rx="1.2" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
+            inner += `<rect x="-11" y="1" width="11" height="10" fill="${col}" fill-opacity="0.65"/>`;
+            inner += `<g transform="translate(5.5,6)${counterRot}"><text x="0" y="2.6" text-anchor="middle" font-size="7.2" font-weight="800" font-family="monospace" fill="${col}">E</text></g>`;
+            break;
+          case 'smoke':
+            // Smoke / fire / alarm ceiling detector
+            inner += `<circle cx="0" cy="0" r="8.5" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
+            inner += `<text x="0" y="3" text-anchor="middle" font-size="8.8" font-weight="800" font-family="monospace" fill="${col}">S</text>`;
+            inner += `<line x1="-11" y1="-6" x2="-8" y2="-4" stroke="${col}" stroke-width="1.2"/>`;
+            inner += `<line x1="8" y1="-4" x2="11" y2="-6" stroke="${col}" stroke-width="1.2"/>`;
+            break;
+          case 'intercom':
+            // Intercom / doorbell station
+            inner += `<rect x="-8" y="1" width="16" height="12" rx="2" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
+            inner += `<g transform="translate(0,7)${counterRot}"><text x="0" y="2.6" text-anchor="middle" font-size="7.2" font-weight="800" font-family="monospace" fill="${col}">IC</text></g>`;
+            break;
+          case 'junction':
+            // Junction box (JB) circle with 4 radial stubs
+            inner += `<circle cx="0" cy="0" r="6" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
+            inner += `<circle cx="0" cy="0" r="2" fill="${col}"/>`;
+            inner += `<line x1="-9.5" y1="0" x2="-6" y2="0" stroke="${col}" stroke-width="1.5"/>`;
+            inner += `<line x1="6" y1="0" x2="9.5" y2="0" stroke="${col}" stroke-width="1.5"/>`;
+            inner += `<line x1="0" y1="-9.5" x2="0" y2="-6" stroke="${col}" stroke-width="1.5"/>`;
+            inner += `<line x1="0" y1="6" x2="0" y2="9.5" stroke="${col}" stroke-width="1.5"/>`;
             break;
           default:
             inner += `<circle cx="0" cy="0" r="4.5" fill="${col}"/>`;
@@ -2284,8 +2701,11 @@
         return g;
       }
 
-      function generateFloorPlanSVG(forExport, wallDraft) {
-        const fp = ensureFloorPlan();
+      function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverride) {
+        const fp = floorOverride || ensureFloorPlan();
+        const flIdx = (typeof floorIdxOverride === 'number') ? floorIdxOverride : (state.activeFloorIdx || 0);
+        const pxM = fpPxPerM(fp);
+        const fpCheckFlags = !forExport ? analyzeFloorPlanChecks().flaggedPointIds : new Map();
         const W = FP_W;
         const H = FP_H;
         const legX = 24;
@@ -2462,13 +2882,12 @@
           const drawHDim = (x1, x2, wallY, side) => {
             const dy = side * 20;
             const y = wallY + dy;
-            const lenM = ((x2 - x1) / 40).toFixed(2);
+            const lenM = ((x2 - x1) / pxM).toFixed(2);
             const mx = (x1 + x2) / 2;
             svg += `<g opacity="0.82" style="pointer-events:none;">`;
             svg += `<line x1="${x1}" y1="${wallY + side * 6}" x2="${x1}" y2="${y + side * 5}" stroke="${dimCol}" stroke-width="0.7"/>`;
             svg += `<line x1="${x2}" y1="${wallY + side * 6}" x2="${x2}" y2="${y + side * 5}" stroke="${dimCol}" stroke-width="0.7"/>`;
             svg += `<line x1="${x1 - 4}" y1="${y}" x2="${x2 + 4}" y2="${y}" stroke="${dimCol}" stroke-width="0.85"/>`;
-            // 45° architectural tick slashes
             svg += `<line x1="${x1 - 3.5}" y1="${y + 3.5}" x2="${x1 + 3.5}" y2="${y - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
             svg += `<line x1="${x2 - 3.5}" y1="${y + 3.5}" x2="${x2 + 3.5}" y2="${y - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
             svg += `<rect x="${mx - 18}" y="${y - 7}" width="36" height="13" rx="2" fill="var(--cad-bg)" fill-opacity="0.9"/>`;
@@ -2478,7 +2897,7 @@
           const drawVDim = (y1, y2, wallX, side) => {
             const dx = side * 20;
             const x = wallX + dx;
-            const lenM = ((y2 - y1) / 40).toFixed(2);
+            const lenM = ((y2 - y1) / pxM).toFixed(2);
             const my = (y1 + y2) / 2;
             svg += `<g opacity="0.82" style="pointer-events:none;">`;
             svg += `<line x1="${wallX + side * 6}" y1="${y1}" x2="${x + side * 5}" y2="${y1}" stroke="${dimCol}" stroke-width="0.7"/>`;
@@ -2503,7 +2922,7 @@
         // 1e. Room labels (name + area in m²) & resize handles
         fp.rooms.forEach(r => {
           const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
-          const areaM2 = ((r.w / 40) * (r.h / 40)).toFixed(1);
+          const areaM2 = ((r.w / pxM) * (r.h / pxM)).toFixed(1);
           const cx = r.x + r.w / 2;
           const cy = r.y + r.h / 2;
           svg += svgTextHe(cx, cy - 3, 'center', 'font-size="13" font-weight="700" fill="var(--cad-ink)" opacity="0.88" style="pointer-events:none;"', esc(r.name || 'חדר'));
@@ -2522,9 +2941,22 @@
           svg += `</g>`;
         });
 
-        // Live wall drawing preview
+        // Live wall / measure / calibration drawing preview
         if (wallDraft) {
-          svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="var(--cad-sel)" stroke-width="5" stroke-dasharray="6,4" stroke-linecap="square"/>`;
+          if (wallDraft.type === 'draw-measure' || wallDraft.type === 'draw-calibrate') {
+            const dPx = Math.hypot(wallDraft.x2 - wallDraft.x1, wallDraft.y2 - wallDraft.y1);
+            const mx = (wallDraft.x1 + wallDraft.x2) / 2;
+            const my = (wallDraft.y1 + wallDraft.y2) / 2;
+            const col = wallDraft.type === 'draw-calibrate' ? 'var(--cad-warn)' : 'var(--cad-sel)';
+            const lbl = wallDraft.type === 'draw-calibrate' ? `${Math.round(dPx)}px` : `${(dPx / pxM).toFixed(2)}m`;
+            svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="${col}" stroke-width="2" stroke-dasharray="5,3"/>`;
+            svg += `<circle cx="${wallDraft.x1}" cy="${wallDraft.y1}" r="3.5" fill="${col}"/>`;
+            svg += `<circle cx="${wallDraft.x2}" cy="${wallDraft.y2}" r="3.5" fill="${col}"/>`;
+            svg += `<rect x="${mx - 26}" y="${my - 10}" width="52" height="17" rx="4" fill="var(--cad-bg)" stroke="${col}" stroke-width="1.2"/>`;
+            svg += svgTextLtr(mx, my + 2, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${col}"`, lbl);
+          } else {
+            svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="var(--cad-sel)" stroke-width="5" stroke-dasharray="6,4" stroke-linecap="square"/>`;
+          }
         }
 
         // 2b. Architectural Openings: Doors, Triple-Line Windows & Open Passages
@@ -2682,6 +3114,44 @@
             const lbl = pt.label.trim().slice(0, 16);
             svg += svgTextHe(tx, ty + 11.5, 'center', 'font-size="9.5" font-weight="600" fill="var(--cad-ink)" style="pointer-events:none;"', esc(lbl));
           }
+          // Subtle code-check alert indicator in edit mode
+          const flagSev = fpCheckFlags.get(pt.id);
+          if (flagSev) {
+            const fCol = flagSev === 'error' ? 'var(--cad-err)' : 'var(--cad-warn)';
+            svg += `<circle cx="${pt.x + 11}" cy="${pt.y - 11}" r="5.5" fill="${fCol}" stroke="var(--cad-bg)" stroke-width="1" style="pointer-events:none;"/>`;
+            svg += `<text x="${pt.x + 11}" y="${pt.y - 8}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff" style="pointer-events:none;">!</text>`;
+          }
+          svg += `</g>`;
+        });
+
+        // 5b. Free Architectural Measurement Rulers (📏 מדידה)
+        (fp.measures || []).forEach(ms => {
+          const isSel = !forExport && ui.selection.kind === 'fp-measure' && ui.selection.id === ms.id;
+          const dPx = Math.hypot(ms.x2 - ms.x1, ms.y2 - ms.y1);
+          const lenM = (dPx / pxM).toFixed(2);
+          const mx = (ms.x1 + ms.x2) / 2;
+          const my = (ms.y1 + ms.y2) / 2;
+          const col = isSel ? 'var(--cad-sel)' : 'var(--cad-rcd-stroke)';
+          svg += `<g data-fp-kind="measure" data-fp-id="${esc(ms.id)}" style="cursor:${ui.fpTool === 'select' ? 'pointer' : 'inherit'};">`;
+          svg += `<line x1="${ms.x1}" y1="${ms.y1}" x2="${ms.x2}" y2="${ms.y2}" stroke="transparent" stroke-width="14"/>`;
+          svg += `<line x1="${ms.x1}" y1="${ms.y1}" x2="${ms.x2}" y2="${ms.y2}" stroke="${col}" stroke-width="${isSel ? '2.2' : '1.4'}" stroke-dasharray="4,2"/>`;
+          svg += `<circle cx="${ms.x1}" cy="${ms.y1}" r="3" fill="${col}"/>`;
+          svg += `<circle cx="${ms.x2}" cy="${ms.y2}" r="3" fill="${col}"/>`;
+          svg += `<rect x="${mx - 24}" y="${my - 9}" width="48" height="16" rx="3" fill="var(--cad-bg)" fill-opacity="0.94" stroke="${col}" stroke-width="${isSel ? '1.5' : '1'}"/>`;
+          svg += svgTextLtr(mx, my + 2.5, 'center', `font-size="9.5" font-family="monospace" font-weight="700" fill="${col}" style="pointer-events:none;"`, `${lenM}m`);
+          svg += `</g>`;
+        });
+
+        // 5c. Field Execution Callout Notes (💬 הערות ביצוע)
+        (fp.notes || []).forEach(nt => {
+          const isSel = !forExport && ui.selection.kind === 'fp-note' && ui.selection.id === nt.id;
+          const txt = (nt.text || 'הערת ביצוע').trim().slice(0, 38);
+          const boxW = Math.max(82, Math.min(240, txt.length * 6.8 + 20));
+          const col = isSel ? 'var(--cad-sel)' : (nt.accent === 'warn' ? 'var(--cad-warn)' : 'var(--cad-border)');
+          svg += `<g data-fp-kind="note" data-fp-id="${esc(nt.id)}" transform="translate(${nt.x},${nt.y})" style="cursor:${ui.fpTool === 'select' ? 'move' : 'inherit'};">`;
+          svg += `<rect x="0" y="0" width="${boxW}" height="22" rx="4" fill="var(--cad-bg)" fill-opacity="0.95" stroke="${col}" stroke-width="${isSel ? '2' : '1.1'}" stroke-dasharray="${isSel ? '4,2' : ''}"/>`;
+          svg += `<rect x="${boxW - 4}" y="0" width="4" height="22" rx="1" fill="${nt.accent === 'warn' ? 'var(--cad-warn)' : 'var(--cad-rcd-stroke)'}"/>`;
+          svg += svgTextHe(boxW - 10, 14.5, 'left-of', 'font-size="10.2" font-weight="600" fill="var(--cad-ink)" style="pointer-events:none;"', esc(txt));
           svg += `</g>`;
         });
 
@@ -2708,15 +3178,12 @@
           if (i % 2 === 1) {
             svg += `<rect x="${legX + 1}" y="${ry}" width="${legW - 2}" height="${legRowH}" fill="var(--cad-table-stripe)"/>`;
           }
-          // Render actual crisp IEC vector symbol inside the legend row
           svg += renderFpSymbol(sym.id, legX + 28, ry + legRowH / 2, 'var(--cad-ink)', 0, true);
-          // Count badge (if points exist)
           const cnt = symCounts[sym.id] || 0;
           if (cnt > 0) {
             svg += `<rect x="${legX + 52}" y="${ry + 6}" width="24" height="14" rx="3" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="0.6"/>`;
             svg += svgTextLtr(legX + 64, ry + 16, 'center', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `×${cnt}`);
           }
-          // Hebrew symbol label
           svg += svgTextHe(legX + legW - 10, ry + 16.5, 'left-of', 'font-size="10.2" fill="var(--cad-ink)"', esc(sym.label));
         });
 
@@ -2753,7 +3220,6 @@
         svg += `<line x1="${legX}" y1="${tbY}" x2="${legX + legW}" y2="${tbY}" stroke="var(--cad-border)" stroke-width="1.4"/>`;
         svg += `<rect x="${legX}" y="${tbY}" width="${legW}" height="32" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="0.9"/>`;
 
-        // Crisp CAD North Arrow on left of title strip
         const nx = legX + 24;
         const ny = tbY + 16;
         svg += `<circle cx="${nx}" cy="${ny}" r="11" fill="var(--cad-bg)" stroke="var(--cad-border)" stroke-width="1"/>`;
@@ -2761,16 +3227,15 @@
         svg += `<polygon points="${nx},${ny - 9} ${nx - 4.5},${ny + 6} ${nx},${ny + 2.5}" fill="var(--cad-bg)" stroke="var(--cad-border)" stroke-width="0.9"/>`;
         svg += `<text x="${nx + 15}" y="${ny + 3.5}" font-size="9" font-weight="800" font-family="monospace" fill="var(--cad-ink)">N</text>`;
 
-        svg += svgTextHe(legX + legW - 10, tbY + 20, 'left-of', 'font-size="12" font-weight="800" fill="var(--cad-ink)"', 'תכנית חשמל אדריכלית');
+        svg += svgTextHe(legX + legW - 10, tbY + 20, 'left-of', 'font-size="11.5" font-weight="800" fill="var(--cad-ink)"', `תכנית חשמל — ${esc((fp.name || 'קומה 1').slice(0, 14))}`);
 
-        // Project & Panel metadata rows
         svg += svgTextHe(legX + legW - 10, tbY + 52, 'left-of', 'font-size="11.5" font-weight="700" fill="var(--cad-ink)"', esc((state.meta.panelName || 'לוח ראשי').slice(0, 24)));
         svg += svgTextHe(legX + legW - 10, tbY + 70, 'left-of', 'font-size="10.2" fill="var(--cad-muted)"', esc((state.meta.projectName || '').slice(0, 28)));
 
         const sysLabel = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
         svg += `<line x1="${legX}" y1="${tbY + 82}" x2="${legX + legW}" y2="${tbY + 82}" stroke="var(--cad-grid)" stroke-width="1"/>`;
         svg += svgTextHe(legX + legW - 10, tbY + 99, 'left-of', 'font-size="10" fill="var(--cad-ink)"', `חדרים: ${fp.rooms.length}  •  נקודות: ${fp.points.length}  •  פיקוד: ${fp.wires.length}`);
-        svg += svgTextLtr(legX + 10, tbY + 116, 'right-of', 'font-size="9.5" font-family="monospace" fill="var(--cad-muted)"', `SUPPLY: ${sysLabel} • 1:50 (40px=1m)`);
+        svg += svgTextLtr(legX + 10, tbY + 116, 'right-of', 'font-size="9.5" font-family="monospace" fill="var(--cad-muted)"', `SUPPLY: ${sysLabel} • 1m=${Math.round(pxM)}px`);
 
         // Bottom Title Block Grid (Date / Rev / Sheet)
         const tbBotY = tbY + 128;
@@ -2785,7 +3250,7 @@
         svg += svgTextLtr(legX + 130, tbBotY + 29, 'center', 'font-size="10.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', esc(state.meta.rev));
 
         svg += svgTextLtr(legX + 204, tbBotY + 14, 'center', 'font-size="8.5" font-family="monospace" fill="var(--cad-muted)"', 'SHEET');
-        svg += svgTextLtr(legX + 204, tbBotY + 29, 'center', 'font-size="10.5" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', 'PLAN-01');
+        svg += svgTextLtr(legX + 204, tbBotY + 29, 'center', 'font-size="10.5" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', `PLAN-0${flIdx + 1}`);
 
         svg += `</svg>`;
         return svg;
@@ -2945,15 +3410,16 @@
               const delId = linkedCirc.id;
               closeInspector();
               commitChange(() => {
-                const curFp = ensureFloorPlan();
                 const ci = state.circuits.findIndex(c => c.id === delId);
                 if (ci !== -1) state.circuits.splice(ci, 1);
-                const removedIds = new Set(curFp.points.filter(p => p.circuitId === delId).map(p => p.id));
-                curFp.points = curFp.points.filter(p => p.circuitId !== delId);
-                curFp.wires = curFp.wires.filter(w => !removedIds.has(w.fromId) && !removedIds.has(w.toId));
+                ensureFloorPlans().forEach(fl => {
+                  const removedIds = new Set(fl.points.filter(p => p.circuitId === delId).map(p => p.id));
+                  fl.points = fl.points.filter(p => p.circuitId !== delId);
+                  fl.wires = fl.wires.filter(w => !removedIds.has(w.fromId) && !removedIds.has(w.toId));
+                });
                 ui.selection = { kind: 'none', id: null };
               });
-              showToast('המעגל וכל נקודותיו נמחקו מהלוח ומהתכנית');
+              showToast('המעגל וכל נקודותיו נמחקו מהלוח ומכל הקומות');
             });
           }
           return;
@@ -2961,6 +3427,7 @@
 
         if (ui.selection.kind === 'fp-opening') {
           const fp = ensureFloorPlan();
+          const pxM = fpPxPerM(fp);
           const oIdx = fp.openings.findIndex(o => o.id === ui.selection.id);
           if (oIdx === -1) {
             ui.selection = { kind: 'none', id: null };
@@ -2984,7 +3451,7 @@
               </div>
               <div>
                 <label class="block text-[var(--muted-foreground)] mb-1">רוחב פתח (מטר)</label>
-                <input id="inp-fpo-len" type="number" step="0.1" min="0.5" max="4.0" value="${((Number(op.len) || 40) / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                <input id="inp-fpo-len" type="number" step="0.1" min="0.5" max="4.0" value="${((Number(op.len) || pxM) / pxM).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
               </div>
               <div class="flex gap-2">
                 <button id="btn-fpo-rot" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">↻ סובב 90°</button>
@@ -2998,7 +3465,8 @@
           document.getElementById('inp-fpo-type').addEventListener('change', e => commitChange(() => { ensureFloorPlan().openings[oIdx].type = e.target.value; }));
           document.getElementById('inp-fpo-len').addEventListener('change', e => commitChange(() => {
             const m = Math.max(0.5, Math.min(4.0, Number(e.target.value) || 0.9));
-            ensureFloorPlan().openings[oIdx].len = Math.round(m * 40);
+            const curFp = ensureFloorPlan();
+            curFp.openings[oIdx].len = Math.round(m * fpPxPerM(curFp));
           }));
           document.getElementById('btn-fpo-rot').addEventListener('click', () => commitChange(() => {
             const cur = ensureFloorPlan().openings[oIdx];
@@ -3022,6 +3490,7 @@
 
         if (ui.selection.kind === 'fp-room') {
           const fp = ensureFloorPlan();
+          const pxM = fpPxPerM(fp);
           const rIdx = fp.rooms.findIndex(r => r.id === ui.selection.id);
           if (rIdx === -1) {
             ui.selection = { kind: 'none', id: null };
@@ -3044,11 +3513,11 @@
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-[var(--muted-foreground)] mb-1">רוחב (מטר)</label>
-                  <input id="inp-fpr-w" type="number" step="0.5" min="1.5" max="25" value="${(r.w / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                  <input id="inp-fpr-w" type="number" step="0.5" min="1.5" max="25" value="${(r.w / pxM).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
                 </div>
                 <div>
                   <label class="block text-[var(--muted-foreground)] mb-1">אורך (מטר)</label>
-                  <input id="inp-fpr-h" type="number" step="0.5" min="1.5" max="16" value="${(r.h / 40).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                  <input id="inp-fpr-h" type="number" step="0.5" min="1.5" max="16" value="${(r.h / pxM).toFixed(1)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
                 </div>
               </div>
               <label class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">
@@ -3066,11 +3535,13 @@
           });
           document.getElementById('inp-fpr-w').addEventListener('change', e => commitChange(() => {
             const m = Math.max(1.5, Math.min(25, Number(e.target.value) || 4));
-            ensureFloorPlan().rooms[rIdx].w = Math.round(m * 40);
+            const curFp = ensureFloorPlan();
+            curFp.rooms[rIdx].w = Math.round(m * fpPxPerM(curFp));
           }));
           document.getElementById('inp-fpr-h').addEventListener('change', e => commitChange(() => {
             const m = Math.max(1.5, Math.min(16, Number(e.target.value) || 3.5));
-            ensureFloorPlan().rooms[rIdx].h = Math.round(m * 40);
+            const curFp = ensureFloorPlan();
+            curFp.rooms[rIdx].h = Math.round(m * fpPxPerM(curFp));
           }));
           document.getElementById('chk-fpr-wet').addEventListener('change', e => commitChange(() => {
             ensureFloorPlan().rooms[rIdx].wet = e.target.checked;
@@ -3186,6 +3657,86 @@
               ui.selection = { kind: 'none', id: null };
             });
             showToast('הקיר נמחק');
+          });
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-note') {
+          const fp = ensureFloorPlan();
+          const nIdx = fp.notes.findIndex(n => n.id === ui.selection.id);
+          if (nIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const nt = fp.notes[nIdx];
+          badge.textContent = 'הערה';
+          title.textContent = 'הערת ביצוע בשטח';
+          const notePresets = ['הנמכת גבס 15 ס"מ', 'הכנה לתלת-פאזי', 'צינור 25 מ"מ לתקשורת', 'שקע בגובה 110 ס"מ', 'נקודת מים / ניקוז'];
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">טקסט ההערה</label>
+                <input id="inp-fpn-text" type="text" value="${esc(nt.text || '')}" placeholder="לדוגמה: הנמכת גבס 15 ס״מ" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${notePresets.map(p => `<button type="button" data-note-preset="${esc(p)}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">${esc(p)}</button>`).join('')}
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סגנון הדגשה</label>
+                <select id="inp-fpn-accent" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="info" ${nt.accent !== 'warn' ? 'selected' : ''}>רגיל (כחול טכני)</option>
+                  <option value="warn" ${nt.accent === 'warn' ? 'selected' : ''}>הדגשת אזהרה (כתום)</option>
+                </select>
+              </div>
+              <div class="pt-3 border-t border-[var(--border)]">
+                <button id="btn-fpn-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק הערה</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inp-fpn-text').addEventListener('change', e => commitChange(() => { ensureFloorPlan().notes[nIdx].text = e.target.value; }));
+          body.querySelectorAll('button[data-note-preset]').forEach(btn => {
+            btn.addEventListener('click', () => commitChange(() => { ensureFloorPlan().notes[nIdx].text = btn.getAttribute('data-note-preset'); }));
+          });
+          document.getElementById('inp-fpn-accent').addEventListener('change', e => commitChange(() => { ensureFloorPlan().notes[nIdx].accent = e.target.value; }));
+          document.getElementById('btn-fpn-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().notes.splice(nIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('ההערה נמחקה');
+          });
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-measure') {
+          const fp = ensureFloorPlan();
+          const mIdx = fp.measures.findIndex(m => m.id === ui.selection.id);
+          if (mIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const ms = fp.measures[mIdx];
+          const lenM = (Math.hypot(ms.x2 - ms.x1, ms.y2 - ms.y1) / fpPxPerM(fp)).toFixed(2);
+          badge.textContent = 'מדידה';
+          title.textContent = `קו מדידה (${lenM}m)`;
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                אורך מדוד: <strong class="font-mono ltr-num">${lenM} מ׳</strong> (קנ"מ נוכחי: <span class="font-mono ltr-num">1m=${Math.round(fpPxPerM(fp))}px</span>)
+              </div>
+              <button id="btn-fpm-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק קו מדידה</button>
+            </div>
+          `;
+          document.getElementById('btn-fpm-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().measures.splice(mIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('קו המדידה נמחק');
           });
           return;
         }
@@ -3444,15 +3995,16 @@
           });
           document.getElementById('btn-c-del').addEventListener('click', () => {
             const delId = c.id;
-            const removedPts = ensureFloorPlan().points.filter(p => p.circuitId === delId).length;
+            const removedPts = getAllFloorPoints().filter(e => e.pt.circuitId === delId).length;
             closeInspector();
             document.getElementById('export-dropdown').classList.add('hidden');
             commitChange(() => {
-              const curFp = ensureFloorPlan();
               state.circuits.splice(idx, 1);
-              const removedIds = new Set(curFp.points.filter(p => p.circuitId === delId).map(p => p.id));
-              curFp.points = curFp.points.filter(p => p.circuitId !== delId);
-              curFp.wires = curFp.wires.filter(w => !removedIds.has(w.fromId) && !removedIds.has(w.toId));
+              ensureFloorPlans().forEach(fl => {
+                const removedIds = new Set(fl.points.filter(p => p.circuitId === delId).map(p => p.id));
+                fl.points = fl.points.filter(p => p.circuitId !== delId);
+                fl.wires = fl.wires.filter(w => !removedIds.has(w.fromId) && !removedIds.has(w.toId));
+              });
               ui.selection = { kind: 'none', id: null };
             });
             setView('canvas');
@@ -3923,13 +4475,86 @@
             <td class="py-2 px-3 font-mono text-[var(--muted-foreground)] ltr-num">${r.qty * r.dinPerUnit}</td>
           </tr>
         `).join('');
+
+        // Floor Plan Smart Electrical Code Checks (All Floors)
+        const fpChecks = analyzeFloorPlanChecks();
+        const fpPill = document.getElementById('fp-checks-pill');
+        const fpListEl = document.getElementById('fp-checks-list');
+        if (fpChecks.issues.length === 0) {
+          fpPill.textContent = 'תכנית הבית תקינה ✓';
+          fpPill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--success)]';
+          fpListEl.innerHTML = `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)]">✓ לא נמצאו ליקויים בתכנית הבית (אזורי רטיבות, קווי כוח ייעודיים, עומס שקעים וקווי פיקוד תקינים).</div>`;
+        } else {
+          fpPill.textContent = `${fpChecks.errorCount} שגיאות • ${fpChecks.warnCount} אזהרות`;
+          fpPill.className = `text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] ${fpChecks.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
+          fpListEl.innerHTML = fpChecks.issues.map((iss, i) => `
+            <button data-fp-issue-idx="${i}" class="w-full text-right p-2.5 rounded-lg border text-xs flex items-start gap-2 hover:bg-[var(--secondary)] transition-colors ${iss.severity === 'error'
+              ? 'border-[var(--error)]/60 text-[var(--error)]'
+              : 'border-[var(--warning)]/60 text-[var(--warning)]'}">
+              <span>${iss.severity === 'error' ? '⛔' : '⚠'}</span>
+              <span class="flex-1 text-[var(--foreground)]">${esc(iss.msg)}</span>
+              <span class="text-[var(--primary)] shrink-0 underline">הצג בתכנית</span>
+            </button>
+          `).join('');
+          fpListEl.querySelectorAll('button[data-fp-issue-idx]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const iss = fpChecks.issues[Number(btn.getAttribute('data-fp-issue-idx'))];
+              if (!iss) return;
+              if (iss.targetKind === 'circuit') {
+                setView('canvas');
+                selectEntity('circuit', iss.targetId, true);
+              } else {
+                state.activeFloorIdx = iss.floorIdx || 0;
+                state.floorPlan = ensureFloorPlans()[state.activeFloorIdx];
+                setView('floorplan');
+                selectEntity(iss.targetKind, iss.targetId, true);
+              }
+            });
+          });
+        }
+
+        // Floor Plan Room-by-Room BOQ & Cable Length Estimator
+        const fpBoq = computeFloorPlanBOQ();
+        document.getElementById('fp-boq-summary-pill').textContent = `סה"כ ${fpBoq.totalPoints} נקודות • ~${fpBoq.totalCableMeters} מ׳ כבלים (${ensureFloorPlans().length} קומות)`;
+        const roomsTbody = document.getElementById('fp-boq-rooms-tbody');
+        if (fpBoq.roomRows.length === 0) {
+          roomsTbody.innerHTML = `<tr><td colspan="8" class="py-2 text-center text-[var(--muted-foreground)]">טרם הוצבו חדרים או נקודות בתכנית הבית</td></tr>`;
+        } else {
+          roomsTbody.innerHTML = fpBoq.roomRows.map(r => `
+            <tr class="hover:bg-[var(--secondary)]/40">
+              <td class="py-2 px-2.5 font-medium">${esc(r.label)}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.socket || '—'}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.power || '—'}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.light || '—'}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.sw || '—'}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.heavy || '—'}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${r.other || '—'}</td>
+              <td class="py-2 px-2 font-mono font-bold ltr-num">${r.total}</td>
+            </tr>
+          `).join('');
+        }
+        const cablesTbody = document.getElementById('fp-boq-cables-tbody');
+        if (fpBoq.cableRows.length === 0) {
+          cablesTbody.innerHTML = `<tr><td colspan="4" class="py-2 text-center text-[var(--muted-foreground)]">הצב נקודות המשויכות למעגלים לחישוב אורך כבלים אוטומטי</td></tr>`;
+        } else {
+          cablesTbody.innerHTML = fpBoq.cableRows.map(c => `
+            <tr class="hover:bg-[var(--secondary)]/40">
+              <td class="py-2 px-3">${esc(c.cableType)}</td>
+              <td class="py-2 px-3 font-mono ltr-num font-medium">${esc(c.spec)}</td>
+              <td class="py-2 px-3 font-mono ltr-num">${c.circuitCount}</td>
+              <td class="py-2 px-3 font-mono font-bold ltr-num">~${c.meters} מ׳</td>
+            </tr>
+          `).join('');
+        }
       }
 
       // =========================================================================
       // MASTER RENDER
       // =========================================================================
       function renderAll() {
+        ensureFloorPlans();
         const analysis = analyzePanel();
+        const fpChecks = analyzeFloorPlanChecks();
 
         // Header subtitle
         const sysTxt = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
@@ -3970,15 +4595,20 @@
 
         const issBtn = document.getElementById('stat-issues-btn');
         const navBadge = document.getElementById('nav-alert-badge');
+        const totalIssues = analysis.issues.length + fpChecks.issues.length;
+        const totalErrors = analysis.errorCount + fpChecks.errorCount;
         if (analysis.issues.length === 0) {
           issBtn.textContent = '✓ תקין';
           issBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)]';
-          navBadge.classList.add('hidden');
         } else {
           issBtn.textContent = `⚠ ${analysis.issues.length} התראות`;
           issBtn.className = `px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] ${analysis.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
-          navBadge.textContent = analysis.issues.length;
-          navBadge.className = `px-1.5 py-0.2 rounded-full text-xs font-bold ${analysis.errorCount ? 'bg-[var(--error)] text-white' : 'bg-[var(--warning)] text-white'}`;
+        }
+        if (totalIssues === 0) {
+          navBadge.classList.add('hidden');
+        } else {
+          navBadge.textContent = totalIssues;
+          navBadge.className = `px-1.5 py-0.2 rounded-full text-xs font-bold ${totalErrors ? 'bg-[var(--error)] text-white' : 'bg-[var(--warning)] text-white'}`;
           navBadge.classList.remove('hidden');
         }
 
@@ -4026,11 +4656,17 @@
         document.querySelectorAll('.fp-tool-btn').forEach(btn => {
           const active = btn.getAttribute('data-fp-tool') === tool;
           btn.className = active
-            ? 'fp-tool-btn px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors border-r border-[var(--border)]'
-            : 'fp-tool-btn px-2.5 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
+            ? 'fp-tool-btn px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors border-r border-[var(--border)]'
+            : 'fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
         });
-        fpViewport.classList.toggle('fp-mode-place', tool === 'place' || tool === 'opening' || tool === 'furn' || tool === 'wire');
-        fpViewport.classList.toggle('fp-mode-wall', tool === 'wall');
+        const calBtn = document.getElementById('btn-fp-calibrate');
+        if (calBtn) {
+          calBtn.className = tool === 'calibrate'
+            ? 'px-2 py-1 rounded-md bg-[var(--warning)] text-white font-semibold transition-colors'
+            : 'px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
+        }
+        fpViewport.classList.toggle('fp-mode-place', tool === 'place' || tool === 'opening' || tool === 'furn' || tool === 'wire' || tool === 'note');
+        fpViewport.classList.toggle('fp-mode-wall', tool === 'wall' || tool === 'measure' || tool === 'calibrate');
         fpOpeningSel.classList.toggle('hidden', tool !== 'opening');
         fpFurnSel.classList.toggle('hidden', tool !== 'furn');
         const showPointSels = (tool === 'place' || tool === 'select');
@@ -4045,19 +4681,26 @@
         } else if (tool === 'opening') {
           hint.textContent = 'לחץ על כל קיר של חדר או קיר פנימי כדי להציב דלת, חלון או פתח מעבר (נצמד ומסתובב אוטומטית)';
         } else if (tool === 'wall') {
-          hint.textContent = 'לחץ וגרור על התכנית לציור קיר פנימי (נצמד לרשת 0.25 מ׳)';
+          hint.textContent = 'לחץ וגרור על התכנית לציור קיר פנימי (נצמד לרשת)';
         } else if (tool === 'furn') {
           hint.textContent = 'לחץ בחדר להצבת אלמנט ריהוט אדריכלי להמחשת מיקום השקעים והתאורה';
+        } else if (tool === 'measure') {
+          hint.textContent = 'לחץ וגרור בין כל 2 נקודות בתכנית למדידת מרחק מדויק במטרים';
+        } else if (tool === 'note') {
+          hint.textContent = 'לחץ בכל מקום בתכנית להוספת הערת ביצוע בשטח (למשל הנמכת גבס / הכנה לתלת-פאזי)';
+        } else if (tool === 'calibrate') {
+          hint.textContent = '🎯 כיול קנ"מ: לחץ וגרור לאורך קיר בעל אורך ידוע בתמונת הרקע והזן את אורכו האמיתי במטרים';
         } else {
-          hint.textContent = 'גרור חדרים (חפיפה מסירה קיר פנימי אוטומטית!), פתחים, ריהוט, נקודות או את הלוח • לחץ לעריכה';
+          hint.textContent = 'גרור חדרים (חפיפה מסירה קיר פנימי אוטומטית!), פתחים, ריהוט, הערות, נקודות או את הלוח • לחץ לעריכה';
         }
         renderFloorPlan();
       }
 
       function syncFpCircuitSelect() {
-        const fp = ensureFloorPlan();
         const ptCounts = new Map();
-        fp.points.forEach(p => { if (p.circuitId) ptCounts.set(p.circuitId, (ptCounts.get(p.circuitId) || 0) + 1); });
+        getAllFloorPoints().forEach(({ pt }) => {
+          if (pt.circuitId) ptCounts.set(pt.circuitId, (ptCounts.get(pt.circuitId) || 0) + 1);
+        });
 
         const validIds = new Set(state.circuits.map(c => c.id));
         if (ui.fpCircuitId !== '__new__' && !validIds.has(ui.fpCircuitId)) {
@@ -4073,21 +4716,66 @@
         fpCircuitSel.value = ui.fpCircuitId;
       }
 
+      function renderFloorTabs() {
+        const floors = ensureFloorPlans();
+        const tabsHost = document.getElementById('fp-floors-tabs');
+        const activeIdx = state.activeFloorIdx || 0;
+        tabsHost.innerHTML = floors.map((fl, i) => {
+          const active = i === activeIdx;
+          const cls = active
+            ? 'px-2.5 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
+            : 'px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition-colors';
+          return `<button type="button" data-floor-idx="${i}" class="${cls}">${esc(fl.name)} <span class="font-mono" style="opacity:0.75">(${fl.points.length})</span></button>`;
+        }).join('') + `<button id="btn-fp-add-floor" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] font-medium text-[var(--primary)]">+ קומה</button>`;
+
+        tabsHost.querySelectorAll('button[data-floor-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextIdx = Number(btn.getAttribute('data-floor-idx'));
+            if (nextIdx !== state.activeFloorIdx) {
+              closeInspector();
+              state.activeFloorIdx = nextIdx;
+              state.floorPlan = ensureFloorPlans()[nextIdx];
+              ui.selection = { kind: 'none', id: null };
+              ui.fpWireFromId = null;
+              renderFloorPlan();
+              requestAnimationFrame(fitFpToViewport);
+            }
+          });
+        });
+        document.getElementById('btn-fp-add-floor').addEventListener('click', () => {
+          const fls = ensureFloorPlans();
+          const defName = FP_FLOOR_PRESETS[fls.length] || `קומה ${fls.length + 1}`;
+          closeInspector();
+          commitChange(() => {
+            const newFl = createEmptyFloorPlan(defName);
+            state.floorPlans.push(newFl);
+            state.activeFloorIdx = state.floorPlans.length - 1;
+            state.floorPlan = newFl;
+            ui.selection = { kind: 'none', id: null };
+          });
+          showToast(`נוספה קומה "${defName}" (מחוברת לאותו לוח חשמל)`);
+          requestAnimationFrame(fitFpToViewport);
+        });
+        document.getElementById('btn-fp-del-floor').classList.toggle('hidden', floors.length <= 1);
+      }
+
       function renderFloorPlan(wallDraft) {
         const fp = ensureFloorPlan();
         syncFpCircuitSelect();
+        renderFloorTabs();
         fpSvgHost.className = (ui.paperMode ? 'cad-paper-mode' : 'cad-theme-mode') + ' shadow-md rounded-sm overflow-hidden';
         fpSvgHost.innerHTML = generateFloorPlanSVG(false, wallDraft);
         document.getElementById('chk-fp-lines').checked = Boolean(fp.showLines);
         document.getElementById('chk-fp-dims').checked = fp.showDims !== false;
         document.getElementById('btn-fp-bg-clear').classList.toggle('hidden', !fp.bgImage);
+        document.getElementById('fp-scale-badge').textContent = `1m=${Math.round(fpPxPerM(fp))}px`;
 
         document.getElementById('fp-stat-rooms').textContent = fp.rooms.length;
         document.getElementById('fp-stat-points').textContent = fp.points.length;
 
-        // Live bidirectional Panel <-> Floor Plan sync badge
+        // Live bidirectional Panel <-> ALL Floors sync badge
         const activeCircs = state.circuits.filter(c => c.device !== 'Reserve');
-        const placedIds = new Set(fp.points.map(p => p.circuitId).filter(Boolean));
+        const placedIds = new Set(getAllFloorPoints().map(e => e.pt.circuitId).filter(Boolean));
         const placedCount = activeCircs.filter(c => placedIds.has(c.id)).length;
         const syncBtn = document.getElementById('fp-sync-btn');
         if (activeCircs.length === 0) {
@@ -4100,6 +4788,17 @@
           const remaining = activeCircs.length - placedCount;
           syncBtn.textContent = `סנכרון לוח: ${placedCount}/${activeCircs.length} (חסרים ${remaining} — לחץ להצבה)`;
           syncBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--warning)] hover:opacity-85 transition-opacity';
+        }
+
+        // Live Floor Plan Code Checks pill
+        const fpChecks = analyzeFloorPlanChecks();
+        const chkBtn = document.getElementById('fp-checks-btn');
+        if (fpChecks.issues.length === 0) {
+          chkBtn.textContent = '✓ תכנית תקינה';
+          chkBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)] hover:opacity-85 transition-opacity';
+        } else {
+          chkBtn.textContent = `⚠ ${fpChecks.issues.length} התראות תקן`;
+          chkBtn.className = `px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] ${fpChecks.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'} hover:opacity-85 transition-opacity`;
         }
 
         const counts = {};
@@ -4279,8 +4978,34 @@
           return;
         }
 
+        if (ui.fpTool === 'note') {
+          const newNt = {
+            id: uid('nt'),
+            x: Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 140, svgPt.x)),
+            y: Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 42, svgPt.y)),
+            text: 'הערת ביצוע',
+            accent: 'info'
+          };
+          commitChange(() => {
+            ensureFloorPlan().notes.push(newNt);
+          });
+          selectEntity('fp-note', newNt.id, true);
+          showToast('נוספה הערה — ערוך את הטקסט במאפיינים');
+          return;
+        }
+
         if (ui.fpTool === 'wall') {
           fpAction = { type: 'draw-wall', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          return;
+        }
+
+        if (ui.fpTool === 'measure') {
+          fpAction = { type: 'draw-measure', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          return;
+        }
+
+        if (ui.fpTool === 'calibrate') {
+          fpAction = { type: 'draw-calibrate', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
           return;
         }
 
@@ -4316,6 +5041,12 @@
               fpAction = { type: 'drag-furn', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: fn.x, origY: fn.y, moved: false, snapshot: JSON.stringify(state) };
               return;
             }
+          } else if (kind === 'note') {
+            const nt = fp.notes.find(n => n.id === id);
+            if (nt) {
+              fpAction = { type: 'drag-note', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: nt.x, origY: nt.y, moved: false, snapshot: JSON.stringify(state) };
+              return;
+            }
           } else if (kind === 'panel') {
             fpAction = { type: 'drag-panel', startSvgX: svgPt.x, startSvgY: svgPt.y, origX: fp.panelPos.x, origY: fp.panelPos.y, moved: false, snapshot: JSON.stringify(state) };
             return;
@@ -4325,6 +5056,9 @@
               fpAction = { type: 'drag-room', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: rm.x, origY: rm.y, moved: false, snapshot: JSON.stringify(state) };
               return;
             }
+          } else if (kind === 'measure') {
+            selectEntity('fp-measure', id, true);
+            return;
           } else if (kind === 'wire') {
             selectEntity('fp-wire', id, true);
             return;
@@ -4369,11 +5103,11 @@
         const svgPt = fpClientToSvg(e.clientX, e.clientY);
         const fp = ensureFloorPlan();
 
-        if (fpAction.type === 'draw-wall') {
+        if (fpAction.type === 'draw-wall' || fpAction.type === 'draw-measure' || fpAction.type === 'draw-calibrate') {
           let x2 = svgPt.x;
           let y2 = svgPt.y;
-          if (Math.abs(x2 - fpAction.x1) < 16) x2 = fpAction.x1;
-          else if (Math.abs(y2 - fpAction.y1) < 16) y2 = fpAction.y1;
+          if (Math.abs(x2 - fpAction.x1) < 14) x2 = fpAction.x1;
+          else if (Math.abs(y2 - fpAction.y1) < 14) y2 = fpAction.y1;
           fpAction.x2 = x2;
           fpAction.y2 = y2;
           renderFloorPlan(fpAction);
@@ -4410,6 +5144,13 @@
           if (fn) {
             fn.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - fn.w, fpAction.origX + dx));
             fn.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - fn.h, fpAction.origY + dy));
+            renderFloorPlan();
+          }
+        } else if (fpAction.type === 'drag-note') {
+          const nt = fp.notes.find(n => n.id === fpAction.id);
+          if (nt) {
+            nt.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 120, fpAction.origX + dx));
+            nt.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 36, fpAction.origY + dy));
             renderFloorPlan();
           }
         } else if (fpAction.type === 'drag-panel') {
@@ -4455,7 +5196,39 @@
             return;
           }
 
-          if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-furn' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
+          if (act.type === 'draw-measure') {
+            const dPx = Math.hypot(act.x2 - act.x1, act.y2 - act.y1);
+            if (dPx >= 15) {
+              const lenM = (dPx / fpPxPerM(ensureFloorPlan())).toFixed(2);
+              commitChange(() => {
+                ensureFloorPlan().measures.push({ id: uid('ms'), x1: act.x1, y1: act.y1, x2: act.x2, y2: act.y2 });
+              });
+              showToast(`נוספה מדידה: ${lenM} מ׳`);
+            } else {
+              renderFloorPlan();
+            }
+            return;
+          }
+
+          if (act.type === 'draw-calibrate') {
+            const dPx = Math.hypot(act.x2 - act.x1, act.y2 - act.y1);
+            if (dPx >= 20) {
+              const curGuess = (dPx / fpPxPerM(ensureFloorPlan())).toFixed(1);
+              const ans = window.prompt('מה האורך האמיתי של הקטע שסימנת (במטרים)?', curGuess);
+              const realM = ans !== null ? parseFloat(ans.replace(',', '.')) : NaN;
+              if (isFinite(realM) && realM >= 0.2 && realM <= 100) {
+                const newPxPerM = Math.max(8, Math.min(300, dPx / realM));
+                commitChange(() => {
+                  ensureFloorPlan().pxPerMeter = Math.round(newPxPerM * 10) / 10;
+                });
+                showToast(`קנה המידה כויל: 1 מ׳ = ${Math.round(newPxPerM)} פיקסלים`);
+              }
+            }
+            setFpTool('select');
+            return;
+          }
+
+          if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-furn' || act.type === 'drag-note' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
             if (act.moved && act.snapshot) {
               historyStack.push(act.snapshot);
               if (historyStack.length > 40) historyStack.shift();
@@ -4466,6 +5239,7 @@
               if (act.type === 'drag-point') selectEntity('fp-point', act.id, true);
               else if (act.type === 'drag-opening') selectEntity('fp-opening', act.id, true);
               else if (act.type === 'drag-furn') selectEntity('fp-furn', act.id, true);
+              else if (act.type === 'drag-note') selectEntity('fp-note', act.id, true);
               else if (act.type === 'drag-room') selectEntity('fp-room', act.id, true);
               else if (act.type === 'drag-panel') selectEntity('panel', null, true);
             }
@@ -4492,6 +5266,40 @@
       document.querySelectorAll('.fp-tool-btn').forEach(btn => {
         btn.addEventListener('click', () => setFpTool(btn.getAttribute('data-fp-tool')));
       });
+      document.getElementById('btn-fp-calibrate').addEventListener('click', () => {
+        if (ui.fpTool === 'calibrate') setFpTool('select');
+        else {
+          setFpTool('calibrate');
+          showToast('גרור קו לאורך קיר בעל אורך ידוע לכיול קנה המידה');
+        }
+      });
+      document.getElementById('btn-fp-rename-floor').addEventListener('click', () => {
+        const cur = ensureFloorPlan();
+        const nextName = window.prompt('שם הקומה / המפלס:', cur.name || 'קומת קרקע');
+        if (nextName && nextName.trim()) {
+          commitChange(() => { ensureFloorPlan().name = nextName.trim().slice(0, 24); });
+          showToast(`שם הקומה עודכן ל-"${nextName.trim()}"`);
+        }
+      });
+      document.getElementById('btn-fp-del-floor').addEventListener('click', () => {
+        const floors = ensureFloorPlans();
+        if (floors.length <= 1) return;
+        const curName = floors[state.activeFloorIdx].name;
+        closeInspector();
+        commitChange(() => {
+          state.floorPlans.splice(state.activeFloorIdx, 1);
+          state.activeFloorIdx = Math.max(0, state.activeFloorIdx - 1);
+          state.floorPlan = state.floorPlans[state.activeFloorIdx];
+          ui.selection = { kind: 'none', id: null };
+        });
+        showToast(`הקומה "${curName}" נמחקה`);
+        requestAnimationFrame(fitFpToViewport);
+      });
+      document.getElementById('fp-checks-btn').addEventListener('click', () => {
+        setView('checks');
+        const card = document.getElementById('fp-checks-card');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       fpOpeningSel.addEventListener('change', (e) => {
         ui.fpOpeningType = e.target.value;
       });
@@ -4503,25 +5311,29 @@
         e.target.value = '';
         if (!val) return;
         closeInspector();
+        const curName = ensureFloorPlan().name;
         if (val === 'clear') {
           commitChange(() => {
-            state.floorPlan = createEmptyFloorPlan();
+            const emptyFl = createEmptyFloorPlan(curName);
+            state.floorPlans[state.activeFloorIdx] = emptyFl;
+            state.floorPlan = emptyFl;
             ui.selection = { kind: 'none', id: null };
           });
-          showToast('תכנית הבית נוקתה (מעגלי הלוח נשמרו)');
+          showToast(`הקומה "${curName}" נוקתה (מעגלי הלוח נשמרו)`);
         } else {
           const tplNames = { apt3: 'דירת 3 חדרים', apt4: 'דירת 4 חדרים + ממ"ד', studio: 'יחידת דיור / סטודיו' };
           commitChange(() => {
-            state.floorPlan = buildApartmentTemplate(val);
+            const built = buildApartmentTemplate(val, curName);
+            state.floorPlans[state.activeFloorIdx] = built;
+            state.floorPlan = built;
             ui.selection = { kind: 'none', id: null };
           });
-          showToast(`נטענה תבנית ${tplNames[val] || 'דירה'} — הצב כעת את מעגלי הלוח על התכנית!`);
+          showToast(`נטענה תבנית ${tplNames[val] || 'דירה'} ל"${curName}" — הצב כעת את מעגלי הלוח!`);
         }
         requestAnimationFrame(fitFpToViewport);
       });
       document.getElementById('fp-sync-btn').addEventListener('click', () => {
-        const fp = ensureFloorPlan();
-        const placedIds = new Set(fp.points.map(p => p.circuitId).filter(Boolean));
+        const placedIds = new Set(getAllFloorPoints().map(e => e.pt.circuitId).filter(Boolean));
         const nextUnplaced = state.circuits.find(c => c.device !== 'Reserve' && !placedIds.has(c.id));
         if (nextUnplaced) {
           ui.fpCircuitId = nextUnplaced.id;
@@ -4905,6 +5717,118 @@
         setTimeout(() => window.print(), 60);
       }
 
+      function printFullDossier() {
+        const analysis = analyzePanel();
+        const fpChecks = analyzeFloorPlanChecks();
+        const bom = buildBOM();
+        const fpBoq = computeFloorPlanBOQ();
+        const floors = ensureFloorPlans();
+        const sysTxt = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
+
+        let pages = '';
+
+        // Page 1: Single-Line Diagram (SLD)
+        pages += `<div class="print-page">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+            <strong>עמוד 1 — סכמה חד-קווית: ${esc(state.meta.panelName)} (${esc(state.meta.projectName)})</strong>
+            <span style="font-family:monospace;">${esc(sysTxt)} • ${esc(state.meta.earthing)} • ${esc(state.meta.date)}</span>
+          </div>
+          ${generateSLDSVG(analysis, true)}
+        </div>`;
+
+        // Page 2: Circuit Schedule + Engineering Checks (Panel + Floor Plan)
+        const allChecks = [
+          ...analysis.issues.map(i => ({ sev: i.severity, src: 'לוח', msg: i.msg })),
+          ...fpChecks.issues.map(i => ({ sev: i.severity, src: 'תכנית בית', msg: i.msg }))
+        ];
+        pages += `<div class="print-page" style="direction:rtl;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:8px;font-size:13px;">
+            <strong>עמוד 2 — טבלת מעגלים ובדיקות תקינות לפי חוק החשמל</strong>
+            <span style="font-family:monospace;font-size:11px;">${esc(state.meta.panelName)} • ${state.circuits.length} מעגלים • ${analysis.totalKw.toFixed(1)} kW</span>
+          </div>
+          <table class="print-tbl">
+            <thead>
+              <tr>
+                <th>#</th><th>תיאור מעגל</th><th>מבטח</th><th>זרם</th><th>פאזה</th><th>כבל / חתך</th><th>הספק (kW)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.circuits.length ? state.circuits.map((c, idx) => `
+                <tr>
+                  <td style="font-family:monospace;font-weight:700;">Q${idx + 1}</td>
+                  <td>${esc(c.name)}</td>
+                  <td style="font-family:monospace;">${esc(c.device)} ${esc(c.poles)}</td>
+                  <td style="font-family:monospace;">${c.amps}A (${esc(c.curve || 'C')})</td>
+                  <td style="font-family:monospace;">${esc(c.phase)}</td>
+                  <td style="font-family:monospace;">${esc(c.cableType)} ${c.cores}×${c.crossSection}mm²</td>
+                  <td style="font-family:monospace;">${Number(c.kw || 0).toFixed(1)}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="7">אין מעגלים בלוח</td></tr>'}
+            </tbody>
+          </table>
+          <div style="margin-top:12px;">
+            <strong style="font-size:12px;">דוח בדיקות תקינות (לוח חשמל + תכנית בית):</strong>
+            ${allChecks.length === 0
+              ? '<div style="margin-top:4px;padding:6px;border:1px solid #16a34a;color:#15803d;font-size:11px;">✓ כל הבדיקות עברו בהצלחה — לא נמצאו ליקויים.</div>'
+              : `<ul style="margin-top:4px;padding-right:18px;font-size:11px;line-height:1.5;">
+                  ${allChecks.map(ch => `<li><strong>[${ch.src}] ${ch.sev === 'error' ? '⛔ שגיאה:' : '⚠ אזהרה:'}</strong> ${esc(ch.msg)}</li>`).join('')}
+                </ul>`}
+          </div>
+        </div>`;
+
+        // Pages 3..N: One page per Floor Plan (with IEC legend & title block)
+        floors.forEach((fl, idx) => {
+          pages += `<div class="print-page">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+              <strong>עמוד ${3 + idx} — תכנית חשמל אדריכלית: ${esc(fl.name)}</strong>
+              <span style="font-family:monospace;">PLAN-0${idx + 1} • 1m=${Math.round(fpPxPerM(fl))}px</span>
+            </div>
+            ${generateFloorPlanSVG(true, null, fl, idx)}
+          </div>`;
+        });
+
+        // Final Page: Complete BOQ (Switchgear + Room-by-Room Points + Cable Length Totals)
+        pages += `<div class="print-page" style="direction:rtl;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:8px;font-size:13px;">
+            <strong>עמוד ${3 + floors.length} — כתב כמויות מלא (ציוד לוח, נקודות לפי חדרים וכבלים)</strong>
+            <span style="font-family:monospace;font-size:11px;">~${bom.totalDin} מודולי DIN • ${fpBoq.totalPoints} נקודות • ~${fpBoq.totalCableMeters} מ׳ כבל</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div>
+              <strong style="font-size:11.5px;">1. כתב כמויות ציוד לוח (BOM)</strong>
+              <table class="print-tbl">
+                <thead><tr><th>קטגוריה</th><th>מפרט</th><th>כמות</th><th>DIN</th></tr></thead>
+                <tbody>
+                  ${bom.rows.map(r => `<tr><td>${esc(r.category)}</td><td style="font-family:monospace;">${esc(r.spec)}</td><td style="font-family:monospace;font-weight:700;">${r.qty}</td><td style="font-family:monospace;">${r.qty * r.dinPerUnit}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <strong style="font-size:11.5px;">2. אומדן אורך כבלים וצנרת במטרים</strong>
+              <table class="print-tbl">
+                <thead><tr><th>סוג כבל</th><th>חתך</th><th>מעגלים</th><th>אורך משוער</th></tr></thead>
+                <tbody>
+                  ${fpBoq.cableRows.length ? fpBoq.cableRows.map(c => `<tr><td>${esc(c.cableType)}</td><td style="font-family:monospace;">${esc(c.spec)}</td><td style="font-family:monospace;">${c.circuitCount}</td><td style="font-family:monospace;font-weight:700;">~${c.meters} מ׳</td></tr>`).join('') : '<tr><td colspan="4">טרם מוקמו נקודות בתכנית הבית</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <strong style="font-size:11.5px;">3. פירוט נקודות חשמל לפי קומות וחדרים</strong>
+            <table class="print-tbl">
+              <thead><tr><th>קומה / חדר</th><th>שקעים</th><th>כוח/IP</th><th>תאורה</th><th>מפסקים</th><th>מיזוג/כבד</th><th>אחר</th><th>סה"כ</th></tr></thead>
+              <tbody>
+                ${fpBoq.roomRows.length ? fpBoq.roomRows.map(r => `<tr><td>${esc(r.label)}</td><td>${r.socket || '—'}</td><td>${r.power || '—'}</td><td>${r.light || '—'}</td><td>${r.sw || '—'}</td><td>${r.heavy || '—'}</td><td>${r.other || '—'}</td><td style="font-weight:700;">${r.total}</td></tr>`).join('') : '<tr><td colspan="8">טרם הוצבו חדרים או נקודות</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+        const host = document.getElementById('print-sheet-host');
+        host.innerHTML = pages;
+        setTimeout(() => window.print(), 80);
+      }
+
       // =========================================================================
       // EVENT WIRING
       // =========================================================================
@@ -4966,6 +5890,8 @@
       document.getElementById('act-export-png').addEventListener('click', exportPNG);
       document.getElementById('act-share-png').addEventListener('click', sharePNG);
       document.getElementById('act-print').addEventListener('click', printDiagram);
+      document.getElementById('act-print-dossier').addEventListener('click', printFullDossier);
+      document.getElementById('btn-checks-dossier').addEventListener('click', printFullDossier);
       document.getElementById('act-save-json').addEventListener('click', () => {
         downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');
         showToast('קובץ פרויקט JSON נשמר');
@@ -4983,7 +5909,7 @@
             if (!parsed || !parsed.meta || !Array.isArray(parsed.circuits)) throw new Error('Invalid');
             commitChange(() => {
               state = parsed;
-              ensureFloorPlan();
+              ensureFloorPlans();
               ui.selection = { kind: 'panel', id: null };
             });
             setTimeout(() => {
@@ -5009,7 +5935,7 @@
         renderScheduleTable(analyzePanel());
       });
 
-      // Copy BOM
+      // Copy Panel BOM
       document.getElementById('btn-copy-bom').addEventListener('click', () => {
         const bom = buildBOM();
         const text = [
@@ -5020,6 +5946,23 @@
           `סה"כ מודולי DIN: ${bom.totalDin}`
         ].join('\n');
         navigator.clipboard?.writeText(text).then(() => showToast('רשימת הציוד הועתקה ללוח')).catch(() => showToast('לא ניתן להעתיק אוטומטית'));
+      });
+
+      // Copy Floor Plan Room BOQ & Cable Totals
+      document.getElementById('btn-copy-fp-boq').addEventListener('click', () => {
+        const fpBoq = computeFloorPlanBOQ();
+        const lines = [
+          `כתב כמויות נקודות וכבלים - ${state.meta.projectName} (${state.meta.panelName})`,
+          '========================================',
+          'פירוט נקודות לפי קומות וחדרים:',
+          ...fpBoq.roomRows.map(r => `• ${r.label}: סה"כ ${r.total} (שקעים:${r.socket}, כוח/IP:${r.power}, תאורה:${r.light}, מפסקים:${r.sw}, כבד:${r.heavy}, אחר:${r.other})`),
+          '----------------------------------------',
+          'אומדן אורך כבלים במטרים:',
+          ...fpBoq.cableRows.map(c => `• ${c.cableType} ${c.spec} (${c.circuitCount} מעגלים): ~${c.meters} מ׳`),
+          '========================================',
+          `סה"כ נקודות: ${fpBoq.totalPoints} | סה"כ כבלים משוער: ~${fpBoq.totalCableMeters} מ׳`
+        ];
+        navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('כתב הכמויות הועתק ללוח')).catch(() => showToast('לא ניתן להעתיק אוטומטית'));
       });
 
       // Inspector toggle
