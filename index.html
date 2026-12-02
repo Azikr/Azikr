@@ -174,6 +174,10 @@
             <span>הורד שרטוט SVG</span>
             <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
           </button>
+          <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>📐 ייצוא AutoCAD</span>
+            <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
+          </button>
           <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
             <span>הורד תמונה PNG</span>
             <span class="text-[var(--muted-foreground)] font-mono">HD</span>
@@ -426,14 +430,17 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
               <button data-fp-tool="select" class="fp-tool-btn px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר</button>
+              <button data-fp-tool="box" title="בחירה מרובה (או Shift+גרירה)" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⬚ מרובה</button>
               <button data-fp-tool="place" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ נקודה</button>
               <button data-fp-tool="wire" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">〰️ פיקוד</button>
+              <button data-fp-tool="conduit" title="שרטוט תוואי צנרת / כבל שבור (Polyline)" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🔀 צנרת</button>
               <button data-fp-tool="opening" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🚪 פתח</button>
               <button data-fp-tool="wall" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
               <button data-fp-tool="furn" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🛋️ ריהוט</button>
               <button data-fp-tool="measure" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">📏 מדידה</button>
               <button data-fp-tool="note" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">💬 הערה</button>
             </div>
+            <button id="btn-fp-finish-poly" type="button" class="hidden px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת (Enter)</button>
             <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
             <select id="fp-template-select" title="טען תבנית דירה מוכנה" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
               <option value="">📐 תבנית דירה...</option>
@@ -474,21 +481,28 @@
             </label>
             <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
               <button id="btn-fp-zoom-out" title="הקטן" class="px-2 py-1 hover:bg-[var(--secondary)]">−</button>
-              <button id="btn-fp-zoom-fit" title="התאם למסך" class="px-2 py-1 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:50px">100%</button>
+              <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:50px">100%</button>
               <button id="btn-fp-zoom-in" title="הגדל" class="px-2 py-1 hover:bg-[var(--secondary)]">+</button>
             </div>
           </div>
         </div>
 
-        <!-- Multi-Floor, Layers/Locks, Spotlight & Color Mode Strip -->
+        <!-- Multi-Floor, Layers/Locks, Grid Snap, Ortho, Spotlight & Color Mode Strip -->
         <div id="fp-floors-bar" class="bg-[var(--background)] border-b border-[var(--border)] px-3 py-1 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto">
           <div id="fp-floors-tabs" class="flex items-center gap-1 whitespace-nowrap"></div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-fp-layers" type="button" title="נעילה והצגת שכבות (שלד, ריהוט, חשמל, הערות)" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">🎛️ שכבות ונעילה</button>
-            <select id="fp-spotlight-select" title="הדגש מעגל בודד על התכנית" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]" style="max-width:145px"></select>
+            <select id="fp-grid-select" title="הצמדה לרשת מדידה (Grid Snap)" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">
+              <option value="0">⊞ רשת: חופשי</option>
+              <option value="0.05">⊞ רשת: 5 ס"מ</option>
+              <option value="0.10">⊞ רשת: 10 ס"מ</option>
+              <option value="0.25">⊞ רשת: 25 ס"מ</option>
+            </select>
+            <button id="btn-fp-ortho" type="button" title="נעילת זווית Ortho (0° / 45° / 90°) בשרטוט קירות וצנרת" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">📐 Ortho</button>
+            <select id="fp-spotlight-select" title="הדגש מעגל בודד על התכנית" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]" style="max-width:140px"></select>
             <select id="fp-color-select" title="ערכת צבע לשרטוט" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">
-              <option value="phase">🎨 צבעי פאזות</option>
-              <option value="system">🎨 צבעי מערכות</option>
+              <option value="phase">🎨 פאזות</option>
+              <option value="system">🎨 מערכות</option>
               <option value="mono">⬛ שחור-לבן</option>
             </select>
             <span id="fp-scale-badge" class="font-mono ltr-num text-[var(--muted-foreground)] px-1.5 py-0.5 rounded bg-[var(--secondary)]">1m=40px</span>
@@ -502,6 +516,10 @@
           <div id="fp-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
             <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
+
+          <!-- 60fps Lightweight CAD Crosshair Overlay -->
+          <div id="fp-crosshair-h" class="hidden pointer-events-none absolute" style="left:0; right:0; top:0; height:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
+          <div id="fp-crosshair-v" class="hidden pointer-events-none absolute" style="top:0; bottom:0; left:0; width:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
 
           <!-- Floating Layers & Lock Control Panel -->
           <div id="fp-layers-popover" class="hidden absolute bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl p-3 text-xs space-y-2.5 z-30" style="top:8px; left:12px; width:272px;">
@@ -548,13 +566,14 @@
           </div>
 
           <div id="fp-hint" class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            טען "📐 תבנית דירה" או בנה חדרים, הצב נקודות חשמל (נצמדות אוטומטית לקירות) וחבר קווי פיקוד בין מפסקים למנורות
+            קיצורי CAD: חיצים להזזה (Shift×4) • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • Shift+בחירה לבחירה מרובה • F להתאמה
           </div>
         </div>
 
         <!-- Bottom Floor Plan Summary Bar -->
         <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
           <div class="flex items-center gap-2.5 flex-wrap">
+            <span id="fp-coord-badge" class="font-mono ltr-num px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]" style="min-width:118px; text-align:center;">X: 0.00m  Y: 0.00m</span>
             <span>חדרים: <strong id="fp-stat-rooms" class="font-mono ltr-num">0</strong></span>
             <span>נקודות: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
             <button id="fp-sync-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity"></button>
@@ -580,6 +599,27 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="no-print fixed bottom-12 right-4 px-4 py-2 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <!-- Wall Elevation View Modal (True Heights Architectural Section) -->
+  <div id="wall-elev-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(940px, 96vw); max-height:90vh;">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold">📐 חזית קיר</span>
+          <strong id="wall-elev-title" class="text-sm">מבט חזית גבהים</strong>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1 text-[var(--muted-foreground)]">
+            <span>גובה תקרה (מ׳):</span>
+            <input id="inp-wall-elev-ceil" type="number" step="0.1" min="2.2" max="4.5" value="2.7" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono ltr-num" style="width:64px;" />
+          </label>
+          <button id="btn-wall-elev-svg" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">הורד SVG</button>
+          <button id="btn-wall-elev-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+        </div>
+      </div>
+      <div id="wall-elev-host" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-[var(--background)]"></div>
+    </div>
+  </div>
 
   <script>
     (function () {
@@ -738,6 +778,7 @@
           furniture: [],
           notes: [],
           measures: [],
+          conduits: [],
           panelPos: { x: FP_PLAN_LEFT + 90, y: FP_PLAN_TOP + 80 },
           points: []
         };
@@ -755,6 +796,7 @@
         if (!Array.isArray(fp.furniture)) fp.furniture = [];
         if (!Array.isArray(fp.notes)) fp.notes = [];
         if (!Array.isArray(fp.measures)) fp.measures = [];
+        if (!Array.isArray(fp.conduits)) fp.conduits = [];
         if (!Array.isArray(fp.points)) fp.points = [];
         if (!fp.panelPos || typeof fp.panelPos.x !== 'number') fp.panelPos = { x: FP_PLAN_LEFT + 90, y: FP_PLAN_TOP + 80 };
         if (fp.panelPos.x < FP_PLAN_LEFT + 20) fp.panelPos.x = FP_PLAN_LEFT + 90;
@@ -980,6 +1022,530 @@
           p.angle = sn.angle;
         });
         return true;
+      }
+
+      // =========================================================================
+      // PRO-CAD ENGINE: ORTHO, OSNAP, SMART GUIDES, ALIGN, MIRROR, ELEVATION & DXF
+      // =========================================================================
+
+      // Snap vector (x1,y1)->(x2,y2) to nearest 45° increment (0°/45°/90°/...) when Ortho/Shift active
+      function applyOrthoConstraint(x1, y1, x2, y2, active) {
+        if (!active) return { x: x2, y: y2 };
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1) return { x: x2, y: y2 };
+        const ang = Math.atan2(dy, dx);
+        const snapAng = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+        return {
+          x: Math.round(x1 + Math.cos(snapAng) * dist),
+          y: Math.round(y1 + Math.sin(snapAng) * dist)
+        };
+      }
+
+      // OSNAP Endpoint: snap wall/conduit vertex within 12px to existing room corners or free wall endpoints
+      function snapWallEndpoint(fp, x, y, excludeWallId) {
+        const thresh = 12;
+        let best = null;
+        let bestD = thresh + 1;
+        const candidates = [];
+        (fp.rooms || []).forEach(r => {
+          candidates.push(
+            { x: r.x, y: r.y },
+            { x: r.x + r.w, y: r.y },
+            { x: r.x, y: r.y + r.h },
+            { x: r.x + r.w, y: r.y + r.h }
+          );
+        });
+        (fp.walls || []).forEach(w => {
+          if (w.id === excludeWallId) return;
+          candidates.push({ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
+        });
+        (fp.conduits || []).forEach(c => {
+          (c.pts || []).forEach(p => candidates.push({ x: p.x, y: p.y }));
+        });
+        candidates.forEach(pt => {
+          const d = Math.hypot(pt.x - x, pt.y - y);
+          if (d < bestD) {
+            bestD = d;
+            best = { x: pt.x, y: pt.y, snapped: true };
+          }
+        });
+        return best || { x, y, snapped: false };
+      }
+
+      // Smart Alignment Guides (OSNAP Room Centerline + Wall Midpoint + Sibling Points X/Y)
+      function computeSmartSnap(fp, x, y, excludeIds, wallSeg) {
+        const guides = [];
+        let nx = x;
+        let ny = y;
+        const thresh = 7;
+        const excl = excludeIds instanceof Set ? excludeIds : new Set(excludeIds || []);
+
+        // 1. Wall midpoint OSNAP for wall-mounted points
+        if (wallSeg) {
+          const mid = Math.round((wallSeg.start + wallSeg.end) / 2);
+          if (wallSeg.orient === 'h' && Math.abs(nx - mid) <= thresh + 2) {
+            nx = mid;
+            guides.push({ type: 'midpoint', x: mid, y: wallSeg.wallCoord });
+          } else if (wallSeg.orient === 'v' && Math.abs(ny - mid) <= thresh + 2) {
+            ny = mid;
+            guides.push({ type: 'midpoint', x: wallSeg.wallCoord, y: mid });
+          }
+        }
+
+        // 2. Room Centerline X / Y snap (especially helpful for ceiling lights & furniture)
+        const rm = findRoomAtPoint(fp, nx, ny);
+        if (rm && !wallSeg) {
+          const rcx = Math.round(rm.x + rm.w / 2);
+          const rcy = Math.round(rm.y + rm.h / 2);
+          if (Math.abs(nx - rcx) <= thresh) {
+            nx = rcx;
+            guides.push({ type: 'line', x1: rcx, y1: rm.y, x2: rcx, y2: rm.y + rm.h, color: '#d946ef' });
+          }
+          if (Math.abs(ny - rcy) <= thresh) {
+            ny = rcy;
+            guides.push({ type: 'line', x1: rm.x, y1: rcy, x2: rm.x + rm.w, y2: rcy, color: '#d946ef' });
+          }
+        }
+
+        // 3. Sibling electrical points X / Y alignment
+        let bestDx = thresh + 1, alignX = null, alignXRef = null;
+        let bestDy = thresh + 1, alignY = null, alignYRef = null;
+        (fp.points || []).forEach(p => {
+          if (excl.has(p.id)) return;
+          if (!wallSeg || wallSeg.orient === 'h') {
+            const dx = Math.abs(p.x - nx);
+            if (dx < bestDx) { bestDx = dx; alignX = p.x; alignXRef = p; }
+          }
+          if (!wallSeg || wallSeg.orient === 'v') {
+            const dy = Math.abs(p.y - ny);
+            if (dy < bestDy) { bestDy = dy; alignY = p.y; alignYRef = p; }
+          }
+        });
+        if (alignX !== null && (!wallSeg || wallSeg.orient === 'h')) {
+          nx = alignX;
+          guides.push({ type: 'line', x1: alignX, y1: Math.min(ny, alignXRef.y) - 12, x2: alignX, y2: Math.max(ny, alignXRef.y) + 12, color: '#06b6d4' });
+        }
+        if (alignY !== null && (!wallSeg || wallSeg.orient === 'v')) {
+          ny = alignY;
+          guides.push({ type: 'line', x1: Math.min(nx, alignYRef.x) - 12, y1: alignY, x2: Math.max(nx, alignYRef.x) + 12, y2: alignY, color: '#06b6d4' });
+        }
+        return { x: nx, y: ny, guides };
+      }
+
+      // Compute exact routed Polyline conduit length in meters
+      function conduitLengthMeters(fp, cond) {
+        if (!cond || !Array.isArray(cond.pts) || cond.pts.length < 2) return 0;
+        let pxTotal = 0;
+        for (let i = 1; i < cond.pts.length; i++) {
+          pxTotal += Math.hypot(cond.pts[i].x - cond.pts[i - 1].x, cond.pts[i].y - cond.pts[i - 1].y);
+        }
+        return Math.round((pxTotal / fpPxPerM(fp)) * 100) / 100;
+      }
+
+      // 6-way Align for a group of points ('left' | 'centerH' | 'right' | 'top' | 'centerV' | 'bottom')
+      function alignFpPoints(fp, pts, mode) {
+        if (!pts || pts.length < 2) return false;
+        const xs = pts.map(p => p.x);
+        const ys = pts.map(p => p.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), midX = Math.round((minX + maxX) / 2);
+        const minY = Math.min(...ys), maxY = Math.max(...ys), midY = Math.round((minY + maxY) / 2);
+        pts.forEach(p => {
+          if (mode === 'left') p.x = minX;
+          else if (mode === 'centerH') p.x = midX;
+          else if (mode === 'right') p.x = maxX;
+          else if (mode === 'top') p.y = minY;
+          else if (mode === 'centerV') p.y = midY;
+          else if (mode === 'bottom') p.y = maxY;
+          const sn = snapPointToNearestWall(fp, p.x, p.y, p.symbol, p.angle || 0);
+          p.x = sn.x; p.y = sn.y; p.angle = sn.angle;
+        });
+        return true;
+      }
+
+      // Mirror a multi-selection group horizontally ('x') or vertically ('y') around its bounding center
+      function mirrorFpSelection(fp, items, axis) {
+        if (!items || items.length === 0) return false;
+        const objs = [];
+        items.forEach(it => {
+          if (it.kind === 'point') {
+            const p = fp.points.find(x => x.id === it.id);
+            if (p) objs.push({ kind: 'point', ref: p, cx: p.x, cy: p.y });
+          } else if (it.kind === 'furn') {
+            const f = fp.furniture.find(x => x.id === it.id);
+            if (f) objs.push({ kind: 'furn', ref: f, cx: f.x + f.w / 2, cy: f.y + f.h / 2 });
+          } else if (it.kind === 'room') {
+            const r = fp.rooms.find(x => x.id === it.id);
+            if (r) objs.push({ kind: 'room', ref: r, cx: r.x + r.w / 2, cy: r.y + r.h / 2 });
+          } else if (it.kind === 'note') {
+            const n = fp.notes.find(x => x.id === it.id);
+            if (n) objs.push({ kind: 'note', ref: n, cx: n.x, cy: n.y });
+          }
+        });
+        if (objs.length === 0) return false;
+        const minX = Math.min(...objs.map(o => o.cx)), maxX = Math.max(...objs.map(o => o.cx));
+        const minY = Math.min(...objs.map(o => o.cy)), maxY = Math.max(...objs.map(o => o.cy));
+        const pivotX = (minX + maxX) / 2;
+        const pivotY = (minY + maxY) / 2;
+        objs.forEach(o => {
+          if (o.kind === 'point') {
+            if (axis === 'x') {
+              o.ref.x = Math.round(2 * pivotX - o.ref.x);
+              if (o.ref.angle === 90) o.ref.angle = 270;
+              else if (o.ref.angle === 270) o.ref.angle = 90;
+            } else {
+              o.ref.y = Math.round(2 * pivotY - o.ref.y);
+              if (o.ref.angle === 0) o.ref.angle = 180;
+              else if (o.ref.angle === 180) o.ref.angle = 0;
+            }
+            const sn = snapPointToNearestWall(fp, o.ref.x, o.ref.y, o.ref.symbol, o.ref.angle || 0);
+            o.ref.x = sn.x; o.ref.y = sn.y; o.ref.angle = sn.angle;
+          } else if (o.kind === 'furn') {
+            if (axis === 'x') o.ref.x = Math.round(2 * pivotX - (o.ref.x + o.ref.w));
+            else o.ref.y = Math.round(2 * pivotY - (o.ref.y + o.ref.h));
+          } else if (o.kind === 'room') {
+            if (axis === 'x') o.ref.x = Math.round(2 * pivotX - (o.ref.x + o.ref.w));
+            else o.ref.y = Math.round(2 * pivotY - (o.ref.y + o.ref.h));
+          } else if (o.kind === 'note') {
+            if (axis === 'x') o.ref.x = Math.round(2 * pivotX - o.ref.x);
+            else o.ref.y = Math.round(2 * pivotY - o.ref.y);
+          }
+        });
+        return true;
+      }
+
+      // Mirror all points, openings, and furniture inside a room horizontally ('x') or vertically ('y')
+      function mirrorFpRoom(fp, rm, axis) {
+        if (!fp || !rm) return false;
+        const pivotX = rm.x + rm.w / 2;
+        const pivotY = rm.y + rm.h / 2;
+        const inRm = (px, py) => px >= rm.x - 10 && px <= rm.x + rm.w + 10 && py >= rm.y - 10 && py <= rm.y + rm.h + 10;
+        (fp.points || []).forEach(p => {
+          if (!inRm(p.x, p.y)) return;
+          if (axis === 'x') {
+            p.x = Math.round(2 * pivotX - p.x);
+            if (p.angle === 90) p.angle = 270;
+            else if (p.angle === 270) p.angle = 90;
+          } else {
+            p.y = Math.round(2 * pivotY - p.y);
+            if (p.angle === 0) p.angle = 180;
+            else if (p.angle === 180) p.angle = 0;
+          }
+          const sn = snapPointToNearestWall(fp, p.x, p.y, p.symbol, p.angle || 0);
+          p.x = sn.x; p.y = sn.y; p.angle = sn.angle;
+        });
+        (fp.furniture || []).forEach(f => {
+          if (!inRm(f.x + f.w / 2, f.y + f.h / 2)) return;
+          if (axis === 'x') f.x = Math.round(2 * pivotX - (f.x + f.w));
+          else f.y = Math.round(2 * pivotY - (f.y + f.h));
+        });
+        (fp.openings || []).forEach(o => {
+          if (!inRm(o.x, o.y)) return;
+          if (axis === 'x') {
+            o.x = Math.round(2 * pivotX - o.x);
+            o.flip = o.flip === -1 ? 1 : -1;
+          } else {
+            o.y = Math.round(2 * pivotY - o.y);
+            o.flip = o.flip === -1 ? 1 : -1;
+          }
+        });
+        return true;
+      }
+
+      // Parse height string like "h=110", "30", "220 ס״מ" into numeric centimeters
+      function parseHeightCm(hStr, symId) {
+        const m = String(hStr || '').match(/(\d+(?:\.\d+)?)/);
+        if (m) return Math.max(5, Math.min(400, parseFloat(m[1])));
+        const meta = FP_SYMBOLS.find(s => s.id === symId);
+        if (meta && meta.defH) {
+          const dm = String(meta.defH).match(/(\d+(?:\.\d+)?)/);
+          if (dm) return parseFloat(dm[1]);
+        }
+        return 30;
+      }
+
+      // Architectural Wall Elevation View SVG (true installation heights above finished floor!)
+      function generateWallElevationSVG(fp, rm, side, ceilM) {
+        const pxM = fpPxPerM(fp);
+        const cH = Math.max(2.2, Math.min(4.5, Number(ceilM) || 2.7));
+        const isHoriz = (side === 'top' || side === 'bottom');
+        const wallLenPx = isHoriz ? rm.w : rm.h;
+        const wallLenM = Math.max(0.5, wallLenPx / pxM);
+        const sideLabels = { top: 'קיר צפוני (עליון)', bottom: 'קיר דרומי (תחתון)', left: 'קיר מערבי (שמאלי)', right: 'קיר מזרחי (ימני)' };
+
+        const svgW = 860;
+        const svgH = 440;
+        const padL = 78, padR = 52, padT = 56, padB = 74;
+        const drawW = svgW - padL - padR;
+        const drawH = svgH - padT - padB;
+        const scale = Math.min(drawW / wallLenM, drawH / cH);
+        const wallDrawW = wallLenM * scale;
+        const wallDrawH = cH * scale;
+        const x0 = padL + (drawW - wallDrawW) / 2;
+        const yFloor = padT + (drawH + wallDrawH) / 2;
+        const yCeil = yFloor - wallDrawH;
+
+        // Collect points mounted on this wall
+        const wallPts = [];
+        const circMeta = new Map();
+        state.circuits.forEach((c, idx) => {
+          const ph = c.poles === '3P' ? '3P' : (c.phase || 'L1');
+          const col = ph === 'L1' ? '#b45309' : (ph === 'L2' ? '#1d4ed8' : (ph === 'L3' ? '#334155' : '#047857'));
+          circMeta.set(c.id, { num: idx + 1, c, color: col });
+        });
+
+        (fp.points || []).forEach(pt => {
+          let onWall = false, distPx = 0;
+          if (side === 'top' && Math.abs(pt.y - rm.y) <= 18 && pt.x >= rm.x - 4 && pt.x <= rm.x + rm.w + 4) {
+            onWall = true; distPx = pt.x - rm.x;
+          } else if (side === 'bottom' && Math.abs(pt.y - (rm.y + rm.h)) <= 18 && pt.x >= rm.x - 4 && pt.x <= rm.x + rm.w + 4) {
+            onWall = true; distPx = pt.x - rm.x;
+          } else if (side === 'left' && Math.abs(pt.x - rm.x) <= 18 && pt.y >= rm.y - 4 && pt.y <= rm.y + rm.h + 4) {
+            onWall = true; distPx = pt.y - rm.y;
+          } else if (side === 'right' && Math.abs(pt.x - (rm.x + rm.w)) <= 18 && pt.y >= rm.y - 4 && pt.y <= rm.y + rm.h + 4) {
+            onWall = true; distPx = pt.y - rm.y;
+          }
+          if (onWall) {
+            const distM = Math.max(0, Math.min(wallLenM, distPx / pxM));
+            const hCm = parseHeightCm(pt.height, pt.symbol);
+            wallPts.push({ pt, distM, hM: Math.min(cH - 0.08, hCm / 100), hCm, cm: circMeta.get(pt.circuitId) });
+          }
+        });
+        wallPts.sort((a, b) => a.distM - b.distM);
+
+        // Collect doors & windows on this wall
+        const wallOps = [];
+        (fp.openings || []).forEach(op => {
+          let onWall = false, distPx = 0;
+          if (side === 'top' && op.orient === 'h' && Math.abs(op.y - rm.y) <= 14 && op.x >= rm.x && op.x <= rm.x + rm.w) {
+            onWall = true; distPx = op.x - rm.x;
+          } else if (side === 'bottom' && op.orient === 'h' && Math.abs(op.y - (rm.y + rm.h)) <= 14 && op.x >= rm.x && op.x <= rm.x + rm.w) {
+            onWall = true; distPx = op.x - rm.x;
+          } else if (side === 'left' && op.orient === 'v' && Math.abs(op.x - rm.x) <= 14 && op.y >= rm.y && op.y <= rm.y + rm.h) {
+            onWall = true; distPx = op.y - rm.y;
+          } else if (side === 'right' && op.orient === 'v' && Math.abs(op.x - (rm.x + rm.w)) <= 14 && op.y >= rm.y && op.y <= rm.y + rm.h) {
+            onWall = true; distPx = op.y - rm.y;
+          }
+          if (onWall) wallOps.push({ op, distM: distPx / pxM, lenM: (Number(op.len) || 36) / pxM });
+        });
+
+        let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" style="background:#ffffff; border-radius:8px; max-width:100%; height:auto;">`;
+        // Title
+        svg += `<text x="${svgW / 2}" y="24" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#0f172a">חזית קיר: ${esc(rm.name || 'חדר')} — ${esc(sideLabels[side] || side)} (${wallLenM.toFixed(2)}m × ${cH.toFixed(2)}m)</text>`;
+        svg += `<text x="${svgW / 2}" y="41" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#64748b">גבהים מדויקים מעל פני ריצוף (0.00) • סה"כ ${wallPts.length} נקודות חשמל על הקיר</text>`;
+
+        // Wall background rectangle
+        svg += `<rect x="${x0}" y="${yCeil}" width="${wallDrawW}" height="${wallDrawH}" fill="#f8fafc" stroke="#0f172a" stroke-width="2.2"/>`;
+
+        // Standard reference height lines (30cm, 110cm, 220cm)
+        [
+          { h: 0.30, lbl: 'h=30 (שקעים)' },
+          { h: 1.10, lbl: 'h=110 (מפסקים/שיש)' },
+          { h: 2.20, lbl: 'h=220 (מזגן/מאור)' }
+        ].forEach(ref => {
+          if (ref.h >= cH - 0.1) return;
+          const ry = yFloor - ref.h * scale;
+          svg += `<line x1="${x0}" y1="${ry.toFixed(1)}" x2="${x0 + wallDrawW}" y2="${ry.toFixed(1)}" stroke="#cbd5e1" stroke-width="0.9" stroke-dasharray="5,4"/>`;
+          svg += `<text x="${x0 - 6}" y="${(ry + 3.5).toFixed(1)}" text-anchor="end" font-family="monospace" font-size="8.5" fill="#64748b">${esc(ref.lbl)}</text>`;
+        });
+
+        // Subtle kitchen counter silhouette (0..90cm) if room is kitchen
+        if (/מטבח/.test(rm.name || '')) {
+          const cntH = 0.90 * scale;
+          svg += `<rect x="${x0 + 2}" y="${(yFloor - cntH).toFixed(1)}" width="${wallDrawW - 4}" height="${cntH.toFixed(1)}" fill="#e2e8f0" fill-opacity="0.45" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3"/>`;
+          svg += `<text x="${x0 + wallDrawW - 8}" y="${(yFloor - cntH + 14).toFixed(1)}" text-anchor="end" font-family="sans-serif" font-size="9.5" fill="#64748b">שיש מטבח (0.90m)</text>`;
+        }
+
+        // Doors & Windows
+        wallOps.forEach(({ op, distM, lenM }) => {
+          const ox = x0 + (distM - lenM / 2) * scale;
+          const ow = lenM * scale;
+          if (op.type === 'door') {
+            const dh = Math.min(cH - 0.1, 2.10) * scale;
+            svg += `<rect x="${ox.toFixed(1)}" y="${(yFloor - dh).toFixed(1)}" width="${ow.toFixed(1)}" height="${dh.toFixed(1)}" fill="#ffffff" stroke="#475569" stroke-width="1.6"/>`;
+            svg += `<circle cx="${(ox + ow - 8).toFixed(1)}" cy="${(yFloor - 1.0 * scale).toFixed(1)}" r="2.5" fill="#475569"/>`;
+            svg += `<text x="${(ox + ow / 2).toFixed(1)}" y="${(yFloor - dh / 2).toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">דלת (${lenM.toFixed(2)}m)</text>`;
+          } else if (op.type === 'window') {
+            const wyBot = yFloor - 1.05 * scale;
+            const wyTop = yFloor - Math.min(cH - 0.1, 2.15) * scale;
+            svg += `<rect x="${ox.toFixed(1)}" y="${wyTop.toFixed(1)}" width="${ow.toFixed(1)}" height="${(wyBot - wyTop).toFixed(1)}" fill="#e0f2fe" fill-opacity="0.65" stroke="#0284c7" stroke-width="1.5"/>`;
+            svg += `<line x1="${(ox + ow / 2).toFixed(1)}" y1="${wyTop.toFixed(1)}" x2="${(ox + ow / 2).toFixed(1)}" y2="${wyBot.toFixed(1)}" stroke="#0284c7" stroke-width="1"/>`;
+            svg += `<text x="${(ox + ow / 2).toFixed(1)}" y="${((wyTop + wyBot) / 2 + 3).toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#0369a1">חלון</text>`;
+          } else {
+            const dh = Math.min(cH - 0.1, 2.15) * scale;
+            svg += `<rect x="${ox.toFixed(1)}" y="${(yFloor - dh).toFixed(1)}" width="${ow.toFixed(1)}" height="${dh.toFixed(1)}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,3"/>`;
+          }
+        });
+
+        // Floor baseline & Ceiling level callouts
+        svg += `<line x1="${x0 - 18}" y1="${yFloor}" x2="${x0 + wallDrawW + 18}" y2="${yFloor}" stroke="#0f172a" stroke-width="2.6"/>`;
+        svg += `<text x="${x0 + wallDrawW + 6}" y="${yFloor + 3.5}" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f172a">±0.00</text>`;
+        svg += `<text x="${x0 + wallDrawW + 6}" y="${yCeil + 3.5}" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f172a">+${cH.toFixed(2)}m</text>`;
+
+        // Plot each electrical point at (distM, hM) with height leader & horizontal offset!
+        wallPts.forEach((item, idx) => {
+          const px = x0 + item.distM * scale;
+          const py = yFloor - item.hM * scale;
+          const col = fpPointColor(item.pt.symbol, item.cm);
+          const strokeCol = col.startsWith('var(') ? '#0f172a' : col;
+          const symMeta = FP_SYMBOLS.find(s => s.id === item.pt.symbol);
+          const tag = item.cm ? `Q${item.cm.num}` : (symMeta ? symMeta.short : 'נק׳');
+
+          // Vertical height drop-line to floor
+          svg += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${px.toFixed(1)}" y2="${yFloor}" stroke="${strokeCol}" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.55"/>`;
+          // Outlet / device box representation
+          svg += `<rect x="${(px - 9).toFixed(1)}" y="${(py - 9).toFixed(1)}" width="18" height="18" rx="3" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.8"/>`;
+          svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="${strokeCol}"/>`;
+          // Tag + height pill above symbol (stagger slightly if close to previous)
+          const staggerY = (idx > 0 && Math.abs(px - (x0 + wallPts[idx - 1].distM * scale)) < 44) ? -28 : -14;
+          svg += `<rect x="${(px - 28).toFixed(1)}" y="${(py + staggerY - 10).toFixed(1)}" width="56" height="14" rx="3" fill="#ffffff" stroke="${strokeCol}" stroke-width="1"/>`;
+          svg += `<text x="${px.toFixed(1)}" y="${(py + staggerY).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="${strokeCol}">${esc(tag)} h=${Math.round(item.hCm)}</text>`;
+          // Horizontal distance tick below floor line
+          const dimY = yFloor + 18 + (idx % 2) * 14;
+          svg += `<line x1="${px.toFixed(1)}" y1="${yFloor}" x2="${px.toFixed(1)}" y2="${dimY + 4}" stroke="#94a3b8" stroke-width="0.8"/>`;
+          svg += `<text x="${px.toFixed(1)}" y="${dimY + 13}" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#1e293b">${item.distM.toFixed(2)}m</text>`;
+        });
+
+        // Overall wall width dimension bar at bottom
+        const totDimY = yFloor + 54;
+        svg += `<line x1="${x0}" y1="${totDimY}" x2="${x0 + wallDrawW}" y2="${totDimY}" stroke="#0f172a" stroke-width="1.2"/>`;
+        svg += `<line x1="${x0}" y1="${totDimY - 5}" x2="${x0}" y2="${totDimY + 5}" stroke="#0f172a" stroke-width="1.2"/>`;
+        svg += `<line x1="${x0 + wallDrawW}" y1="${totDimY - 5}" x2="${x0 + wallDrawW}" y2="${totDimY + 5}" stroke="#0f172a" stroke-width="1.2"/>`;
+        svg += `<rect x="${(x0 + wallDrawW / 2 - 26).toFixed(1)}" y="${totDimY - 8}" width="52" height="15" rx="3" fill="#ffffff"/>`;
+        svg += `<text x="${(x0 + wallDrawW / 2).toFixed(1)}" y="${totDimY + 3}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#0f172a">${wallLenM.toFixed(2)} m</text>`;
+
+        if (wallPts.length === 0) {
+          svg += `<text x="${(x0 + wallDrawW / 2).toFixed(1)}" y="${(yCeil + wallDrawH / 2).toFixed(1)}" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">אין נקודות חשמל מוצבות על קיר זה</text>`;
+        }
+        svg += `</svg>`;
+        return svg;
+      }
+
+      // Pure Standards-Compliant AutoCAD ASCII DXF (AC1009 / R12) Exporter in Real Meters
+      function generateProjectDXF() {
+        const fp = ensureFloorPlan();
+        const pxM = fpPxPerM(fp);
+        const toX = (x) => ((x - FP_PLAN_LEFT) / pxM).toFixed(4);
+        const toY = (y) => ((FP_H - y) / pxM).toFixed(4);
+        const out = [];
+        const add = (...pairs) => { for (let i = 0; i < pairs.length; i += 2) { out.push(String(pairs[i]), String(pairs[i + 1])); } };
+
+        // HEADER
+        add(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, 6, 0, 'ENDSEC');
+
+        // TABLES -> LAYER definitions (ACI colors)
+        const layers = [
+          ['ARCH_WALLS', 7],
+          ['ARCH_OPENINGS', 4],
+          ['ARCH_FURNITURE', 8],
+          ['ELEC_LIGHTS', 5],
+          ['ELEC_SOCKETS', 1],
+          ['ELEC_HEAVY', 3],
+          ['ELEC_WIRES', 6],
+          ['ELEC_TEXT', 2]
+        ];
+        add(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, layers.length);
+        layers.forEach(([name, color]) => {
+          add(0, 'LAYER', 2, name, 70, 0, 62, color, 6, 'CONTINUOUS');
+        });
+        add(0, 'ENDTAB', 0, 'ENDSEC');
+
+        // ENTITIES
+        add(0, 'SECTION', 2, 'ENTITIES');
+        const dxfLine = (layer, x1, y1, x2, y2) => {
+          add(0, 'LINE', 8, layer, 10, toX(x1), 20, toY(y1), 30, '0.0', 11, toX(x2), 21, toY(y2), 31, '0.0');
+        };
+        const dxfRect = (layer, x, y, w, h) => {
+          dxfLine(layer, x, y, x + w, y);
+          dxfLine(layer, x + w, y, x + w, y + h);
+          dxfLine(layer, x + w, y + h, x, y + h);
+          dxfLine(layer, x, y + h, x, y);
+        };
+        const dxfCircle = (layer, cx, cy, rPx) => {
+          add(0, 'CIRCLE', 8, layer, 10, toX(cx), 20, toY(cy), 30, '0.0', 40, (rPx / pxM).toFixed(4));
+        };
+        const dxfText = (layer, x, y, hM, txt) => {
+          const clean = String(txt || '').replace(/[\r\n]/g, ' ');
+          if (!clean) return;
+          add(0, 'TEXT', 8, layer, 10, toX(x), 20, toY(y), 30, '0.0', 40, hM.toFixed(3), 1, clean);
+        };
+
+        // Rooms + room labels
+        (fp.rooms || []).forEach(r => {
+          dxfRect('ARCH_WALLS', r.x, r.y, r.w, r.h);
+          dxfText('ELEC_TEXT', r.x + r.w / 2 - 12, r.y + r.h / 2, 0.22, r.name || 'ROOM');
+        });
+        // Free walls
+        (fp.walls || []).forEach(w => dxfLine('ARCH_WALLS', w.x1, w.y1, w.x2, w.y2));
+        // Openings
+        (fp.openings || []).forEach(op => {
+          const half = (Number(op.len) || 36) / 2;
+          if (op.orient === 'v') dxfLine('ARCH_OPENINGS', op.x, op.y - half, op.x, op.y + half);
+          else dxfLine('ARCH_OPENINGS', op.x - half, op.y, op.x + half, op.y);
+          if (op.type === 'door') dxfCircle('ARCH_OPENINGS', op.x, op.y, half * 0.45);
+        });
+        // Furniture
+        (fp.furniture || []).forEach(f => dxfRect('ARCH_FURNITURE', f.x, f.y, f.w, f.h));
+        // Panel symbol
+        if (fp.panelPos) {
+          dxfRect('ELEC_HEAVY', fp.panelPos.x - 22, fp.panelPos.y - 9, 44, 18);
+          dxfLine('ELEC_HEAVY', fp.panelPos.x - 22, fp.panelPos.y + 9, fp.panelPos.x + 22, fp.panelPos.y - 9);
+          dxfText('ELEC_TEXT', fp.panelPos.x - 20, fp.panelPos.y + 22, 0.18, 'DB / PANEL');
+        }
+        // Electrical points
+        const circIdxMap = new Map(state.circuits.map((c, i) => [c.id, i + 1]));
+        (fp.points || []).forEach(pt => {
+          const meta = FP_SYMBOLS.find(s => s.id === pt.symbol);
+          const cat = meta ? meta.cat : 'other';
+          const layer = (cat === 'light' || cat === 'switch') ? 'ELEC_LIGHTS' : (cat === 'heavy' ? 'ELEC_HEAVY' : 'ELEC_SOCKETS');
+          dxfCircle(layer, pt.x, pt.y, 7);
+          dxfLine(layer, pt.x - 6, pt.y, pt.x + 6, pt.y);
+          dxfLine(layer, pt.x, pt.y - 6, pt.x, pt.y + 6);
+          const qNum = circIdxMap.get(pt.circuitId);
+          const tag = `${qNum ? `Q${qNum}` : ''}${pt.height ? ` h=${pt.height}` : ''}${pt.label ? ` ${pt.label}` : ''}`.trim();
+          if (tag) dxfText('ELEC_TEXT', pt.x + 10, pt.y - 8, 0.14, tag);
+        });
+        // Command wires (sampled quadratic Bezier)
+        const ptById = new Map((fp.points || []).map(p => [p.id, p]));
+        (fp.wires || []).forEach(wr => {
+          const p1 = ptById.get(wr.fromId), p2 = ptById.get(wr.toId);
+          if (!p1 || !p2) return;
+          let cx = wr.cx, cy = wr.cy;
+          if (typeof cx !== 'number' || typeof cy !== 'number') {
+            const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+            const dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.hypot(dx, dy) || 1;
+            const bulge = Math.min(60, Math.max(22, dist * 0.24)) * (wr.bow === -1 ? -1 : 1);
+            cx = mx - (dy / dist) * bulge;
+            cy = my + (dx / dist) * bulge;
+          }
+          const steps = 10;
+          let prevX = p1.x, prevY = p1.y;
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps, omt = 1 - t;
+            const nx = omt * omt * p1.x + 2 * omt * t * cx + t * t * p2.x;
+            const ny = omt * omt * p1.y + 2 * omt * t * cy + t * t * p2.y;
+            dxfLine('ELEC_WIRES', prevX, prevY, nx, ny);
+            prevX = nx; prevY = ny;
+          }
+        });
+        // Routed Polyline Conduits
+        (fp.conduits || []).forEach(cd => {
+          const pts = cd.pts || [];
+          for (let i = 1; i < pts.length; i++) {
+            dxfLine('ELEC_WIRES', pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+          }
+        });
+        // Notes & Measures
+        (fp.notes || []).forEach(nt => dxfText('ELEC_TEXT', nt.x, nt.y, 0.16, nt.text || 'NOTE'));
+        (fp.measures || []).forEach(ms => {
+          dxfLine('ELEC_TEXT', ms.x1, ms.y1, ms.x2, ms.y2);
+          const lenM = (Math.hypot(ms.x2 - ms.x1, ms.y2 - ms.y1) / pxM).toFixed(2);
+          dxfText('ELEC_TEXT', (ms.x1 + ms.x2) / 2, (ms.y1 + ms.y2) / 2, 0.14, `${lenM}m`);
+        });
+
+        add(0, 'ENDSEC', 0, 'EOF');
+        return out.join('\n') + '\n';
       }
 
       function estimateCableLengthMeters(fp, pt) {
@@ -1437,7 +2003,7 @@
         zoom: 1,
         panX: 24,
         panY: 16,
-        fpTool: 'select', // 'select' | 'place' | 'wire' | 'opening' | 'wall' | 'furn' | 'measure' | 'note' | 'calibrate'
+        fpTool: 'select', // 'select' | 'box' | 'place' | 'wire' | 'conduit' | 'opening' | 'wall' | 'furn' | 'measure' | 'note' | 'calibrate'
         fpOpeningType: 'door',
         fpFurnType: 'kitchen',
         fpWireFromId: null,
@@ -1447,6 +2013,11 @@
         fpSpotlightCircId: '',
         fpLocks: { structure: false, furniture: false, electrical: false, annotations: false },
         fpVis: { furniture: true, wires: true, annotations: true },
+        fpMultiSel: [],
+        fpGridSnapM: 0,
+        fpOrtho: false,
+        fpSpacePan: false,
+        fpPolyDraft: null,
         fpZoom: 1,
         fpPanX: 20,
         fpPanY: 16,
@@ -3006,10 +3577,12 @@
           svg += `</g>`;
         });
 
+        const isMultiSel = (kind, id) => !forExport && Array.isArray(ui.fpMultiSel) && ui.fpMultiSel.some(m => m.kind === kind && m.id === id);
+
         // 1b. Architectural Furniture Outlines (respects layer visibility & lock)
         if (vis.furniture !== false) {
           fp.furniture.forEach(f => {
-            const isSel = !forExport && ui.selection.kind === 'fp-furn' && ui.selection.id === f.id;
+            const isSel = (!forExport && ui.selection.kind === 'fp-furn' && ui.selection.id === f.id) || isMultiSel('furn', f.id);
             svg += renderFpFurniture(f, isSel);
           });
         }
@@ -3020,7 +3593,7 @@
         roomComponents.forEach((comp, cIdx) => {
           if (comp.length === 1) {
             const r = comp[0];
-            const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+            const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
             svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '8' : wallThick}" stroke-linejoin="miter" style="pointer-events:none;"/>`;
           } else {
             const maskId = `fp-room-merge-${cIdx}`;
@@ -3032,7 +3605,7 @@
             svg += `</mask></defs>`;
             svg += `<g mask="url(#${maskId})" style="pointer-events:none;">`;
             comp.forEach(r => {
-              const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+              const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
               svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '8' : wallThick}" stroke-linejoin="miter"/>`;
             });
             svg += `</g>`;
@@ -3085,7 +3658,7 @@
 
         // 1e. Room labels (name + area in m²) & resize handles (hidden when structure is locked!)
         fp.rooms.forEach(r => {
-          const isSel = !forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id;
+          const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
           const areaM2 = ((r.w / pxM) * (r.h / pxM)).toFixed(1);
           const cx = r.x + r.w / 2;
           const cy = r.y + r.h / 2;
@@ -3105,8 +3678,22 @@
           svg += `</g>`;
         });
 
-        // Live wall / measure / calibration / corner-distance guide preview
-        if (wallDraft) {
+        // Live wall / measure / calibration / corner-distance guide / smart-guides / OSNAP / box-select preview
+        if (wallDraft && !forExport) {
+          // Smart Alignment Guides & Wall Midpoint OSNAP
+          if (Array.isArray(wallDraft.guides) && wallDraft.guides.length > 0) {
+            wallDraft.guides.forEach(g => {
+              if (g.type === 'line') {
+                svg += `<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="${g.color || '#06b6d4'}" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.88" style="pointer-events:none;"/>`;
+              } else if (g.type === 'midpoint') {
+                svg += `<polygon points="${g.x},${g.y - 6} ${g.x - 5.5},${g.y + 4.5} ${g.x + 5.5},${g.y + 4.5}" fill="none" stroke="#10b981" stroke-width="1.8" style="pointer-events:none;"/>`;
+              }
+            });
+          }
+          // OSNAP Endpoint green square marker
+          if (wallDraft.snapPt) {
+            svg += `<rect x="${wallDraft.snapPt.x - 4.5}" y="${wallDraft.snapPt.y - 4.5}" width="9" height="9" fill="none" stroke="#10b981" stroke-width="2" style="pointer-events:none;"/>`;
+          }
           if (wallDraft.type === 'drag-guide' && wallDraft.wallSeg) {
             const ws = wallDraft.wallSeg;
             const gCol = 'var(--cad-sel)';
@@ -3163,7 +3750,19 @@
             svg += `<rect x="${mx - 26}" y="${my - 10}" width="52" height="17" rx="4" fill="var(--cad-bg)" stroke="${col}" stroke-width="1.2"/>`;
             svg += svgTextLtr(mx, my + 2, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${col}"`, lbl);
           } else if (wallDraft.type === 'draw-wall') {
+            const dPx = Math.hypot(wallDraft.x2 - wallDraft.x1, wallDraft.y2 - wallDraft.y1);
+            const mx = (wallDraft.x1 + wallDraft.x2) / 2, my = (wallDraft.y1 + wallDraft.y2) / 2;
             svg += `<line x1="${wallDraft.x1}" y1="${wallDraft.y1}" x2="${wallDraft.x2}" y2="${wallDraft.y2}" stroke="var(--cad-sel)" stroke-width="5" stroke-dasharray="6,4" stroke-linecap="square"/>`;
+            if (dPx >= 15) {
+              svg += `<rect x="${mx - 24}" y="${my - 10}" width="48" height="16" rx="3" fill="var(--cad-bg)" stroke="var(--cad-sel)" stroke-width="1"/>`;
+              svg += svgTextLtr(mx, my + 2, 'center', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-sel)"', `${(dPx / pxM).toFixed(2)}m`);
+            }
+          } else if (wallDraft.type === 'box-select') {
+            const bx = Math.min(wallDraft.x1, wallDraft.x2);
+            const by = Math.min(wallDraft.y1, wallDraft.y2);
+            const bw = Math.abs(wallDraft.x2 - wallDraft.x1);
+            const bh = Math.abs(wallDraft.y2 - wallDraft.y1);
+            svg += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5,3" style="pointer-events:none;"/>`;
           }
         }
 
@@ -3239,7 +3838,7 @@
           });
         }
 
-        // 3b. Curved Dashed Switch-to-Light Command Lines (respects layer visibility & spotlight)
+        // 3b. Curved Dashed Switch-to-Light Command Lines (custom Bezier handle + layer visibility & spotlight)
         const ptMap = new Map(fp.points.map(p => [p.id, p]));
         if (vis.wires !== false) {
           fp.wires.forEach(wr => {
@@ -3250,14 +3849,18 @@
             const cm = circMeta.get(p1.circuitId) || circMeta.get(p2.circuitId);
             const col = isSel ? 'var(--cad-sel)' : fpPointColor(p1.symbol, cm);
             const dimOut = spotId && p1.circuitId !== spotId && p2.circuitId !== spotId;
-            const mx = (p1.x + p2.x) / 2;
-            const my = (p1.y + p2.y) / 2;
-            const dx = p2.x - p1.x;
-            const dy = p2.y - p1.y;
-            const dist = Math.hypot(dx, dy) || 1;
-            const bulge = Math.min(60, Math.max(22, dist * 0.24)) * (wr.bow === -1 ? -1 : 1);
-            const cx = mx - (dy / dist) * bulge;
-            const cy = my + (dx / dist) * bulge;
+            let cx = wr.cx;
+            let cy = wr.cy;
+            if (typeof cx !== 'number' || typeof cy !== 'number') {
+              const mx = (p1.x + p2.x) / 2;
+              const my = (p1.y + p2.y) / 2;
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const bulge = Math.min(60, Math.max(22, dist * 0.24)) * (wr.bow === -1 ? -1 : 1);
+              cx = mx - (dy / dist) * bulge;
+              cy = my + (dx / dist) * bulge;
+            }
             const dPath = `M ${p1.x} ${p1.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x} ${p2.y}`;
 
             svg += `<g data-fp-kind="wire" data-fp-id="${esc(wr.id)}" opacity="${dimOut ? '0.14' : '1'}" style="cursor:${(ui.fpTool === 'select' && !elecLocked) ? 'pointer' : 'inherit'};">`;
@@ -3266,7 +3869,62 @@
             svg += `<circle cx="${p1.x}" cy="${p1.y}" r="2.2" fill="${col}"/>`;
             svg += `<circle cx="${p2.x}" cy="${p2.y}" r="2.2" fill="${col}"/>`;
             svg += `</g>`;
+
+            // Draggable Bezier Control Handle when selected in edit mode!
+            if (isSel && !elecLocked) {
+              svg += `<line x1="${p1.x}" y1="${p1.y}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#06b6d4" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.7" style="pointer-events:none;"/>`;
+              svg += `<line x1="${p2.x}" y1="${p2.y}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#06b6d4" stroke-width="0.9" stroke-dasharray="3,2" opacity="0.7" style="pointer-events:none;"/>`;
+              svg += `<circle data-fp-wire-handle="${esc(wr.id)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="#06b6d4" stroke="#ffffff" stroke-width="2" style="cursor:grab;"/>`;
+            }
           });
+
+          // 3c. Routed Polyline Conduits / Cable Trays (fp.conduits)
+          (fp.conduits || []).forEach(cd => {
+            const pts = cd.pts || [];
+            if (pts.length < 2) return;
+            const isSel = !forExport && ui.selection.kind === 'fp-conduit' && ui.selection.id === cd.id;
+            const cm = cd.circuitId ? circMeta.get(cd.circuitId) : null;
+            const col = isSel ? 'var(--cad-sel)' : (ui.fpColorMode === 'mono' ? 'var(--cad-ink)' : (cm ? cm.color : '#ea580c'));
+            const dimOut = spotId && cd.circuitId && cd.circuitId !== spotId;
+            const ptsAttr = pts.map(p => `${p.x},${p.y}`).join(' ');
+            const lenM = conduitLengthMeters(fp, cd);
+            const midPt = pts[Math.floor(pts.length / 2)];
+            const prevPt = pts[Math.max(0, Math.floor(pts.length / 2) - 1)];
+            const lx = (midPt.x + prevPt.x) / 2;
+            const ly = (midPt.y + prevPt.y) / 2;
+            const tagTxt = `${cm ? `Q${cm.num} ` : ''}${lenM.toFixed(1)}m`;
+
+            svg += `<g data-fp-kind="conduit" data-fp-id="${esc(cd.id)}" opacity="${dimOut ? '0.14' : '1'}" style="cursor:${(ui.fpTool === 'select' && !elecLocked) ? 'pointer' : 'inherit'};">`;
+            svg += `<polyline points="${ptsAttr}" fill="none" stroke="transparent" stroke-width="14" stroke-linejoin="round"/>`;
+            svg += `<polyline points="${ptsAttr}" fill="none" stroke="${col}" stroke-width="${isSel ? '3' : '2.2'}" stroke-linejoin="round" stroke-linecap="round" ${cd.style === 'dashed' ? 'stroke-dasharray="7,4"' : ''}/>`;
+            pts.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="${isSel ? '3.5' : '2.5'}" fill="${col}"/>`; });
+            const bw = Math.max(38, tagTxt.length * 5.8 + 10);
+            svg += `<rect x="${(lx - bw / 2).toFixed(1)}" y="${(ly - 8).toFixed(1)}" width="${bw}" height="14" rx="3" fill="var(--cad-bg)" fill-opacity="0.94" stroke="${col}" stroke-width="0.9"/>`;
+            svg += svgTextLtr(lx, ly + 2, 'center', `font-size="8.6" font-family="monospace" font-weight="700" fill="${col}" style="pointer-events:none;"`, esc(tagTxt));
+            svg += `</g>`;
+          });
+        }
+
+        // Live Polyline Conduit Draft Preview
+        if (!forExport && ui.fpPolyDraft && Array.isArray(ui.fpPolyDraft.pts) && ui.fpPolyDraft.pts.length > 0) {
+          const dPts = ui.fpPolyDraft.pts;
+          const allPts = (typeof ui.fpPolyDraft.curX === 'number') ? [...dPts, { x: ui.fpPolyDraft.curX, y: ui.fpPolyDraft.curY }] : dPts;
+          if (dPts.length >= 2) {
+            svg += `<polyline points="${dPts.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round" style="pointer-events:none;"/>`;
+          }
+          if (allPts.length >= 2) {
+            const last = dPts[dPts.length - 1];
+            const cur = allPts[allPts.length - 1];
+            svg += `<line x1="${last.x}" y1="${last.y}" x2="${cur.x}" y2="${cur.y}" stroke="#ea580c" stroke-width="2" stroke-dasharray="5,3" style="pointer-events:none;"/>`;
+            const segM = (Math.hypot(cur.x - last.x, cur.y - last.y) / pxM).toFixed(2);
+            const totM = conduitLengthMeters(fp, { pts: allPts }).toFixed(2);
+            svg += `<rect x="${cur.x + 10}" y="${cur.y - 18}" width="84" height="16" rx="3" fill="var(--cad-bg)" stroke="#ea580c" stroke-width="1" style="pointer-events:none;"/>`;
+            svg += svgTextLtr(cur.x + 52, cur.y - 7, 'center', 'font-size="8.8" font-family="monospace" font-weight="700" fill="#ea580c" style="pointer-events:none;"', `${segM}m (Σ${totM}m)`);
+          }
+          dPts.forEach(p => { svg += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.2" style="pointer-events:none;"/>`; });
+          if (ui.fpPolyDraft.snapPt) {
+            svg += `<rect x="${ui.fpPolyDraft.snapPt.x - 4.5}" y="${ui.fpPolyDraft.snapPt.y - 4.5}" width="9" height="9" fill="none" stroke="#10b981" stroke-width="2" style="pointer-events:none;"/>`;
+          }
         }
 
         // 4. Architectural Electrical Panel Symbol on Floor Plan (draggable when electrical unlocked)
@@ -3334,7 +3992,7 @@
 
         labelBoxes.forEach(item => {
           const { pt, cm, isWall, ang, hTxt, fullTxt, pillW, origTx, origTy, tx, ty } = item;
-          const isSel = !forExport && ui.selection.kind === 'fp-point' && ui.selection.id === pt.id;
+          const isSel = (!forExport && ui.selection.kind === 'fp-point' && ui.selection.id === pt.id) || isMultiSel('point', pt.id);
           const isWireSrc = !forExport && ui.fpTool === 'wire' && ui.fpWireFromId === pt.id;
           const isSpotMatch = spotId && pt.circuitId === spotId;
           const dimOut = spotId && pt.circuitId !== spotId;
@@ -3394,7 +4052,7 @@
           });
 
           (fp.notes || []).forEach(nt => {
-            const isSel = !forExport && ui.selection.kind === 'fp-note' && ui.selection.id === nt.id;
+            const isSel = (!forExport && ui.selection.kind === 'fp-note' && ui.selection.id === nt.id) || isMultiSel('note', nt.id);
             const txt = (nt.text || 'הערת ביצוע').trim().slice(0, 38);
             const boxW = Math.max(82, Math.min(240, txt.length * 6.8 + 20));
             const col = isSel ? 'var(--cad-sel)' : (nt.accent === 'warn' ? 'var(--cad-warn)' : 'var(--cad-border)');
@@ -3522,8 +4180,145 @@
           return;
         }
 
+        if (ui.selection.kind === 'fp-multi') {
+          const fp = ensureFloorPlan();
+          const items = (ui.fpMultiSel || []).slice();
+          if (items.length === 0) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const selPts = items.filter(i => i.kind === 'point').map(i => fp.points.find(p => p.id === i.id)).filter(Boolean);
+          badge.textContent = `${items.length} נבחרו`;
+          title.textContent = 'פעולות קבוצתיות (בחירה מרובה)';
+
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+                נבחרו <strong class="text-[var(--foreground)] font-mono">${items.length}</strong> רכיבים (${selPts.length} נקודות חשמל). ניתן לגרור יחד, להזיז בחיצים או להחיל פעולה קבוצתית:
+              </div>
+              ${selPts.length > 0 ? `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+                  <div class="font-semibold">⚡ עריכה מרוכזת ל-${selPts.length} נקודות</div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">שייך הכל למעגל</label>
+                    <div class="flex gap-1.5">
+                      <select id="inp-fpm-circ" class="flex-1 px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)]">
+                        <option value="">בחר מעגל...</option>
+                        ${state.circuits.map((c, i) => `<option value="${esc(c.id)}">Q${i + 1} — ${esc(c.name)}</option>`).join('')}
+                      </select>
+                      <button id="btn-fpm-apply-circ" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">החל</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1">גובה התקנה אחיד (ס"מ)</label>
+                    <div class="flex gap-1.5">
+                      <input id="inp-fpm-height" type="text" placeholder="h=30 / h=110" class="flex-1 px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono ltr-num" />
+                      <button id="btn-fpm-apply-h" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">החל</button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+              ${selPts.length >= 2 ? `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+                  <div class="font-semibold">✨ יישור ופיזור (${selPts.length} נקודות)</div>
+                  <div class="grid gap-1.5" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+                    <button type="button" data-fpm-align="left" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫤ שמאל</button>
+                    <button type="button" data-fpm-align="centerH" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫦ מרכז X</button>
+                    <button type="button" data-fpm-align="right" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫥ ימין</button>
+                    <button type="button" data-fpm-align="top" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫨ למעלה</button>
+                    <button type="button" data-fpm-align="centerV" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫪ מרכז Y</button>
+                    <button type="button" data-fpm-align="bottom" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">⫩ למטה</button>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <button id="btn-fpm-dist-h" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↔ פזר אופקית</button>
+                    <button id="btn-fpm-dist-v" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↕ פזר אנכית</button>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">🪞 שיקוף מראה (Mirror)</div>
+                <div class="flex gap-1.5">
+                  <button id="btn-fpm-mirror-x" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↔ שיקוף אופקי</button>
+                  <button id="btn-fpm-mirror-y" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↕ שיקוף אנכי</button>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
+                <button id="btn-fpm-dup" type="button" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">📋 שכפל קבוצה (Ctrl+D)</button>
+                <button id="btn-fpm-clear" type="button" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">נקה בחירה (Esc)</button>
+                <button id="btn-fpm-del" type="button" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק הכל (${items.length})</button>
+              </div>
+            </div>
+          `;
+
+          const applyCirc = document.getElementById('btn-fpm-apply-circ');
+          if (applyCirc) {
+            applyCirc.addEventListener('click', () => {
+              const cid = document.getElementById('inp-fpm-circ').value;
+              if (!cid) return;
+              const ids = new Set(selPts.map(p => p.id));
+              commitChange(() => {
+                ensureFloorPlan().points.forEach(p => { if (ids.has(p.id)) p.circuitId = cid; });
+              });
+              showToast(`שויכו ${ids.size} נקודות למעגל הנבחר`);
+            });
+          }
+          const applyH = document.getElementById('btn-fpm-apply-h');
+          if (applyH) {
+            applyH.addEventListener('click', () => {
+              const val = document.getElementById('inp-fpm-height').value.trim();
+              const ids = new Set(selPts.map(p => p.id));
+              commitChange(() => {
+                ensureFloorPlan().points.forEach(p => { if (ids.has(p.id)) p.height = val; });
+              });
+              showToast(`עודכן גובה ל-${ids.size} נקודות`);
+            });
+          }
+          body.querySelectorAll('[data-fpm-align]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const mode = btn.getAttribute('data-fpm-align');
+              const ids = new Set(selPts.map(p => p.id));
+              commitChange(() => {
+                const curFp = ensureFloorPlan();
+                alignFpPoints(curFp, curFp.points.filter(p => ids.has(p.id)), mode);
+              });
+              showToast('הנקודות יושרו בהצלחה!');
+            });
+          });
+          const fpmDistH = document.getElementById('btn-fpm-dist-h');
+          if (fpmDistH) fpmDistH.addEventListener('click', () => {
+            const ids = new Set(selPts.map(p => p.id));
+            commitChange(() => { const curFp = ensureFloorPlan(); distributeFpPoints(curFp, curFp.points.filter(p => ids.has(p.id)), 'h'); });
+            showToast('הנקודות פוזרו אופקית!');
+          });
+          const fpmDistV = document.getElementById('btn-fpm-dist-v');
+          if (fpmDistV) fpmDistV.addEventListener('click', () => {
+            const ids = new Set(selPts.map(p => p.id));
+            commitChange(() => { const curFp = ensureFloorPlan(); distributeFpPoints(curFp, curFp.points.filter(p => ids.has(p.id)), 'v'); });
+            showToast('הנקודות פוזרו אנכית!');
+          });
+          document.getElementById('btn-fpm-mirror-x').addEventListener('click', () => {
+            commitChange(() => { mirrorFpSelection(ensureFloorPlan(), ui.fpMultiSel, 'x'); });
+            showToast('בוצע שיקוף אופקי לקבוצה!');
+          });
+          document.getElementById('btn-fpm-mirror-y').addEventListener('click', () => {
+            commitChange(() => { mirrorFpSelection(ensureFloorPlan(), ui.fpMultiSel, 'y'); });
+            showToast('בוצע שיקוף אנכי לקבוצה!');
+          });
+          document.getElementById('btn-fpm-dup').addEventListener('click', () => duplicateFpMultiSelection());
+          document.getElementById('btn-fpm-clear').addEventListener('click', () => {
+            ui.fpMultiSel = [];
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            renderFloorPlan();
+          });
+          document.getElementById('btn-fpm-del').addEventListener('click', () => deleteFpMultiSelection());
+          return;
+        }
+
         if (ui.selection.kind === 'fp-point') {
           const fp = ensureFloorPlan();
+          const pxM = fpPxPerM(fp);
           const pIdx = fp.points.findIndex(p => p.id === ui.selection.id);
           if (pIdx === -1) {
             ui.selection = { kind: 'none', id: null };
@@ -3536,9 +4331,13 @@
           const linkedCirc = cIdx >= 0 ? state.circuits[cIdx] : null;
           const sameCircCount = linkedCirc ? fp.points.filter(p => p.circuitId === linkedCirc.id).length : 0;
           const estLenM = estimateCableLengthMeters(fp, pt);
-          const curRoom = findRoomAtPoint(fp, pt.x, pt.y);
+          const curRoom = findRoomAtPoint(fp, pt.x, pt.y) || fp.rooms.find(r => pt.x >= r.x - 16 && pt.x <= r.x + r.w + 16 && pt.y >= r.y - 16 && pt.y <= r.y + r.h + 16);
+          const wallSn = symObj.wall ? snapPointToNearestWall(fp, pt.x, pt.y, pt.symbol, pt.angle || 0) : null;
+          const wallSeg = wallSn && wallSn.wallSeg ? wallSn.wallSeg : null;
+          const distFromStartM = wallSeg ? (Math.max(0, (wallSeg.orient === 'h' ? pt.x : pt.y) - wallSeg.start) / pxM).toFixed(2) : '';
+          const wallLenM = wallSeg ? ((wallSeg.end - wallSeg.start) / pxM).toFixed(2) : '';
           const siblingGroup = curRoom
-            ? fp.points.filter(p => p.symbol === pt.symbol && p.x >= curRoom.x && p.x <= curRoom.x + curRoom.w && p.y >= curRoom.y && p.y <= curRoom.y + curRoom.h)
+            ? fp.points.filter(p => p.symbol === pt.symbol && p.x >= curRoom.x - 8 && p.x <= curRoom.x + curRoom.w + 8 && p.y >= curRoom.y - 8 && p.y <= curRoom.y + curRoom.h + 8)
             : fp.points.filter(p => p.symbol === pt.symbol && p.circuitId === pt.circuitId);
           const isSpot = linkedCirc && ui.fpSpotlightCircId === linkedCirc.id;
           badge.textContent = linkedCirc ? `Q${cIdx + 1}` : 'נקודה';
@@ -3578,9 +4377,22 @@
                   <input id="inp-fpp-height" type="text" value="${esc(pt.height || '')}" placeholder="h=30 / h=110" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
                 </div>
                 <div class="flex flex-col" style="justify-content:flex-end;">
-                  ${symObj.wall ? `<button id="btn-fpp-rot" type="button" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">↻ סובב 90°</button>` : `<div class="text-[var(--muted-foreground)] py-1.5 text-center">נקודת תקרה/רצפה</div>`}
+                  ${symObj.wall ? `<button id="btn-fpp-rot" type="button" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">↻ סובב 90° (R)</button>` : `<div class="text-[var(--muted-foreground)] py-1.5 text-center">נקודת תקרה/רצפה</div>`}
                 </div>
               </div>
+              ${wallSeg ? `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold">📏 מרחק מדויק מפינת הקיר (מ׳)</span>
+                    <span class="font-mono ltr-num text-[var(--muted-foreground)]">קיר: ${wallLenM}m</span>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <input id="inp-fpp-corner-m" type="number" step="0.05" min="0.1" max="${wallLenM}" value="${distFromStartM}" class="flex-1 px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] font-mono ltr-num" />
+                    <button id="btn-fpp-corner-go" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">הזז</button>
+                  </div>
+                  ${curRoom ? `<button id="btn-fpp-elev" type="button" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">📐 הצג חזית גבהים לקיר זה</button>` : ''}
+                </div>
+              ` : ''}
               <div>
                 <label class="block text-[var(--muted-foreground)] mb-1">תווית / הערה קצרה (אופציונלי)</label>
                 <input id="inp-fpp-label" type="text" value="${esc(pt.label || '')}" placeholder="לדוגמה: מעל שיש / תנור" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
@@ -3595,12 +4407,35 @@
                 </div>
               ` : ''}
               <div class="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
-                <button id="btn-fpp-dup" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל נקודה</button>
+                <button id="btn-fpp-dup" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל נקודה (Ctrl+D)</button>
                 <button id="btn-fpp-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק נקודה מהתכנית</button>
                 ${linkedCirc ? `<button id="btn-fpp-del-both" class="w-full px-3 py-1.5 rounded-lg bg-[var(--error)] text-white hover:opacity-90 font-medium">מחק מעגל Q${cIdx + 1} מהלוח ומהתכנית</button>` : ''}
               </div>
             </div>
           `;
+          const cornerGo = document.getElementById('btn-fpp-corner-go');
+          if (cornerGo && wallSeg) {
+            cornerGo.addEventListener('click', () => {
+              const m = parseFloat(document.getElementById('inp-fpp-corner-m').value);
+              if (!isFinite(m) || m < 0) return;
+              commitChange(() => {
+                const curFp = ensureFloorPlan();
+                const curPt = curFp.points[pIdx];
+                const dPx = Math.max(8, Math.min((wallSeg.end - wallSeg.start) - 8, Math.round(m * fpPxPerM(curFp))));
+                if (wallSeg.orient === 'h') curPt.x = wallSeg.start + dPx;
+                else curPt.y = wallSeg.start + dPx;
+              });
+              showToast(`הנקודה הוזזה למרחק ${m.toFixed(2)}m מפינת הקיר`);
+            });
+          }
+          const elevBtn = document.getElementById('btn-fpp-elev');
+          if (elevBtn && curRoom) {
+            elevBtn.addEventListener('click', () => {
+              const ang = Number(pt.angle) || 0;
+              const side = ang === 0 ? 'top' : (ang === 180 ? 'bottom' : (ang === 270 ? 'left' : 'right'));
+              openWallElevationModal(curRoom.id, side);
+            });
+          }
           const spotBtn = document.getElementById('btn-fpp-spotlight');
           if (spotBtn && linkedCirc) {
             spotBtn.addEventListener('click', () => {
@@ -3830,6 +4665,22 @@
                   <button type="button" data-add-spots="4" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">+4 ספוטים</button>
                 </div>
               </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">🪞 שיקוף מראה לתכולת החדר</div>
+                <div class="flex gap-1.5">
+                  <button id="btn-fpr-mirror-x" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↔ שיקוף אופקי</button>
+                  <button id="btn-fpr-mirror-y" type="button" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">↕ שיקוף אנכי</button>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">📐 מבט חזית קיר (גבהים מעל ריצוף)</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" data-wall-elev="top" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">⬆ קיר צפוני</button>
+                  <button type="button" data-wall-elev="bottom" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">⬇ קיר דרומי</button>
+                  <button type="button" data-wall-elev="right" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">➡ קיר מזרחי</button>
+                  <button type="button" data-wall-elev="left" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">⬅ קיר מערבי</button>
+                </div>
+              </div>
               <div class="pt-3 border-t border-[var(--border)]">
                 <button id="btn-fpr-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק חדר</button>
               </div>
@@ -3852,6 +4703,19 @@
           document.getElementById('chk-fpr-wet').addEventListener('change', e => commitChange(() => {
             ensureFloorPlan().rooms[rIdx].wet = e.target.checked;
           }));
+          document.getElementById('btn-fpr-mirror-x').addEventListener('click', () => {
+            commitChange(() => { const curFp = ensureFloorPlan(); mirrorFpRoom(curFp, curFp.rooms[rIdx], 'x'); });
+            showToast('בוצע שיקוף אופקי לחדר!');
+          });
+          document.getElementById('btn-fpr-mirror-y').addEventListener('click', () => {
+            commitChange(() => { const curFp = ensureFloorPlan(); mirrorFpRoom(curFp, curFp.rooms[rIdx], 'y'); });
+            showToast('בוצע שיקוף אנכי לחדר!');
+          });
+          body.querySelectorAll('button[data-wall-elev]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openWallElevationModal(r.id, btn.getAttribute('data-wall-elev'));
+            });
+          });
           body.querySelectorAll('button[data-add-spots]').forEach(btn => {
             btn.addEventListener('click', () => {
               const cnt = Number(btn.getAttribute('data-add-spots')) || 3;
@@ -3911,8 +4775,10 @@
             <div class="space-y-3">
               <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
                 מחבר בין <strong class="text-[var(--foreground)]">${esc(s1)}</strong> לבין <strong class="text-[var(--foreground)]">${esc(s2)}</strong>
+                <div class="mt-1">💡 גרור את הנקודה התכולה על הקשת בשרטוט כדי לכופף את המסלול בחופשיות.</div>
               </div>
               <button id="btn-fpwr-flip" type="button" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">⇄ הפוך כיוון קשת</button>
+              <button id="btn-fpwr-reset" type="button" class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">↩ אפס עיקול אוטומטי</button>
               <div class="pt-3 border-t border-[var(--border)]">
                 <button id="btn-fpwr-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק קו פיקוד</button>
               </div>
@@ -3920,7 +4786,12 @@
           `;
           document.getElementById('btn-fpwr-flip').addEventListener('click', () => commitChange(() => {
             const cur = ensureFloorPlan().wires[wIdx];
+            delete cur.cx; delete cur.cy;
             cur.bow = cur.bow === -1 ? 1 : -1;
+          }));
+          document.getElementById('btn-fpwr-reset').addEventListener('click', () => commitChange(() => {
+            const cur = ensureFloorPlan().wires[wIdx];
+            delete cur.cx; delete cur.cy;
           }));
           document.getElementById('btn-fpwr-del').addEventListener('click', () => {
             closeInspector();
@@ -3929,6 +4800,56 @@
               ui.selection = { kind: 'none', id: null };
             });
             showToast('קו הפיקוד נמחק');
+          });
+          return;
+        }
+
+        if (ui.selection.kind === 'fp-conduit') {
+          const fp = ensureFloorPlan();
+          const cdIdx = (fp.conduits || []).findIndex(c => c.id === ui.selection.id);
+          if (cdIdx === -1) {
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            return renderInspector(analysis);
+          }
+          const cd = fp.conduits[cdIdx];
+          const lenM = conduitLengthMeters(fp, cd);
+          badge.textContent = 'צנרת';
+          title.textContent = 'תוואי צנרת / כבל שבור';
+          body.innerHTML = `
+            <div class="space-y-3">
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">אורך תוואי מדויק:</span>
+                <strong class="font-mono ltr-num text-sm">${lenM.toFixed(2)} מ׳ (${(cd.pts || []).length} נק׳)</strong>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">שיוך למעגל בלוח</label>
+                <select id="inp-fpcd-circ" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="">ללא שיוך (כללי / תשתית)</option>
+                  ${state.circuits.map((c, i) => `<option value="${esc(c.id)}" ${cd.circuitId === c.id ? 'selected' : ''}>Q${i + 1} — ${esc(c.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סגנון קו</label>
+                <select id="inp-fpcd-style" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="solid" ${cd.style !== 'dashed' ? 'selected' : ''}>קו רציף (תוואי רצפה / תקרה)</option>
+                  <option value="dashed" ${cd.style === 'dashed' ? 'selected' : ''}>קו מקווקו (תוואי נסתר / חוץ)</option>
+                </select>
+              </div>
+              <div class="pt-3 border-t border-[var(--border)]">
+                <button id="btn-fpcd-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק תוואי צנרת</button>
+              </div>
+            </div>
+          `;
+          document.getElementById('inp-fpcd-circ').addEventListener('change', e => commitChange(() => { ensureFloorPlan().conduits[cdIdx].circuitId = e.target.value; }));
+          document.getElementById('inp-fpcd-style').addEventListener('change', e => commitChange(() => { ensureFloorPlan().conduits[cdIdx].style = e.target.value; }));
+          document.getElementById('btn-fpcd-del').addEventListener('click', () => {
+            closeInspector();
+            commitChange(() => {
+              ensureFloorPlan().conduits.splice(cdIdx, 1);
+              ui.selection = { kind: 'none', id: null };
+            });
+            showToast('תוואי הצנרת נמחק');
           });
           return;
         }
@@ -4988,6 +5909,7 @@
       function setFpTool(tool) {
         ui.fpTool = tool;
         ui.fpWireFromId = null;
+        if (tool !== 'conduit') ui.fpPolyDraft = null;
         document.querySelectorAll('.fp-tool-btn').forEach(btn => {
           const active = btn.getAttribute('data-fp-tool') === tool;
           btn.className = active
@@ -5000,23 +5922,29 @@
             ? 'px-2 py-1 rounded-md bg-[var(--warning)] text-white font-semibold transition-colors'
             : 'px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
         }
+        const finPolyBtn = document.getElementById('btn-fp-finish-poly');
+        if (finPolyBtn) finPolyBtn.classList.toggle('hidden', !(tool === 'conduit' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length >= 2));
         fpViewport.classList.toggle('fp-mode-place', tool === 'place' || tool === 'opening' || tool === 'furn' || tool === 'wire' || tool === 'note');
-        fpViewport.classList.toggle('fp-mode-wall', tool === 'wall' || tool === 'measure' || tool === 'calibrate');
+        fpViewport.classList.toggle('fp-mode-wall', tool === 'wall' || tool === 'measure' || tool === 'calibrate' || tool === 'conduit' || tool === 'box');
         fpOpeningSel.classList.toggle('hidden', tool !== 'opening');
         fpFurnSel.classList.toggle('hidden', tool !== 'furn');
-        const showPointSels = (tool === 'place' || tool === 'select');
+        const showPointSels = (tool === 'place' || tool === 'select' || tool === 'conduit');
         fpCircuitSel.classList.toggle('hidden', !showPointSels);
-        fpSymbolSel.classList.toggle('hidden', !showPointSels);
+        fpSymbolSel.classList.toggle('hidden', !(tool === 'place' || tool === 'select'));
 
         const hint = document.getElementById('fp-hint');
         if (tool === 'place') {
           hint.textContent = 'לחץ ליד קיר או בחדר להצבת נקודת חשמל (שקעים ומפסקים נצמדים ומסתובבים אוטומטית על הקיר!)';
+        } else if (tool === 'box') {
+          hint.textContent = '⬚ גרור מלבן בחירה סביב נקודות/רהיטים/חדרים לפעולות קבוצתיות (יישור, פיזור, שיקוף, הזזה, שכפול)';
+        } else if (tool === 'conduit') {
+          hint.textContent = '🔀 לחץ נקודות עוקבות לשרטוט תוואי צנרת/כבל שבור (Shift/Ortho ל-90°/45°) • לחיצה כפולה או Enter לסיום';
         } else if (tool === 'wire') {
           hint.textContent = 'לחץ על נקודת מפסק ואז על גוף תאורה (או נקודת יעד) לציור קו פיקוד מקושת תקני';
         } else if (tool === 'opening') {
           hint.textContent = 'לחץ על כל קיר של חדר או קיר פנימי כדי להציב דלת, חלון או פתח מעבר (נצמד ומסתובב אוטומטית)';
         } else if (tool === 'wall') {
-          hint.textContent = 'לחץ וגרור על התכנית לציור קיר פנימי (נצמד לרשת)';
+          hint.textContent = 'לחץ וגרור לציור קיר פנימי • נצמד אוטומטית לפינות קיימות (OSNAP) ולזוויות 90°/45° ב-Ortho';
         } else if (tool === 'furn') {
           hint.textContent = 'לחץ בחדר להצבת אלמנט ריהוט אדריכלי להמחשת מיקום השקעים והתאורה';
         } else if (tool === 'measure') {
@@ -5026,7 +5954,7 @@
         } else if (tool === 'calibrate') {
           hint.textContent = '🎯 כיול קנ"מ: לחץ וגרור לאורך קיר בעל אורך ידוע בתמונת הרקע והזן את אורכו האמיתי במטרים';
         } else {
-          hint.textContent = 'גרור חדרים (חפיפה מסירה קיר פנימי אוטומטית!), פתחים, ריהוט, הערות, נקודות או את הלוח • לחץ לעריכה';
+          hint.textContent = 'קיצורי CAD: חיצים להזזה (Shift×4) • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • Shift+בחירה לבחירה מרובה • F להתאמה';
         }
         renderFloorPlan();
       }
@@ -5098,6 +6026,18 @@
         });
         const colSel = document.getElementById('fp-color-select');
         if (colSel) colSel.value = ui.fpColorMode || 'phase';
+        const gridSel = document.getElementById('fp-grid-select');
+        if (gridSel) gridSel.value = String(ui.fpGridSnapM || 0);
+        const orthoBtn = document.getElementById('btn-fp-ortho');
+        if (orthoBtn) {
+          orthoBtn.className = ui.fpOrtho
+            ? 'px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold transition-colors'
+            : 'px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors';
+        }
+        const finPolyBtn = document.getElementById('btn-fp-finish-poly');
+        if (finPolyBtn) {
+          finPolyBtn.classList.toggle('hidden', !(ui.fpPolyDraft && ui.fpPolyDraft.pts && ui.fpPolyDraft.pts.length >= 2));
+        }
       }
 
       function renderFloorTabs() {
@@ -5120,6 +6060,8 @@
               state.activeFloorIdx = nextIdx;
               state.floorPlan = ensureFloorPlans()[nextIdx];
               ui.selection = { kind: 'none', id: null };
+              ui.fpMultiSel = [];
+              ui.fpPolyDraft = null;
               ui.fpWireFromId = null;
               renderFloorPlan();
               requestAnimationFrame(fitFpToViewport);
@@ -5136,6 +6078,8 @@
             state.activeFloorIdx = state.floorPlans.length - 1;
             state.floorPlan = newFl;
             ui.selection = { kind: 'none', id: null };
+            ui.fpMultiSel = [];
+            ui.fpPolyDraft = null;
           });
           showToast(`נוספה קומה "${defName}" (מחוברת לאותו לוח חשמל)`);
           requestAnimationFrame(fitFpToViewport);
@@ -5192,16 +6136,257 @@
         document.getElementById('fp-stat-breakdown').innerHTML = parts.length ? parts.join('') : '<span>הצב נקודות על התכנית לספירה אוטומטית</span>';
       }
 
-      function fpClientToSvg(clientX, clientY) {
+      function fpClientToSvg(clientX, clientY, rawMode) {
         const svgEl = document.getElementById('fp-svg-root');
         if (!svgEl) return { x: FP_PLAN_LEFT + 120, y: FP_PLAN_TOP + 120 };
         const rect = svgEl.getBoundingClientRect();
-        const x = ((clientX - rect.left) / rect.width) * FP_W;
-        const y = ((clientY - rect.top) / rect.height) * FP_H;
+        let x = ((clientX - rect.left) / rect.width) * FP_W;
+        let y = ((clientY - rect.top) / rect.height) * FP_H;
+        const gridM = Number(ui.fpGridSnapM) || 0;
+        if (!rawMode && gridM > 0) {
+          const stepPx = Math.max(2, gridM * fpPxPerM(ensureFloorPlan()));
+          x = FP_PLAN_LEFT + Math.round((x - FP_PLAN_LEFT) / stepPx) * stepPx;
+          y = FP_PLAN_TOP + Math.round((y - FP_PLAN_TOP) / stepPx) * stepPx;
+        } else {
+          x = Math.round(x);
+          y = Math.round(y);
+        }
         return {
-          x: Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, Math.round(x / 10) * 10)),
-          y: Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, Math.round(y / 10) * 10))
+          x: Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, x)),
+          y: Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, y))
         };
+      }
+
+      // Finalize active Polyline Conduit routing draft
+      function finishFpPolyDraft() {
+        const draft = ui.fpPolyDraft;
+        ui.fpPolyDraft = null;
+        if (!draft || !Array.isArray(draft.pts) || draft.pts.length < 2) {
+          renderFloorPlan();
+          return;
+        }
+        const cid = (ui.fpCircuitId && ui.fpCircuitId !== '__new__' && state.circuits.some(c => c.id === ui.fpCircuitId)) ? ui.fpCircuitId : '';
+        const newCd = { id: uid('cd'), pts: draft.pts.map(p => ({ x: p.x, y: p.y })), circuitId: cid, style: 'solid', label: '' };
+        commitChange(() => {
+          ensureFloorPlan().conduits.push(newCd);
+        });
+        const lenM = conduitLengthMeters(ensureFloorPlan(), newCd);
+        selectEntity('fp-conduit', newCd.id, true);
+        showToast(`נוסף תוואי צנרת באורך ${lenM.toFixed(2)} מ׳`);
+      }
+
+      // Duplicate selected entity OR entire multi-selection group (Ctrl+D)
+      function duplicateFpMultiSelection() {
+        const fp = ensureFloorPlan();
+        if (ui.fpMultiSel && ui.fpMultiSel.length > 0) {
+          const nextSel = [];
+          commitChange(() => {
+            const curFp = ensureFloorPlan();
+            ui.fpMultiSel.forEach(it => {
+              if (it.kind === 'point') {
+                const orig = curFp.points.find(p => p.id === it.id);
+                if (orig) {
+                  const cp = { ...orig, id: uid('pt'), x: Math.min(FP_W - 36, orig.x + 28), y: Math.min(FP_H - 36, orig.y + 28) };
+                  curFp.points.push(cp);
+                  nextSel.push({ kind: 'point', id: cp.id });
+                }
+              } else if (it.kind === 'furn') {
+                const orig = curFp.furniture.find(f => f.id === it.id);
+                if (orig) {
+                  const cp = { ...orig, id: uid('fn'), x: Math.min(FP_W - 36 - orig.w, orig.x + 28), y: Math.min(FP_H - 36 - orig.h, orig.y + 28) };
+                  curFp.furniture.push(cp);
+                  nextSel.push({ kind: 'furn', id: cp.id });
+                }
+              } else if (it.kind === 'room') {
+                const orig = curFp.rooms.find(r => r.id === it.id);
+                if (orig) {
+                  const cp = { ...orig, id: uid('rm'), x: Math.min(FP_W - 36 - orig.w, orig.x + 28), y: Math.min(FP_H - 36 - orig.h, orig.y + 28) };
+                  curFp.rooms.push(cp);
+                  nextSel.push({ kind: 'room', id: cp.id });
+                }
+              } else if (it.kind === 'note') {
+                const orig = curFp.notes.find(n => n.id === it.id);
+                if (orig) {
+                  const cp = { ...orig, id: uid('nt'), x: Math.min(FP_W - 120, orig.x + 24), y: Math.min(FP_H - 36, orig.y + 24) };
+                  curFp.notes.push(cp);
+                  nextSel.push({ kind: 'note', id: cp.id });
+                }
+              }
+            });
+            ui.fpMultiSel = nextSel;
+            ui.selection = { kind: 'fp-multi', id: null };
+          });
+          showToast(`שוכפלו ${nextSel.length} רכיבים!`);
+          return true;
+        }
+        // Single entity duplicate fallback
+        if (ui.selection.kind === 'fp-point') {
+          const orig = fp.points.find(p => p.id === ui.selection.id);
+          if (!orig) return false;
+          commitChange(() => {
+            const cp = { ...orig, id: uid('pt'), x: Math.min(FP_W - 36, orig.x + 28), y: Math.min(FP_H - 36, orig.y + 28) };
+            ensureFloorPlan().points.push(cp);
+            ui.selection = { kind: 'fp-point', id: cp.id };
+          });
+          showToast('הנקודה שוכפלה');
+          return true;
+        }
+        if (ui.selection.kind === 'fp-furn') {
+          const orig = fp.furniture.find(f => f.id === ui.selection.id);
+          if (!orig) return false;
+          commitChange(() => {
+            const cp = { ...orig, id: uid('fn'), x: Math.min(FP_W - 36 - orig.w, orig.x + 28), y: Math.min(FP_H - 36 - orig.h, orig.y + 28) };
+            ensureFloorPlan().furniture.push(cp);
+            ui.selection = { kind: 'fp-furn', id: cp.id };
+          });
+          showToast('הריהוט שוכפל');
+          return true;
+        }
+        if (ui.selection.kind === 'fp-room') {
+          const orig = fp.rooms.find(r => r.id === ui.selection.id);
+          if (!orig) return false;
+          commitChange(() => {
+            const cp = { ...orig, id: uid('rm'), name: `${orig.name || 'חדר'} (עותק)`, x: Math.min(FP_W - 36 - orig.w, orig.x + 28), y: Math.min(FP_H - 36 - orig.h, orig.y + 28) };
+            ensureFloorPlan().rooms.push(cp);
+            ui.selection = { kind: 'fp-room', id: cp.id };
+          });
+          showToast('החדר שוכפל');
+          return true;
+        }
+        return false;
+      }
+
+      // Delete multi-selection group OR active floor plan entity (Delete / Backspace)
+      function deleteFpMultiSelection() {
+        if (ui.fpMultiSel && ui.fpMultiSel.length > 0) {
+          const cnt = ui.fpMultiSel.length;
+          const ptIds = new Set(ui.fpMultiSel.filter(i => i.kind === 'point').map(i => i.id));
+          const fnIds = new Set(ui.fpMultiSel.filter(i => i.kind === 'furn').map(i => i.id));
+          const rmIds = new Set(ui.fpMultiSel.filter(i => i.kind === 'room').map(i => i.id));
+          const ntIds = new Set(ui.fpMultiSel.filter(i => i.kind === 'note').map(i => i.id));
+          closeInspector();
+          commitChange(() => {
+            const curFp = ensureFloorPlan();
+            curFp.points = curFp.points.filter(p => !ptIds.has(p.id));
+            curFp.wires = curFp.wires.filter(w => !ptIds.has(w.fromId) && !ptIds.has(w.toId));
+            curFp.furniture = curFp.furniture.filter(f => !fnIds.has(f.id));
+            curFp.rooms = curFp.rooms.filter(r => !rmIds.has(r.id));
+            curFp.notes = curFp.notes.filter(n => !ntIds.has(n.id));
+            ui.fpMultiSel = [];
+            ui.selection = { kind: 'none', id: null };
+          });
+          showToast(`נמחקו ${cnt} רכיבים`);
+          return true;
+        }
+        const k = ui.selection.kind, id = ui.selection.id;
+        if (!k || !k.startsWith('fp-')) return false;
+        closeInspector();
+        commitChange(() => {
+          const curFp = ensureFloorPlan();
+          if (k === 'fp-point') {
+            curFp.points = curFp.points.filter(p => p.id !== id);
+            curFp.wires = curFp.wires.filter(w => w.fromId !== id && w.toId !== id);
+          } else if (k === 'fp-room') curFp.rooms = curFp.rooms.filter(r => r.id !== id);
+          else if (k === 'fp-wall') curFp.walls = curFp.walls.filter(w => w.id !== id);
+          else if (k === 'fp-opening') curFp.openings = curFp.openings.filter(o => o.id !== id);
+          else if (k === 'fp-wire') curFp.wires = curFp.wires.filter(w => w.id !== id);
+          else if (k === 'fp-conduit') curFp.conduits = (curFp.conduits || []).filter(c => c.id !== id);
+          else if (k === 'fp-furn') curFp.furniture = curFp.furniture.filter(f => f.id !== id);
+          else if (k === 'fp-note') curFp.notes = curFp.notes.filter(n => n.id !== id);
+          else if (k === 'fp-measure') curFp.measures = curFp.measures.filter(m => m.id !== id);
+          ui.selection = { kind: 'none', id: null };
+        });
+        showToast('הרכיב נמחק');
+        return true;
+      }
+
+      // Keyboard precision Nudge (Arrow keys = 5cm, Shift+Arrow = 20cm)
+      function nudgeFpSelection(dxPx, dyPx) {
+        const locks = ui.fpLocks || {};
+        if (ui.fpMultiSel && ui.fpMultiSel.length > 0) {
+          commitChange(() => {
+            const curFp = ensureFloorPlan();
+            ui.fpMultiSel.forEach(it => {
+              if (it.kind === 'point' && !locks.electrical) {
+                const p = curFp.points.find(x => x.id === it.id);
+                if (p) { p.x = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, p.x + dxPx)); p.y = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, p.y + dyPx)); }
+              } else if (it.kind === 'furn' && !locks.furniture) {
+                const f = curFp.furniture.find(x => x.id === it.id);
+                if (f) { f.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - f.w, f.x + dxPx)); f.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - f.h, f.y + dyPx)); }
+              } else if (it.kind === 'room' && !locks.structure) {
+                const r = curFp.rooms.find(x => x.id === it.id);
+                if (r) { r.x = Math.max(FP_PLAN_LEFT + 4, Math.min(FP_W - 28 - r.w, r.x + dxPx)); r.y = Math.max(FP_PLAN_TOP + 4, Math.min(FP_H - 28 - r.h, r.y + dyPx)); }
+              } else if (it.kind === 'note' && !locks.annotations) {
+                const n = curFp.notes.find(x => x.id === it.id);
+                if (n) { n.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 120, n.x + dxPx)); n.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 36, n.y + dyPx)); }
+              }
+            });
+          });
+          return true;
+        }
+        const k = ui.selection.kind, id = ui.selection.id;
+        if (k === 'fp-point' && !locks.electrical) {
+          commitChange(() => {
+            const curFp = ensureFloorPlan();
+            const p = curFp.points.find(x => x.id === id);
+            if (!p) return;
+            const sn = snapPointToNearestWall(curFp, p.x + dxPx, p.y + dyPx, p.symbol, p.angle || 0);
+            p.x = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, sn.x));
+            p.y = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, sn.y));
+            p.angle = sn.angle;
+          });
+          return true;
+        }
+        if (k === 'fp-room' && !locks.structure) {
+          commitChange(() => {
+            const r = ensureFloorPlan().rooms.find(x => x.id === id);
+            if (r) { r.x = Math.max(FP_PLAN_LEFT + 4, Math.min(FP_W - 28 - r.w, r.x + dxPx)); r.y = Math.max(FP_PLAN_TOP + 4, Math.min(FP_H - 28 - r.h, r.y + dyPx)); }
+          });
+          return true;
+        }
+        if (k === 'fp-furn' && !locks.furniture) {
+          commitChange(() => {
+            const f = ensureFloorPlan().furniture.find(x => x.id === id);
+            if (f) { f.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - f.w, f.x + dxPx)); f.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - f.h, f.y + dyPx)); }
+          });
+          return true;
+        }
+        if (k === 'fp-note' && !locks.annotations) {
+          commitChange(() => {
+            const n = ensureFloorPlan().notes.find(x => x.id === id);
+            if (n) { n.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 120, n.x + dxPx)); n.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 36, n.y + dyPx)); }
+          });
+          return true;
+        }
+        if (k === 'fp-opening' && !locks.structure) {
+          commitChange(() => {
+            const curFp = ensureFloorPlan();
+            const o = curFp.openings.find(x => x.id === id);
+            if (!o) return;
+            const sn = snapOpeningToNearestWall(curFp, o.x + dxPx, o.y + dyPx, o.orient);
+            o.x = sn.x; o.y = sn.y; o.orient = sn.orient;
+          });
+          return true;
+        }
+        return false;
+      }
+
+      // Wall Elevation Modal controller
+      let activeWallElev = null;
+      function renderActiveWallElevation() {
+        if (!activeWallElev) return;
+        const fp = ensureFloorPlan();
+        const rm = fp.rooms.find(r => r.id === activeWallElev.roomId);
+        if (!rm) return;
+        const ceilM = parseFloat(document.getElementById('inp-wall-elev-ceil').value) || 2.7;
+        const sideNames = { top: 'קיר צפוני', bottom: 'קיר דרומי', left: 'קיר מערבי', right: 'קיר מזרחי' };
+        document.getElementById('wall-elev-title').textContent = `${rm.name || 'חדר'} — ${sideNames[activeWallElev.side] || ''}`;
+        document.getElementById('wall-elev-host').innerHTML = generateWallElevationSVG(fp, rm, activeWallElev.side, ceilM);
+      }
+      function openWallElevationModal(roomId, side) {
+        activeWallElev = { roomId, side: side || 'top' };
+        renderActiveWallElevation();
+        document.getElementById('wall-elev-modal').classList.remove('hidden');
       }
 
       function addFpRoom() {
@@ -5257,6 +6442,13 @@
           return;
         }
 
+        // Spacebar held = temporary Pan from ANY tool (like AutoCAD/Figma)!
+        if (ui.fpSpacePan) {
+          fpAction = { type: 'pan', startX: e.clientX, startY: e.clientY, panX: ui.fpPanX, panY: ui.fpPanY, moved: false };
+          fpViewport.classList.add('grabbing');
+          return;
+        }
+
         const svgPt = fpClientToSvg(e.clientX, e.clientY);
         const fp = ensureFloorPlan();
 
@@ -5292,6 +6484,32 @@
             const cIdx = state.circuits.findIndex(c => c.id === targetCircId);
             showToast(`הוצב ${symObj.short} על מעגל Q${cIdx + 1}`);
           }
+          return;
+        }
+
+        if (ui.fpTool === 'conduit') {
+          let vx = svgPt.x, vy = svgPt.y;
+          if (ui.fpPolyDraft && ui.fpPolyDraft.pts.length > 0) {
+            const prev = ui.fpPolyDraft.pts[ui.fpPolyDraft.pts.length - 1];
+            const oc = applyOrthoConstraint(prev.x, prev.y, vx, vy, ui.fpOrtho || e.shiftKey);
+            vx = oc.x; vy = oc.y;
+          }
+          const ep = snapWallEndpoint(fp, vx, vy, null);
+          vx = ep.x; vy = ep.y;
+          if (!ui.fpPolyDraft) {
+            ui.fpPolyDraft = { pts: [{ x: vx, y: vy }], curX: vx, curY: vy, snapPt: ep.snapped ? ep : null };
+            showToast('נקודה 1 נוספה — המשך ללחוץ לנקודות שבירה, לחיצה כפולה או Enter לסיום');
+          } else {
+            const last = ui.fpPolyDraft.pts[ui.fpPolyDraft.pts.length - 1];
+            if (Math.hypot(vx - last.x, vy - last.y) < 10 && ui.fpPolyDraft.pts.length >= 2) {
+              finishFpPolyDraft();
+              return;
+            }
+            ui.fpPolyDraft.pts.push({ x: vx, y: vy });
+            ui.fpPolyDraft.curX = vx;
+            ui.fpPolyDraft.curY = vy;
+          }
+          renderFloorPlan();
           return;
         }
 
@@ -5356,8 +6574,8 @@
         if (ui.fpTool === 'furn') {
           const typeKey = ui.fpFurnType || 'kitchen';
           const def = FP_FURN_DEFS[typeKey] || FP_FURN_DEFS.kitchen;
-          const fx = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28 - def.w, Math.round((svgPt.x - def.w / 2) / 10) * 10));
-          const fy = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28 - def.h, Math.round((svgPt.y - def.h / 2) / 10) * 10));
+          const fx = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28 - def.w, Math.round(svgPt.x - def.w / 2)));
+          const fy = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28 - def.h, Math.round(svgPt.y - def.h / 2)));
           const newFn = { id: uid('fn'), type: typeKey, x: fx, y: fy, w: def.w, h: def.h, rot: 0 };
           commitChange(() => {
             ensureFloorPlan().furniture.push(newFn);
@@ -5383,12 +6601,14 @@
         }
 
         if (ui.fpTool === 'wall') {
-          fpAction = { type: 'draw-wall', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          const ep = snapWallEndpoint(fp, svgPt.x, svgPt.y, null);
+          fpAction = { type: 'draw-wall', x1: ep.x, y1: ep.y, x2: ep.x, y2: ep.y, snapPt: ep.snapped ? ep : null };
           return;
         }
 
         if (ui.fpTool === 'measure') {
-          fpAction = { type: 'draw-measure', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          const ep = snapWallEndpoint(fp, svgPt.x, svgPt.y, null);
+          fpAction = { type: 'draw-measure', x1: ep.x, y1: ep.y, x2: ep.x, y2: ep.y, snapPt: ep.snapped ? ep : null };
           return;
         }
 
@@ -5397,7 +6617,21 @@
           return;
         }
 
+        if (ui.fpTool === 'box') {
+          fpAction = { type: 'box-select', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          return;
+        }
+
         const locks = ui.fpLocks || {};
+
+        // Draggable Bezier control handle on selected switch command wire
+        const wireHandleEl = e.target.closest && e.target.closest('[data-fp-wire-handle]');
+        if (wireHandleEl && !locks.electrical) {
+          const id = wireHandleEl.getAttribute('data-fp-wire-handle');
+          fpAction = { type: 'drag-wire-handle', id, startSvgX: svgPt.x, startSvgY: svgPt.y, moved: false, snapshot: JSON.stringify(state) };
+          return;
+        }
+
         const resizeEl = e.target.closest && e.target.closest('[data-fp-resize]');
         if (resizeEl && !locks.structure) {
           const id = resizeEl.getAttribute('data-fp-resize');
@@ -5412,6 +6646,56 @@
         if (itemEl) {
           const kind = itemEl.getAttribute('data-fp-kind');
           const id = itemEl.getAttribute('data-fp-id');
+          const isUnlocked =
+            ((kind === 'point' || kind === 'panel' || kind === 'wire' || kind === 'conduit') && !locks.electrical) ||
+            ((kind === 'opening' || kind === 'room' || kind === 'wall') && !locks.structure) ||
+            (kind === 'furn' && !locks.furniture) ||
+            ((kind === 'note' || kind === 'measure') && !locks.annotations);
+
+          // Shift+Click toggles multi-selection for points/furn/rooms/notes!
+          if (e.shiftKey && isUnlocked && ['point', 'furn', 'room', 'note'].includes(kind)) {
+            if (!Array.isArray(ui.fpMultiSel)) ui.fpMultiSel = [];
+            // Pull in current single selection if starting a multi-select
+            if (ui.fpMultiSel.length === 0 && ui.selection.id && ['fp-point', 'fp-furn', 'fp-room', 'fp-note'].includes(ui.selection.kind)) {
+              ui.fpMultiSel.push({ kind: ui.selection.kind.replace('fp-', ''), id: ui.selection.id });
+            }
+            const exIdx = ui.fpMultiSel.findIndex(m => m.kind === kind && m.id === id);
+            if (exIdx >= 0) ui.fpMultiSel.splice(exIdx, 1);
+            else ui.fpMultiSel.push({ kind, id });
+            if (ui.fpMultiSel.length >= 2) {
+              ui.selection = { kind: 'fp-multi', id: null };
+              renderAll();
+              openInspector();
+            } else if (ui.fpMultiSel.length === 1) {
+              const only = ui.fpMultiSel[0];
+              ui.fpMultiSel = [];
+              selectEntity(`fp-${only.kind}`, only.id, true);
+            } else {
+              ui.selection = { kind: 'none', id: null };
+              closeInspector();
+              renderAll();
+            }
+            return;
+          }
+
+          // If clicking an item already inside multi-selection (>= 2 items), drag the ENTIRE group together!
+          if (isUnlocked && Array.isArray(ui.fpMultiSel) && ui.fpMultiSel.length >= 2 && ui.fpMultiSel.some(m => m.kind === kind && m.id === id)) {
+            const origItems = ui.fpMultiSel.map(m => {
+              if (m.kind === 'point') { const p = fp.points.find(x => x.id === m.id); return p ? { kind: 'point', id: m.id, x: p.x, y: p.y } : null; }
+              if (m.kind === 'furn') { const f = fp.furniture.find(x => x.id === m.id); return f ? { kind: 'furn', id: m.id, x: f.x, y: f.y } : null; }
+              if (m.kind === 'room') { const r = fp.rooms.find(x => x.id === m.id); return r ? { kind: 'room', id: m.id, x: r.x, y: r.y } : null; }
+              if (m.kind === 'note') { const n = fp.notes.find(x => x.id === m.id); return n ? { kind: 'note', id: m.id, x: n.x, y: n.y } : null; }
+              return null;
+            }).filter(Boolean);
+            fpAction = { type: 'drag-multi', startSvgX: svgPt.x, startSvgY: svgPt.y, origItems, moved: false, snapshot: JSON.stringify(state) };
+            return;
+          }
+
+          // Clear multi-select on normal click on a single item
+          if (isUnlocked && ui.fpMultiSel && ui.fpMultiSel.length > 0) {
+            ui.fpMultiSel = [];
+          }
+
           if (kind === 'point' && !locks.electrical) {
             const pt = fp.points.find(p => p.id === id);
             if (pt) {
@@ -5451,14 +6735,71 @@
           } else if (kind === 'wire' && !locks.electrical) {
             selectEntity('fp-wire', id, true);
             return;
+          } else if (kind === 'conduit' && !locks.electrical) {
+            selectEntity('fp-conduit', id, true);
+            return;
           } else if (kind === 'wall' && !locks.structure) {
             selectEntity('fp-wall', id, true);
             return;
           }
         }
 
+        // Shift+Drag in select mode starts marquee Box Select!
+        if (e.shiftKey && ui.fpTool === 'select') {
+          fpAction = { type: 'box-select', x1: svgPt.x, y1: svgPt.y, x2: svgPt.x, y2: svgPt.y };
+          return;
+        }
+
         fpAction = { type: 'pan', startX: e.clientX, startY: e.clientY, panX: ui.fpPanX, panY: ui.fpPanY, moved: false };
         fpViewport.classList.add('grabbing');
+      });
+
+      // Double-click finishes active Polyline Conduit routing
+      fpViewport.addEventListener('dblclick', (e) => {
+        if (ui.fpTool === 'conduit' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length >= 2) {
+          e.preventDefault();
+          finishFpPolyDraft();
+        }
+      });
+
+      // 60fps Lightweight CAD Crosshair + Live X,Y Meters Coordinate Readout + Polyline Hover Preview
+      const fpCrossH = document.getElementById('fp-crosshair-h');
+      const fpCrossV = document.getElementById('fp-crosshair-v');
+      const fpCoordBadge = document.getElementById('fp-coord-badge');
+      fpViewport.addEventListener('pointermove', (e) => {
+        if (ui.view !== 'floorplan') return;
+        const rect = fpViewport.getBoundingClientRect();
+        const showCross = ['place', 'wall', 'conduit', 'measure', 'calibrate', 'box'].includes(ui.fpTool) && !ui.fpSpacePan;
+        if (fpCrossH && fpCrossV) {
+          fpCrossH.classList.toggle('hidden', !showCross);
+          fpCrossV.classList.toggle('hidden', !showCross);
+          if (showCross) {
+            fpCrossH.style.top = `${Math.round(e.clientY - rect.top)}px`;
+            fpCrossV.style.left = `${Math.round(e.clientX - rect.left)}px`;
+          }
+        }
+        const svgPt = fpClientToSvg(e.clientX, e.clientY);
+        const fp = ensureFloorPlan();
+        if (fpCoordBadge) {
+          const pxM = fpPxPerM(fp);
+          const xm = Math.max(0, (svgPt.x - FP_PLAN_LEFT) / pxM).toFixed(2);
+          const ym = Math.max(0, (svgPt.y - FP_PLAN_TOP) / pxM).toFixed(2);
+          fpCoordBadge.textContent = `X: ${xm}m  Y: ${ym}m`;
+        }
+        // Live rubber-band preview while drawing polyline conduit
+        if (ui.fpTool === 'conduit' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length > 0 && !fpAction) {
+          const prev = ui.fpPolyDraft.pts[ui.fpPolyDraft.pts.length - 1];
+          const oc = applyOrthoConstraint(prev.x, prev.y, svgPt.x, svgPt.y, ui.fpOrtho || e.shiftKey);
+          const ep = snapWallEndpoint(fp, oc.x, oc.y, null);
+          ui.fpPolyDraft.curX = ep.x;
+          ui.fpPolyDraft.curY = ep.y;
+          ui.fpPolyDraft.snapPt = ep.snapped ? ep : null;
+          renderFloorPlan();
+        }
+      });
+      fpViewport.addEventListener('pointerleave', () => {
+        if (fpCrossH) fpCrossH.classList.add('hidden');
+        if (fpCrossV) fpCrossV.classList.add('hidden');
       });
 
       window.addEventListener('pointermove', (e) => {
@@ -5492,11 +6833,28 @@
         const svgPt = fpClientToSvg(e.clientX, e.clientY);
         const fp = ensureFloorPlan();
 
+        if (fpAction.type === 'box-select') {
+          fpAction.x2 = svgPt.x;
+          fpAction.y2 = svgPt.y;
+          renderFloorPlan(fpAction);
+          return;
+        }
+
         if (fpAction.type === 'draw-wall' || fpAction.type === 'draw-measure' || fpAction.type === 'draw-calibrate') {
           let x2 = svgPt.x;
           let y2 = svgPt.y;
-          if (Math.abs(x2 - fpAction.x1) < 14) x2 = fpAction.x1;
-          else if (Math.abs(y2 - fpAction.y1) < 14) y2 = fpAction.y1;
+          if (ui.fpOrtho || e.shiftKey) {
+            const oc = applyOrthoConstraint(fpAction.x1, fpAction.y1, x2, y2, true);
+            x2 = oc.x; y2 = oc.y;
+          } else {
+            if (Math.abs(x2 - fpAction.x1) < 12) x2 = fpAction.x1;
+            else if (Math.abs(y2 - fpAction.y1) < 12) y2 = fpAction.y1;
+          }
+          if (fpAction.type === 'draw-wall' || fpAction.type === 'draw-measure') {
+            const ep = snapWallEndpoint(fp, x2, y2, null);
+            x2 = ep.x; y2 = ep.y;
+            fpAction.snapPt = ep.snapped ? ep : null;
+          }
           fpAction.x2 = x2;
           fpAction.y2 = y2;
           renderFloorPlan(fpAction);
@@ -5505,19 +6863,48 @@
 
         const dx = svgPt.x - fpAction.startSvgX;
         const dy = svgPt.y - fpAction.startSvgY;
-        if (Math.abs(dx) >= 10 || Math.abs(dy) >= 10) fpAction.moved = true;
+        if (Math.abs(dx) >= 4 || Math.abs(dy) >= 4) fpAction.moved = true;
         if (!fpAction.moved) return;
 
-        if (fpAction.type === 'drag-point') {
+        if (fpAction.type === 'drag-wire-handle') {
+          const wr = fp.wires.find(w => w.id === fpAction.id);
+          if (wr) {
+            wr.cx = svgPt.x;
+            wr.cy = svgPt.y;
+            renderFloorPlan();
+          }
+        } else if (fpAction.type === 'drag-multi') {
+          const locks = ui.fpLocks || {};
+          fpAction.origItems.forEach(it => {
+            if (it.kind === 'point' && !locks.electrical) {
+              const p = fp.points.find(x => x.id === it.id);
+              if (p) { p.x = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, it.x + dx)); p.y = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, it.y + dy)); }
+            } else if (it.kind === 'furn' && !locks.furniture) {
+              const f = fp.furniture.find(x => x.id === it.id);
+              if (f) { f.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - f.w, it.x + dx)); f.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - f.h, it.y + dy)); }
+            } else if (it.kind === 'room' && !locks.structure) {
+              const r = fp.rooms.find(x => x.id === it.id);
+              if (r) { r.x = Math.max(FP_PLAN_LEFT + 4, Math.min(FP_W - 28 - r.w, it.x + dx)); r.y = Math.max(FP_PLAN_TOP + 4, Math.min(FP_H - 28 - r.h, it.y + dy)); }
+            } else if (it.kind === 'note' && !locks.annotations) {
+              const n = fp.notes.find(x => x.id === it.id);
+              if (n) { n.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 120, it.x + dx)); n.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 36, it.y + dy)); }
+            }
+          });
+          renderFloorPlan();
+        } else if (fpAction.type === 'drag-point') {
           const pt = fp.points.find(p => p.id === fpAction.id);
           if (pt) {
             const rawX = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, fpAction.origX + dx));
             const rawY = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, fpAction.origY + dy));
             const snapped = snapPointToNearestWall(fp, rawX, rawY, pt.symbol, fpAction.origAngle || 0);
-            pt.x = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, snapped.x));
-            pt.y = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, snapped.y));
+            const smart = computeSmartSnap(fp, snapped.x, snapped.y, [pt.id], snapped.wallSeg);
+            pt.x = Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, smart.x));
+            pt.y = Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, smart.y));
             pt.angle = snapped.angle;
-            renderFloorPlan(snapped.wallSeg ? { type: 'drag-guide', x: pt.x, y: pt.y, wallSeg: snapped.wallSeg } : null);
+            const draftObj = (snapped.wallSeg || smart.guides.length > 0)
+              ? { type: snapped.wallSeg ? 'drag-guide' : 'smart-guides', x: pt.x, y: pt.y, wallSeg: snapped.wallSeg, guides: smart.guides }
+              : null;
+            renderFloorPlan(draftObj);
           }
         } else if (fpAction.type === 'drag-opening') {
           const op = fp.openings.find(o => o.id === fpAction.id);
@@ -5531,9 +6918,12 @@
         } else if (fpAction.type === 'drag-furn') {
           const fn = fp.furniture.find(f => f.id === fpAction.id);
           if (fn) {
-            fn.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - fn.w, fpAction.origX + dx));
-            fn.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - fn.h, fpAction.origY + dy));
-            renderFloorPlan();
+            const cx = fpAction.origX + dx + fn.w / 2;
+            const cy = fpAction.origY + dy + fn.h / 2;
+            const smart = computeSmartSnap(fp, cx, cy, [], null);
+            fn.x = Math.max(FP_PLAN_LEFT + 6, Math.min(FP_W - 28 - fn.w, Math.round(smart.x - fn.w / 2)));
+            fn.y = Math.max(FP_PLAN_TOP + 6, Math.min(FP_H - 28 - fn.h, Math.round(smart.y - fn.h / 2)));
+            renderFloorPlan(smart.guides.length > 0 ? { type: 'smart-guides', guides: smart.guides } : null);
           }
         } else if (fpAction.type === 'drag-note') {
           const nt = fp.notes.find(n => n.id === fpAction.id);
@@ -5579,6 +6969,48 @@
           fpAction = null;
           if (!act) return;
 
+          if (act.type === 'box-select') {
+            const x1 = Math.min(act.x1, act.x2), x2 = Math.max(act.x1, act.x2);
+            const y1 = Math.min(act.y1, act.y2), y2 = Math.max(act.y1, act.y2);
+            const fp = ensureFloorPlan();
+            const locks = ui.fpLocks || {};
+            const vis = ui.fpVis || {};
+            const found = [];
+            if (x2 - x1 >= 8 || y2 - y1 >= 8) {
+              if (!locks.electrical) {
+                fp.points.forEach(p => { if (p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2) found.push({ kind: 'point', id: p.id }); });
+              }
+              if (!locks.furniture && vis.furniture !== false) {
+                fp.furniture.forEach(f => {
+                  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+                  if (cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2) found.push({ kind: 'furn', id: f.id });
+                });
+              }
+              if (!locks.annotations && vis.annotations !== false) {
+                fp.notes.forEach(n => { if (n.x >= x1 && n.x <= x2 && n.y >= y1 && n.y <= y2) found.push({ kind: 'note', id: n.id }); });
+              }
+              if (!locks.structure) {
+                fp.rooms.forEach(r => { if (r.x >= x1 && r.x + r.w <= x2 && r.y >= y1 && r.y + r.h <= y2) found.push({ kind: 'room', id: r.id }); });
+              }
+            }
+            if (found.length >= 2) {
+              ui.fpMultiSel = found;
+              ui.selection = { kind: 'fp-multi', id: null };
+              if (ui.fpTool === 'box') setFpTool('select');
+              renderAll();
+              openInspector();
+              showToast(`נבחרו ${found.length} רכיבים — גרור יחד או השתמש בפעולות הקבוצתיות`);
+            } else if (found.length === 1) {
+              ui.fpMultiSel = [];
+              if (ui.fpTool === 'box') setFpTool('select');
+              selectEntity(`fp-${found[0].kind}`, found[0].id, true);
+            } else {
+              ui.fpMultiSel = [];
+              renderFloorPlan();
+            }
+            return;
+          }
+
           if (act.type === 'draw-wall') {
             if (Math.hypot(act.x2 - act.x1, act.y2 - act.y1) >= 20) {
               commitChange(() => {
@@ -5623,7 +7055,7 @@
             return;
           }
 
-          if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-furn' || act.type === 'drag-note' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel') {
+          if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-furn' || act.type === 'drag-note' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel' || act.type === 'drag-multi' || act.type === 'drag-wire-handle') {
             if (act.moved && act.snapshot) {
               historyStack.push(act.snapshot);
               if (historyStack.length > 40) historyStack.shift();
@@ -5637,6 +7069,7 @@
               else if (act.type === 'drag-note') selectEntity('fp-note', act.id, true);
               else if (act.type === 'drag-room') selectEntity('fp-room', act.id, true);
               else if (act.type === 'drag-panel') selectEntity('panel', null, true);
+              else if (act.type === 'drag-multi') { ui.selection = { kind: 'fp-multi', id: null }; renderAll(); openInspector(); }
             }
           }
         }
@@ -5660,6 +7093,17 @@
       // Floor Plan Toolbar Wiring
       document.querySelectorAll('.fp-tool-btn').forEach(btn => {
         btn.addEventListener('click', () => setFpTool(btn.getAttribute('data-fp-tool')));
+      });
+      document.getElementById('btn-fp-finish-poly').addEventListener('click', finishFpPolyDraft);
+      document.getElementById('fp-grid-select').addEventListener('change', (e) => {
+        ui.fpGridSnapM = parseFloat(e.target.value) || 0;
+        syncFpLayersUi();
+        showToast(ui.fpGridSnapM > 0 ? `הצמדה לרשת: ${Math.round(ui.fpGridSnapM * 100)} ס"מ` : 'הצמדה לרשת: חופשי');
+      });
+      document.getElementById('btn-fp-ortho').addEventListener('click', () => {
+        ui.fpOrtho = !ui.fpOrtho;
+        syncFpLayersUi();
+        showToast(ui.fpOrtho ? 'נעילת זווית Ortho (0° / 45° / 90°) הופעלה' : 'נעילת זווית Ortho בוטלה');
       });
       document.getElementById('btn-fp-layers').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -5704,6 +7148,20 @@
       document.getElementById('fp-color-select').addEventListener('change', (e) => {
         ui.fpColorMode = e.target.value;
         renderFloorPlan();
+      });
+      // Wall Elevation Modal Wiring
+      document.getElementById('btn-wall-elev-close').addEventListener('click', () => {
+        document.getElementById('wall-elev-modal').classList.add('hidden');
+      });
+      document.getElementById('wall-elev-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'wall-elev-modal') document.getElementById('wall-elev-modal').classList.add('hidden');
+      });
+      document.getElementById('inp-wall-elev-ceil').addEventListener('change', renderActiveWallElevation);
+      document.getElementById('btn-wall-elev-svg').addEventListener('click', () => {
+        const host = document.getElementById('wall-elev-host');
+        if (!host || !host.innerHTML) return;
+        downloadBlob(new Blob([host.innerHTML], { type: 'image/svg+xml;charset=utf-8' }), 'wall_elevation.svg');
+        showToast('חזית הקיר הורדה כ-SVG');
       });
       document.getElementById('btn-fp-calibrate').addEventListener('click', () => {
         if (ui.fpTool === 'calibrate') setFpTool('select');
@@ -6326,6 +7784,12 @@
         showToast('נפתח קובץ שרטוט ריק');
       });
       document.getElementById('act-export-svg').addEventListener('click', exportSVG);
+      document.getElementById('act-export-dxf').addEventListener('click', () => {
+        const dxf = generateProjectDXF();
+        const flName = (ensureFloorPlan().name || 'floorplan').replace(/\s+/g, '_');
+        downloadBlob(new Blob([dxf], { type: 'application/dxf;charset=utf-8' }), `azikr_${flName}.dxf`);
+        showToast('קובץ AutoCAD (.dxf) יוצא בהצלחה בשכבות תקניות!');
+      });
       document.getElementById('act-export-png').addEventListener('click', exportPNG);
       document.getElementById('act-share-png').addEventListener('click', sharePNG);
       document.getElementById('act-print').addEventListener('click', printDiagram);
@@ -6419,14 +7883,112 @@
       });
       document.getElementById('btn-close-inspector').addEventListener('click', closeInspector);
 
-      // Keyboard shortcuts (Ctrl+Z / Ctrl+Y)
+      // Keyboard shortcuts (Undo/Redo + Pro-CAD Floor Plan Controls)
       window.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+        if (typing) return;
+
+        const keyLow = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && keyLow === 'z') {
           e.preventDefault();
           if (e.shiftKey) redo(); else undo();
-        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && keyLow === 'y') {
           e.preventDefault();
           redo();
+          return;
+        }
+
+        // Close Wall Elevation Modal on Escape
+        const elevMod = document.getElementById('wall-elev-modal');
+        if (e.key === 'Escape' && elevMod && !elevMod.classList.contains('hidden')) {
+          elevMod.classList.add('hidden');
+          return;
+        }
+
+        if (ui.view !== 'floorplan') return;
+
+        // Spacebar hold = temporary Pan
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          ui.fpSpacePan = true;
+          fpViewport.style.cursor = 'grab';
+          return;
+        }
+        if (e.key === 'Enter' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length >= 2) {
+          e.preventDefault();
+          finishFpPolyDraft();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (ui.fpPolyDraft) { ui.fpPolyDraft = null; renderFloorPlan(); return; }
+          if (ui.fpWireFromId) { ui.fpWireFromId = null; renderFloorPlan(); return; }
+          if (ui.fpMultiSel && ui.fpMultiSel.length > 0) {
+            ui.fpMultiSel = [];
+            ui.selection = { kind: 'none', id: null };
+            closeInspector();
+            renderFloorPlan();
+            return;
+          }
+          if (ui.fpTool !== 'select') setFpTool('select');
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && keyLow === 'd') {
+          e.preventDefault();
+          duplicateFpMultiSelection();
+          return;
+        }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          if ((ui.fpMultiSel && ui.fpMultiSel.length > 0) || (ui.selection.kind && ui.selection.kind.startsWith('fp-'))) {
+            e.preventDefault();
+            deleteFpMultiSelection();
+          }
+          return;
+        }
+        if (keyLow === 'f' && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          fitFpToViewport();
+          return;
+        }
+        if (keyLow === 'r' && !e.ctrlKey && !e.metaKey) {
+          const locks = ui.fpLocks || {};
+          if (ui.selection.kind === 'fp-point' && !locks.electrical) {
+            e.preventDefault();
+            commitChange(() => {
+              const p = ensureFloorPlan().points.find(x => x.id === ui.selection.id);
+              if (p) p.angle = ((Number(p.angle) || 0) + 90) % 360;
+            });
+          } else if (ui.selection.kind === 'fp-furn' && !locks.furniture) {
+            e.preventDefault();
+            commitChange(() => {
+              const f = ensureFloorPlan().furniture.find(x => x.id === ui.selection.id);
+              if (f) { const t = f.w; f.w = f.h; f.h = t; f.rot = ((f.rot || 0) + 90) % 360; }
+            });
+          } else if (ui.selection.kind === 'fp-opening' && !locks.structure) {
+            e.preventDefault();
+            commitChange(() => {
+              const o = ensureFloorPlan().openings.find(x => x.id === ui.selection.id);
+              if (o) o.orient = o.orient === 'v' ? 'h' : 'v';
+            });
+          }
+          return;
+        }
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          const pxM = fpPxPerM(ensureFloorPlan());
+          const stepPx = Math.max(1, Math.round((e.shiftKey ? 0.20 : 0.05) * pxM));
+          const dx = e.key === 'ArrowRight' ? stepPx : (e.key === 'ArrowLeft' ? -stepPx : 0);
+          const dy = e.key === 'ArrowDown' ? stepPx : (e.key === 'ArrowUp' ? -stepPx : 0);
+          if (nudgeFpSelection(dx, dy)) e.preventDefault();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' && ui.fpSpacePan) {
+          ui.fpSpacePan = false;
+          fpViewport.style.cursor = '';
         }
       });
 
