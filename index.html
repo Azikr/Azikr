@@ -154,6 +154,7 @@
 
     <!-- Actions -->
     <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="btn-ai-plan-header" type="button" title="צור פרויקט חשמל מלא (לוח + SLD + תכנית בית + כמויות) מתיאור חופשי בעברית" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">🤖 מחולל פרויקט</button>
       <button id="btn-install-pwa" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">📲 התקן</button>
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">🌙</button>
       <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden">
@@ -503,6 +504,7 @@
             </div>
             <button id="btn-fp-finish-poly" type="button" class="hidden px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת (Enter)</button>
             <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
+            <button id="btn-fp-autopop" type="button" title="אכלס אוטומטית שקעים, תאורה, מפסקים, תקשורת ומזגנים בכל החדרים הריקים בקומה" class="px-2.5 py-1 rounded-md border text-[var(--primary)] hover:bg-[var(--secondary)] transition-colors font-semibold" style="border-color:var(--primary);">✨ אכלס נקודות</button>
             <select id="fp-template-select" title="טען תבנית דירה מוכנה" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
               <option value="">📐 תבנית דירה...</option>
               <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
@@ -530,6 +532,10 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <button id="btn-fp-bg" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🖼️ רקע</button>
             <button id="btn-fp-calibrate" title="כיול קנה מידה לפי אורך קיר אמיתי" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🎯 כיול קנ"מ</button>
+            <label id="fp-bg-opacity-wrap" class="hidden flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">שקיפות</span>
+              <input id="inp-fp-bg-opacity" type="range" min="0.15" max="0.9" step="0.05" value="0.45" class="accent-[var(--primary)]" style="width:58px;" />
+            </label>
             <button id="btn-fp-bg-clear" class="hidden px-2 py-1 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">הסר רקע</button>
             <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
             <label class="flex items-center gap-1 cursor-pointer px-1.5 py-1 rounded hover:bg-[var(--secondary)]">
@@ -754,6 +760,44 @@
     </div>
   </div>
 
+  <!-- Stage 2: Hebrew AI Plan Assistant Modal (Text -> Full Panel + SLD + Floor Plan + BOQ) -->
+  <div id="ai-plan-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(780px, 96vw); max-height:92vh;">
+      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">🤖 מחולל פרויקט (AI)</span>
+          <strong class="text-sm">תיאור בעברית ← לוח, SLD, תכנית בית וכתב כמויות בקליק!</strong>
+        </div>
+        <button id="btn-ai-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+      </div>
+      <div class="flex-1 overflow-auto p-4 space-y-3 text-xs bg-[var(--background)]">
+        <div class="space-y-1.5">
+          <label class="block font-semibold">תאר את הדירה / הבית / המשרד בעברית חופשית:</label>
+          <textarea id="inp-ai-prompt" rows="3" placeholder="לדוגמה: דירת 5 חדרים + ממ&quot;ד, 3 מזגנים, כיריים אינדוקציה, דוד שמש, תנור, מדיח, מכונת כביסה, 4 מצלמות ו-2 Wi-Fi" class="w-full p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" style="resize:vertical;"></textarea>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-[var(--muted-foreground)] py-1">דוגמאות מהירות:</span>
+            <button type="button" data-ai-sample="דירת 5 חדרים + ממ״ד, 3 מזגנים, כיריים אינדוקציה, דוד שמש, תנור, מדיח, מכונת כביסה, 2 מצלמות ו-Wi-Fi" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">דירת 5 חדרים</button>
+            <button type="button" data-ai-sample="וילה 2 קומות, 6 חדרים, 5 מזגנים, עמדת טעינה EV 11kW, כיריים אינדוקציה, דוד שמש, תנור, מדיח, מכונת כביסה, מייבש, 4 מצלמות, 2 Wi-Fi וארון תקשורת" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">וילה 2 קומות + EV</button>
+            <button type="button" data-ai-sample="דירת 3 חדרים + ממ״ד, 2 מזגנים, דוד שמש, תנור, מכונת כביסה ותריסים חשמליים" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">דירת 3 חדרים</button>
+            <button type="button" data-ai-sample="משרד 4 חדרים, מיני מרכזי, 2 מזגנים, 4 מצלמות, 2 Wi-Fi, ארון תקשורת ומטבחון" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">משרד + תקשורת</button>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+          <input id="chk-ai-floorplan" type="checkbox" class="accent-[var(--primary)]" checked />
+          <span class="font-medium">צור גם תכנית בית אדריכלית ואכלס אוטומטית שקעים, תאורה, מפסקים, תקשורת, מצלמות ו-Wi-Fi בכל חדר</span>
+        </label>
+        <div id="ai-plan-preview" class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5"></div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)]">
+        <span class="text-[var(--muted-foreground)]">כולל איזון פאזות אוטומטי וחישוב מפל מתח • ניתן לבטל עם Ctrl+Z</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-ai-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
+          <button id="btn-ai-generate" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✨ צור פרויקט מלא</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -881,7 +925,10 @@
         { id: 'emergency',   label: 'תאורת חירום',            short: 'חירום',       wall: true,  defH: 'h=220', cat: 'light'  },
         { id: 'smoke',       label: 'גלאי עשן / אזעקה',       short: 'גלאי עשן',    wall: false, defH: '',      cat: 'other'  },
         { id: 'intercom',    label: 'אינטרקום / פעמון',       short: 'אינטרקום',    wall: true,  defH: 'h=140', cat: 'other'  },
-        { id: 'junction',    label: 'קופסת חיבורים (JB)',     short: 'קופסת חיבור', wall: false, defH: 'h=230', cat: 'other'  }
+        { id: 'junction',    label: 'קופסת חיבורים (JB)',     short: 'קופסת חיבור', wall: false, defH: 'h=230', cat: 'other'  },
+        { id: 'camera',      label: 'מצלמת אבטחה (CCTV)',     short: 'מצלמה',       wall: true,  defH: 'h=250', cat: 'other'  },
+        { id: 'wifi',        label: 'נקודת גישה Wi-Fi (AP)',  short: 'Wi-Fi',       wall: false, defH: 'h=270', cat: 'other'  },
+        { id: 'net_rack',    label: 'ארון תקשורת / נתב',      short: 'ארון תקשורת', wall: true,  defH: 'h=200', cat: 'other'  }
       ];
       const FP_ROOM_PRESETS = ['סלון', 'מטבח', 'חדר שינה', 'ממ"ד', 'אמבטיה', 'שירותים', 'מסדרון', 'מרפסת'];
       const FP_FLOOR_PRESETS = ['קומת קרקע', 'קומה א׳', 'קומה ב׳', 'חצר / גג', 'מרתף / חניה'];
@@ -2061,6 +2108,9 @@
           comm:        { name: `תקשורת${suffix}`,         amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'comm' },
           smoke:       { name: `גילוי אש / אזעקה${suffix}`,amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.2, icon: 'comm' },
           intercom:    { name: `אינטרקום / פעמון${suffix}`,amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.2, icon: 'comm' },
+          camera:      { name: `מצלמות אבטחה${suffix}`,   amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.25, icon: 'comm' },
+          wifi:        { name: `נקודות גישה Wi-Fi${suffix}`, amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.15, icon: 'comm' },
+          net_rack:    { name: `ארון תקשורת${suffix}`,    amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.4, icon: 'comm' },
           junction:    { name: `קופסת חיבורים${suffix}`,  amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.5, icon: 'general' }
         };
         const pr = presets[symbol] || presets.socket;
@@ -2516,13 +2566,14 @@
       }
 
       // Compute Before / After Phase Optimization Plan (LPT Greedy + Local Swap Refinement)
-      function computeOptimizedPhases() {
+      function computeOptimizedPhases(targetBoard) {
+        const b = targetBoard || state;
         const cosPhi = 0.95;
-        const df = Number(state.meta.diversityFactor) || 0.7;
+        const df = Number(b.meta.diversityFactor) || 0.7;
         const calcStats = (phaseOverrides) => {
           const kwMap = { L1: 0, L2: 0, L3: 0 };
           const ampsNom = { L1: 0, L2: 0, L3: 0 };
-          state.circuits.forEach(c => {
+          b.circuits.forEach(c => {
             if (c.device === 'Reserve') return;
             const kw = Math.max(0, Number(c.kw) || 0);
             if (isThreePhasePoles(c.poles)) {
@@ -2543,7 +2594,7 @@
         };
 
         const before = calcStats(null);
-        const singlePhase = state.circuits
+        const singlePhase = b.circuits
           .map((c, idx) => ({ c, idx }))
           .filter(({ c }) => c.device !== 'Reserve' && !isThreePhasePoles(c.poles));
 
@@ -2718,6 +2769,867 @@
           seriesRcd,
           vd: vdFinal,
           notes
+        };
+      }
+
+      // =========================================================================
+      // STAGE 2: ARCHITECTURAL AUTO-POPULATION & HEBREW AI PROJECT GENERATOR
+      // =========================================================================
+      function autoPopulateRoomPoints(fp, rm, opts) {
+        if (!fp || !rm) return { addedPoints: 0, addedWires: 0 };
+        const cfg = opts || {};
+        const board = cfg.board || state;
+        const circMap = cfg.circMap || {};
+        const is3P = board.meta && board.meta.systemType === '3P';
+
+        const ensureDefaultRcdId = () => {
+          if (board.rcdGroups && board.rcdGroups.length > 0) return board.rcdGroups[0].id;
+          const rg = { id: uid('rcd'), name: 'פחת 1 (Type A)', poles: is3P ? '4P' : '2P', amps: Number(board.meta.mainBreaker && board.meta.mainBreaker.amps) || 40, ma: 30, type: 'A' };
+          if (!Array.isArray(board.rcdGroups)) board.rcdGroups = [];
+          board.rcdGroups.push(rg);
+          return rg.id;
+        };
+
+        const resolveCirc = (key, symId, labelHint) => {
+          if (circMap[key]) return circMap[key];
+          const iconMap = { light: 'lighting', socket: 'socket', kitchen_sock: 'socket', power: 'socket', ac: 'ac', boiler: 'boiler', stove: 'stove', shutter: 'shutter', comm: 'comm', security: 'comm' };
+          const wantIcon = iconMap[key] || 'socket';
+          const existing = (board.circuits || []).find(c => c.device !== 'Reserve' && c.icon === wantIcon);
+          if (existing) {
+            circMap[key] = existing.id;
+            return existing.id;
+          }
+          const rcdId = ensureDefaultRcdId();
+          const num = (board.circuits || []).length + 1;
+          const phases = ['L1', 'L2', 'L3'];
+          const ph = is3P ? phases[(num - 1) % 3] : 'L1';
+          const specTable = {
+            light:        { name: `תאורה${labelHint ? ' — ' + labelHint : ''}`, amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.9, icon: 'lighting' },
+            socket:       { name: `שקעים${labelHint ? ' — ' + labelHint : ''}`, amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'socket' },
+            kitchen_sock: { name: 'שקעי שירות מטבח', amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.4, icon: 'socket' },
+            power:        { name: `שקע כוח${labelHint ? ' — ' + labelHint : ''}`, amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.2, icon: 'socket' },
+            ac:           { name: `מזגן${labelHint ? ' — ' + labelHint : ''}`, amps: 16, poles: '1P', sec: 2.5, cores: 3, kw: 2.0, icon: 'ac' },
+            boiler:       { name: 'דוד שמש / חימום מים', amps: 16, poles: '2P', sec: 2.5, cores: 3, kw: 2.5, icon: 'boiler' },
+            stove:        { name: 'כיריים / תנור', amps: 16, poles: is3P ? '3P' : '1P', sec: 2.5, cores: is3P ? 5 : 3, kw: is3P ? 7.2 : 3.0, icon: 'stove' },
+            shutter:      { name: 'תריסים חשמליים', amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.7, icon: 'shutter' },
+            comm:         { name: 'תקשורת / אינטרנט / Wi-Fi', amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.4, icon: 'comm' },
+            security:     { name: 'מצלמות אבטחה (CCTV)', amps: 10, poles: '1P', sec: 1.5, cores: 3, kw: 0.3, icon: 'comm' }
+          };
+          const sp = specTable[key] || specTable.socket;
+          const cIs3P = isThreePhasePoles(sp.poles);
+          const nc = {
+            id: uid('c'),
+            name: sp.name,
+            rcdGroupId: rcdId,
+            device: 'MCB',
+            poles: sp.poles,
+            amps: sp.amps,
+            curve: 'C',
+            ka: 6,
+            phase: cIs3P ? '3~' : ph,
+            cableType: 'H07V-U (בצינור)',
+            cores: sp.cores,
+            crossSection: sp.sec,
+            install: 'בקיר (בצינור)',
+            lengthM: 16,
+            conductor: 'Cu',
+            kw: sp.kw,
+            icon: sp.icon
+          };
+          board.circuits.push(nc);
+          circMap[key] = nc.id;
+          return nc.id;
+        };
+
+        let addedPoints = 0;
+        let addedWires = 0;
+        const addPt = (symbol, rx, ry, circId, heightOverride, label) => {
+          const meta = FP_SYMBOLS.find(s => s.id === symbol);
+          let px = Math.round(rx);
+          let py = Math.round(ry);
+          let angle = 0;
+          if (meta && meta.wall) {
+            const sn = snapPointToNearestWall(fp, px, py, symbol, 0);
+            px = sn.x;
+            py = sn.y;
+            angle = sn.angle;
+          } else {
+            px = Math.max(rm.x + 18, Math.min(rm.x + rm.w - 18, px));
+            py = Math.max(rm.y + 18, Math.min(rm.y + rm.h - 18, py));
+          }
+          const pt = {
+            id: uid('pt'),
+            x: px,
+            y: py,
+            angle,
+            height: heightOverride !== undefined ? heightOverride : (meta ? meta.defH : ''),
+            symbol,
+            circuitId: circId || '',
+            label: label || ''
+          };
+          fp.points.push(pt);
+          addedPoints++;
+          return pt;
+        };
+        const addWire = (fromPt, toPt) => {
+          if (!fromPt || !toPt) return;
+          fp.wires.push({ id: uid('wr'), fromId: fromPt.id, toId: toPt.id, bow: 1 });
+          addedWires++;
+        };
+
+        const rName = String(rm.name || '');
+        const cx = rm.x + rm.w / 2;
+        const cy = rm.y + rm.h / 2;
+        const x1 = rm.x, x2 = rm.x + rm.w;
+        const y1 = rm.y, y2 = rm.y + rm.h;
+
+        if (/סלון|מגורים|קבלה|חלל מרכזי/.test(rName)) {
+          const lCirc = resolveCirc('light', 'light', rName);
+          const sCirc = resolveCirc('socket', 'socket2', rName);
+          const cCirc = resolveCirc('comm', 'comm', 'סלון');
+          const sw = addPt('switch2', x1 + 4, y1 + Math.min(48, rm.h * 0.28), lCirc, 'h=110');
+          if (rm.w >= 240) {
+            const l1 = addPt('light', rm.x + rm.w * 0.34, cy, lCirc, '');
+            const l2 = addPt('light', rm.x + rm.w * 0.68, cy, lCirc, '');
+            addWire(sw, l1);
+            addWire(sw, l2);
+          } else {
+            const l1 = addPt('light', cx, cy, lCirc, '');
+            addWire(sw, l1);
+          }
+          addPt('socket2', rm.x + rm.w * 0.30, y1 + 4, sCirc, 'h=30');
+          addPt('socket2', rm.x + rm.w * 0.72, y1 + 4, sCirc, 'h=30');
+          addPt('comm', x2 - 4, rm.y + rm.h * 0.65, cCirc, 'h=30', 'TV/רשת');
+          if (cfg.addAc !== false) {
+            addPt('ac', x2 - 4, rm.y + Math.min(42, rm.h * 0.22), resolveCirc('ac', 'ac', rName), 'h=230');
+          }
+          if (cfg.addShutter) {
+            addPt('shutter', x2 - 4, rm.y + rm.h * 0.85, resolveCirc('shutter', 'shutter', rName), 'h=110');
+          }
+        } else if (/מטבח/.test(rName)) {
+          const lCirc = resolveCirc('light', 'light', 'מטבח');
+          const ksCirc = resolveCirc('kitchen_sock', 'wp_socket', 'מטבח');
+          const pCirc = resolveCirc('power', 'power', 'מקרר');
+          const l1 = addPt('light', cx, cy, lCirc, '');
+          const sw = addPt('switch', x1 + 4, y1 + Math.min(40, rm.h * 0.25), lCirc, 'h=110');
+          addWire(sw, l1);
+          addPt('wp_socket', rm.x + rm.w * 0.30, y2 - 4, ksCirc, 'h=110', 'שיש');
+          addPt('wp_socket', rm.x + rm.w * 0.72, y2 - 4, ksCirc, 'h=110', 'שיש');
+          addPt('power', x1 + 4, y2 - Math.min(42, rm.h * 0.25), pCirc, 'h=30', 'מקרר');
+          if (!cfg.skipStove && !/מטבחון/.test(rName)) {
+            addPt('stove', cx, y2 - Math.min(28, rm.h * 0.20), resolveCirc('stove', 'stove', 'מטבח'), 'h=60', 'כיריים');
+          }
+        } else if (/אמבט|מקלח|שירות|כביס/.test(rName)) {
+          const lCirc = resolveCirc('light', 'light', rName);
+          const sCirc = resolveCirc('socket', 'wp_socket', rName);
+          const l1 = addPt('light', cx, cy, lCirc, '');
+          const sw = addPt('switch', x2 - 4, y1 + Math.min(34, rm.h * 0.28), lCirc, 'h=110');
+          addWire(sw, l1);
+          addPt('wp_socket', rm.x + rm.w * 0.50, y1 + 4, sCirc, 'h=120', 'IP55');
+          if (cfg.addBoiler && /אמבט|מקלח/.test(rName)) {
+            addPt('boiler', x2 - 4, y2 - Math.min(36, rm.h * 0.25), resolveCirc('boiler', 'boiler', 'דוד'), 'h=130', 'דוד');
+          }
+          if (cfg.addWasher && /אמבט|כביס/.test(rName)) {
+            addPt('power', x1 + 4, y2 - Math.min(34, rm.h * 0.25), resolveCirc('power', 'power', 'כביסה'), 'h=60', 'כביסה');
+          }
+        } else if (/מסדרון|כניס|לובי|פרוזדור/.test(rName)) {
+          const lCirc = resolveCirc('light', 'spot', 'מסדרון');
+          const cCirc = resolveCirc('comm', 'smoke', 'תקשורת');
+          const sp1 = addPt('spot', cx, rm.y + rm.h * 0.30, lCirc, '');
+          const sw = addPt('switch_2way', x2 - 4, rm.y + Math.min(54, rm.h * 0.18), lCirc, 'h=110');
+          addWire(sw, sp1);
+          if (rm.h >= 240) {
+            const sp2 = addPt('spot', cx, rm.y + rm.h * 0.72, lCirc, '');
+            addWire(sw, sp2);
+          }
+          addPt('smoke', cx, cy, cCirc, '', 'גלאי');
+          if (!/קומה א|קומה ב/.test(rName)) {
+            addPt('intercom', x1 + 4, y1 + Math.min(40, rm.h * 0.16), cCirc, 'h=140');
+          }
+        } else if (/מרפסת|חצר|גינה|גג/.test(rName)) {
+          const lCirc = resolveCirc('light', 'wall_light', rName);
+          const sCirc = resolveCirc('socket', 'wp_socket', rName);
+          const wl = addPt('wall_light', cx, y1 + 4, lCirc, 'h=210');
+          const sw = addPt('switch', rm.x + rm.w * 0.22, y1 + 4, lCirc, 'h=110');
+          addWire(sw, wl);
+          addPt('wp_socket', rm.x + rm.w * 0.78, y1 + 4, sCirc, 'h=40', 'IP55');
+        } else {
+          // Bedroom / Mamad / Office / Conference room
+          const isOfficeRm = /משרד|ישיבות|עבודה/.test(rName);
+          const lCirc = resolveCirc('light', 'light', rName);
+          const sCirc = resolveCirc('socket', isOfficeRm ? 'socket2' : 'socket', rName);
+          const cCirc = resolveCirc('comm', 'comm', rName);
+          const l1 = addPt('light', cx, cy, lCirc, '');
+          const sw = addPt('switch_2way', x2 - 4, rm.y + Math.min(44, rm.h * 0.25), lCirc, 'h=110');
+          addWire(sw, l1);
+          addPt(isOfficeRm ? 'socket2' : 'socket', rm.x + rm.w * 0.32, y1 + 4, sCirc, 'h=30');
+          addPt(isOfficeRm ? 'socket2' : 'socket', rm.x + rm.w * 0.68, y2 - 4, sCirc, 'h=30');
+          addPt('comm', x1 + 4, rm.y + rm.h * 0.68, cCirc, 'h=30');
+          if (cfg.addAc !== false) {
+            addPt('ac', rm.x + rm.w * 0.55, y1 + 4, resolveCirc('ac', 'ac', rName), 'h=230');
+          }
+          if (cfg.addShutter) {
+            addPt('shutter', x1 + 4, rm.y + rm.h * 0.28, resolveCirc('shutter', 'shutter', rName), 'h=110');
+          }
+        }
+
+        return { addedPoints, addedWires };
+      }
+
+      function autoPopulateFloorPoints(fp, opts) {
+        if (!fp || !Array.isArray(fp.rooms) || fp.rooms.length === 0) {
+          return { roomsPopulated: 0, pointsAdded: 0, wiresAdded: 0 };
+        }
+        const cfg = opts || {};
+        let roomsPopulated = 0;
+        let pointsAdded = 0;
+        let wiresAdded = 0;
+        let boilerPlaced = fp.points.some(p => p.symbol === 'boiler');
+        fp.rooms.forEach(rm => {
+          const hasAny = !cfg.force && fp.points.some(p => p.x >= rm.x && p.x <= rm.x + rm.w && p.y >= rm.y && p.y <= rm.y + rm.h);
+          if (hasAny) return;
+          const wantBoiler = !boilerPlaced && /אמבט|מקלח/.test(rm.name || '');
+          const res = autoPopulateRoomPoints(fp, rm, { ...cfg, addBoiler: wantBoiler });
+          if (wantBoiler) boilerPlaced = true;
+          if (res.addedPoints > 0) {
+            roomsPopulated++;
+            pointsAdded += res.addedPoints;
+            wiresAdded += res.addedWires;
+          }
+        });
+        return { roomsPopulated, pointsAdded, wiresAdded };
+      }
+
+      function parseHebrewProjectPrompt(rawText) {
+        const text = String(rawText || '').replace(/[״”"]/g, '"').trim();
+        const wordNums = {
+          'אחד': 1, 'אחת': 1,
+          'שני': 2, 'שתי': 2, 'שניים': 2, 'שתיים': 2,
+          'שלוש': 3, 'שלושה': 3,
+          'ארבע': 4, 'ארבעה': 4,
+          'חמש': 5, 'חמישה': 5,
+          'שש': 6, 'שישה': 6,
+          'שבע': 7, 'שבעה': 7,
+          'שמונה': 8
+        };
+        const numTok = '(\\d+|אחד|אחת|שני|שתי|שניים|שתיים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה)';
+        const toNum = (tok) => {
+          if (!tok) return null;
+          if (/^\d+$/.test(tok)) return parseInt(tok, 10);
+          return wordNums[tok] || null;
+        };
+        const extractCount = (unitPattern, fallbackIfPresent) => {
+          const re = new RegExp(numTok + '\\s*[-–]?\\s*(?:' + unitPattern + ')', 'i');
+          const m = text.match(re);
+          if (m) return toNum(m[1]);
+          const reAny = new RegExp('(?:' + unitPattern + ')', 'i');
+          if (reAny.test(text)) return fallbackIfPresent;
+          return 0;
+        };
+
+        let kind = 'apt';
+        if (/וילה|קוטג|בית\s*פרטי|דו\s*משפחתי/.test(text)) kind = 'villa';
+        else if (/משרד|קליניק|חנות|עסק/.test(text)) kind = 'office';
+        else if (/סטודיו|יחידת\s*דיור/.test(text)) kind = 'studio';
+
+        let floors = 1;
+        const flCount = extractCount('קומות|קומה', 1);
+        if (flCount >= 2 || /דו\s*קומתי|קומתיים/.test(text)) floors = 2;
+        else if (kind === 'villa' && !/קומה\s*אחת|1\s*קומה/.test(text)) floors = 2;
+
+        const roomsParsed = extractCount('חדרים|חד׳|חדר(?!\\s*שינה|\\s*הורים|\\s*ילדים)', 0);
+        const defaultRooms = kind === 'villa' ? 6 : (kind === 'office' ? 4 : (kind === 'studio' ? 2 : 4));
+        const totalRooms = Math.max(2, Math.min(8, roomsParsed || defaultRooms));
+
+        const hasMamad = /ממ"?ד/.test(text) || (kind !== 'office' && kind !== 'studio' && totalRooms >= 3);
+        const hasBalcony = /מרפסת|חצר|גינה/.test(text) || kind !== 'office';
+        const hasMiniCentral = /מיני\s*מרכזי|מיזוג\s*מרכזי|VRF/i.test(text);
+        const acExplicit = extractCount('מזגנים|מזגני|מזגן', 1);
+        const acCount = acExplicit > 0
+          ? Math.min(8, acExplicit)
+          : (hasMiniCentral ? 0 : Math.min(5, Math.max(1, totalRooms - 1)));
+
+        const hasInduction = /אינדוקצי|כיריים\s*חשמל|כיריים\s*תלת/.test(text);
+        const hasStove = hasInduction || /כיריים/.test(text);
+        const hasOven = /תנור/.test(text) || (kind !== 'office');
+        const hasDishwasher = /מדיח/.test(text);
+        const hasWasher = /מכונת\s*כביסה|כביסה/.test(text) || (kind === 'villa');
+        const hasDryer = /מייבש/.test(text);
+        const hasBoiler = /דוד|בוילר/.test(text) || (kind !== 'office');
+
+        let evKw = 0;
+        if (/(?:EV|עמדת\s*טעינה|טעינת\s*רכב|רכב\s*חשמלי)/i.test(text)) {
+          evKw = /22\s*kw|22\s*קילו/i.test(text) ? 22 : 11;
+        }
+
+        const cameraCount = Math.min(8, extractCount('מצלמות|מצלמה|CCTV', 2));
+        const wifiCount = Math.min(4, extractCount('wi-?fi|ווייפיי|נקודת\\s*גישה|נקודות\\s*גישה|AP', 1));
+        const hasNetRack = /ארון\s*תקשורת|נתב|ראוטר|תקשורת/.test(text) || cameraCount > 0 || wifiCount > 0 || kind === 'office';
+        const hasShutters = /תריסים|תריס/.test(text);
+        const hasKitchenette = /מטבחון/.test(text) || kind === 'office';
+
+        const kindLabel = kind === 'villa' ? 'וילה' : (kind === 'office' ? 'משרד' : (kind === 'studio' ? 'יחידת סטודיו' : 'דירת'));
+        const title = kind === 'studio'
+          ? `יחידת סטודיו (${totalRooms} חדרים)`
+          : `${kindLabel} ${totalRooms} חדרים${floors > 1 ? ' (2 קומות)' : ''}`;
+
+        return {
+          rawText: text,
+          title,
+          kind,
+          totalRooms,
+          floors,
+          bedrooms: Math.max(1, totalRooms - 1),
+          hasMamad,
+          hasBalcony,
+          hasMiniCentral,
+          acCount,
+          hasInduction,
+          hasStove,
+          hasOven,
+          hasDishwasher,
+          hasWasher,
+          hasDryer,
+          hasBoiler,
+          evKw,
+          cameraCount,
+          wifiCount,
+          hasNetRack,
+          hasShutters,
+          hasKitchenette
+        };
+      }
+
+      function buildAiFloorPlans(spec, board, circIds) {
+        const ox = FP_PLAN_LEFT + 96; // ~376
+        const oy = FP_PLAN_TOP + 76;  // ~100
+        const makeBase = (name, panelX, panelY) => ({
+          id: uid('fl'),
+          name,
+          pxPerMeter: 40,
+          bgImage: '',
+          bgOpacity: 0.45,
+          showLines: false,
+          showDims: true,
+          rooms: [],
+          walls: [],
+          openings: [],
+          wires: [],
+          furniture: [],
+          notes: [],
+          measures: [],
+          conduits: [],
+          panelPos: { x: panelX, y: panelY },
+          points: []
+        });
+
+        const floors = [];
+
+        if (spec.kind === 'office') {
+          const fl = makeBase('תכנית משרד', ox + 460, oy + 14);
+          const officeRooms = Math.max(2, Math.min(4, spec.totalRooms - 1));
+          fl.rooms.push(
+            { id: uid('rm'), name: 'קבלה / חלל מרכזי', x: ox + 360, y: oy, w: 420, h: 260 },
+            { id: uid('rm'), name: 'חדר ישיבות', x: ox + 520, y: oy + 260, w: 260, h: 210 },
+            { id: uid('rm'), name: 'מטבחון', x: ox + 360, y: oy + 260, w: 160, h: 120 },
+            { id: uid('rm'), name: 'שירותים', x: ox + 360, y: oy + 380, w: 160, h: 90, wet: true },
+            { id: uid('rm'), name: 'מסדרון', x: ox + 260, y: oy, w: 100, h: 470 }
+          );
+          const rmH = Math.round(470 / officeRooms);
+          for (let i = 0; i < officeRooms; i++) {
+            fl.rooms.push({
+              id: uid('rm'),
+              name: `משרד ${i + 1}`,
+              x: ox,
+              y: oy + i * rmH,
+              w: 260,
+              h: i === officeRooms - 1 ? 470 - i * rmH : rmH
+            });
+            fl.openings.push({ id: uid('op'), type: 'door', x: ox + 260, y: oy + i * rmH + Math.round(rmH / 2), len: 36, orient: 'v', flip: 1 });
+            fl.openings.push({ id: uid('op'), type: 'window', x: ox, y: oy + i * rmH + Math.round(rmH / 2), len: 64, orient: 'v', flip: 1 });
+          }
+          fl.openings.push(
+            { id: uid('op'), type: 'door', x: ox + 560, y: oy, len: 44, orient: 'h', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox + 780, y: oy + 120, len: 100, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox + 780, y: oy + 365, len: 84, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 520, y: oy + 310, len: 36, orient: 'v', flip: 1 }
+          );
+          fl.furniture.push(
+            { id: uid('fn'), type: 'table', x: ox + 590, y: oy + 335, w: 110, h: 56, rot: 0 },
+            { id: uid('fn'), type: 'kitchen', x: ox + 372, y: oy + 344, w: 132, h: 28, rot: 0 },
+            { id: uid('fn'), type: 'toilet', x: ox + 474, y: oy + 412, w: 26, h: 34, rot: 0 }
+          );
+          floors.push(fl);
+        } else if (spec.floors >= 2) {
+          // Floor 1: Ground floor (Living, Kitchen, Mamad, Hall, Guest Toilet, Yard/Patio)
+          const fl1 = makeBase('קומת קרקע', ox + 455, oy + 14);
+          fl1.rooms.push(
+            { id: uid('rm'), name: 'סלון', x: ox + 380, y: oy, w: 420, h: 270 },
+            { id: uid('rm'), name: 'מטבח', x: ox + 560, y: oy + 270, w: 240, h: 190 },
+            { id: uid('rm'), name: 'פינת אוכל / מרפסת', x: ox + 380, y: oy + 460, w: 420, h: 110, wet: true },
+            { id: uid('rm'), name: 'מסדרון', x: ox + 280, y: oy, w: 100, h: 460 },
+            { id: uid('rm'), name: 'ממ"ד', x: ox, y: oy, w: 280, h: 230 },
+            { id: uid('rm'), name: 'שירותי אורחים', x: ox + 140, y: oy + 230, w: 140, h: 120, wet: true },
+            { id: uid('rm'), name: 'חדר כביסה', x: ox, y: oy + 230, w: 140, h: 120, wet: true },
+            { id: uid('rm'), name: 'חדר עבודה', x: ox, y: oy + 350, w: 280, h: 110 }
+          );
+          fl1.openings.push(
+            { id: uid('op'), type: 'door', x: ox + 560, y: oy, len: 44, orient: 'h', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox + 800, y: oy + 135, len: 100, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox + 800, y: oy + 365, len: 70, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'opening', x: ox + 580, y: oy + 460, len: 130, orient: 'h', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 280, y: oy + 115, len: 36, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 280, y: oy + 290, len: 32, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox, y: oy + 115, len: 52, orient: 'v', flip: 1 }
+          );
+          fl1.furniture.push(
+            { id: uid('fn'), type: 'sofa', x: ox + 660, y: oy + 50, w: 112, h: 42, rot: 0 },
+            { id: uid('fn'), type: 'table', x: ox + 420, y: oy + 320, w: 92, h: 54, rot: 0 },
+            { id: uid('fn'), type: 'kitchen', x: ox + 615, y: oy + 422, w: 165, h: 30, rot: 0 },
+            { id: uid('fn'), type: 'toilet', x: ox + 170, y: oy + 246, w: 26, h: 34, rot: 0 }
+          );
+          floors.push(fl1);
+
+          // Floor 2: Bedrooms floor
+          const fl2 = makeBase('קומה א׳', ox + 330, oy + 14);
+          const upstairsBeds = Math.max(2, Math.min(4, spec.bedrooms - 1));
+          fl2.rooms.push(
+            { id: uid('rm'), name: 'חדר הורים', x: ox + 380, y: oy, w: 360, h: 250 },
+            { id: uid('rm'), name: 'מקלחת הורים', x: ox + 380, y: oy + 250, w: 160, h: 150, wet: true },
+            { id: uid('rm'), name: 'מרפסת קומה א׳', x: ox + 540, y: oy + 250, w: 200, h: 150, wet: true },
+            { id: uid('rm'), name: 'מסדרון קומה א׳', x: ox + 280, y: oy, w: 100, h: 400 },
+            { id: uid('rm'), name: 'אמבטיה', x: ox + 140, y: oy + 185, w: 140, h: 115, wet: true }
+          );
+          fl2.rooms.push({ id: uid('rm'), name: 'חדר שינה 1', x: ox, y: oy, w: 280, h: 185 });
+          fl2.rooms.push({ id: uid('rm'), name: 'חדר שינה 2', x: ox, y: oy + 300, w: 280, h: 180 });
+          if (upstairsBeds >= 4) {
+            fl2.rooms.push({ id: uid('rm'), name: 'חדר שינה 3', x: ox, y: oy + 185, w: 140, h: 115 });
+          }
+          fl2.openings.push(
+            { id: uid('op'), type: 'door', x: ox + 380, y: oy + 120, len: 36, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 280, y: oy + 95, len: 36, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 280, y: oy + 240, len: 32, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'door', x: ox + 280, y: oy + 365, len: 36, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox + 740, y: oy + 125, len: 80, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox, y: oy + 92, len: 64, orient: 'v', flip: 1 },
+            { id: uid('op'), type: 'window', x: ox, y: oy + 390, len: 64, orient: 'v', flip: 1 }
+          );
+          fl2.furniture.push(
+            { id: uid('fn'), type: 'bed', x: ox + 590, y: oy + 65, w: 80, h: 92, rot: 90 },
+            { id: uid('fn'), type: 'shower', x: ox + 392, y: oy + 265, w: 54, h: 54, rot: 0 },
+            { id: uid('fn'), type: 'bed', x: ox + 22, y: oy + 46, w: 80, h: 92, rot: 90 },
+            { id: uid('fn'), type: 'shower', x: ox + 150, y: oy + 195, w: 54, h: 54, rot: 0 },
+            { id: uid('fn'), type: 'bed', x: ox + 22, y: oy + 345, w: 80, h: 92, rot: 90 }
+          );
+          floors.push(fl2);
+        } else {
+          // Single-floor apartment (studio / 3 / 4 / 5 / 6 rooms)
+          const fl = makeBase('קומת קרקע', ox + 490, oy + 14);
+          if (spec.kind === 'studio' || spec.totalRooms <= 2) {
+            fl.rooms.push(
+              { id: uid('rm'), name: 'חלל מגורים + מטבח', x: ox + 240, y: oy, w: 420, h: 320 },
+              { id: uid('rm'), name: 'חדר שינה', x: ox, y: oy, w: 240, h: 200 },
+              { id: uid('rm'), name: 'אמבטיה ושירותים', x: ox, y: oy + 200, w: 240, h: 120, wet: true }
+            );
+            fl.openings.push(
+              { id: uid('op'), type: 'door', x: ox + 450, y: oy, len: 40, orient: 'h', flip: 1 },
+              { id: uid('op'), type: 'window', x: ox + 660, y: oy + 150, len: 88, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'door', x: ox + 240, y: oy + 100, len: 36, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'door', x: ox + 240, y: oy + 260, len: 32, orient: 'v', flip: 1 }
+            );
+            fl.furniture.push(
+              { id: uid('fn'), type: 'kitchen', x: ox + 490, y: oy + 282, w: 145, h: 30, rot: 0 },
+              { id: uid('fn'), type: 'sofa', x: ox + 520, y: oy + 58, w: 110, h: 42, rot: 0 },
+              { id: uid('fn'), type: 'bed', x: ox + 22, y: oy + 52, w: 80, h: 92, rot: 90 },
+              { id: uid('fn'), type: 'shower', x: ox + 14, y: oy + 214, w: 54, h: 54, rot: 0 }
+            );
+          } else {
+            fl.rooms.push(
+              { id: uid('rm'), name: 'סלון', x: ox + 440, y: oy, w: 380, h: 255 },
+              { id: uid('rm'), name: 'מטבח', x: ox + 600, y: oy + 255, w: 220, h: 195 },
+              { id: uid('rm'), name: 'מסדרון', x: ox + 340, y: oy, w: 100, h: 450 }
+            );
+            if (spec.hasBalcony) {
+              fl.rooms.push({ id: uid('rm'), name: 'מרפסת', x: ox + 440, y: oy + 450, w: 380, h: 110, wet: true });
+            }
+            if (spec.totalRooms >= 5) {
+              fl.rooms.push(
+                { id: uid('rm'), name: 'חדר הורים', x: ox, y: oy, w: 340, h: 165 },
+                { id: uid('rm'), name: 'ממ"ד', x: ox, y: oy + 165, w: 200, h: 145 },
+                { id: uid('rm'), name: 'אמבטיה', x: ox + 200, y: oy + 165, w: 140, h: 145, wet: true },
+                { id: uid('rm'), name: 'חדר שינה 2', x: ox, y: oy + 310, w: 340, h: 135 },
+                { id: uid('rm'), name: 'חדר שינה 3', x: ox, y: oy + 445, w: 340, h: 115 }
+              );
+            } else if (spec.totalRooms === 4) {
+              fl.rooms.push(
+                { id: uid('rm'), name: 'חדר הורים', x: ox, y: oy, w: 340, h: 185 },
+                { id: uid('rm'), name: 'ממ"ד', x: ox, y: oy + 185, w: 200, h: 165 },
+                { id: uid('rm'), name: 'אמבטיה', x: ox + 200, y: oy + 185, w: 140, h: 165, wet: true },
+                { id: uid('rm'), name: 'חדר ילדים', x: ox, y: oy + 350, w: 340, h: 180 }
+              );
+            } else {
+              fl.rooms.push(
+                { id: uid('rm'), name: 'חדר הורים', x: ox, y: oy, w: 340, h: 195 },
+                { id: uid('rm'), name: spec.hasMamad ? 'ממ"ד' : 'חדר שינה 2', x: ox, y: oy + 325, w: 340, h: 175 },
+                { id: uid('rm'), name: 'אמבטיה', x: ox, y: oy + 195, w: 190, h: 130, wet: true },
+                { id: uid('rm'), name: 'שירותים', x: ox + 190, y: oy + 195, w: 150, h: 130, wet: true }
+              );
+            }
+            fl.openings.push(
+              { id: uid('op'), type: 'door', x: ox + 610, y: oy, len: 40, orient: 'h', flip: 1 },
+              { id: uid('op'), type: 'window', x: ox + 820, y: oy + 125, len: 92, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'window', x: ox + 820, y: oy + 345, len: 64, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'opening', x: ox + 610, y: oy + 450, len: 130, orient: 'h', flip: 1 },
+              { id: uid('op'), type: 'door', x: ox + 340, y: oy + 85, len: 36, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'door', x: ox + 340, y: oy + 240, len: 32, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'door', x: ox + 340, y: oy + 385, len: 36, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'window', x: ox, y: oy + 88, len: 64, orient: 'v', flip: 1 },
+              { id: uid('op'), type: 'window', x: ox, y: oy + 385, len: 64, orient: 'v', flip: 1 }
+            );
+            fl.furniture.push(
+              { id: uid('fn'), type: 'sofa', x: ox + 690, y: oy + 44, w: 110, h: 42, rot: 0 },
+              { id: uid('fn'), type: 'table', x: ox + 468, y: oy + 315, w: 84, h: 52, rot: 0 },
+              { id: uid('fn'), type: 'kitchen', x: ox + 655, y: oy + 412, w: 150, h: 30, rot: 0 },
+              { id: uid('fn'), type: 'bed', x: ox + 22, y: oy + 42, w: 80, h: 92, rot: 90 },
+              { id: uid('fn'), type: 'shower', x: ox + 212, y: oy + 185, w: 54, h: 54, rot: 0 }
+            );
+          }
+          floors.push(fl);
+        }
+
+        // Auto-populate electrical points in every room across all generated floors
+        let acIdx = 0;
+        let boilerPlaced = false;
+        let washerPlaced = false;
+        floors.forEach((fl, flIdx) => {
+          fl.rooms.forEach(rm => {
+            const rName = rm.name || '';
+            const isAcRoom = !(/אמבט|מקלח|שירות|כביס|מסדרון|מרפסת|מטבח/.test(rName));
+            const roomAcId = (isAcRoom && circIds.acList && circIds.acList.length > 0)
+              ? circIds.acList[Math.min(acIdx++, circIds.acList.length - 1)]
+              : (circIds.acList && circIds.acList[0]);
+            const wantAc = isAcRoom && (spec.acCount > 0 || spec.hasMiniCentral);
+            const wantBoiler = !boilerPlaced && spec.hasBoiler && /אמבט|מקלח/.test(rName);
+            const wantWasher = !washerPlaced && spec.hasWasher && /אמבט|כביס/.test(rName);
+            if (wantBoiler) boilerPlaced = true;
+            if (wantWasher) washerPlaced = true;
+
+            const rCircMap = {
+              light: flIdx === 0 ? (circIds.light1 || circIds.light2) : (circIds.light2 || circIds.light1),
+              socket: (/סלון|מגורים|קבלה/.test(rName) ? circIds.sockLiving : circIds.sockRooms) || circIds.sockLiving,
+              kitchen_sock: circIds.sockKitchen || circIds.sockLiving,
+              power: wantWasher ? (circIds.washer || circIds.fridge) : (circIds.fridge || circIds.sockKitchen),
+              ac: roomAcId,
+              boiler: circIds.boiler,
+              stove: circIds.stove,
+              shutter: circIds.shutter,
+              comm: circIds.comm,
+              security: circIds.security || circIds.comm
+            };
+            autoPopulateRoomPoints(fl, rm, {
+              board,
+              circMap: rCircMap,
+              addAc: wantAc,
+              addBoiler: wantBoiler,
+              addWasher: wantWasher,
+              addShutter: spec.hasShutters && !(/אמבט|מקלח|שירות|כביס|מסדרון|מרפסת|מטבח/.test(rName)),
+              skipStove: !spec.hasStove && !spec.hasOven
+            });
+          });
+        });
+
+        // Add Stage 2 Low-Voltage / Security / EV points on primary floor(s)
+        const fl0 = floors[0];
+        if (fl0) {
+          // Network Rack near electrical panel / corridor
+          if (spec.hasNetRack) {
+            const hall = fl0.rooms.find(r => /מסדרון|קבלה/.test(r.name || '')) || fl0.rooms[0];
+            if (hall) {
+              const sn = snapPointToNearestWall(fl0, hall.x + hall.w - 6, hall.y + 28, 'net_rack', 90);
+              fl0.points.push({ id: uid('pt'), x: sn.x, y: sn.y, angle: sn.angle, height: 'h=200', symbol: 'net_rack', circuitId: circIds.comm || '', label: 'ארון תקשורת' });
+            }
+          }
+
+          // Wi-Fi Access Points (ceiling mounted centrally per floor)
+          const wifiTotal = Math.max(0, spec.wifiCount || 0);
+          for (let w = 0; w < wifiTotal; w++) {
+            const targetFl = floors[w % floors.length] || fl0;
+            const central = targetFl.rooms.find(r => /מסדרון|סלון|קבלה/.test(r.name || '')) || targetFl.rooms[0];
+            if (central) {
+              const offset = w >= floors.length ? 55 : 0;
+              targetFl.points.push({
+                id: uid('pt'),
+                x: Math.round(central.x + central.w / 2 + offset),
+                y: Math.round(central.y + central.h * 0.48),
+                angle: 0,
+                height: 'h=270',
+                symbol: 'wifi',
+                circuitId: circIds.comm || '',
+                label: `Wi-Fi ${w + 1}`
+              });
+            }
+          }
+
+          // CCTV Security Cameras at perimeter / entry / balcony corners
+          const camTotal = Math.max(0, spec.cameraCount || 0);
+          if (camTotal > 0) {
+            const mainLiving = fl0.rooms[0];
+            const balcony = fl0.rooms.find(r => /מרפסת|חצר/.test(r.name || ''));
+            const lastRoom = fl0.rooms[fl0.rooms.length - 1];
+            const camSpots = [
+              { x: (mainLiving ? mainLiving.x + 28 : ox + 420), y: (mainLiving ? mainLiving.y + 4 : oy + 4), lbl: 'מצלמה כניסה' },
+              { x: (balcony ? balcony.x + balcony.w - 22 : (mainLiving ? mainLiving.x + mainLiving.w - 4 : ox + 780)), y: (balcony ? balcony.y + balcony.h - 4 : oy + 120), lbl: 'מצלמה חוץ' },
+              { x: (lastRoom ? lastRoom.x + 4 : ox + 4), y: (lastRoom ? lastRoom.y + lastRoom.h - 24 : oy + 420), lbl: 'מצלמה היקפית' },
+              { x: (ox + 4), y: (oy + 24), lbl: 'מצלמה צפון' },
+              { x: (mainLiving ? mainLiving.x + mainLiving.w - 4 : ox + 760), y: (oy + 24), lbl: 'מצלמה חזית' },
+              { x: (balcony ? balcony.x + 24 : ox + 440), y: (balcony ? balcony.y + balcony.h - 4 : oy + 480), lbl: 'מצלמה גינה' }
+            ];
+            for (let c = 0; c < Math.min(camTotal, camSpots.length); c++) {
+              const sp = camSpots[c];
+              const sn = snapPointToNearestWall(fl0, sp.x, sp.y, 'camera', 0);
+              fl0.points.push({ id: uid('pt'), x: sn.x, y: sn.y, angle: sn.angle, height: 'h=250', symbol: 'camera', circuitId: circIds.security || circIds.comm || '', label: sp.lbl });
+            }
+          }
+
+          // EV Charger on outer entry / yard wall
+          if (spec.evKw > 0 && circIds.ev) {
+            const balcony = fl0.rooms.find(r => /מרפסת|חצר/.test(r.name || '')) || fl0.rooms[0];
+            const evX = balcony ? balcony.x + balcony.w - 4 : ox + 780;
+            const evY = balcony ? balcony.y + Math.round(balcony.h * 0.5) : oy + 220;
+            const sn = snapPointToNearestWall(fl0, evX, evY, 'ev', 90);
+            fl0.points.push({ id: uid('pt'), x: sn.x, y: sn.y, angle: sn.angle, height: 'h=120', symbol: 'ev', circuitId: circIds.ev, label: `EV ${spec.evKw}kW` });
+          }
+        }
+
+        return floors;
+      }
+
+      function generateFullProjectFromPrompt(rawText, includeFloorPlan) {
+        const spec = parseHebrewProjectPrompt(rawText);
+        const board = createEmptyBoard();
+        const is3P = (spec.totalRooms >= 3 || spec.hasInduction || spec.hasMiniCentral || spec.evKw > 0 || spec.floors > 1 || spec.kind === 'office');
+
+        board.meta.projectName = spec.title;
+        board.meta.panelName = spec.kind === 'office' ? 'לוח חשמל ראשי — משרד' : 'לוח חשמל ראשי';
+        board.meta.systemType = is3P ? '3P' : '1P';
+        board.meta.earthing = 'TN-C-S';
+        board.meta.diversityFactor = spec.kind === 'office' ? 0.75 : 0.7;
+        board.meta.hasSpd = Boolean(spec.kind === 'villa' || spec.evKw > 0 || spec.totalRooms >= 5 || spec.kind === 'office');
+        board.meta.spdSpec = is3P ? 'T2 4P 40kA' : 'T2 2P 40kA';
+        board.meta.hasPhaseRelay = Boolean(is3P && (spec.kind === 'villa' || spec.evKw >= 22));
+
+        // 2 balanced Type A 30mA RCD groups
+        const rcd1 = { id: uid('rcd'), name: 'פחת 1 — מאור וחדרים', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' };
+        const rcd2 = { id: uid('rcd'), name: 'פחת 2 — מטבח, כוח ומיזוג', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' };
+        board.rcdGroups = [rcd1, rcd2];
+
+        const circIds = { acList: [] };
+        const pushCirc = (cOpts) => {
+          const poles = cOpts.poles || '1P';
+          const cIs3P = isThreePhasePoles(poles);
+          const amps = cOpts.amps || 16;
+          const lengthM = cOpts.lengthM || 18;
+          const kw = cOpts.kw != null ? cOpts.kw : 1.5;
+          const vdCheck = calculateVoltageDrop({
+            lengthM,
+            kw,
+            amps,
+            is3P: cIs3P,
+            crossSection: cOpts.crossSection || minCrossSectionForBreaker(amps),
+            conductor: 'Cu',
+            isLighting: cOpts.icon === 'lighting'
+          });
+          const sec = Math.max(cOpts.crossSection || minCrossSectionForBreaker(amps), vdCheck.recommendedSec);
+          const c = {
+            id: uid('c'),
+            name: cOpts.name,
+            rcdGroupId: cOpts.rcdGroupId !== undefined ? cOpts.rcdGroupId : rcd1.id,
+            device: cOpts.device || 'MCB',
+            poles,
+            amps,
+            curve: cOpts.curve || 'C',
+            ka: 6,
+            phase: cIs3P ? '3~' : 'L1',
+            cableType: cOpts.cableType || (cOpts.ev ? 'NYY / XLPE' : 'H07V-U (בצינור)'),
+            cores: cIs3P ? 5 : 3,
+            crossSection: sec,
+            install: cOpts.ev ? 'בצינור / תעלה' : 'בקיר (בצינור)',
+            lengthM,
+            conductor: 'Cu',
+            kw,
+            icon: cOpts.icon || 'socket',
+            hasSeriesRcd: Boolean(cOpts.hasSeriesRcd),
+            seriesRcd: cOpts.seriesRcd || undefined
+          };
+          board.circuits.push(c);
+          return c.id;
+        };
+
+        // 1. Lighting circuits
+        circIds.light1 = pushCirc({ name: spec.floors > 1 ? 'תאורה קומת קרקע' : 'תאורה סלון ומטבח', amps: 10, kw: 1.0, lengthM: 16, icon: 'lighting', rcdGroupId: rcd1.id });
+        if (spec.totalRooms >= 3) {
+          circIds.light2 = pushCirc({ name: spec.floors > 1 ? 'תאורה קומה א׳' : 'תאורה חדרים ומסדרון', amps: 10, kw: 0.9, lengthM: 20, icon: 'lighting', rcdGroupId: rcd1.id });
+        }
+
+        // 2. General socket circuits
+        circIds.sockLiving = pushCirc({ name: spec.kind === 'office' ? 'שקעי עבודה — חלל מרכזי' : 'שקעים סלון ומסדרון', amps: 16, kw: 2.0, lengthM: 16, icon: 'socket', rcdGroupId: rcd1.id });
+        circIds.sockRooms = pushCirc({ name: spec.kind === 'office' ? 'שקעי עבודה — משרדים' : 'שקעים חדרי שינה וממ"ד', amps: 16, kw: 2.2, lengthM: 22, icon: 'socket', rcdGroupId: rcd1.id });
+        if (spec.totalRooms >= 5 || spec.floors > 1) {
+          pushCirc({ name: spec.floors > 1 ? 'שקעים קומה א׳' : 'שקעים חדרים (מעגל 2)', amps: 16, kw: 2.0, lengthM: 24, icon: 'socket', rcdGroupId: rcd1.id });
+        }
+
+        // 3. Kitchen & wet power circuits (RCD 2)
+        circIds.sockKitchen = pushCirc({ name: spec.kind === 'office' ? 'שקעי שירות מטבחון' : 'שקעי שירות מטבח (מעל שיש)', amps: 16, kw: 2.4, lengthM: 14, icon: 'socket', rcdGroupId: rcd2.id });
+        circIds.fridge = pushCirc({ name: 'מקרר', amps: 16, kw: 0.6, lengthM: 14, icon: 'socket', rcdGroupId: rcd2.id });
+        if (spec.hasOven) {
+          pushCirc({ name: 'תנור אפייה', amps: 16, kw: 3.0, lengthM: 15, icon: 'stove', rcdGroupId: rcd2.id });
+        }
+        if (spec.hasInduction) {
+          circIds.stove = pushCirc({
+            name: is3P ? 'כיריים אינדוקציה (תלת-פאזי)' : 'כיריים חשמליות',
+            poles: is3P ? '3P' : '1P',
+            amps: is3P ? 16 : 20,
+            kw: is3P ? 7.2 : 3.6,
+            lengthM: 15,
+            icon: 'stove',
+            rcdGroupId: rcd2.id
+          });
+        } else if (spec.hasStove) {
+          circIds.stove = pushCirc({ name: 'כיריים', amps: 16, kw: 3.0, lengthM: 15, icon: 'stove', rcdGroupId: rcd2.id });
+        }
+        if (spec.hasDishwasher) {
+          pushCirc({ name: 'מדיח כלים', amps: 16, kw: 2.2, lengthM: 15, icon: 'socket', rcdGroupId: rcd2.id });
+        }
+        if (spec.hasWasher) {
+          circIds.washer = pushCirc({ name: 'מכונת כביסה', amps: 16, kw: 2.2, lengthM: 18, icon: 'socket', rcdGroupId: rcd2.id });
+        }
+        if (spec.hasDryer) {
+          pushCirc({ name: 'מייבש כביסה', amps: 16, kw: 2.4, lengthM: 18, icon: 'socket', rcdGroupId: rcd2.id });
+        }
+        if (spec.hasBoiler) {
+          circIds.boiler = pushCirc({ name: 'דוד שמש / חימום מים', poles: '2P', amps: 16, kw: 2.5, lengthM: 20, icon: 'boiler', rcdGroupId: rcd2.id });
+        }
+
+        // 4. HVAC / Air Conditioning
+        if (spec.hasMiniCentral) {
+          const mcId = pushCirc({
+            name: 'מזגן מיני מרכזי',
+            poles: is3P ? '3P' : '1P',
+            amps: is3P ? 16 : 20,
+            kw: is3P ? 5.5 : 3.5,
+            lengthM: 20,
+            icon: 'ac',
+            rcdGroupId: rcd2.id
+          });
+          circIds.acList.push(mcId);
+        }
+        const acNames = ['מזגן סלון', 'מזגן חדר הורים', 'מזגן חדר 2', 'מזגן ממ"ד', 'מזגן חדר 3', 'מזגן חדר 4', 'מזגן חדר 5', 'מזגן משרד'];
+        for (let a = 0; a < spec.acCount; a++) {
+          const acLabel = spec.kind === 'office' ? `מזגן משרד ${a + 1}` : (acNames[a] || `מזגן ${a + 1}`);
+          const acId = pushCirc({
+            name: acLabel,
+            amps: 16,
+            kw: a === 0 ? 2.4 : 1.6,
+            lengthM: 18 + a * 2,
+            icon: 'ac',
+            rcdGroupId: a % 2 === 0 ? rcd2.id : rcd1.id
+          });
+          circIds.acList.push(acId);
+        }
+
+        // 5. Shutters, Comm / Wi-Fi, Security CCTV
+        if (spec.hasShutters) {
+          circIds.shutter = pushCirc({ name: 'תריסים חשמליים', amps: 10, kw: 0.8, lengthM: 18, icon: 'shutter', rcdGroupId: rcd1.id });
+        }
+        if (spec.hasNetRack || spec.wifiCount > 0) {
+          circIds.comm = pushCirc({ name: 'ארון תקשורת ו-Wi-Fi', amps: 10, kw: 0.45, lengthM: 12, icon: 'comm', rcdGroupId: rcd1.id });
+        }
+        if (spec.cameraCount > 0) {
+          circIds.security = pushCirc({ name: `מצלמות אבטחה (${spec.cameraCount} CCTV)`, amps: 10, kw: 0.35, lengthM: 22, icon: 'comm', rcdGroupId: rcd1.id });
+        }
+
+        // 6. EV Charger (Series Type B 30mA RCD per Israeli EV guidelines)
+        if (spec.evKw > 0) {
+          const evIs22 = spec.evKw >= 22;
+          const evAmps = is3P ? (evIs22 ? 32 : 16) : 16;
+          circIds.ev = pushCirc({
+            name: `עמדת טעינה EV (${is3P ? spec.evKw : 3.6}kW)`,
+            poles: is3P ? '3P' : '1P',
+            amps: evAmps,
+            kw: is3P ? spec.evKw : 3.6,
+            lengthM: 25,
+            crossSection: evIs22 ? 6 : 4,
+            icon: 'ev',
+            ev: true,
+            rcdGroupId: 'none',
+            hasSeriesRcd: true,
+            seriesRcd: { amps: Math.max(40, evAmps), ma: 30, type: 'B' }
+          });
+        }
+
+        // 7. Reserve circuit
+        pushCirc({ name: 'ספייר / עתידי', device: 'Reserve', amps: 16, kw: 0, lengthM: 10, icon: 'general', rcdGroupId: rcd2.id });
+
+        // 8. Optimize phases automatically (3P)
+        let imbPct = 0;
+        let maxDemA = 0;
+        if (is3P) {
+          const plan = computeOptimizedPhases(board);
+          board.circuits.forEach(c => {
+            if (plan.proposed.has(c.id)) c.phase = plan.proposed.get(c.id);
+          });
+          imbPct = plan.after.imb;
+          maxDemA = plan.after.maxA;
+        } else {
+          const totKw1P = board.circuits.reduce((s, c) => s + (c.device === 'Reserve' ? 0 : (Number(c.kw) || 0)), 0);
+          maxDemA = ((totKw1P * 1000) / (230 * 0.95)) * board.meta.diversityFactor;
+        }
+
+        // 9. Size Main Breaker & Incoming Cable & RCD Ratings cleanly
+        let mainAmps = 25;
+        if (is3P) {
+          if (spec.evKw >= 22 || maxDemA > 36) mainAmps = 63;
+          else if (spec.evKw >= 11 || maxDemA > 22 || spec.totalRooms >= 4 || spec.hasInduction) mainAmps = 40;
+          else mainAmps = 25;
+        } else {
+          mainAmps = maxDemA > 24 ? 40 : 25;
+        }
+        board.meta.mainBreaker = { type: 'MCB', poles: is3P ? '3P' : '1P', amps: mainAmps, curve: 'C', ka: 10 };
+        board.meta.incomingCable = is3P
+          ? (mainAmps >= 63 ? 'NYY 5x16mm²' : (mainAmps >= 40 ? 'NYY 5x10mm²' : 'NYY 5x6mm²'))
+          : (mainAmps >= 40 ? 'NYY 3x10mm²' : 'NYY 3x6mm²');
+        board.rcdGroups.forEach(g => { g.amps = Math.max(40, mainAmps); });
+
+        // 10. Optional Architectural Floor Plan(s)
+        if (includeFloorPlan !== false) {
+          const fps = buildAiFloorPlans(spec, board, circIds);
+          board.floorPlans = fps;
+          board.activeFloorIdx = 0;
+          board.floorPlan = fps[0];
+        }
+
+        const totalKw = board.circuits.reduce((s, c) => s + (c.device === 'Reserve' ? 0 : (Number(c.kw) || 0)), 0);
+        const roomCount = board.floorPlans.reduce((s, fl) => s + (fl.rooms ? fl.rooms.length : 0), 0);
+        const pointCount = board.floorPlans.reduce((s, fl) => s + (fl.points ? fl.points.length : 0), 0);
+        const wireCount = board.floorPlans.reduce((s, fl) => s + (fl.wires ? fl.wires.length : 0), 0);
+
+        return {
+          spec,
+          board,
+          stats: {
+            circuitCount: board.circuits.length,
+            activeCircuits: board.circuits.filter(c => c.device !== 'Reserve').length,
+            floorCount: board.floorPlans.length,
+            roomCount,
+            pointCount,
+            wireCount,
+            totalKw,
+            mainAmps,
+            systemType: board.meta.systemType,
+            imbPct,
+            hasEv: spec.evKw > 0,
+            hasSpd: board.meta.hasSpd
+          }
         };
       }
 
@@ -3788,6 +4700,27 @@
             inner += `<line x1="6" y1="0" x2="9.5" y2="0" stroke="${col}" stroke-width="1.5"/>`;
             inner += `<line x1="0" y1="-9.5" x2="0" y2="-6" stroke="${col}" stroke-width="1.5"/>`;
             inner += `<line x1="0" y1="6" x2="0" y2="9.5" stroke="${col}" stroke-width="1.5"/>`;
+            break;
+          case 'camera':
+            // CCTV security camera body + lens cone facing into room
+            inner += `<rect x="-6.5" y="1" width="13" height="8" rx="1.5" fill="${bg}" stroke="${col}" stroke-width="1.7"/>`;
+            inner += `<polygon points="-3.5,9 3.5,9 6,14.5 -6,14.5" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.3"/>`;
+            inner += `<circle cx="0" cy="5" r="1.8" fill="${col}"/>`;
+            break;
+          case 'wifi':
+            // Ceiling Wi-Fi Access Point (AP) concentric signal arcs
+            inner += `<circle cx="0" cy="0" r="9.5" fill="${bg}" stroke="${col}" stroke-width="1.3" stroke-dasharray="2.5,2"/>`;
+            inner += `<circle cx="0" cy="4.5" r="1.8" fill="${col}"/>`;
+            inner += `<path d="M -3.5 1.8 A 4.8 4.8 0 0 1 3.5 1.8" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+            inner += `<path d="M -6.2 -1.2 A 8.5 8.5 0 0 1 6.2 -1.2" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+            break;
+          case 'net_rack':
+            // Structured cabling / Network Rack (NR) cabinet box
+            inner += `<rect x="-11" y="1" width="22" height="11" rx="1.5" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+            inner += `<line x1="-8" y1="4.5" x2="8" y2="4.5" stroke="${col}" stroke-width="1.2"/>`;
+            inner += `<line x1="-8" y1="8.5" x2="8" y2="8.5" stroke="${col}" stroke-width="1.2"/>`;
+            inner += `<circle cx="-6" cy="4.5" r="1" fill="${col}"/>`;
+            inner += `<circle cx="-6" cy="8.5" r="1" fill="${col}"/>`;
             break;
           default:
             inner += `<circle cx="0" cy="0" r="4.5" fill="${col}"/>`;
@@ -5092,6 +6025,11 @@
                 <span>חדר רטוב (סימון ריצוף אדריכלי)</span>
               </label>
               <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">⚡ אכלוס נקודות חשמל אוטומטי בחדר</div>
+                <button id="btn-fpr-autopop" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✨ אכלס נקודות סטנדרט בחדר</button>
+                <div class="text-[10px] text-[var(--muted-foreground)]">מציב תאורה, מפסק + קו פיקוד, שקעים, תקשורת ומיזוג לפי סוג החדר</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
                 <div class="font-semibold">✨ הוסף שורת ספוטים מפוזרת שווה</div>
                 <div class="flex gap-1.5">
                   <button type="button" data-add-spots="2" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">+2 ספוטים</button>
@@ -5137,6 +6075,15 @@
           document.getElementById('chk-fpr-wet').addEventListener('change', e => commitChange(() => {
             ensureFloorPlan().rooms[rIdx].wet = e.target.checked;
           }));
+          document.getElementById('btn-fpr-autopop').addEventListener('click', () => {
+            let res = { addedPoints: 0, addedWires: 0 };
+            commitChange(() => {
+              const curFp = ensureFloorPlan();
+              const curRm = curFp.rooms[rIdx];
+              if (curRm) res = autoPopulateRoomPoints(curFp, curRm, { addBoiler: /אמבט|מקלח/.test(curRm.name || '') && !curFp.points.some(p => p.symbol === 'boiler') });
+            });
+            showToast(`אוכלסו ${res.addedPoints} נקודות ו-${res.addedWires} קווי פיקוד ב"${r.name || 'חדר'}"!`);
+          });
           document.getElementById('btn-fpr-mirror-x').addEventListener('click', () => {
             commitChange(() => { const curFp = ensureFloorPlan(); mirrorFpRoom(curFp, curFp.rooms[rIdx], 'x'); });
             showToast('בוצע שיקוף אופקי לחדר!');
@@ -6782,6 +7729,10 @@
         document.getElementById('chk-fp-lines').checked = Boolean(fp.showLines);
         document.getElementById('chk-fp-dims').checked = fp.showDims !== false;
         document.getElementById('btn-fp-bg-clear').classList.toggle('hidden', !fp.bgImage);
+        const bgOpWrap = document.getElementById('fp-bg-opacity-wrap');
+        if (bgOpWrap) bgOpWrap.classList.toggle('hidden', !fp.bgImage);
+        const bgOpInp = document.getElementById('inp-fp-bg-opacity');
+        if (bgOpInp) bgOpInp.value = String(typeof fp.bgOpacity === 'number' ? fp.bgOpacity : 0.45);
         document.getElementById('fp-scale-badge').textContent = `1m=${Math.round(fpPxPerM(fp))}px`;
 
         document.getElementById('fp-stat-rooms').textContent = fp.rooms.length;
@@ -7980,6 +8931,27 @@
         commitChange(() => { ensureFloorPlan().bgImage = ''; });
         showToast('תמונת הרקע הוסרה');
       });
+      document.getElementById('inp-fp-bg-opacity').addEventListener('input', (e) => {
+        const val = Math.max(0.15, Math.min(0.9, parseFloat(e.target.value) || 0.45));
+        ensureFloorPlan().bgOpacity = val;
+        renderFloorPlan();
+      });
+      document.getElementById('btn-fp-autopop').addEventListener('click', () => {
+        const cur = ensureFloorPlan();
+        if (!cur.rooms || cur.rooms.length === 0) {
+          showToast('הוסף חדרים (או בחר תבנית דירה) כדי לאכלס נקודות חשמל אוטומטית');
+          return;
+        }
+        let res = { roomsPopulated: 0, pointsAdded: 0, wiresAdded: 0 };
+        commitChange(() => {
+          res = autoPopulateFloorPoints(ensureFloorPlan());
+        });
+        if (res.pointsAdded === 0) {
+          showToast('בכל החדרים בקומה כבר קיימות נקודות (ניתן לאכלס חדר ספציפי דרך חלונית החדר)');
+        } else {
+          showToast(`אוכלסו ${res.roomsPopulated} חדרים (${res.pointsAdded} נקודות ו-${res.wiresAdded} קווי פיקוד)!`);
+        }
+      });
       document.getElementById('btn-fp-zoom-in').addEventListener('click', () => {
         ui.fpZoom = Math.min(2.6, ui.fpZoom * 1.15);
         applyFpTransform();
@@ -8509,6 +9481,104 @@
         showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
       });
 
+      // Stage 2: Hebrew AI Plan Assistant Modal Controller & Wiring
+      const DEFAULT_AI_PROMPT = 'דירת 5 חדרים + ממ"ד, 3 מזגנים, כיריים אינדוקציה, דוד שמש, תנור, מדיח, מכונת כביסה, 2 מצלמות ו-Wi-Fi';
+      let lastAiPreviewResult = null;
+      function renderAiPlanPreview() {
+        const inp = document.getElementById('inp-ai-prompt');
+        const chkFp = document.getElementById('chk-ai-floorplan');
+        const host = document.getElementById('ai-plan-preview');
+        if (!inp || !host) return null;
+        const promptText = inp.value.trim() || DEFAULT_AI_PROMPT;
+        const includeFp = chkFp ? chkFp.checked : true;
+        const built = generateFullProjectFromPrompt(promptText, includeFp);
+        lastAiPreviewResult = built;
+        const st = built.stats;
+        const sp = built.spec;
+        const mb = built.board.meta.mainBreaker;
+        const chipsHtml = built.board.circuits.map((c, idx) => {
+          const badge = c.device === 'Reserve' ? 'ספייר' : `${c.poles} ${c.amps}A`;
+          const evTag = c.hasSeriesRcd ? ' + פחת B' : '';
+          return `<span class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[10px]"><strong>Q${idx + 1}</strong> ${esc(c.name)} <span class="text-[var(--muted-foreground)] ltr-num">(${badge}${evTag})</span></span>`;
+        }).join('');
+        host.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]" style="padding-bottom:8px;">
+            <div>
+              <div class="text-[10px] text-[var(--muted-foreground)]">פרויקט שייווצר</div>
+              <div class="font-bold text-sm">${esc(sp.title)}</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold ltr-num">ראשי: ${mb.poles} ${mb.amps}A</span>
+              <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold ltr-num">${st.activeCircuits} מעגלים (${st.totalKw.toFixed(1)}kW)</span>
+              ${st.systemType === '3P' ? `<span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--success)] font-semibold ltr-num">אי-איזון: ${st.imbPct.toFixed(0)}%</span>` : ''}
+              ${st.hasSpd ? `<span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold">✓ SPD</span>` : ''}
+              ${st.hasEv ? `<span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold">⚡ EV + Type B</span>` : ''}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">מבנה הלוח</div>
+              <div class="font-semibold" style="margin-top:2px;">${built.board.rcdGroups.length} קבוצות פחת Type A • הזנה ${esc(built.board.meta.incomingCable)}</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">תכנית בית אדריכלית</div>
+              <div class="font-semibold" style="margin-top:2px;">${includeFp ? `${st.floorCount} קומות • ${st.roomCount} חדרים • ${st.pointCount} נקודות • ${st.wireCount} קווי פיקוד` : 'ללא תכנית בית (SLD בלבד)'}</div>
+            </div>
+          </div>
+          <div>
+            <div class="text-[10px] text-[var(--muted-foreground)] mb-1">מעגלים שייווצרו אוטומטית (עם חתך כבל ומפל מתח תקני):</div>
+            <div class="flex flex-wrap gap-1.5" style="max-height:150px; overflow:auto;">${chipsHtml}</div>
+          </div>
+        `;
+        return built;
+      }
+      function openAiPlanModal() {
+        const modal = document.getElementById('ai-plan-modal');
+        const inp = document.getElementById('inp-ai-prompt');
+        if (!modal) return;
+        if (inp && !inp.value.trim()) inp.value = DEFAULT_AI_PROMPT;
+        renderAiPlanPreview();
+        modal.classList.remove('hidden');
+        if (inp) inp.focus();
+      }
+      const closeAiPlanModal = () => {
+        const modal = document.getElementById('ai-plan-modal');
+        if (modal) modal.classList.add('hidden');
+      };
+      document.getElementById('btn-ai-plan-header').addEventListener('click', openAiPlanModal);
+      document.getElementById('btn-ai-close').addEventListener('click', closeAiPlanModal);
+      document.getElementById('btn-ai-cancel').addEventListener('click', closeAiPlanModal);
+      document.getElementById('ai-plan-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'ai-plan-modal') closeAiPlanModal();
+      });
+      document.querySelectorAll('#ai-plan-modal button[data-ai-sample]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('inp-ai-prompt').value = btn.getAttribute('data-ai-sample') || '';
+          renderAiPlanPreview();
+        });
+      });
+      document.getElementById('inp-ai-prompt').addEventListener('input', renderAiPlanPreview);
+      document.getElementById('chk-ai-floorplan').addEventListener('change', renderAiPlanPreview);
+      document.getElementById('btn-ai-generate').addEventListener('click', () => {
+        const built = renderAiPlanPreview();
+        if (!built) return;
+        commitChange(() => {
+          state = built.board;
+          ensureFloorPlans();
+          ui.selection = { kind: 'panel', id: null };
+          ui.fpMultiSel = [];
+          ui.fpPolyDraft = null;
+          ui.fpWireFromId = null;
+        });
+        closeAiPlanModal();
+        setTimeout(() => {
+          if (ui.view === 'floorplan') fitFpToViewport();
+          else fitToViewport();
+        }, 40);
+        const st = built.stats;
+        showToast(`נוצר פרויקט "${built.spec.title}" — ${st.activeCircuits} מעגלים מאוזנים${st.pointCount > 0 ? ` + ${st.pointCount} נקודות בתכנית` : ''}!`);
+      });
+
       document.getElementById('btn-undo').addEventListener('click', undo);
       document.getElementById('btn-redo').addEventListener('click', redo);
 
@@ -8651,6 +9721,17 @@
 
       // Keyboard shortcuts (Undo/Redo + Pro-CAD Floor Plan Controls)
       window.addEventListener('keydown', (e) => {
+        // Close active modals on Escape even while focused inside modal inputs
+        if (e.key === 'Escape') {
+          for (const mid of ['ai-plan-modal', 'wall-elev-modal', 'phase-balance-modal', 'smart-circuit-modal']) {
+            const m = document.getElementById(mid);
+            if (m && !m.classList.contains('hidden')) {
+              m.classList.add('hidden');
+              return;
+            }
+          }
+        }
+
         const tag = document.activeElement ? document.activeElement.tagName : '';
         const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
         if (typing) return;
@@ -8665,17 +9746,6 @@
           e.preventDefault();
           redo();
           return;
-        }
-
-        // Close active modals on Escape
-        if (e.key === 'Escape') {
-          for (const mid of ['wall-elev-modal', 'phase-balance-modal', 'smart-circuit-modal']) {
-            const m = document.getElementById(mid);
-            if (m && !m.classList.contains('hidden')) {
-              m.classList.add('hidden');
-              return;
-            }
-          }
         }
 
         if (ui.view !== 'floorplan') return;
