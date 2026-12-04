@@ -25,10 +25,13 @@
       unicode-bidi: isolate;
       display: inline-block;
     }
+    /* Pro-CAD visual polish & elevation */
     .cad-viewport {
       touch-action: none;
       user-select: none;
       cursor: grab;
+      background-image: radial-gradient(var(--border) 1px, transparent 1px);
+      background-size: 20px 20px;
     }
     .cad-viewport.grabbing {
       cursor: grabbing;
@@ -45,6 +48,47 @@
     .cad-viewport.fp-mode-place { cursor: crosshair; }
     .cad-viewport.fp-mode-wall { cursor: crosshair; }
     .fp-resize-handle { cursor: nesw-resize; }
+    /* Crisp cards, inputs, tables & interactive polish */
+    .rounded-xl.border {
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    :root[data-theme="dark"] .rounded-xl.border {
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    input[type="text"], input[type="number"], input[type="search"], select, textarea {
+      transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+    button:active:not(:disabled) {
+      transform: translateY(0.5px);
+    }
+    table tbody tr {
+      transition: background-color 120ms ease;
+    }
+    table tbody tr:hover {
+      background-color: rgba(148, 163, 184, 0.12);
+    }
+    .tab-strip::-webkit-scrollbar { height: 4px; }
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    /* Compatibility utilities for precompiled styles.css */
+    .p-2 { padding: 0.5rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .py-0\.2 { padding-top: 1px; padding-bottom: 1px; }
+    .bg-\[var\(--card\)\]\/90 {
+      background-color: var(--card);
+      opacity: 0.94;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .hover\:bg-\[var\(--secondary\)\]\/40:hover { background-color: rgba(148, 163, 184, 0.14); }
+    .hover\:bg-\[var\(--secondary\)\]\/60:hover { background-color: rgba(148, 163, 184, 0.22); }
     /* Paper mode override scoped strictly to the SVG drawing sheet */
     .cad-paper-mode {
       --cad-bg: #ffffff;
@@ -127,42 +171,32 @@
   <!-- Hidden print host populated on print -->
   <div id="print-sheet-host" class="hidden"></div>
 
-  <!-- Top Navigation & Command Bar -->
-  <header class="no-print bg-[var(--card)] border-b border-[var(--border)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
-        </svg>
+  <!-- Top Navigation & Command Bar (Clean 2-Tier Pro-CAD Shell) -->
+  <header class="no-print bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-20" style="box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+    <!-- Row 1: Brand + Primary Command Actions -->
+    <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0 shadow-md" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold leading-tight truncate">Azikr Electrical CAD</h1>
+          <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)] truncate">לוח ראשי דירתי • 3×400V</p>
+        </div>
       </div>
-      <div class="min-w-0">
-        <h1 class="text-sm font-bold leading-tight truncate">שרטוט חשמל חד-קווי</h1>
-        <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)] truncate">לוח ראשי דירתי • 3×400V</p>
-      </div>
-    </div>
 
-    <!-- Main View Switcher -->
-    <nav class="flex items-center bg-[var(--background)] border border-[var(--border)] rounded-lg p-0.5 text-xs overflow-x-auto whitespace-nowrap">
-      <button data-view="canvas" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">שרטוט חד-קווי</button>
-      <button data-view="floorplan" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">תכנית בית</button>
-      <button data-view="table" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">טבלת מעגלים</button>
-      <button data-view="checks" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors flex items-center gap-1.5">
-        <span>בדיקות וכמויות</span>
-        <span id="nav-alert-badge" class="hidden px-1.5 py-0.2 rounded-full text-xs font-bold"></span>
-      </button>
-      <button data-view="solar" class="view-tab px-3 py-1.5 rounded-md font-medium transition-colors">☀️ סולארי ו-EV</button>
-    </nav>
-
-    <!-- Actions -->
-    <div class="flex items-center gap-1.5 flex-wrap">
-      <button id="btn-ai-plan-header" type="button" title="צור פרויקט חשמל מלא (לוח + SLD + תכנית בית + כמויות) מתיאור חופשי בעברית" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">🤖 מחולל פרויקט</button>
-      <button id="btn-quote-header" type="button" title="הפק הצעת מחיר PDF ללקוח עם לוגו, פירוט מחירים וחתימה" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors">💰 הצעת מחיר</button>
-      <button id="btn-install-pwa" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">📲 התקן</button>
-      <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">🌙</button>
-      <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden">
-        <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 py-1.5 text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
-        <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 py-1.5 text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
-      </div>
+      <!-- Actions -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btn-ai-plan-header" type="button" title="צור פרויקט חשמל מלא (לוח + SLD + תכנית בית + כמויות) מתיאור חופשי בעברית" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity shadow-md">🤖 מחולל פרויקט</button>
+        <button id="btn-quote-header" type="button" title="הפק הצעת מחיר PDF ללקוח עם לוגו, פירוט מחירים וחתימה" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors">💰 הצעת מחיר</button>
+        <button id="btn-install-pwa" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">📲 התקן</button>
+        <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">🌙</button>
+        <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden">
+          <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 py-1.5 text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
+          <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 py-1.5 text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
+        </div>
 
       <!-- Export Dropdown -->
       <div class="relative">
@@ -208,11 +242,29 @@
         <input id="input-load-json" type="file" accept=".json" class="hidden" />
       </div>
 
-      <!-- Inspector Toggle -->
-      <button id="btn-toggle-inspector" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
-        מאפיינים
-      </button>
+        <!-- Inspector Toggle -->
+        <button id="btn-toggle-inspector" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+          מאפיינים
+        </button>
+      </div>
     </div>
+
+    <!-- Row 2: Dedicated 7-Topic Workspace Tab Strip -->
+    <nav class="tab-strip px-3 py-1.5 border-t border-[var(--border)] bg-[var(--background)] flex items-center gap-1.5 text-xs overflow-x-auto whitespace-nowrap">
+      <button data-view="canvas" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">⚡ שרטוט SLD</button>
+      <button data-view="floorplan" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">🏠 תכנית בית</button>
+      <button data-view="table" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">📋 מעגלים</button>
+      <button data-view="checks" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
+        <span>✅ בדיקות ותקן</span>
+        <span id="nav-alert-badge" class="hidden px-1.5 py-0.2 rounded-full text-xs font-bold"></span>
+      </button>
+      <button data-view="boq" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
+        <span>💰 כמויות ומחיר</span>
+        <span id="nav-boq-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
+      </button>
+      <button data-view="ev" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">🚗 עמדות EV</button>
+      <button data-view="solar" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">☀️ סולארי ואגירה</button>
+    </nav>
   </header>
 
   <!-- Main Workspace -->
@@ -315,232 +367,239 @@
         </div>
       </section>
 
-      <!-- VIEW 3: ENGINEERING CHECKS, PHASE BALANCE & BOM -->
-      <section id="view-checks" class="hidden flex-1 overflow-y-auto p-4 space-y-4 bg-[var(--background)]">
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <!-- Phase Balance Card -->
+      <!-- VIEW 3: ENGINEERING CHECKS, PHASE BALANCE & VOLTAGE DROP -->
+      <section id="view-checks" class="hidden flex-1 overflow-y-auto p-4 bg-[var(--background)]">
+        <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Phase Balance Card -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-bold">⚖ איזון עומסים בין פאזות (L1 / L2 / L3)</h2>
+                  <p class="text-xs text-[var(--muted-foreground)]">חישוב זרם נומינלי וזרם ביקוש לפי מקדם בו-זמניות</p>
+                </div>
+                <button id="btn-checks-autobalance" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">⚖ אזן פאזות (לפני/אחרי)</button>
+              </div>
+              <div id="phase-bars-container" class="space-y-3 pt-1"></div>
+            </div>
+
+            <!-- Engineering Validation Rules Card -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold">✅ בדיקות תקינות לוח לפי חוק החשמל</h2>
+                  <p class="text-xs text-[var(--muted-foreground)]">התאמת חתך מוליכים, מפל מתח (ΔU%), זרם פחת ועומס ראשי</p>
+                </div>
+                <span id="checks-summary-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+              </div>
+              <div id="checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
+          <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🏠 בדיקות תקינות לתכנית הבית (חוק החשמל)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">בדיקת אזורי רטיבות (IP55), קווי כוח ייעודיים, עומס נקודות למעגל וקווי פיקוד בכל הקומות</p>
+              </div>
+              <span id="fp-checks-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+            </div>
+            <div id="fp-checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <!-- Quick Interactive Voltage Drop Calculator (Israeli Standard) -->
+          <div id="vd-calc-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🔥 מחשבון מפל מתח ובחירת חתך כבל (חוק החשמל)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">מחשב מפל מתח באחוזים ובוולטים (נחושת/אלומיניום, חד/תלת-פאזי) וממליץ על חתך מוליך תקני (עד 3% מאור / 5% כוח)</p>
+              </div>
+            </div>
+            <div class="grid gap-2.5 text-xs" style="grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));">
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סוג הזנה</label>
+                <select id="vdc-sys" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="1P">חד-פאזי (230V)</option>
+                  <option value="3P">תלת-פאזי (400V)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">סוג עומס (סף תקן)</label>
+                <select id="vdc-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="power">כוח / שקעים / EV (עד 5%)</option>
+                  <option value="lighting">תאורה / מאור (עד 3%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">הספק עומס (kW)</label>
+                <input id="vdc-kw" type="number" step="0.1" min="0.1" max="200" value="3.5" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל (מטר)</label>
+                <input id="vdc-len" type="number" step="1" min="1" max="500" value="35" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
+                <select id="vdc-cond" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <option value="Cu">נחושת (Cu)</option>
+                  <option value="Al">אלומיניום (Al)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[var(--muted-foreground)] mb-1">חתך נבדק (mm²)</label>
+                <select id="vdc-sec" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num">
+                  <option value="1.5">1.5 mm²</option>
+                  <option value="2.5" selected>2.5 mm²</option>
+                  <option value="4">4 mm²</option>
+                  <option value="6">6 mm²</option>
+                  <option value="10">10 mm²</option>
+                  <option value="16">16 mm²</option>
+                  <option value="25">25 mm²</option>
+                  <option value="35">35 mm²</option>
+                  <option value="50">50 mm²</option>
+                  <option value="70">70 mm²</option>
+                  <option value="95">95 mm²</option>
+                </select>
+              </div>
+            </div>
+            <div id="vdc-result" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: DEDICATED PRICED BOQ, PANEL BOM, CABLES & CUSTOMER QUOTE HUB -->
+      <section id="view-boq" class="hidden flex-1 overflow-y-auto p-4 bg-[var(--background)]">
+        <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
+          <!-- Stage 3: Priced BOQ (Material + Labor + VAT) & 1-Click Customer Quote -->
+          <div id="priced-boq-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">💰 כתב כמויות מתומחר (חומר + עבודה) והצעת מחיר ללקוח</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">מחירון ישראלי אוטומטי לציוד לוח, כבלים ונקודות — כל מחיר ניתן לעריכה ונשמר כמחירון האישי שלך</p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="btn-reset-prices" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">↺ מחירון ברירת מחדל</button>
+                <button id="btn-copy-whatsapp-quote" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 העתק לוואטסאפ</button>
+                <button id="btn-open-quote-modal" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">💰 צור הצעת מחיר (PDF)</button>
+              </div>
+            </div>
+
+            <div id="priced-boq-summary" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));"></div>
+
+            <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-2 px-2.5 font-semibold">תחום</th>
+                    <th class="py-2 px-2.5 font-semibold">רכיב / תיאור עבודה</th>
+                    <th class="py-2 px-2 font-semibold">כמות</th>
+                    <th class="py-2 px-2 font-semibold">חומר ליח׳ (₪)</th>
+                    <th class="py-2 px-2 font-semibold">עבודה ליח׳ (₪)</th>
+                    <th class="py-2 px-2.5 font-semibold">סה"כ (₪)</th>
+                    <th class="py-2 px-2 font-semibold" style="width:36px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="priced-boq-tbody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border)] text-xs">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[var(--muted-foreground)] font-medium">הוספת סעיף מהיר:</span>
+                <button type="button" data-add-qitem="חציבות, צנרת, קופסאות וביטון|קומפלט|1|650|1800" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ חציבות וביטון</button>
+                <button type="button" data-add-qitem="הכנה וליווי בדיקת בודק חשמל (חח״י)|קומפלט|1|0|1200" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ בודק חשמל</button>
+                <button type="button" data-add-qitem="פירוק ופינוי לוח חשמל ישן|קומפלט|1|0|450" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ פירוק לוח ישן</button>
+                <button type="button" data-add-qitem="בדיקה וחיזוק הארקה (לולאת תקלה LT)|קומפלט|1|180|420" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ הארקה / LT</button>
+                <button id="btn-add-custom-qitem" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold hover:opacity-85">+ סעיף מותאם</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="flex items-center gap-1">
+                  <span class="text-[var(--muted-foreground)]">הנחה %</span>
+                  <input id="inp-boq-discount" type="number" min="0" max="50" step="1" value="0" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
+                </label>
+                <label class="flex items-center gap-1">
+                  <span class="text-[var(--muted-foreground)]">מע"מ %</span>
+                  <input id="inp-boq-vat" type="number" min="0" max="30" step="1" value="18" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto Bill of Materials (BOM) -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <h2 class="text-sm font-bold">איזון עומסים בין פאזות (L1 / L2 / L3)</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">חישוב זרם נומינלי וזרם ביקוש לפי מקדם בו-זמניות</p>
+                <h2 class="text-sm font-bold">📦 כתב כמויות וציוד לוח אוטומטי (BOM)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">מתעדכן אוטומטית מהשרטוט — כולל אומדן מודולים (DIN) להרכבת הלוח</p>
               </div>
-              <button id="btn-checks-autobalance" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">⚖ אזן פאזות (לפני/אחרי)</button>
+              <div class="flex items-center gap-2">
+                <span id="bom-din-modules" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)]"></span>
+                <button id="btn-copy-bom" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">העתק רשימה</button>
+              </div>
             </div>
-            <div id="phase-bars-container" class="space-y-3 pt-1"></div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-2 px-3 font-semibold">קטגוריה</th>
+                    <th class="py-2 px-3 font-semibold">תיאור רכיב / מפרט</th>
+                    <th class="py-2 px-3 font-semibold">כמות</th>
+                    <th class="py-2 px-3 font-semibold">מודולי DIN</th>
+                  </tr>
+                </thead>
+                <tbody id="bom-tbody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
           </div>
 
-          <!-- Engineering Validation Rules Card -->
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
+          <!-- Floor Plan Room-by-Room BOQ & Cable Length Estimator -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <h2 class="text-sm font-bold">בדיקות תקינות לפי חוק החשמל</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">התאמת חתך מוליכים, מפל מתח (ΔU%), זרם פחת ועומס ראשי</p>
+                <h2 class="text-sm font-bold">📏 כתב כמויות נקודות לפי חדרים ואומדן כבלים (מ׳)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">סיכום אוטומטי מכל הקומות בתכנית הבית — כולל הערכת אורך צנרת וכבלים לפי חתך</p>
               </div>
-              <span id="checks-summary-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="fp-boq-summary-pill" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)]"></span>
+                <button id="btn-copy-fp-boq" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">העתק כתב כמויות</button>
+                <button id="btn-checks-dossier" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">📑 הדפס תיק תכנון מלא</button>
+              </div>
             </div>
-            <div id="checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
-          </div>
-        </div>
 
-        <!-- Quick Interactive Voltage Drop Calculator (Israeli Standard) -->
-        <div id="vd-calc-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-bold">🔥 מחשבון מפל מתח ובחירת חתך כבל (חוק החשמל)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">מחשב מפל מתח באחוזים ובוולטים (נחושת/אלומיניום, חד/תלת-פאזי) וממליץ על חתך מוליך תקני (עד 3% מאור / 5% כוח)</p>
-            </div>
-          </div>
-          <div class="grid gap-2.5 text-xs" style="grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));">
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">סוג הזנה</label>
-              <select id="vdc-sys" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <option value="1P">חד-פאזי (230V)</option>
-                <option value="3P">תלת-פאזי (400V)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">סוג עומס (סף תקן)</label>
-              <select id="vdc-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <option value="power">כוח / שקעים / EV (עד 5%)</option>
-                <option value="lighting">תאורה / מאור (עד 3%)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">הספק עומס (kW)</label>
-              <input id="vdc-kw" type="number" step="0.1" min="0.1" max="200" value="3.5" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל (מטר)</label>
-              <input id="vdc-len" type="number" step="1" min="1" max="500" value="35" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
-              <select id="vdc-cond" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <option value="Cu">נחושת (Cu)</option>
-                <option value="Al">אלומיניום (Al)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">חתך נבדק (mm²)</label>
-              <select id="vdc-sec" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num">
-                <option value="1.5">1.5 mm²</option>
-                <option value="2.5" selected>2.5 mm²</option>
-                <option value="4">4 mm²</option>
-                <option value="6">6 mm²</option>
-                <option value="10">10 mm²</option>
-                <option value="16">16 mm²</option>
-                <option value="25">25 mm²</option>
-                <option value="35">35 mm²</option>
-                <option value="50">50 mm²</option>
-                <option value="70">70 mm²</option>
-                <option value="95">95 mm²</option>
-              </select>
-            </div>
-          </div>
-          <div id="vdc-result" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2"></div>
-        </div>
-
-        <!-- Stage 3: Priced BOQ (Material + Labor + VAT) & 1-Click Customer Quote -->
-        <div id="priced-boq-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-bold">💰 כתב כמויות מתומחר (חומר + עבודה) והצעת מחיר ללקוח</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">מחירון ישראלי אוטומטי לציוד לוח, כבלים ונקודות — כל מחיר ניתן לעריכה ונשמר כמחירון האישי שלך</p>
-            </div>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <button id="btn-reset-prices" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">↺ מחירון ברירת מחדל</button>
-              <button id="btn-copy-whatsapp-quote" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 העתק לוואטסאפ</button>
-              <button id="btn-open-quote-modal" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">💰 צור הצעת מחיר (PDF)</button>
-            </div>
-          </div>
-
-          <div id="priced-boq-summary" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));"></div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs text-right border-collapse">
-              <thead>
-                <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
-                  <th class="py-2 px-2.5 font-semibold">תחום</th>
-                  <th class="py-2 px-2.5 font-semibold">רכיב / תיאור עבודה</th>
-                  <th class="py-2 px-2 font-semibold">כמות</th>
-                  <th class="py-2 px-2 font-semibold">חומר ליח׳ (₪)</th>
-                  <th class="py-2 px-2 font-semibold">עבודה ליח׳ (₪)</th>
-                  <th class="py-2 px-2.5 font-semibold">סה"כ (₪)</th>
-                  <th class="py-2 px-2 font-semibold" style="width:36px;"></th>
-                </tr>
-              </thead>
-              <tbody id="priced-boq-tbody" class="divide-y divide-[var(--border)]"></tbody>
-            </table>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[var(--border)] text-xs">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[var(--muted-foreground)] font-medium">הוספת סעיף מהיר:</span>
-              <button type="button" data-add-qitem="חציבות, צנרת, קופסאות וביטון|קומפלט|1|650|1800" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ חציבות וביטון</button>
-              <button type="button" data-add-qitem="הכנה וליווי בדיקת בודק חשמל (חח״י)|קומפלט|1|0|1200" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ בודק חשמל</button>
-              <button type="button" data-add-qitem="פירוק ופינוי לוח חשמל ישן|קומפלט|1|0|450" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ פירוק לוח ישן</button>
-              <button type="button" data-add-qitem="בדיקה וחיזוק הארקה (לולאת תקלה LT)|קומפלט|1|180|420" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ הארקה / LT</button>
-              <button id="btn-add-custom-qitem" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold hover:opacity-85">+ סעיף מותאם</button>
-            </div>
-            <div class="flex items-center gap-2">
-              <label class="flex items-center gap-1">
-                <span class="text-[var(--muted-foreground)]">הנחה %</span>
-                <input id="inp-boq-discount" type="number" min="0" max="50" step="1" value="0" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
-              </label>
-              <label class="flex items-center gap-1">
-                <span class="text-[var(--muted-foreground)]">מע"מ %</span>
-                <input id="inp-boq-vat" type="number" min="0" max="30" step="1" value="18" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Auto Bill of Materials (BOM) -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-bold">כתב כמויות וציוד לוח אוטומטי (BOM)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">מתעדכן אוטומטית מהשרטוט — כולל אומדן מודולים (DIN) להרכבת הלוח</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="bom-din-modules" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)]"></span>
-              <button id="btn-copy-bom" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">העתק רשימה</button>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs text-right border-collapse">
-              <thead>
-                <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
-                  <th class="py-2 px-3 font-semibold">קטגוריה</th>
-                  <th class="py-2 px-3 font-semibold">תיאור רכיב / מפרט</th>
-                  <th class="py-2 px-3 font-semibold">כמות</th>
-                  <th class="py-2 px-3 font-semibold">מודולי DIN</th>
-                </tr>
-              </thead>
-              <tbody id="bom-tbody" class="divide-y divide-[var(--border)]"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
-        <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-bold">בדיקות תקינות לתכנית הבית (חוק החשמל)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">בדיקת אזורי רטיבות (IP55), קווי כוח ייעודיים, עומס נקודות למעגל וקווי פיקוד בכל הקומות</p>
-            </div>
-            <span id="fp-checks-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
-          </div>
-          <div id="fp-checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
-        </div>
-
-        <!-- Floor Plan Room-by-Room BOQ & Cable Length Estimator -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 class="text-sm font-bold">כתב כמויות נקודות לפי חדרים ואומדן כבלים (מ׳)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">סיכום אוטומטי מכל הקומות בתכנית הבית — כולל הערכת אורך צנרת וכבלים לפי חתך</p>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span id="fp-boq-summary-pill" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] text-[var(--foreground)]"></span>
-              <button id="btn-copy-fp-boq" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">העתק כתב כמויות</button>
-              <button id="btn-checks-dossier" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">📑 הדפס תיק תכנון מלא</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div class="overflow-x-auto">
-              <h3 class="text-xs font-bold mb-1 text-[var(--muted-foreground)]">פירוט נקודות חשמל לפי קומה וחדר</h3>
-              <table class="w-full text-xs text-right border-collapse">
-                <thead>
-                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
-                    <th class="py-2 px-2.5 font-semibold">קומה / חדר</th>
-                    <th class="py-2 px-2 font-semibold">שקעים</th>
-                    <th class="py-2 px-2 font-semibold">כוח/IP</th>
-                    <th class="py-2 px-2 font-semibold">תאורה</th>
-                    <th class="py-2 px-2 font-semibold">מפסקים</th>
-                    <th class="py-2 px-2 font-semibold">מיזוג/כבד</th>
-                    <th class="py-2 px-2 font-semibold">אחר</th>
-                    <th class="py-2 px-2 font-semibold">סה"כ</th>
-                  </tr>
-                </thead>
-                <tbody id="fp-boq-rooms-tbody" class="divide-y divide-[var(--border)]"></tbody>
-              </table>
-            </div>
-            <div class="overflow-x-auto">
-              <h3 class="text-xs font-bold mb-1 text-[var(--muted-foreground)]">אומדן אורך כבלים וצנרת במטרים (כולל ירידות קיר + 15%)</h3>
-              <table class="w-full text-xs text-right border-collapse">
-                <thead>
-                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
-                    <th class="py-2 px-3 font-semibold">סוג כבל / מוליך</th>
-                    <th class="py-2 px-3 font-semibold">חתך</th>
-                    <th class="py-2 px-3 font-semibold">מעגלים</th>
-                    <th class="py-2 px-3 font-semibold">אורך משוער (מ׳)</th>
-                  </tr>
-                </thead>
-                <tbody id="fp-boq-cables-tbody" class="divide-y divide-[var(--border)]"></tbody>
-              </table>
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+                <h3 class="text-xs font-bold px-3 py-2 bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">פירוט נקודות חשמל לפי קומה וחדר</h3>
+                <table class="w-full text-xs text-right border-collapse">
+                  <thead>
+                    <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                      <th class="py-2 px-2.5 font-semibold">קומה / חדר</th>
+                      <th class="py-2 px-2 font-semibold">שקעים</th>
+                      <th class="py-2 px-2 font-semibold">כוח/IP</th>
+                      <th class="py-2 px-2 font-semibold">תאורה</th>
+                      <th class="py-2 px-2 font-semibold">מפסקים</th>
+                      <th class="py-2 px-2 font-semibold">מיזוג/כבד</th>
+                      <th class="py-2 px-2 font-semibold">אחר</th>
+                      <th class="py-2 px-2 font-semibold">סה"כ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fp-boq-rooms-tbody" class="divide-y divide-[var(--border)]"></tbody>
+                </table>
+              </div>
+              <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+                <h3 class="text-xs font-bold px-3 py-2 bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">אומדן אורך כבלים וצנרת במטרים (כולל ירידות קיר + 15%)</h3>
+                <table class="w-full text-xs text-right border-collapse">
+                  <thead>
+                    <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                      <th class="py-2 px-3 font-semibold">סוג כבל / מוליך</th>
+                      <th class="py-2 px-3 font-semibold">חתך</th>
+                      <th class="py-2 px-3 font-semibold">מעגלים</th>
+                      <th class="py-2 px-3 font-semibold">אורך משוער (מ׳)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fp-boq-cables-tbody" class="divide-y divide-[var(--border)]"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -711,32 +770,123 @@
         </footer>
       </section>
 
-      <!-- VIEW 5: STAGE 4 — SOLAR PV, BATTERY STORAGE (BESS) & EV CHARGING PLANNER -->
-      <section id="view-solar" class="hidden flex-1 overflow-auto p-4">
+      <!-- VIEW 6: DEDICATED EV CHARGING ENGINEERING PLANNER -->
+      <section id="view-ev" class="hidden flex-1 overflow-auto p-4 bg-[var(--background)]">
+        <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
+          <!-- Header & Quick EV Presets -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold">🚗 מתכנן עמדות טעינה לרכב חשמלי (EV — הנחיות משרד האנרגיה ומינהל החשמל)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">חישוב זרם טעינה, מפל מתח, בחירת חתך כבל ומא"ז, פחת חובה 30mA Type B, מנהל עומסים (DLM) וסכמת חיבור</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap text-xs">
+              <button type="button" data-ev-preset="3.6" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🔌 3.6kW (1P)</button>
+              <button type="button" data-ev-preset="7.4" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">⚡ 7.4kW (1P)</button>
+              <button type="button" data-ev-preset="11" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🚗 11kW (3P מומלץ)</button>
+              <button type="button" data-ev-preset="22" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">⚡ 22kW (3P מהיר)</button>
+              <button id="btn-ev-sync-panel" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">⚡ הוסף / עדכן עמדת EV בלוח</button>
+            </div>
+          </div>
+
+          <!-- EV KPI Strip -->
+          <div id="ev-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));"></div>
+
+          <!-- EV Config + Auto Engineering Spec -->
+          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold">⚙️ נתוני התקנת עמדת הטעינה</h3>
+                <label class="flex items-center gap-1.5 cursor-pointer font-medium">
+                  <input id="chk-ev-enabled" type="checkbox" class="accent-[var(--primary)]" checked />
+                  <span>עמדת EV פעילה בפרויקט</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">הספק עמדת טעינה</label>
+                  <select id="inp-ev-kw" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                    <option value="3.6">3.6 kW (1P 16A)</option>
+                    <option value="7.4">7.4 kW (1P 32A)</option>
+                    <option value="11" selected>11 kW (3P 16A)</option>
+                    <option value="22">22 kW (3P 32A)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מרחק כבל מהלוח לחניה (מ׳)</label>
+                  <input id="inp-ev-len" type="number" min="3" max="150" step="1" value="25" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סוג מוליך</label>
+                  <select id="inp-ev-cond" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                    <option value="Cu" selected>נחושת (Cu — NYY / XLPE)</option>
+                    <option value="Al">אלומיניום (Al — XLPE)</option>
+                  </select>
+                </div>
+                <div class="space-y-2 flex flex-col justify-center">
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="chk-ev-dlm" type="checkbox" class="accent-[var(--primary)]" checked />
+                    <span>מנהל עומסים דינמי (DLM CT)</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="chk-ev-surplus" type="checkbox" class="accent-[var(--primary)]" checked />
+                    <span>טעינה מעודפי שמש (Solar Eco)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 text-xs">
+              <h3 class="text-sm font-bold">🛡️ מפרט הגנות וכבל מומלץ (לפי תקן ישראלי)</h3>
+              <div id="ev-spec-box" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5"></div>
+              <div id="ev-alerts-box" class="space-y-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Dedicated EV Feeder Schematic SVG -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-sm font-bold">📐 סכמה חד-קווית להזנת עמדת טעינה (EV Feeder SLD)</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">כולל לוח ראשי, חיישן DLM CT, מא"ז ייעודי, פחת 30mA Type B, כבל הזנה ומפל מתח</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-ev-export-svg" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📥 הורד SVG</button>
+                <button id="btn-ev-print" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">🖨️ הדפס סכמת EV (PDF)</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5">
+              <div id="ev-sld-host" class="cad-paper-mode" style="min-width:760px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: DEDICATED SOLAR PV & BATTERY STORAGE (BESS) -->
+      <section id="view-solar" class="hidden flex-1 overflow-auto p-4 bg-[var(--background)]">
         <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
           <!-- Top Action & Quick Presets Header -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-sm font-bold">☀️ מתכנן מערכת סולארית (PV), אגירת אנרגיה (BESS) ועמדות טעינה EV</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">חישוב מחרוזות DC, הגנות תקניות (SPD, פקט כבאות, פחת Type B), מפל מתח, תפוקה שנתית ו-SLD סולארי תקני</p>
+              <h2 class="text-sm font-bold">☀️ מתכנן מערכת סולארית (PV) ואגירת אנרגיה (BESS)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">חישוב מחרוזות DC, הגנות חח"י (SPD 1000V, פקט כבאות IP65, מונה דו-כיווני), גיבוי סוללות ו-SLD סולארי</p>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap text-xs">
               <button type="button" data-solar-preset="home10" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏠 גג 10kW</button>
-              <button type="button" data-solar-preset="villa15" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏡 וילה 15kW + סוללה + EV</button>
+              <button type="button" data-solar-preset="villa15" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏡 וילה 15kW + סוללה</button>
               <button type="button" data-solar-preset="biz25" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏢 עסקי 25kW</button>
-              <button id="btn-solar-sync-panel" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">⚡ סנכרן PV/EV ללוח הראשי</button>
+              <button id="btn-solar-sync-panel" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">⚡ סנכרן PV ללוח ולמחירון</button>
             </div>
           </div>
 
           <!-- KPI Summary Strip -->
-          <div id="solar-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));"></div>
+          <div id="solar-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));"></div>
 
-          <!-- 3 Engineering Planner Cards (PV + Battery + EV) -->
-          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));">
+          <!-- 2 Spacious Engineering Cards (PV + Battery BESS) -->
+          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit, minmax(340px, 1fr));">
             <!-- Card 1: Solar PV & Inverter -->
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold">☀️ מערכת סולארית (PV + ממיר)</h3>
+                <h3 class="text-sm font-bold">☀️ מערכת סולארית (פאנלים + ממיר)</h3>
                 <label class="flex items-center gap-1.5 cursor-pointer font-medium">
                   <input id="chk-sol-enabled" type="checkbox" class="accent-[var(--primary)]" />
                   <span>כלול בפרויקט ובמחירון</span>
@@ -836,61 +986,17 @@
               </div>
               <div id="bess-spec-box" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1"></div>
             </div>
-
-            <!-- Card 3: EV Charger Engineering Planner -->
-            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold">🚗 מתכנן עמדת טעינה (EV)</h3>
-                <label class="flex items-center gap-1.5 cursor-pointer font-medium">
-                  <input id="chk-ev-enabled" type="checkbox" class="accent-[var(--primary)]" checked />
-                  <span>כלול עמדת EV</span>
-                </label>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">הספק עמדת טעינה</label>
-                  <select id="inp-ev-kw" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="3.6">3.6 kW (1P 16A)</option>
-                    <option value="7.4">7.4 kW (1P 32A)</option>
-                    <option value="11" selected>11 kW (3P 16A)</option>
-                    <option value="22">22 kW (3P 32A)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מרחק מהלוח לחניה (מ׳)</label>
-                  <input id="inp-ev-len" type="number" min="3" max="150" step="1" value="25" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סוג מוליך</label>
-                  <select id="inp-ev-cond" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                    <option value="Cu" selected>נחושת (Cu)</option>
-                    <option value="Al">אלומיניום (Al)</option>
-                  </select>
-                </div>
-                <div class="space-y-1.5 flex flex-col justify-center">
-                  <label class="flex items-center gap-1.5 cursor-pointer">
-                    <input id="chk-ev-dlm" type="checkbox" class="accent-[var(--primary)]" checked />
-                    <span>מנהל עומסים דינמי (DLM)</span>
-                  </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer">
-                    <input id="chk-ev-surplus" type="checkbox" class="accent-[var(--primary)]" checked />
-                    <span>טעינה מעודפי שמש (Eco)</span>
-                  </label>
-                </div>
-              </div>
-              <div id="ev-spec-box" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1"></div>
-            </div>
           </div>
 
           <!-- Compliance / Engineering Alerts -->
           <div id="solar-alerts-box" class="space-y-1.5"></div>
 
-          <!-- Live Solar + Battery + EV Single-Line Diagram SVG -->
+          <!-- Live Solar + Battery Single-Line Diagram SVG -->
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <h3 class="text-sm font-bold">📐 סכמה חד-קווית סולארית, אגירה ו-EV (Solar SLD — IEC 60364-7-712)</h3>
-                <p class="text-xs text-[var(--muted-foreground)]">כולל מחרוזות PV, הגנות DC/AC, פקט כבאות חיצוני, אגירת BESS, מונה דו-כיווני חח"י ועמדת EV</p>
+                <h3 class="text-sm font-bold">📐 סכמה חד-קווית סולארית ואגירה (Solar SLD — IEC 60364-7-712)</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">כולל מחרוזות PV, הגנות DC/AC, פקט כבאות חיצוני, אגירת BESS ומונה דו-כיווני חח"י</p>
               </div>
               <div class="flex items-center gap-2">
                 <button id="btn-solar-export-svg" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📥 הורד SVG</button>
@@ -922,7 +1028,7 @@
   <div id="toast" class="no-print fixed bottom-12 right-4 px-4 py-2 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
 
   <!-- Wall Elevation View Modal (True Heights Architectural Section) -->
-  <div id="wall-elev-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+  <div id="wall-elev-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(940px, 96vw); max-height:90vh;">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
@@ -943,7 +1049,7 @@
   </div>
 
   <!-- Before / After Auto Phase Optimizer Modal -->
-  <div id="phase-balance-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+  <div id="phase-balance-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(680px, 96vw); max-height:90vh;">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
@@ -964,7 +1070,7 @@
   </div>
 
   <!-- Smart Auto Circuit & EV Wizard Modal -->
-  <div id="smart-circuit-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+  <div id="smart-circuit-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(740px, 96vw); max-height:92vh;">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
@@ -1015,7 +1121,7 @@
   </div>
 
   <!-- Stage 2: Hebrew AI Plan Assistant Modal (Text -> Full Panel + SLD + Floor Plan + BOQ) -->
-  <div id="ai-plan-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+  <div id="ai-plan-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(780px, 96vw); max-height:92vh;">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
@@ -1053,7 +1159,7 @@
   </div>
 
   <!-- Stage 3: Customer Quote PDF Generator Modal (Logo, Price, Work Description, Signature) -->
-  <div id="quote-modal" class="no-print hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+  <div id="quote-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(840px, 96vw); max-height:92vh;">
       <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
@@ -1159,7 +1265,7 @@
         <div id="quote-modal-summary" class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]"></div>
       </div>
       <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)] flex-wrap">
-        <span class="text-[var(--muted-foreground)]">לעריכת מחירי יחידה וסעיפים — לשונית "בדיקות וכמויות"</span>
+        <span class="text-[var(--muted-foreground)]">לעריכת מחירי יחידה וסעיפים — לשונית "💰 כמויות ומחיר"</span>
         <div class="flex items-center gap-2">
           <button id="btn-quote-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
           <button id="btn-quote-whatsapp" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold">📋 העתק לוואטסאפ</button>
@@ -4911,6 +5017,113 @@
           }
         });
         return syncedList;
+      }
+
+      function generateEvSLDSVG(calc, forExport) {
+        const c = calc || calculateSolarBessEv();
+        const cfg = c.cfg;
+        const W = 1120;
+        const H = 360;
+        const bg = forExport ? '#ffffff' : 'var(--cad-bg)';
+        const ink = forExport ? '#111827' : 'var(--cad-ink)';
+        const muted = forExport ? '#4b5563' : 'var(--cad-muted)';
+        const border = forExport ? '#1f2937' : 'var(--cad-border)';
+        const accent = '#1d4ed8';
+        const evCol = '#0284c7';
+        const okCol = '#047857';
+        const warnCol = '#d97706';
+
+        const mainAmps = Number(state.meta && state.meta.mainBreaker ? state.meta.mainBreaker.amps : 40) || 40;
+        const sysTxt = (state.meta && state.meta.systemType === '3P') ? `3×${mainAmps}A` : `1×${mainAmps}A`;
+        const cy = 155;
+
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;font-family:'Heebo',system-ui,sans-serif;">
+          <rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>
+          <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="8" fill="none" stroke="${border}" stroke-width="1.6"/>
+          <text x="${W - 32}" y="42" text-anchor="end" font-size="14" font-weight="800" fill="${ink}">EV CHARGER FEEDER — סכמה חד-קווית להזנת עמדת טעינה</text>
+          <text x="32" y="42" text-anchor="start" font-size="10.5" font-weight="700" fill="${evCol}">הנחיות מינהל החשמל • RCD Type B</text>
+
+          <!-- Main Panel -->
+          <rect x="890" y="${cy - 54}" width="185" height="108" rx="8" fill="#f8fafc" stroke="${border}" stroke-width="2.2"/>
+          <text x="982" y="${cy - 28}" text-anchor="middle" font-size="12" font-weight="800" fill="${ink}">לוח חשמל ראשי</text>
+          <text x="982" y="${cy - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${accent}">ראשי ${esc(sysTxt)} (${esc(state.meta.earthing || 'TN-C-S')})</text>
+          <text x="982" y="${cy + 14}" text-anchor="middle" font-size="9.5" fill="${cfg.evDlm ? okCol : muted}">${cfg.evDlm ? '✓ חיישן זרם DLM CT מותקן' : 'ללא מנהל עומסים DLM'}</text>
+          <text x="982" y="${cy + 34}" text-anchor="middle" font-size="9" fill="${muted}">${esc(state.meta.panelName || 'לוח ראשי')}</text>
+
+          <!-- Bus line Panel -> MCB/RCD -> Cable -> Wallbox -->
+          <line x1="890" y1="${cy}" x2="235" y2="${cy}" stroke="${evCol}" stroke-width="2.8"/>
+
+          <!-- Dedicated MCB -->
+          <rect x="705" y="${cy - 44}" width="145" height="88" rx="7" fill="#eff6ff" stroke="${accent}" stroke-width="1.8"/>
+          <text x="777" y="${cy - 22}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${accent}">מא"ז ייעודי (MCB)</text>
+          <text x="777" y="${cy - 2}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${ink}">${c.evIs3P ? '3P' : '1P'} ${c.evBreakerAmps}A אופיין C</text>
+          <text x="777" y="${cy + 18}" text-anchor="middle" font-size="9.5" fill="${muted}">כושר ניתוק 6kA / 10kA</text>
+          <text x="777" y="${cy + 34}" text-anchor="middle" font-size="9" fill="${muted}">זרם עבודה Ib=${c.evAmpsNom.toFixed(1)}A</text>
+
+          <!-- Mandatory Type B RCD -->
+          <rect x="515" y="${cy - 44}" width="155" height="88" rx="7" fill="#ecfdf5" stroke="${okCol}" stroke-width="2"/>
+          <text x="592" y="${cy - 22}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${okCol}">🛡️ פחת חובה (RCD)</text>
+          <text x="592" y="${cy - 2}" text-anchor="middle" font-size="11" font-weight="800" fill="${ink}">${c.evIs3P ? '4P' : '2P'} ${Math.max(40, c.evBreakerAmps)}A / 30mA</text>
+          <text x="592" y="${cy + 18}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${okCol}">Type B (הגנת זליגת DC)</text>
+          <text x="592" y="${cy + 34}" text-anchor="middle" font-size="8.5" fill="${muted}">טורי ייעודי לעמדת הטעינה</text>
+
+          <!-- Feeder Cable Callout -->
+          <rect x="275" y="${cy - 36}" width="205" height="72" rx="7" fill="#ffffff" stroke="${c.evVd.severity !== 'error' ? evCol : warnCol}" stroke-width="1.6" stroke-dasharray="5,3"/>
+          <text x="377" y="${cy - 14}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${ink}">כבל הזנה ${cfg.evConductor === 'Al' ? 'XLPE (Al)' : 'NYY / XLPE (Cu)'}</text>
+          <text x="377" y="${cy + 5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${evCol}">${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² • אורך ${cfg.evLengthM}m</text>
+          <text x="377" y="${cy + 24}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${c.evVd.severity !== 'error' ? okCol : warnCol}">מפל מתח ΔU = ${c.evVd.duPct.toFixed(2)}% (תקן ≤ 5%)</text>
+
+          <!-- EV Wallbox Charger -->
+          <rect x="45" y="${cy - 56}" width="190" height="112" rx="10" fill="#e0f2fe" stroke="${evCol}" stroke-width="2.4"/>
+          <text x="140" y="${cy - 28}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${evCol}">🚗 עמדת טעינה EV</text>
+          <text x="140" y="${cy - 6}" text-anchor="middle" font-size="13" font-weight="800" fill="${ink}">${cfg.evKw} kW (${c.evIs3P ? '3P 400V' : '1P 230V'})</text>
+          <text x="140" y="${cy + 16}" text-anchor="middle" font-size="9.5" fill="${muted}">טעינה 20%→80%: ~${c.chargeHours20to80.toFixed(1)} שעות</text>
+          <text x="140" y="${cy + 36}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${okCol}">${cfg.evDlm ? '✓ DLM דינמי' : 'ללא DLM'} • ${cfg.evSolarSurplus ? '☀ עודפי שמש' : 'מצב רגיל'}</text>
+
+          <!-- Title Block -->
+          <rect x="24" y="${H - 72}" width="${W - 48}" height="48" rx="6" fill="#f8fafc" stroke="${border}" stroke-width="1.3"/>
+          <text x="${W - 40}" y="${H - 43}" text-anchor="end" font-size="11.5" font-weight="800" fill="${ink}">פרויקט: ${esc(state.meta.projectName || 'פרויקט')} • עמדת EV ${cfg.evKw}kW • כבל ${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² (${cfg.evLengthM}m) • מא"ז ${c.evBreakerAmps}A + פחת Type B</text>
+          <text x="40" y="${H - 43}" text-anchor="start" font-size="10" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')}</text>
+        </svg>`;
+      }
+
+      function syncEvOnlyToMainPanel() {
+        const calc = calculateSolarBessEv();
+        const cfg = calc.cfg;
+        commitChange(() => {
+          cfg.evEnabled = true;
+          if (calc.evIs3P && state.meta.systemType !== '3P') {
+            state.meta.systemType = '3P';
+            state.meta.mainBreaker.poles = '3P';
+            state.meta.mainBreaker.amps = Math.max(40, Number(state.meta.mainBreaker.amps) || 40);
+            state.meta.incomingCable = state.meta.mainBreaker.amps >= 63 ? 'NYY 5x16mm²' : 'NYY 5x10mm²';
+          }
+          const evName = `עמדת טעינה EV ${cfg.evKw}kW${cfg.evDlm ? ' (DLM)' : ''}`;
+          const evSpec = {
+            name: evName,
+            rcdGroupId: 'none',
+            device: 'MCB',
+            poles: calc.evIs3P ? '3P' : '1P',
+            amps: calc.evBreakerAmps,
+            curve: 'C',
+            ka: 6,
+            phase: calc.evIs3P ? '3~' : 'L1',
+            cableType: cfg.evConductor === 'Al' ? 'XLPE (שחור)' : 'NYY',
+            cores: calc.evIs3P ? 5 : 3,
+            crossSection: calc.evCableSec,
+            install: 'בצינור / תעלה',
+            lengthM: cfg.evLengthM,
+            conductor: cfg.evConductor,
+            kw: cfg.evKw,
+            icon: 'ev',
+            hasSeriesRcd: true,
+            seriesRcd: { amps: Math.max(40, calc.evBreakerAmps), ma: 30, type: 'B' }
+          };
+          const exEv = state.circuits.find(x => x.icon === 'ev');
+          if (exEv) Object.assign(exEv, evSpec);
+          else state.circuits.push({ id: uid('c'), ...evSpec });
+        });
+        return `EV ${cfg.evKw}kW (${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A + Type B)`;
       }
 
       // =========================================================================
@@ -8740,6 +8953,16 @@
         const boq = buildPricedBOQ();
         const q = boq.quote;
 
+        const navBoqBadge = document.getElementById('nav-boq-badge');
+        if (navBoqBadge) {
+          if (boq.items.length > 0 && boq.grandTotal > 0) {
+            navBoqBadge.textContent = formatILS(boq.grandTotal);
+            navBoqBadge.classList.remove('hidden');
+          } else {
+            navBoqBadge.classList.add('hidden');
+          }
+        }
+
         const discInp = document.getElementById('inp-boq-discount');
         const vatInp = document.getElementById('inp-boq-vat');
         if (discInp && document.activeElement !== discInp) discInp.value = String(boq.discountPct);
@@ -8925,9 +9148,79 @@
         renderScheduleTable(analysis);
         renderChecksAndBOM(analysis);
         renderFloorPlan();
+        renderEvView();
         renderSolarView();
         renderInspector(analysis);
         applyTransform();
+      }
+
+      function renderEvView() {
+        const kpiEl = document.getElementById('ev-kpi-strip');
+        const specEl = document.getElementById('ev-spec-box');
+        const sldHost = document.getElementById('ev-sld-host');
+        if (!kpiEl || !specEl || !sldHost) return;
+
+        const calc = calculateSolarBessEv();
+        const cfg = calc.cfg;
+        const syncVal = (id, val, isChk) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (isChk) el.checked = Boolean(val);
+          else if (document.activeElement !== el) el.value = String(val);
+        };
+        syncVal('chk-ev-enabled', cfg.evEnabled, true);
+        syncVal('inp-ev-kw', cfg.evKw, false);
+        syncVal('inp-ev-len', cfg.evLengthM, false);
+        syncVal('inp-ev-cond', cfg.evConductor, false);
+        syncVal('chk-ev-dlm', cfg.evDlm, true);
+        syncVal('chk-ev-surplus', cfg.evSolarSurplus, true);
+
+        kpiEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">🚗 הספק וזרם עבודה</div>
+            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${cfg.evKw} kW (${calc.evAmpsNom.toFixed(1)}A)</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">${calc.evIs3P ? 'הזנה תלת-פאזית 3×400V' : 'הזנה חד-פאזית 1×230V'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">🛡️ מא"ז ופחת חובה</div>
+            <div class="font-bold font-mono ltr-num text-[var(--primary)]" style="font-size:16px;">${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A + Type B</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">פחת טורי 30mA Type B (זליגת DC)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">📏 כבל מומלץ ומפל מתח</div>
+            <div class="font-bold font-mono ltr-num ${calc.evVd.severity !== 'error' ? 'text-[var(--success)]' : 'text-[var(--error)]'}" style="font-size:16px;">${calc.evIs3P ? 5 : 3}×${calc.evCableSec}mm² (ΔU ${calc.evVd.duPct.toFixed(2)}%)</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">אורך ${cfg.evLengthM} מ׳ • ${cfg.evConductor === 'Al' ? 'אלומיניום' : 'נחושת'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">⏱️ זמן טעינה משוער (20%→80%)</div>
+            <div class="font-bold font-mono ltr-num" style="font-size:16px;">~${calc.chargeHours20to80.toFixed(1)} שעות</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">לסוללת רכב 60kWh ${cfg.evDlm ? '• ✓ DLM' : ''}</div>
+          </div>
+        `;
+
+        specEl.innerHTML = cfg.evEnabled ? `
+          <div>• <strong>מבטח ראשי לעמדה:</strong> מא"ז <strong class="font-mono ltr-num">${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A C</strong> (זרם עבודה <span class="font-mono ltr-num">Ib=${calc.evAmpsNom.toFixed(1)}A</span>)</div>
+          <div>• <strong>ממסר פחת חובה:</strong> <strong class="font-mono ltr-num">RCD ${calc.evIs3P ? '4P' : '2P'} ${Math.max(40, calc.evBreakerAmps)}A / 30mA Type B</strong> (או Type A + זיהוי 6mA DC תקני)</div>
+          <div>• <strong>כבל הזנה (${cfg.evLengthM}m ${cfg.evConductor}):</strong> <strong class="font-mono ltr-num">${calc.evIs3P ? 5 : 3}×${calc.evCableSec}mm²</strong> • מפל מתח <strong class="font-mono ltr-num ${calc.evVd.severity !== 'error' ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${calc.evVd.duPct.toFixed(2)}%</strong> (סף תקן 5%)</div>
+          <div>• <strong>ניהול עומסים ואנרגיה:</strong> ${cfg.evDlm ? '✓ מנהל עומסים דינמי DLM (חיישן CT בלוח הראשי)' : 'ללא DLM'} • ${cfg.evSolarSurplus ? '☀ תומך טעינה מעודפי שמש' : 'מצב רגיל'}</div>
+        ` : `<div class="text-[var(--muted-foreground)]">תכנון עמדת EV כבוי כעת. סמן "עמדת EV פעילה בפרויקט" כדי לכלול אותה בסכמות ובלוח.</div>`;
+
+        const evAlerts = calc.alerts.filter(a => /EV|DLM/.test(a.msg));
+        const evAlertsEl = document.getElementById('ev-alerts-box');
+        if (evAlertsEl) {
+          if (evAlerts.length === 0) {
+            evAlertsEl.innerHTML = `<div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)] font-medium">✓ התכנון עומד בהנחיות מינהל החשמל לעמדות טעינה (חתך, מפל מתח, Type B ו-DLM).</div>`;
+          } else {
+            evAlertsEl.innerHTML = evAlerts.map(a => `
+              <div class="p-2.5 rounded-lg bg-[var(--background)] border text-xs flex items-center gap-2 ${a.level === 'error' ? 'border-[var(--error)] text-[var(--error)]' : 'border-[var(--warning)] text-[var(--warning)]'}">
+                <span>${a.level === 'error' ? '⛔' : '⚠'}</span>
+                <span class="text-[var(--foreground)] font-medium">${esc(a.msg)}</span>
+              </div>
+            `).join('');
+          }
+        }
+
+        sldHost.innerHTML = generateEvSLDSVG(calc, false);
       }
 
       function renderSolarView() {
@@ -8958,13 +9251,6 @@
         syncVal('inp-bess-load', cfg.bessLoadKw, false);
         syncVal('chk-bess-backup', cfg.bessBackup, true);
 
-        syncVal('chk-ev-enabled', cfg.evEnabled, true);
-        syncVal('inp-ev-kw', cfg.evKw, false);
-        syncVal('inp-ev-len', cfg.evLengthM, false);
-        syncVal('inp-ev-cond', cfg.evConductor, false);
-        syncVal('chk-ev-dlm', cfg.evDlm, true);
-        syncVal('chk-ev-surplus', cfg.evSolarSurplus, true);
-
         kpiEl.innerHTML = `
           <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
             <div class="text-[10px] text-[var(--muted-foreground)]">☀️ הספק PV מותקן (DC)</div>
@@ -8977,14 +9263,14 @@
             <div class="text-[10px] text-[var(--muted-foreground)]">חיסכון / הכנסה משוערת: ~${formatILS(calc.annualSavingsIls)}/שנה</div>
           </div>
           <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-[10px] text-[var(--muted-foreground)]">⚡ הזנת AC לממיר</div>
+            <div class="font-bold font-mono ltr-num text-[var(--primary)]" style="font-size:16px;">${calc.is3P ? '3P' : '1P'} ${calc.acBreakerAmps}A • ${calc.acCableSec}mm²</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">מפל מתח AC: ΔU ${calc.acVd.duPct.toFixed(2)}% (יעד ≤1.5%)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
             <div class="text-[10px] text-[var(--muted-foreground)]">🔋 אגירת אנרגיה (BESS)</div>
             <div class="font-bold font-mono ltr-num" style="font-size:16px;">${cfg.bessEnabled ? `${cfg.bessKwh} kWh` : 'לא פעיל'}</div>
             <div class="text-[10px] text-[var(--muted-foreground)]">${cfg.bessEnabled ? `~${calc.backupHours.toFixed(1)} שעות גיבוי (${cfg.bessLoadKw}kW)` : 'סמן "הפעל אגירה" לחישוב גיבוי'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-            <div class="text-[10px] text-[var(--muted-foreground)]">🚗 עמדת טעינה EV</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${cfg.evEnabled ? `${cfg.evKw} kW (${calc.evBreakerAmps}A)` : 'לא פעיל'}</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${cfg.evEnabled ? `כבל ${calc.evIs3P ? 5 : 3}×${calc.evCableSec}mm² • ΔU ${calc.evVd.duPct.toFixed(2)}%` : 'סמן "כלול עמדת EV" לתכנון'}</div>
           </div>
         `;
 
@@ -9005,22 +9291,13 @@
           <div class="text-[var(--muted-foreground)]">האגירה כבויה כעת. הפעל "הפעל אגירה" כדי לכלול סוללת LiFePO4 + קופסת גיבוי EPS בסכמה ובמחירון.</div>
         `;
 
-        document.getElementById('ev-spec-box').innerHTML = cfg.evEnabled ? `
-          <div class="font-semibold">מפרט הזנה והגנות לעמדת EV:</div>
-          <div>• <strong>זרם עבודה ומבטח:</strong> <span class="font-mono ltr-num">Ib=${calc.evAmpsNom.toFixed(1)}A</span> ← מא"ז <strong class="font-mono ltr-num">${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A C</strong></div>
-          <div>• <strong>פחת חובה:</strong> <strong class="font-mono ltr-num">RCD ${calc.evIs3P ? '4P' : '2P'} ${Math.max(40, calc.evBreakerAmps)}A / 30mA Type B</strong> (הגנת זליגת DC)</div>
-          <div>• <strong>כבל מומלץ (${cfg.evLengthM}m ${cfg.evConductor}):</strong> <strong class="font-mono ltr-num">${calc.evIs3P ? 5 : 3}×${calc.evCableSec}mm²</strong> • מפל מתח <strong class="font-mono ltr-num ${calc.evVd.severity !== 'error' ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${calc.evVd.duPct.toFixed(2)}%</strong></div>
-          <div>• <strong>זמן טעינה משוער (20%→80% לרכב 60kWh):</strong> <span class="font-mono ltr-num">~${calc.chargeHours20to80.toFixed(1)} שעות</span> ${cfg.evDlm ? '• ✓ DLM פעיל' : ''}</div>
-        ` : `
-          <div class="text-[var(--muted-foreground)]">תכנון עמדת EV כבוי כעת. הפעל "כלול עמדת EV" לתכנון כבל, מפל מתח, פחת Type B ו-DLM.</div>
-        `;
-
+        const solAlerts = calc.alerts.filter(a => !/EV|DLM/.test(a.msg));
         const alertsEl = document.getElementById('solar-alerts-box');
         if (alertsEl) {
-          if (calc.alerts.length === 0) {
-            alertsEl.innerHTML = `<div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--success)] font-medium">✓ כל בדיקות התכנון הסולארי, מתח מחרוזות (Voc@0°C), מפל מתח ועמדת EV עומדות בדרישות התקן.</div>`;
+          if (solAlerts.length === 0) {
+            alertsEl.innerHTML = `<div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--success)] font-medium">✓ כל בדיקות התכנון הסולארי, מתח מחרוזות (Voc@0°C) ומפל מתח AC עומדות בדרישות התקן.</div>`;
           } else {
-            alertsEl.innerHTML = calc.alerts.map(a => `
+            alertsEl.innerHTML = solAlerts.map(a => `
               <div class="p-3 rounded-xl bg-[var(--card)] border text-xs flex items-center gap-2 ${a.level === 'error' ? 'border-[var(--error)] text-[var(--error)]' : 'border-[var(--warning)] text-[var(--warning)]'}">
                 <span>${a.level === 'error' ? '⛔' : '⚠'}</span>
                 <span class="text-[var(--foreground)] font-medium">${esc(a.msg)}</span>
@@ -10631,7 +10908,7 @@
 
       function setView(viewName) {
         ui.view = viewName;
-        ['canvas', 'floorplan', 'table', 'checks', 'solar'].forEach(v => {
+        ['canvas', 'floorplan', 'table', 'checks', 'boq', 'ev', 'solar'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (el) {
             if (v === viewName) el.classList.remove('hidden');
@@ -10641,11 +10918,13 @@
         document.querySelectorAll('.view-tab').forEach(btn => {
           const active = btn.getAttribute('data-view') === viewName;
           btn.className = active
-            ? 'view-tab px-3 py-1.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors flex items-center gap-1.5'
-            : 'view-tab px-3 py-1.5 rounded-md font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-1.5';
+            ? 'view-tab px-3 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors flex items-center gap-1.5 shadow-md'
+            : 'view-tab px-3 py-1.5 rounded-lg font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors flex items-center gap-1.5';
         });
         if (viewName === 'canvas') setTimeout(fitToViewport, 30);
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
+        else if (viewName === 'boq') renderPricedBOQ();
+        else if (viewName === 'ev') renderEvView();
         else if (viewName === 'solar') renderSolarView();
       }
 
@@ -10732,10 +11011,11 @@
       function exportSVG() {
         const isFp = ui.view === 'floorplan';
         const isSol = ui.view === 'solar';
-        const svgText = isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true));
-        const fname = isSol ? 'solar_bess_ev_sld.svg' : (isFp ? 'house_electrical_plan.svg' : 'single_line_diagram.svg');
+        const isEv = ui.view === 'ev';
+        const svgText = isEv ? generateEvSLDSVG(calculateSolarBessEv(), true) : (isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true)));
+        const fname = isEv ? 'ev_charger_sld.svg' : (isSol ? 'solar_bess_sld.svg' : (isFp ? 'house_electrical_plan.svg' : 'single_line_diagram.svg'));
         downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), fname);
-        showToast(isSol ? 'סכמה סולארית (SVG) הורדה בהצלחה' : (isFp ? 'תכנית הבית הורדה כקובץ SVG' : 'קובץ שרטוט SVG הורד בהצלחה'));
+        showToast(isEv ? 'סכמת EV (SVG) הורדה בהצלחה' : (isSol ? 'סכמה סולארית (SVG) הורדה בהצלחה' : (isFp ? 'תכנית הבית הורדה כקובץ SVG' : 'קובץ שרטוט SVG הורד בהצלחה')));
       }
 
       function renderPngBlob(cb) {
@@ -10808,8 +11088,16 @@
         setPrintPageOrientation('landscape');
         const isFp = ui.view === 'floorplan';
         const isSol = ui.view === 'solar';
+        const isEv = ui.view === 'ev';
         const host = document.getElementById('print-sheet-host');
-        host.innerHTML = isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true));
+        host.innerHTML = isEv ? generateEvSLDSVG(calculateSolarBessEv(), true) : (isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true)));
+        setTimeout(() => window.print(), 60);
+      }
+
+      function printEvSLD() {
+        setPrintPageOrientation('landscape');
+        const host = document.getElementById('print-sheet-host');
+        host.innerHTML = `<div class="print-page">${generateEvSLDSVG(calculateSolarBessEv(), true)}</div>`;
         setTimeout(() => window.print(), 60);
       }
 
@@ -11381,6 +11669,7 @@
         s.evDlm = document.getElementById('chk-ev-dlm').checked;
         s.evSolarSurplus = document.getElementById('chk-ev-surplus').checked;
 
+        renderEvView();
         renderSolarView();
         renderPricedBOQ();
       };
@@ -11392,6 +11681,28 @@
           el.addEventListener('change', syncSolarInputsToState);
         }
       });
+
+      document.querySelectorAll('#view-ev button[data-ev-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kw = Number(btn.getAttribute('data-ev-preset')) || 11;
+          commitChange(() => {
+            const s = ensureSolarConfig();
+            s.evEnabled = true;
+            s.evKw = kw;
+          });
+          showToast(`נטענה תצורת עמדת טעינה ${kw}kW — ניתן לסנכרן ללוח בלחיצה!`);
+        });
+      });
+      document.getElementById('btn-ev-sync-panel').addEventListener('click', () => {
+        const desc = syncEvOnlyToMainPanel();
+        showToast(`עמדת טעינה ${desc} נוספה/עודכנה בלוח הראשי!`);
+      });
+      document.getElementById('btn-ev-export-svg').addEventListener('click', () => {
+        const svgText = generateEvSLDSVG(calculateSolarBessEv(), true);
+        downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'ev_charger_sld.svg');
+        showToast('סכמת EV (SVG) הורדה בהצלחה');
+      });
+      document.getElementById('btn-ev-print').addEventListener('click', printEvSLD);
 
       document.querySelectorAll('#view-solar button[data-solar-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
