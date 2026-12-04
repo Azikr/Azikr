@@ -15,45 +15,125 @@
   <link rel="stylesheet" href="./styles.css" />
   <style>
     * { box-sizing: border-box; }
+    /* Refined modern CAD light-mode surface contrast (softer borders, cleaner depth) */
+    :root:not([data-theme="dark"]) {
+      --background: #f8fafc;
+      --border: #e2e8f0;
+      --secondary: #f1f5f9;
+      --muted-foreground: #64748b;
+    }
     html, body {
       height: 100%;
       margin: 0;
       padding: 0;
+    }
+    body.h-screen {
+      height: 100vh;
+      height: 100dvh;
     }
     .ltr-num {
       direction: ltr;
       unicode-bidi: isolate;
       display: inline-block;
     }
-    /* Pro-CAD visual polish & elevation */
+    /* Delicate drafting-desk CAD viewport dot grid */
     .cad-viewport {
       touch-action: none;
       user-select: none;
       cursor: grab;
-      background-image: radial-gradient(var(--border) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(148, 163, 184, 0.34) 1px, transparent 1px);
       background-size: 20px 20px;
     }
-    .cad-viewport.grabbing {
-      cursor: grabbing;
+    :root[data-theme="dark"] .cad-viewport {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
     }
-    .svg-clickable {
-      cursor: pointer;
-    }
-    .svg-clickable:hover .hover-ring {
-      opacity: 0.22;
-    }
-    .svg-clickable.is-selected .selected-ring {
-      opacity: 1;
-    }
+    .cad-viewport.grabbing { cursor: grabbing; }
+    .svg-clickable { cursor: pointer; }
+    .svg-clickable:hover .hover-ring { opacity: 0.22; }
+    .svg-clickable.is-selected .selected-ring { opacity: 1; }
     .cad-viewport.fp-mode-place { cursor: crosshair; }
     .cad-viewport.fp-mode-wall { cursor: crosshair; }
     .fp-resize-handle { cursor: nesw-resize; }
+    /* Hide scrollbars cleanly on horizontal mobile ribbons & tab strips */
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    /* Single-row horizontal ribbon (never wraps into messy rows on mobile!) */
+    .tool-ribbon {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tool-ribbon > * { flex-shrink: 0; }
+    /* Responsive label helpers */
+    .desk-only { display: none; }
+    .mob-only { display: inline; }
+    @media (min-width: 768px) {
+      .desk-only { display: inline; }
+      .mob-only { display: none; }
+    }
+    /* Sleek icon-btn & floating zoom pill */
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+    .icon-btn.hidden, .tool-ribbon.hidden { display: none !important; }
+    .floating-zoom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+      font-size: 12px;
+    }
+    /* Crisp underline navigation tab style */
+    .view-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted-foreground);
+      border-bottom: 2.5px solid transparent;
+      white-space: nowrap;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+      flex-shrink: 0;
+    }
+    .view-tab:hover { color: var(--foreground); }
+    .view-tab.is-active {
+      color: var(--primary);
+      font-weight: 700;
+      border-bottom-color: var(--primary);
+    }
+    .tab-icon { width: 14px; height: 14px; flex-shrink: 0; }
     /* Crisp cards, inputs, tables & interactive polish */
     .rounded-xl.border {
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
     }
     :root[data-theme="dark"] .rounded-xl.border {
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     }
     input[type="text"], input[type="number"], input[type="search"], select, textarea {
       transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
@@ -63,16 +143,9 @@
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
     }
-    button:active:not(:disabled) {
-      transform: translateY(0.5px);
-    }
-    table tbody tr {
-      transition: background-color 120ms ease;
-    }
-    table tbody tr:hover {
-      background-color: rgba(148, 163, 184, 0.12);
-    }
-    .tab-strip::-webkit-scrollbar { height: 4px; }
+    button:active:not(:disabled) { transform: translateY(0.5px); }
+    table tbody tr { transition: background-color 120ms ease; }
+    table tbody tr:hover { background-color: rgba(148, 163, 184, 0.11); }
     .modal-backdrop {
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
@@ -81,6 +154,7 @@
     .p-2 { padding: 0.5rem; }
     .mt-1 { margin-top: 0.25rem; }
     .py-0\.2 { padding-top: 1px; padding-bottom: 1px; }
+    .gap-0\.5 { gap: 2px; }
     .bg-\[var\(--card\)\]\/90 {
       background-color: var(--card);
       opacity: 0.94;
@@ -171,99 +245,127 @@
   <!-- Hidden print host populated on print -->
   <div id="print-sheet-host" class="hidden"></div>
 
-  <!-- Top Navigation & Command Bar (Clean 2-Tier Pro-CAD Shell) -->
-  <header class="no-print bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-20" style="box-shadow:0 1px 3px rgba(15,23,42,0.05);">
-    <!-- Row 1: Brand + Primary Command Actions -->
-    <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0 shadow-md" style="background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Top Navigation & Command Bar (Ultra-Clean Native Pro-CAD Shell) -->
+  <header class="no-print bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-20">
+    <!-- Row 1: Single-Line Compact Command Header (48px on Mobile & Desktop) -->
+    <div class="px-3 flex items-center justify-between gap-2" style="height:48px;">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:30px; height:30px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
+          <svg style="width:17px; height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-sm font-bold leading-tight truncate">Azikr Electrical CAD</h1>
-          <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)] truncate">לוח ראשי דירתי • 3×400V</p>
+          <h1 class="font-bold leading-tight truncate" style="font-size:13.5px;">Azikr CAD</h1>
+          <p id="header-subtitle" class="text-[var(--muted-foreground)] truncate" style="font-size:10.5px; line-height:1.15;">לוח ראשי • 3×40A</p>
         </div>
       </div>
 
-      <!-- Actions -->
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button id="btn-ai-plan-header" type="button" title="צור פרויקט חשמל מלא (לוח + SLD + תכנית בית + כמויות) מתיאור חופשי בעברית" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity shadow-md">🤖 מחולל פרויקט</button>
-        <button id="btn-quote-header" type="button" title="הפק הצעת מחיר PDF ללקוח עם לוגו, פירוט מחירים וחתימה" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors">💰 הצעת מחיר</button>
-        <button id="btn-install-pwa" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">📲 התקן</button>
-        <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">🌙</button>
-        <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden">
-          <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 py-1.5 text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
-          <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 py-1.5 text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
-        </div>
-
-      <!-- Export Dropdown -->
-      <div class="relative">
-        <button id="btn-export-menu" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors flex items-center gap-1">
-          <span>קובץ / ייצוא</span>
-          <span class="text-[10px]">▾</span>
+      <!-- Compact Single-Line Actions (Never Wraps!) -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-ai-plan-header" type="button" title="מחולל פרויקט חכם בעברית (AI)" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="box-shadow:0 1px 4px rgba(37,99,235,0.28);">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l1 2.5L8.5 22 6 23l-1 2.5" opacity="0.7"/></svg>
+          <span class="mob-only">AI</span>
+          <span class="desk-only">מחולל פרויקט</span>
         </button>
-        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 w-48 rounded-lg bg-[var(--card)] border border-[var(--border)] shadow-lg py-1 z-50 text-xs">
-          <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הורד שרטוט SVG</span>
-            <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
-          </button>
-          <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>📐 ייצוא AutoCAD</span>
-            <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
-          </button>
-          <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הורד תמונה PNG</span>
-            <span class="text-[var(--muted-foreground)] font-mono">HD</span>
-          </button>
-          <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>שתף שרטוט (נייד / WhatsApp)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
-          </button>
-          <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הדפסה / PDF (מסך נוכחי)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">A4</span>
-          </button>
-          <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-            <span>📑 תיק תכנון מלא</span>
-            <span class="font-mono">PDF</span>
-          </button>
-          <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
-            <span>💰 הצעת מחיר ללקוח</span>
-            <span class="font-mono">PDF</span>
-          </button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור קובץ פרויקט (JSON)</button>
-          <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען קובץ פרויקט (JSON)</button>
+        <button id="btn-quote-header" type="button" title="הצעת מחיר PDF ללקוח" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="desk-only">הצעת מחיר</span>
+        </button>
+        <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">התקן</button>
+        <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
+          <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
+          <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
         </div>
-        <input id="input-load-json" type="file" accept=".json" class="hidden" />
-      </div>
+
+        <!-- Export Dropdown -->
+        <div class="relative">
+          <button id="btn-export-menu" title="קובץ, ייצוא והדפסה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="desk-only">קובץ / ייצוא</span>
+            <span class="text-[10px]">▾</span>
+          </button>
+          <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 w-48 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1 z-50 text-xs">
+            <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הורד שרטוט SVG</span>
+              <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
+            </button>
+            <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>ייצוא AutoCAD</span>
+              <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
+            </button>
+            <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הורד תמונה PNG</span>
+              <span class="text-[var(--muted-foreground)] font-mono">HD</span>
+            </button>
+            <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>שתף שרטוט (WhatsApp)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
+            </button>
+            <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הדפסה / PDF (מסך נוכחי)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">A4</span>
+            </button>
+            <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+              <span>תיק תכנון מלא</span>
+              <span class="font-mono">PDF</span>
+            </button>
+            <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
+              <span>הצעת מחיר ללקוח</span>
+              <span class="font-mono">PDF</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
+            <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
+          </div>
+          <input id="input-load-json" type="file" accept=".json" class="hidden" />
+        </div>
 
         <!-- Inspector Toggle -->
-        <button id="btn-toggle-inspector" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
-          מאפיינים
+        <button id="btn-toggle-inspector" title="מאפיינים ועריכה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span class="desk-only">מאפיינים</span>
         </button>
       </div>
     </div>
 
-    <!-- Row 2: Dedicated 7-Topic Workspace Tab Strip -->
-    <nav class="tab-strip px-3 py-1.5 border-t border-[var(--border)] bg-[var(--background)] flex items-center gap-1.5 text-xs overflow-x-auto whitespace-nowrap">
-      <button data-view="canvas" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">⚡ שרטוט SLD</button>
-      <button data-view="floorplan" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">🏠 תכנית בית</button>
-      <button data-view="table" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">📋 מעגלים</button>
-      <button data-view="checks" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
-        <span>✅ בדיקות ותקן</span>
-        <span id="nav-alert-badge" class="hidden px-1.5 py-0.2 rounded-full text-xs font-bold"></span>
+    <!-- Row 2: Sleek Underline 7-Topic Navigation Strip (No Scrollbar Clutter) -->
+    <nav class="no-scrollbar px-2 border-t border-[var(--border)] bg-[var(--card)] flex items-center gap-0.5 overflow-x-auto whitespace-nowrap">
+      <button data-view="canvas" class="view-tab is-active">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+        <span>שרטוט SLD</span>
       </button>
-      <button data-view="boq" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
-        <span>💰 כמויות ומחיר</span>
+      <button data-view="floorplan" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>תכנית בית</span>
+      </button>
+      <button data-view="table" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>מעגלים</span>
+      </button>
+      <button data-view="checks" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <span>בדיקות ותקן</span>
+        <span id="nav-alert-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-bold"></span>
+      </button>
+      <button data-view="boq" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        <span>כמויות ומחיר</span>
         <span id="nav-boq-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
       </button>
-      <button data-view="ev" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">🚗 עמדות EV</button>
-      <button data-view="solar" class="view-tab px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">☀️ סולארי ואגירה</button>
+      <button data-view="ev" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v6"/><path d="M17 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>
+        <span>עמדות EV</span>
+      </button>
+      <button data-view="solar" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>
+        <span>סולארי ואגירה</span>
+      </button>
     </nav>
   </header>
 
@@ -275,29 +377,24 @@
 
       <!-- VIEW 1: INTERACTIVE CAD CANVAS -->
       <section id="view-canvas" class="flex-1 flex flex-col min-h-0">
-        <!-- Canvas Sub-Toolbar -->
-        <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btn-sel-panel" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">הגדרות לוח וראשי</button>
-            <button id="btn-smart-circuit-canvas" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition-opacity">⚡ אשף מעגל חכם</button>
-            <button id="btn-add-rcd" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">+ קבוצת פחת</button>
-            <button id="btn-auto-balance" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">⚖ איזון פאזות אוטומטי</button>
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <label class="flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-[var(--secondary)]">
-              <input id="chk-paper-mode" type="checkbox" class="accent-[var(--primary)]" checked />
-              <span>נייר שרטוט לבן</span>
-            </label>
-            <label class="hidden sm:flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-[var(--secondary)]">
-              <input id="chk-show-table" type="checkbox" class="accent-[var(--primary)]" checked />
-              <span>טבלת נתונים</span>
-            </label>
-            <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
-              <button id="btn-zoom-out" title="הקטן" class="px-2 py-1 hover:bg-[var(--secondary)]">−</button>
-              <button id="btn-zoom-fit" title="התאם למסך" class="px-2 py-1 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:50px">100%</button>
-              <button id="btn-zoom-in" title="הגדל" class="px-2 py-1 hover:bg-[var(--secondary)]">+</button>
-            </div>
-          </div>
+        <!-- Single-Row Non-Wrapping Canvas Toolbar (40px) -->
+        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
+          <button id="btn-smart-circuit-canvas" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>מעגל חכם</span>
+          </button>
+          <button id="btn-add-rcd" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ פחת</button>
+          <button id="btn-sel-panel" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">לוח וראשי</button>
+          <button id="btn-auto-balance" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">איזון פאזות</button>
+          <div style="flex:1; min-width:4px;"></div>
+          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
+            <input id="chk-paper-mode" type="checkbox" class="accent-[var(--primary)]" checked />
+            <span>נייר לבן</span>
+          </label>
+          <label class="hidden sm:flex items-center gap-1 cursor-pointer px-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]" style="height:28px;">
+            <input id="chk-show-table" type="checkbox" class="accent-[var(--primary)]" checked />
+            <span>טבלת נתונים</span>
+          </label>
         </div>
 
         <!-- SVG Pan/Zoom Viewport -->
@@ -305,32 +402,38 @@
           <div id="cad-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
             <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
-          <!-- Quick hint floating chip -->
-          <div class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            לחץ על כל רכיב בשרטוט לעריכה • גרור להזזה • גלגלת לזום
+          <!-- Floating CAD Zoom Pill (AutoCAD / Figma style) -->
+          <div class="floating-zoom">
+            <button id="btn-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+            <button id="btn-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+            <button id="btn-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+          </div>
+          <!-- Quick hint floating chip (Desktop) -->
+          <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            לחץ על כל רכיב לעריכה • גרור להזזה • גלגלת לזום
           </div>
         </div>
 
-        <!-- Bottom Engineering Status Bar -->
-        <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
-          <div class="flex items-center gap-4 flex-wrap">
+        <!-- Compact Single-Row Status Footer (34px) -->
+        <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
+          <div class="flex items-center gap-2.5">
             <span>מעגלים: <strong id="stat-count" class="font-mono ltr-num">0</strong></span>
-            <span>הספק מותקן: <strong id="stat-kw" class="font-mono ltr-num">0 kW</strong></span>
-            <span>זרם ביקוש (<span id="stat-df" class="ltr-num">0.7</span>): <strong id="stat-demand" class="font-mono ltr-num">0 A</strong></span>
+            <span>הספק: <strong id="stat-kw" class="font-mono ltr-num">0 kW</strong></span>
+            <span class="desk-only">ביקוש (<span id="stat-df" class="ltr-num">0.7</span>): <strong id="stat-demand" class="font-mono ltr-num">0 A</strong></span>
           </div>
-          <div class="flex items-center gap-3 flex-wrap">
-            <div id="stat-phases" class="flex items-center gap-2 font-mono ltr-num"></div>
-            <button id="stat-issues-btn" class="px-2 py-0.5 rounded-full font-medium transition-opacity hover:opacity-85"></button>
+          <div class="flex items-center gap-1.5">
+            <div id="stat-phases" class="flex items-center gap-1 font-mono ltr-num" style="font-size:10.5px;"></div>
+            <button id="stat-issues-btn" class="px-2 py-0.5 rounded-full font-semibold transition-opacity hover:opacity-85"></button>
           </div>
         </footer>
       </section>
 
       <!-- VIEW 2: CIRCUIT SCHEDULE TABLE -->
       <section id="view-table" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
-        <div class="bg-[var(--card)] border-b border-[var(--border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <input id="table-search" type="text" placeholder="חיפוש מעגל או צרכן..." class="text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-1.5 w-48 focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
-            <select id="table-filter-phase" class="text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5">
+        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 justify-between text-xs shrink-0" style="height:44px;">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input id="table-search" type="text" placeholder="חיפוש מעגל..." class="text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" style="height:30px; width:148px;" />
+            <select id="table-filter-phase" class="text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2" style="height:30px;">
               <option value="all">כל הפאזות</option>
               <option value="L1">פאזה L1</option>
               <option value="L2">פאזה L2</option>
@@ -338,10 +441,13 @@
               <option value="3~">תלת-פאזי (3~)</option>
             </select>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btn-smart-circuit-table" class="text-xs font-semibold px-3 py-1.5 rounded-lg border text-[var(--primary)] hover:bg-[var(--secondary)]" style="border-color:var(--primary);">⚡ אשף מעגל חכם</button>
-            <input id="inp-table-add-count" type="number" min="1" max="24" value="1" title="כמות מעגלים להוספה" class="text-xs text-center bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 ltr-num" style="width:56px" />
-            <button id="btn-table-add" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">+ הוסף מעגלים</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-smart-circuit-table" class="icon-btn font-semibold border text-[var(--primary)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:30px; border-color:var(--primary);">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>מעגל חכם</span>
+            </button>
+            <input id="inp-table-add-count" type="number" min="1" max="24" value="1" title="כמות מעגלים להוספה" class="text-xs text-center bg-[var(--background)] border border-[var(--border)] rounded-lg px-1.5 ltr-num" style="height:30px; width:46px" />
+            <button id="btn-table-add" class="icon-btn font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" style="height:30px;">+ הוסף</button>
           </div>
         </div>
         <div class="flex-1 overflow-auto p-3 sm:p-4">
@@ -607,94 +713,85 @@
 
       <!-- VIEW 4: PRO ARCHITECTURAL HOUSE FLOOR PLAN -->
       <section id="view-floorplan" class="hidden flex-1 flex flex-col min-h-0">
-        <!-- Floor Plan Pro CAD Toolbar -->
-        <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
-              <button data-fp-tool="select" class="fp-tool-btn px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">✋ בחר</button>
-              <button data-fp-tool="box" title="בחירה מרובה (או Shift+גרירה)" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⬚ מרובה</button>
-              <button data-fp-tool="place" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">⚡ נקודה</button>
-              <button data-fp-tool="wire" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">〰️ פיקוד</button>
-              <button data-fp-tool="conduit" title="שרטוט תוואי צנרת / כבל שבור (Polyline)" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🔀 צנרת</button>
-              <button data-fp-tool="opening" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🚪 פתח</button>
-              <button data-fp-tool="wall" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">✏️ קיר</button>
-              <button data-fp-tool="furn" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🛋️ ריהוט</button>
-              <button data-fp-tool="measure" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">📏 מדידה</button>
-              <button data-fp-tool="note" class="fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">💬 הערה</button>
-            </div>
-            <button id="btn-fp-finish-poly" type="button" class="hidden px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת (Enter)</button>
-            <button id="btn-fp-add-room" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors font-medium">+ חדר</button>
-            <button id="btn-fp-autopop" type="button" title="אכלס אוטומטית שקעים, תאורה, מפסקים, תקשורת ומזגנים בכל החדרים הריקים בקומה" class="px-2.5 py-1 rounded-md border text-[var(--primary)] hover:bg-[var(--secondary)] transition-colors font-semibold" style="border-color:var(--primary);">✨ אכלס נקודות</button>
-            <select id="fp-template-select" title="טען תבנית דירה מוכנה" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
-              <option value="">📐 תבנית דירה...</option>
-              <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
-              <option value="apt4">דירת 4 חדרים + ממ"ד</option>
-              <option value="studio">יחידת דיור / סטודיו</option>
-              <option value="clear">נקה קומה נוכחית</option>
-            </select>
-            <select id="fp-opening-select" title="סוג פתח בקיר" class="hidden px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
-              <option value="door">🚪 דלת</option>
-              <option value="window">🪟 חלון</option>
-              <option value="opening">⬜ פתח מעבר</option>
-            </select>
-            <select id="fp-furn-select" title="אלמנט ריהוט להקשר" class="hidden px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
-              <option value="kitchen">שיש מטבח + כיור</option>
-              <option value="sofa">ספה (סלון)</option>
-              <option value="table">פינת אוכל</option>
-              <option value="bed">מיטה זוגית</option>
-              <option value="wardrobe">ארון קיר</option>
-              <option value="toilet">אסלה</option>
-              <option value="shower">מקלחון / אמבטיה</option>
-            </select>
-            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:185px"></select>
-            <select id="fp-symbol-select" title="סמל נקודת חשמל תקני" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]" style="max-width:155px"></select>
+        <!-- Single-Row Scrollable Floor Plan CAD Toolbar (40px) -->
+        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
+          <div class="flex items-center border border-[var(--border)] rounded-lg overflow-hidden bg-[var(--background)]" style="height:28px;">
+            <button data-fp-tool="select" class="fp-tool-btn px-2 h-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">בחר</button>
+            <button data-fp-tool="box" title="בחירה מרובה" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">מרובה</button>
+            <button data-fp-tool="place" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">נקודה</button>
+            <button data-fp-tool="wire" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">פיקוד</button>
+            <button data-fp-tool="conduit" title="צנרת (Polyline)" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">צנרת</button>
+            <button data-fp-tool="opening" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">פתח</button>
+            <button data-fp-tool="wall" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">קיר</button>
+            <button data-fp-tool="furn" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">ריהוט</button>
+            <button data-fp-tool="measure" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">מדידה</button>
+            <button data-fp-tool="note" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">הערה</button>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btn-fp-bg" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🖼️ רקע</button>
-            <button id="btn-fp-calibrate" title="כיול קנה מידה לפי אורך קיר אמיתי" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">🎯 כיול קנ"מ</button>
-            <label id="fp-bg-opacity-wrap" class="hidden flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
-              <span class="text-[var(--muted-foreground)]">שקיפות</span>
-              <input id="inp-fp-bg-opacity" type="range" min="0.15" max="0.9" step="0.05" value="0.45" class="accent-[var(--primary)]" style="width:58px;" />
-            </label>
-            <button id="btn-fp-bg-clear" class="hidden px-2 py-1 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] transition-colors">הסר רקע</button>
-            <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
-            <label class="flex items-center gap-1 cursor-pointer px-1.5 py-1 rounded hover:bg-[var(--secondary)]">
-              <input id="chk-fp-dims" type="checkbox" class="accent-[var(--primary)]" checked />
-              <span>מידות</span>
-            </label>
-            <label class="flex items-center gap-1 cursor-pointer px-1.5 py-1 rounded hover:bg-[var(--secondary)]">
-              <input id="chk-fp-lines" type="checkbox" class="accent-[var(--primary)]" />
-              <span>קווי מעגל</span>
-            </label>
-            <div class="flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--background)]">
-              <button id="btn-fp-zoom-out" title="הקטן" class="px-2 py-1 hover:bg-[var(--secondary)]">−</button>
-              <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:50px">100%</button>
-              <button id="btn-fp-zoom-in" title="הגדל" class="px-2 py-1 hover:bg-[var(--secondary)]">+</button>
-            </div>
-          </div>
+          <button id="btn-fp-finish-poly" type="button" class="hidden px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת</button>
+          <button id="btn-fp-add-room" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ חדר</button>
+          <button id="btn-fp-autopop" type="button" title="אכלס נקודות אוטומטית" class="icon-btn border text-[var(--primary)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold" style="height:28px; border-color:var(--primary);">אכלס נקודות</button>
+          <select id="fp-template-select" title="תבנית דירה" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
+            <option value="">תבנית דירה...</option>
+            <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
+            <option value="apt4">דירת 4 חדרים + ממ"ד</option>
+            <option value="studio">יחידת דיור / סטודיו</option>
+            <option value="clear">נקה קומה נוכחית</option>
+          </select>
+          <select id="fp-opening-select" title="סוג פתח" class="hidden px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
+            <option value="door">דלת</option>
+            <option value="window">חלון</option>
+            <option value="opening">פתח מעבר</option>
+          </select>
+          <select id="fp-furn-select" title="ריהוט" class="hidden px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
+            <option value="kitchen">שיש מטבח + כיור</option>
+            <option value="sofa">ספה (סלון)</option>
+            <option value="table">פינת אוכל</option>
+            <option value="bed">מיטה זוגית</option>
+            <option value="wardrobe">ארון קיר</option>
+            <option value="toilet">אסלה</option>
+            <option value="shower">מקלחון / אמבטיה</option>
+          </select>
+          <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px; max-width:170px;"></select>
+          <select id="fp-symbol-select" title="סמל נקודת חשמל" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px; max-width:145px;"></select>
+          <button id="btn-fp-bg" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">רקע</button>
+          <button id="btn-fp-calibrate" title="כיול קנ״מ" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">כיול קנ"מ</button>
+          <label id="fp-bg-opacity-wrap" class="hidden flex items-center gap-1 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
+            <span class="text-[var(--muted-foreground)]">שקיפות</span>
+            <input id="inp-fp-bg-opacity" type="range" min="0.15" max="0.9" step="0.05" value="0.45" class="accent-[var(--primary)]" style="width:54px;" />
+          </label>
+          <button id="btn-fp-bg-clear" class="hidden icon-btn border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]" style="height:28px;">הסר רקע</button>
+          <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
+          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
+            <input id="chk-fp-dims" type="checkbox" class="accent-[var(--primary)]" checked />
+            <span>מידות</span>
+          </label>
+          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
+            <input id="chk-fp-lines" type="checkbox" class="accent-[var(--primary)]" />
+            <span>קווי מעגל</span>
+          </label>
         </div>
 
         <!-- Multi-Floor, Layers/Locks, Grid Snap, Ortho, Spotlight & Color Mode Strip -->
-        <div id="fp-floors-bar" class="bg-[var(--background)] border-b border-[var(--border)] px-3 py-1 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto">
+        <div id="fp-floors-bar" class="tool-ribbon no-scrollbar bg-[var(--background)] border-b border-[var(--border)] px-3 justify-between text-xs shrink-0" style="height:34px;">
           <div id="fp-floors-tabs" class="flex items-center gap-1 whitespace-nowrap"></div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-fp-layers" type="button" title="נעילה והצגת שכבות (שלד, ריהוט, חשמל, הערות)" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">🎛️ שכבות ונעילה</button>
-            <select id="fp-grid-select" title="הצמדה לרשת מדידה (Grid Snap)" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">
-              <option value="0">⊞ רשת: חופשי</option>
-              <option value="0.05">⊞ רשת: 5 ס"מ</option>
-              <option value="0.10">⊞ רשת: 10 ס"מ</option>
-              <option value="0.25">⊞ רשת: 25 ס"מ</option>
+            <button id="btn-fp-layers" type="button" title="נעילה והצגת שכבות" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">שכבות</button>
+            <select id="fp-grid-select" title="הצמדה לרשת" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
+              <option value="0">רשת: חופשי</option>
+              <option value="0.05">רשת: 5 ס"מ</option>
+              <option value="0.10">רשת: 10 ס"מ</option>
+              <option value="0.25">רשת: 25 ס"מ</option>
             </select>
-            <button id="btn-fp-ortho" type="button" title="נעילת זווית Ortho (0° / 45° / 90°) בשרטוט קירות וצנרת" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">📐 Ortho</button>
-            <select id="fp-spotlight-select" title="הדגש מעגל בודד על התכנית" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]" style="max-width:140px"></select>
-            <select id="fp-color-select" title="ערכת צבע לשרטוט" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">
-              <option value="phase">🎨 פאזות</option>
-              <option value="system">🎨 מערכות</option>
-              <option value="mono">⬛ שחור-לבן</option>
+            <button id="btn-fp-ortho" type="button" title="נעילת זווית Ortho" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">Ortho</button>
+            <select id="fp-spotlight-select" title="הדגש מעגל בודד" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]" style="max-width:130px;"></select>
+            <select id="fp-color-select" title="ערכת צבע" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
+              <option value="phase">צבע: פאזות</option>
+              <option value="system">צבע: מערכות</option>
+              <option value="mono">שחור-לבן</option>
             </select>
             <span id="fp-scale-badge" class="font-mono ltr-num text-[var(--muted-foreground)] px-1.5 py-0.5 rounded bg-[var(--secondary)]">1m=40px</span>
-            <button id="btn-fp-rename-floor" title="שנה שם קומה" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">✏️ שם</button>
-            <button id="btn-fp-del-floor" title="מחק קומה נוכחית" class="hidden px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק קומה</button>
+            <button id="btn-fp-rename-floor" title="שנה שם קומה" class="px-2 py-0.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)]">שנה שם</button>
+            <button id="btn-fp-del-floor" title="מחק קומה נוכחית" class="hidden px-2 py-0.5 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק קומה</button>
           </div>
         </div>
 
@@ -704,6 +801,13 @@
             <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
 
+          <!-- Floating CAD Zoom Pill -->
+          <div class="floating-zoom">
+            <button id="btn-fp-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+            <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+            <button id="btn-fp-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+          </div>
+
           <!-- 60fps Lightweight CAD Crosshair Overlay -->
           <div id="fp-crosshair-h" class="hidden pointer-events-none absolute" style="left:0; right:0; top:0; height:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
           <div id="fp-crosshair-v" class="hidden pointer-events-none absolute" style="top:0; bottom:0; left:0; width:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
@@ -711,35 +815,35 @@
           <!-- Floating Layers & Lock Control Panel -->
           <div id="fp-layers-popover" class="hidden absolute bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl p-3 text-xs space-y-2.5 z-30" style="top:8px; left:12px; width:272px;">
             <div class="flex items-center justify-between border-b border-[var(--border)]" style="padding-bottom:6px">
-              <strong class="text-xs">🎛️ שכבות ונעילת תזוזה</strong>
+              <strong class="text-xs">שכבות ונעילת תזוזה</strong>
               <button id="btn-fp-layers-close" type="button" class="px-1.5 py-0.5 rounded hover:bg-[var(--secondary)]">✕</button>
             </div>
             <button id="btn-fp-lock-elec-mode" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition-opacity">
-              ⚡ מצב עבודת חשמל (נעל שלד + ריהוט)
+              מצב עבודת חשמל (נעל שלד + ריהוט)
             </button>
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">🧱 שלד הבית (חדרים/קירות/פתחים)</span>
+                <span class="font-medium">שלד הבית (חדרים/קירות/פתחים)</span>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-layer-lock="structure" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">🛋️ ריהוט אדריכלי</span>
+                <span class="font-medium">ריהוט אדריכלי</span>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-layer-vis="furniture" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
                   <button type="button" data-layer-lock="furniture" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">⚡ חשמל (נקודות, פיקוד ולוח)</span>
+                <span class="font-medium">חשמל (נקודות, פיקוד ולוח)</span>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-layer-vis="wires" title="הצג/הסתר קווי פיקוד" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
                   <button type="button" data-layer-lock="electrical" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">💬 הערות ומדידות</span>
+                <span class="font-medium">הערות ומדידות</span>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-layer-vis="annotations" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
                   <button type="button" data-layer-lock="annotations" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
@@ -748,25 +852,25 @@
             </div>
             <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
               <button id="btn-fp-layers-reset" type="button" class="text-[var(--primary)] px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] font-medium">שחרר והצג הכל</button>
-              <span class="text-[var(--muted-foreground)]">🔒 נעילה מאפשרת Pan חלק</span>
+              <span class="text-[var(--muted-foreground)]">🔒 נעילה ל-Pan חלק</span>
             </div>
           </div>
 
-          <div id="fp-hint" class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            קיצורי CAD: חיצים להזזה (Shift×4) • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • Shift+בחירה לבחירה מרובה • F להתאמה
+          <div id="fp-hint" class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            קיצורי CAD: חיצים להזזה • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • F להתאמה
           </div>
         </div>
 
-        <!-- Bottom Floor Plan Summary Bar -->
-        <footer class="bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs shrink-0">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <span id="fp-coord-badge" class="font-mono ltr-num px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]" style="min-width:118px; text-align:center;">X: 0.00m  Y: 0.00m</span>
+        <!-- Compact Single-Row Floor Plan Status Bar (34px) -->
+        <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
+          <div class="flex items-center gap-2.5">
+            <span id="fp-coord-badge" class="font-mono ltr-num px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">X: 0.00m Y: 0.00m</span>
             <span>חדרים: <strong id="fp-stat-rooms" class="font-mono ltr-num">0</strong></span>
             <span>נקודות: <strong id="fp-stat-points" class="font-mono ltr-num">0</strong></span>
-            <button id="fp-sync-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity"></button>
-            <button id="fp-checks-btn" type="button" class="px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)] hover:opacity-85 transition-opacity"></button>
+            <button id="fp-sync-btn" type="button" class="px-2 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-85 transition-opacity"></button>
+            <button id="fp-checks-btn" type="button" class="px-2 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)] hover:opacity-85 transition-opacity"></button>
           </div>
-          <div id="fp-stat-breakdown" class="flex items-center gap-2 flex-wrap text-[var(--muted-foreground)]"></div>
+          <div id="fp-stat-breakdown" class="flex items-center gap-2 text-[var(--muted-foreground)]"></div>
         </footer>
       </section>
 
@@ -9117,12 +9221,12 @@
         const phEl = document.getElementById('stat-phases');
         if (state.meta.systemType === '3P') {
           phEl.innerHTML = `
-            <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>
-            <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">L2: ${analysis.phaseAmpsDemand.L2.toFixed(1)}A</span>
-            <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">L3: ${analysis.phaseAmpsDemand.L3.toFixed(1)}A</span>
+            <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L1 ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>
+            <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L2 ${analysis.phaseAmpsDemand.L2.toFixed(1)}A</span>
+            <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L3 ${analysis.phaseAmpsDemand.L3.toFixed(1)}A</span>
           `;
         } else {
-          phEl.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)]">L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>`;
+          phEl.innerHTML = `<span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L1 ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>`;
         }
 
         const issBtn = document.getElementById('stat-issues-btn');
@@ -9343,17 +9447,18 @@
         ui.fpTool = tool;
         ui.fpWireFromId = null;
         if (tool !== 'conduit') ui.fpPolyDraft = null;
-        document.querySelectorAll('.fp-tool-btn').forEach(btn => {
+        document.querySelectorAll('.fp-tool-btn').forEach((btn, idx) => {
           const active = btn.getAttribute('data-fp-tool') === tool;
+          const borderCls = idx === 0 ? '' : ' border-r border-[var(--border)]';
           btn.className = active
-            ? 'fp-tool-btn px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors border-r border-[var(--border)]'
-            : 'fp-tool-btn px-2 py-1 border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
+            ? 'fp-tool-btn px-2 h-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors' + borderCls
+            : 'fp-tool-btn px-2 h-full hover:bg-[var(--secondary)] transition-colors' + borderCls;
         });
         const calBtn = document.getElementById('btn-fp-calibrate');
         if (calBtn) {
           calBtn.className = tool === 'calibrate'
-            ? 'px-2 py-1 rounded-md bg-[var(--warning)] text-white font-semibold transition-colors'
-            : 'px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors';
+            ? 'icon-btn bg-[var(--warning)] text-white font-semibold'
+            : 'icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]';
         }
         const finPolyBtn = document.getElementById('btn-fp-finish-poly');
         if (finPolyBtn) finPolyBtn.classList.toggle('hidden', !(tool === 'conduit' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length >= 2));
@@ -10786,7 +10891,7 @@
         const pad = rect.width < 640 ? 12 : 28;
         const zx = (rect.width - pad * 2) / lastSvgWidth;
         const zy = (rect.height - pad * 2) / lastSvgHeight;
-        ui.zoom = Math.max(0.24, Math.min(1.15, Math.min(zx, zy)));
+        ui.zoom = Math.max(0.12, Math.min(1.15, Math.min(zx, zy)));
         ui.panX = Math.max(pad, (rect.width - lastSvgWidth * ui.zoom) / 2);
         ui.panY = Math.max(12, (rect.height - lastSvgHeight * ui.zoom) / 2);
         applyTransform();
@@ -10917,9 +11022,15 @@
         });
         document.querySelectorAll('.view-tab').forEach(btn => {
           const active = btn.getAttribute('data-view') === viewName;
-          btn.className = active
-            ? 'view-tab px-3 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors flex items-center gap-1.5 shadow-md'
-            : 'view-tab px-3 py-1.5 rounded-lg font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors flex items-center gap-1.5';
+          btn.classList.toggle('is-active', active);
+          if (active) {
+            const nav = btn.closest('nav');
+            if (viewName === 'canvas' && nav) {
+              nav.scrollLeft = 0;
+            } else if (btn.scrollIntoView) {
+              try { btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (e) {}
+            }
+          }
         });
         if (viewName === 'canvas') setTimeout(fitToViewport, 30);
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
@@ -12003,10 +12114,12 @@
       // PWA INSTALL PROMPT, THEME TOGGLE & OFFLINE SERVICE WORKER
       // =========================================================================
       const themeBtn = document.getElementById('btn-theme-toggle');
+      const ICON_SUN = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+      const ICON_MOON = '<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
       function syncThemeIcon() {
         const cur = document.documentElement.getAttribute('data-theme');
         const isDark = cur === 'dark' || (!cur && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (themeBtn) themeBtn.textContent = isDark ? '☀️' : '🌙';
+        if (themeBtn) themeBtn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
       }
       if (themeBtn) {
         syncThemeIcon();
