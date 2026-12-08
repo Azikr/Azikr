@@ -15,12 +15,42 @@
   <link rel="stylesheet" href="./styles.css" />
   <style>
     * { box-sizing: border-box; }
-    /* Refined modern CAD light-mode surface contrast (softer borders, cleaner depth) */
-    :root:not([data-theme="dark"]) {
+    /* Refined modern CAD light & dark surface tokens (honors OS prefers-color-scheme AND manual toggle) */
+    :root,
+    :root[data-theme="light"] {
+      color-scheme: light;
       --background: #f8fafc;
       --border: #e2e8f0;
       --secondary: #f1f5f9;
       --muted-foreground: #64748b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background: #0f172a;
+        --content: #1e293b;
+        --card: #1e293b;
+        --sidebar: #111827;
+        --card-border: #334155;
+        --border: #334155;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --secondary: #334155;
+        --secondary-foreground: #f8fafc;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #0f172a;
+      --content: #1e293b;
+      --card: #1e293b;
+      --sidebar: #111827;
+      --card-border: #334155;
+      --border: #334155;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --secondary: #334155;
+      --secondary-foreground: #f8fafc;
     }
     html, body {
       height: 100%;
@@ -43,6 +73,11 @@
       cursor: grab;
       background-image: radial-gradient(rgba(148, 163, 184, 0.34) 1px, transparent 1px);
       background-size: 20px 20px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .cad-viewport {
+        background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      }
     }
     :root[data-theme="dark"] .cad-viewport {
       background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
