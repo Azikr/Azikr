@@ -210,6 +210,7 @@
     /* Compatibility utilities for precompiled styles.css */
     .p-2 { padding: 0.5rem; }
     .mt-1 { margin-top: 0.25rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
     .py-0\.2 { padding-top: 1px; padding-bottom: 1px; }
     .gap-0\.5 { gap: 2px; }
     .bg-\[var\(--card\)\]\/90 {
@@ -396,6 +397,11 @@
       <button data-view="canvas" class="view-tab is-active">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
         <span>שרטוט SLD</span>
+      </button>
+      <button data-view="panel" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="15"/><line x1="15" y1="9" x2="15" y2="15"/></svg>
+        <span>לוח חשמל</span>
+        <span id="nav-panel-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
       </button>
       <button data-view="floorplan" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -1166,6 +1172,223 @@
             </div>
             <div class="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5">
               <div id="solar-sld-host" class="cad-paper-mode" style="min-width:860px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 8: ELECTRICAL PANEL (PHYSICAL DIN RAIL FRONT VIEW, STICKERS & MAIN CONFIG) -->
+      <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
+        <!-- Single-Row Scrollable Panel Toolbar (42px) -->
+        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:42px;">
+          <button id="btn-panel-smart-circuit" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>מעגל חכם</span>
+          </button>
+          <button id="btn-panel-add-rcd" type="button" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ פחת</button>
+          <select id="inp-panel-cols" title="מודולים בשורה" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" style="height:28px;">
+            <option value="12">12 מודול / שורה</option>
+            <option value="18" selected>18 מודול / שורה</option>
+            <option value="24">24 מודול / שורה</option>
+          </select>
+          <select id="inp-panel-rows" title="מספר שורות בארון" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
+            <option value="0" selected>שורות: אוטומטי</option>
+            <option value="1">שורה 1</option>
+            <option value="2">2 שורות</option>
+            <option value="3">3 שורות</option>
+            <option value="4">4 שורות</option>
+          </select>
+          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
+            <input id="chk-panel-labels" type="checkbox" class="accent-[var(--primary)]" checked />
+            <span>מדבקות</span>
+          </label>
+          <div style="flex:1; min-width:4px;"></div>
+          <button id="btn-panel-export-svg" type="button" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">הורד SVG</button>
+          <button id="btn-panel-print-labels" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">הדפס מדבקות 1:1</button>
+        </div>
+
+        <!-- Scrollable Panel Workspace -->
+        <div class="flex-1 overflow-y-auto p-3 sm:p-4">
+          <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
+            <!-- KPI Strip -->
+            <div id="panel-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));"></div>
+
+            <!-- Interactive Physical DIN Rail Front View -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-sm font-bold">חזית לוח חשמל פיזית — פריסת פסי DIN (ת"י 61439)</h2>
+                  <p class="text-xs text-[var(--muted-foreground)]">לחץ על כל מפסק, פחת או רכיב על פס ה־DIN לעריכה מיידית, או על מקום פנוי להוספת מעגל</p>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] text-[var(--muted-foreground)] flex-wrap">
+                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#92400e; display:inline-block;"></span>L1</span>
+                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#0f172a; border:1px solid #475569; display:inline-block;"></span>L2</span>
+                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#64748b; display:inline-block;"></span>L3</span>
+                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / 3~</span>
+                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#dc2626; display:inline-block;"></span>SPD</span>
+                </div>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5">
+                <div id="panel-din-svg-host" style="min-width:680px;"></div>
+              </div>
+            </div>
+
+            <!-- Direct Panel, Main Supply & RCD Configuration -->
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 text-xs">
+              <!-- Card 1: Board Info, Supply & Main Breaker Q0 -->
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                  <h3 class="text-sm font-bold">הגדרות לוח, הזנה ראשית ומפסק ראשי (Q0)</h3>
+                  <span id="pv-main-summary-badge" class="px-2 py-0.5 rounded-md bg-[var(--secondary)] font-mono ltr-num font-semibold">3×40A</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">שם הלוח</label>
+                    <input id="inp-pv-panel" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">שם הפרויקט</label>
+                    <input id="inp-pv-proj" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מתכנן / חשמלאי מוסמך</label>
+                    <input id="inp-pv-des" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מהדורה</label>
+                    <input id="inp-pv-rev" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">רשת הזנה</label>
+                    <select id="inp-pv-sys" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                      <option value="3P">תלת-פאזי 3×400V</option>
+                      <option value="1P">חד-פאזי 1×230V</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">שיטת הארקה</label>
+                    <select id="inp-pv-earth" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                      <option value="TN-C-S">TN-C-S</option>
+                      <option value="TN-S">TN-S</option>
+                      <option value="TT">TT</option>
+                      <option value="IT">IT</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">כבל הזנה ראשי</label>
+                    <input id="inp-pv-cable" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">כיוון סידור בלוח</label>
+                    <select id="inp-pv-flow" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                      <option value="rtl">ימין לשמאל (תקן עברי)</option>
+                      <option value="ltr">שמאל לימין (אירופאי)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סוג מפסק ראשי (Q0)</label>
+                    <select id="inp-pv-mb-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                      <option value="MCB">מא"ז (MCB)</option>
+                      <option value="MCCB">מאמ"ת (MCCB)</option>
+                      <option value="Isolator">מפסק מנתק</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">קטבים</label>
+                    <select id="inp-pv-mb-poles" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                      <option value="1P">1P</option>
+                      <option value="1P+N">1P+N</option>
+                      <option value="2P">2P</option>
+                      <option value="3P">3P</option>
+                      <option value="3P+N">3P+N</option>
+                      <option value="4P">4P</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">זרם נקוב (A)</label>
+                    <select id="inp-pv-mb-amps" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                      <option value="16">16A</option>
+                      <option value="20">20A</option>
+                      <option value="25">25A</option>
+                      <option value="32">32A</option>
+                      <option value="40">40A</option>
+                      <option value="50">50A</option>
+                      <option value="63">63A</option>
+                      <option value="80">80A</option>
+                      <option value="100">100A</option>
+                      <option value="125">125A</option>
+                      <option value="160">160A</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">כושר ניתוק (Icu)</label>
+                    <select id="inp-pv-mb-ka" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                      <option value="6">6kA</option>
+                      <option value="10">10kA</option>
+                      <option value="15">15kA</option>
+                      <option value="25">25kA</option>
+                      <option value="36">36kA</option>
+                      <option value="50">50kA</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-[var(--border)]">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[var(--muted-foreground)]">מקדם ביקוש (בו-זמניות)</span>
+                    <strong id="pv-df-val" class="font-mono ltr-num">0.7</strong>
+                  </div>
+                  <input id="inp-pv-df" type="range" min="0.4" max="1" step="0.05" value="0.7" class="w-full accent-[var(--primary)]" />
+                </div>
+              </div>
+
+              <!-- Card 2: Special DIN Devices & RCD Groups Manager -->
+              <div class="space-y-4">
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+                  <h3 class="text-sm font-bold border-b border-[var(--border)] pb-2">רכיבי הגנה וציוד נוסף על פס ה־DIN</h3>
+                  <label class="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+                    <span>פחת ראשי סלקטיבי Type S (4M)</span>
+                    <input id="chk-pv-mainrcd" type="checkbox" class="accent-[var(--primary)]" />
+                  </label>
+                  <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                      <span>מגן ברקים ונחשולי מתח SPD (4M / 2M)</span>
+                      <input id="chk-pv-spd" type="checkbox" class="accent-[var(--primary)]" />
+                    </label>
+                    <input id="inp-pv-spd-spec" type="text" placeholder="T2 4P 40kA" class="w-full px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] ltr-num" />
+                  </div>
+                  <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                      <span>מפסק מחליף 1-0-2 (רשת / גנרטור, 4M)</span>
+                      <input id="chk-pv-transfer" type="checkbox" class="accent-[var(--primary)]" />
+                    </label>
+                    <input id="inp-pv-transfer-spec" type="text" placeholder="1-0-2 4P 40A" class="w-full px-2 py-1 rounded bg-[var(--card)] border border-[var(--border)] ltr-num" />
+                  </div>
+                  <label class="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+                    <span>ממסר חוסר פאזה / הגנת מתח (2M)</span>
+                    <input id="chk-pv-relay" type="checkbox" class="accent-[var(--primary)]" />
+                  </label>
+                  <label class="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+                    <span>רב-מודד / מונה אנרגיה kWh דיגיטלי (4M)</span>
+                    <input id="chk-pv-meter" type="checkbox" class="accent-[var(--primary)]" />
+                  </label>
+                </div>
+
+                <!-- RCD Groups Manager -->
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+                  <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                    <h3 class="text-sm font-bold">קבוצות פחת בלוח (RCD)</h3>
+                    <button id="btn-panel-add-rcd-2" type="button" class="icon-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]" style="height:26px;">+ הוסף פחת</button>
+                  </div>
+                  <div id="panel-rcd-list" class="space-y-2"></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2826,6 +3049,9 @@
         selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
         paperMode: true,
         showTable: true,
+        panelCols: 18,
+        panelRows: 0,
+        panelShowLabels: true,
         zoom: 1,
         panX: 24,
         panY: 16,
@@ -9312,10 +9538,603 @@
         renderScheduleTable(analysis);
         renderChecksAndBOM(analysis);
         renderFloorPlan();
+        renderPanelView(analysis);
         renderEvView();
         renderSolarView();
         renderInspector(analysis);
         applyTransform();
+      }
+
+      // =========================================================================
+      // ELECTRICAL PANEL TAB: PHYSICAL DIN-RAIL LAYOUT, FRONT VIEW & 1:1 STICKERS
+      // =========================================================================
+      function getDinPolesWidth(poles) {
+        const p = String(poles || '1P').toUpperCase();
+        if (p === '4P' || p === '3P+N') return 4;
+        if (p === '3P') return 3;
+        if (p === '2P' || p === '1P+N') return 2;
+        return 1;
+      }
+
+      function buildPanelDinLayout(analysis) {
+        const m = state.meta;
+        const mb = m.mainBreaker;
+        const cols = Number(ui.panelCols) || 18;
+        const items = [];
+
+        // 1. Main Breaker Q0
+        const mbBaseW = getDinPolesWidth(mb.poles);
+        const mbW = mb.type === 'MCCB' ? Math.max(4, mbBaseW) : mbBaseW;
+        items.push({
+          kind: 'panel',
+          id: null,
+          role: 'main',
+          width: mbW,
+          code: 'Q0',
+          rating: `${mb.poles} ${mb.amps}A`,
+          sub: mb.type === 'Isolator' ? 'מנתק ראשי' : `${mb.type} ${mb.ka}kA`,
+          label: 'מפסק ראשי',
+          phase: m.systemType === '3P' ? '3~' : 'L1',
+          accent: '#1e3a8a'
+        });
+
+        // 2. Special DIN devices on main supply
+        if (m.hasTransferSwitch) {
+          items.push({
+            kind: 'panel', id: null, role: 'transfer', width: 4,
+            code: 'QS', rating: '1-0-2', sub: m.transferSwitchSpec || '4P 40A',
+            label: 'מחליף רשת/גנר׳', phase: '3~', accent: '#7c3aed'
+          });
+        }
+        if (m.hasMainRcd) {
+          const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
+          items.push({
+            kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
+            code: 'F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA S`,
+            label: 'פחת ראשי S', phase: '3~', accent: '#0369a1'
+          });
+        }
+        if (m.hasSpd) {
+          items.push({
+            kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
+            code: 'SPD', rating: 'T2 40kA', sub: m.spdSpec || 'T2 4P',
+            label: 'מגן ברקים', phase: 'SPD', accent: '#dc2626'
+          });
+        }
+        if (m.hasPhaseRelay) {
+          items.push({
+            kind: 'panel', id: null, role: 'relay', width: 2,
+            code: 'KV', rating: 'U</U>', sub: 'הגנת מתח',
+            label: 'ממסר פאזות', phase: '3~', accent: '#d97706'
+          });
+        }
+        if (m.hasMeter) {
+          items.push({
+            kind: 'panel', id: null, role: 'meter', width: 4,
+            code: 'kWh', rating: 'MID', sub: 'מונה אנרגיה',
+            label: 'מונה kWh', phase: '3~', accent: '#0f766e'
+          });
+        }
+
+        // Helper to push a circuit (plus optional series RCD right before it)
+        const circIndexMap = new Map();
+        state.circuits.forEach((c, idx) => circIndexMap.set(c.id, idx + 1));
+
+        const phaseAccent = (ph) => {
+          if (ph === 'L1') return '#92400e';
+          if (ph === 'L2') return '#0f172a';
+          if (ph === 'L3') return '#64748b';
+          return '#2563eb';
+        };
+
+        const pushCircuit = (c) => {
+          const num = circIndexMap.get(c.id) || 1;
+          if (c.hasSeriesRcd) {
+            const srW = (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') ? 4 : 2;
+            items.push({
+              kind: 'circuit', id: c.id, role: 'rcd', width: srW,
+              code: `FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
+              label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7'
+            });
+          }
+          const cw = getDinPolesWidth(c.poles);
+          const isRcbo = c.device === 'RCBO';
+          const effectiveW = isRcbo ? Math.max(2, cw) : cw;
+          items.push({
+            kind: 'circuit',
+            id: c.id,
+            role: isRcbo ? 'rcbo' : 'mcb',
+            width: effectiveW,
+            code: `Q${num}`,
+            rating: `${c.curve || 'C'}${c.amps}`,
+            sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
+            label: c.name || `מעגל ${num}`,
+            phase: c.phase || 'L1',
+            accent: phaseAccent(c.phase)
+          });
+        };
+
+        // 3. RCD groups followed immediately by their child circuits
+        state.rcdGroups.forEach((rcd, rIdx) => {
+          const rcdW = getDinPolesWidth(rcd.poles || (m.systemType === '3P' ? '4P' : '2P'));
+          items.push({
+            kind: 'rcd',
+            id: rcd.id,
+            role: 'rcd',
+            width: rcdW,
+            code: `F${rIdx + 1}`,
+            rating: `${rcd.amps}A`,
+            sub: `${rcd.ma || 30}mA ${rcd.type || 'A'}`,
+            label: rcd.name || `פחת ${rIdx + 1}`,
+            phase: rcdW >= 4 ? '3~' : 'L1',
+            accent: '#2563eb'
+          });
+          state.circuits.filter(c => c.rcdGroupId === rcd.id).forEach(pushCircuit);
+        });
+
+        // 4. Direct circuits (no RCD group)
+        const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
+        state.circuits.filter(c => !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
+
+        // Pack into DIN rows without splitting any multi-module device across rows
+        const rows = [];
+        let curRow = [];
+        let curUsed = 0;
+        items.forEach(item => {
+          const w = Math.min(cols, item.width);
+          if (curUsed + w > cols && curRow.length > 0) {
+            rows.push({ items: curRow, used: curUsed });
+            curRow = [];
+            curUsed = 0;
+          }
+          curRow.push({ ...item, width: w, startSlot: curUsed });
+          curUsed += w;
+        });
+        if (curRow.length > 0 || rows.length === 0) {
+          rows.push({ items: curRow, used: curUsed });
+        }
+
+        const usedModules = items.reduce((s, i) => s + i.width, 0);
+        const autoRows = Math.max(rows.length, Math.ceil((usedModules * 1.25) / cols));
+        const minRows = Number(ui.panelRows) > 0 ? Math.max(rows.length, Number(ui.panelRows)) : autoRows;
+        while (rows.length < minRows) {
+          rows.push({ items: [], used: 0 });
+        }
+
+        const totalSlots = rows.length * cols;
+        const spareModules = Math.max(0, totalSlots - usedModules);
+        const sparePct = totalSlots > 0 ? Math.round((spareModules / totalSlots) * 100) : 0;
+        const fillPct = totalSlots > 0 ? Math.min(100, Math.round((usedModules / totalSlots) * 100)) : 0;
+
+        // Standard Israeli cabinet recommendation (needs >= 20% spare per IEC/Israeli standard)
+        const stdSizes = [12, 18, 24, 36, 48, 54, 72, 96, 108, 144];
+        const minReqWithSpare = Math.ceil(usedModules * 1.25);
+        const recSize = stdSizes.find(s => s >= minReqWithSpare) || 144;
+        const recRows = recSize <= 18 ? 1 : (recSize <= 36 ? 2 : (recSize <= 54 ? 3 : 4));
+
+        return {
+          cols,
+          rows,
+          items,
+          usedModules,
+          totalSlots,
+          spareModules,
+          sparePct,
+          fillPct,
+          recSize,
+          recRows,
+          rtl: (m.flowDir || 'rtl') === 'rtl'
+        };
+      }
+
+      function generatePanelDinSVG(layout, analysis, forExport) {
+        const m = state.meta;
+        const MOD_W = 42;
+        const PAD_X = 34;
+        const HEADER_H = 66;
+        const BUSBAR_H = 26;
+        const BREAKER_H = 124;
+        const LABEL_H = ui.panelShowLabels ? 50 : 0;
+        const ROW_GAP = 22;
+        const ROW_TOTAL_H = BREAKER_H + LABEL_H + ROW_GAP;
+        const FOOTER_H = 26;
+
+        const railW = layout.cols * MOD_W;
+        const svgW = Math.max(680, railW + PAD_X * 2);
+        const railX0 = Math.round((svgW - railW) / 2);
+        const svgH = HEADER_H + BUSBAR_H + layout.rows.length * ROW_TOTAL_H + FOOTER_H;
+
+        const sysTxt = m.systemType === '3P' ? `3×${m.mainBreaker.amps}A` : `1×${m.mainBreaker.amps}A`;
+        const parts = [];
+        parts.push(`<svg xmlns="http://www.w3.org/2000/svg" direction="ltr" viewBox="0 0 ${svgW} ${svgH}" width="100%" style="max-width:${svgW}px; display:block; margin:0 auto; direction:ltr; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">`);
+        parts.push(`<defs>
+          <linearGradient id="dinMetal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#94a3b8"/>
+            <stop offset="50%" stop-color="#cbd5e1"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </linearGradient>
+          <linearGradient id="cabBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f8fafc"/>
+            <stop offset="100%" stop-color="#e2e8f0"/>
+          </linearGradient>
+          <linearGradient id="brkBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="100%" stop-color="#f1f5f9"/>
+          </linearGradient>
+        </defs>`);
+
+        // Outer Industrial Cabinet Bezel
+        parts.push(`<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="12" fill="url(#cabBody)" stroke="#475569" stroke-width="2"/>`);
+        parts.push(`<rect x="10" y="10" width="${svgW - 20}" height="${svgH - 20}" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>`);
+
+        // 4 Corner Mounting Screws
+        [[20, 20], [svgW - 20, 20], [20, svgH - 20], [svgW - 20, svgH - 20]].forEach(([sx, sy]) => {
+          parts.push(`<circle cx="${sx}" cy="${sy}" r="4" fill="#cbd5e1" stroke="#64748b" stroke-width="1"/>`);
+          parts.push(`<line x1="${sx - 2.5}" y1="${sy - 2.5}" x2="${sx + 2.5}" y2="${sy + 2.5}" stroke="#64748b" stroke-width="1"/>`);
+        });
+
+        // Engraved Cabinet Nameplate Header
+        parts.push(`<rect x="${railX0}" y="18" width="${railW}" height="38" rx="6" fill="#0f172a"/>`);
+        parts.push(`<text x="${railX0 + railW - 14}" y="35" text-anchor="end" fill="#ffffff" font-size="13" font-weight="700">${esc(m.panelName)} — ${esc(m.projectName)}</text>`);
+        parts.push(`<text x="${railX0 + railW - 14}" y="49" text-anchor="end" fill="#94a3b8" font-size="10">ת"י 61439 • ארון ${layout.totalSlots} מודולים (${layout.rows.length}×${layout.cols}) • ${layout.usedModules} בשימוש / ${layout.spareModules} פנויים</text>`);
+        parts.push(`<text x="${railX0 + 14}" y="36" text-anchor="start" fill="#60a5fa" font-size="12" font-weight="700" font-family="monospace">${esc(sysTxt)} • ${esc(m.earthing)}</text>`);
+        parts.push(`<text x="${railX0 + 14}" y="49" text-anchor="start" fill="#cbd5e1" font-size="9.5" font-family="monospace">${esc(m.incomingCable)} • IP40</text>`);
+
+        // Top N (Blue) & PE (Green-Yellow) Brass Terminal Busbars
+        const barY = HEADER_H;
+        const halfBarW = Math.floor((railW - 16) / 2);
+        // PE Busbar (Right)
+        parts.push(`<rect x="${railX0 + halfBarW + 16}" y="${barY}" width="${halfBarW}" height="18" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.2"/>`);
+        parts.push(`<text x="${railX0 + railW - 10}" y="${barY + 12.5}" text-anchor="end" fill="#15803d" font-size="9.5" font-weight="700">PE הארקה</text>`);
+        for (let k = 0; k < Math.min(12, Math.floor((halfBarW - 76) / 16)); k++) {
+          const bx = railX0 + halfBarW + 28 + k * 16;
+          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.2" fill="#eab308" stroke="#15803d" stroke-width="0.9"/>`);
+        }
+        // N Busbar (Left)
+        parts.push(`<rect x="${railX0}" y="${barY}" width="${halfBarW}" height="18" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>`);
+        parts.push(`<text x="${railX0 + 10}" y="${barY + 12.5}" text-anchor="start" fill="#1d4ed8" font-size="9.5" font-weight="700">N אפס</text>`);
+        for (let k = 0; k < Math.min(12, Math.floor((halfBarW - 64) / 16)); k++) {
+          const bx = railX0 + halfBarW - 14 - k * 16;
+          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.2" fill="#93c5fd" stroke="#1d4ed8" stroke-width="0.9"/>`);
+        }
+
+        const trunc = (s, n) => {
+          const str = String(s || '');
+          return str.length > n ? str.slice(0, n - 1) + '…' : str;
+        };
+
+        // Render DIN Rows
+        layout.rows.forEach((row, rIdx) => {
+          const ry = HEADER_H + BUSBAR_H + rIdx * ROW_TOTAL_H;
+
+          // Recessed DIN Rail Backing Bay
+          parts.push(`<rect x="${railX0 - 4}" y="${ry}" width="${railW + 8}" height="${BREAKER_H}" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>`);
+          // Metallic 35mm DIN rail bar behind modules
+          parts.push(`<rect x="${railX0 - 2}" y="${ry + 44}" width="${railW + 4}" height="36" fill="url(#dinMetal)"/>`);
+          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 50}" x2="${railX0 + railW + 2}" y2="${ry + 50}" stroke="#475569" stroke-width="1" stroke-dasharray="10,4" opacity="0.5"/>`);
+          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 74}" x2="${railX0 + railW + 2}" y2="${ry + 74}" stroke="#475569" stroke-width="1" stroke-dasharray="10,4" opacity="0.5"/>`);
+
+          // Row Number tag on outer margin
+          parts.push(`<text x="${railX0 - 12}" y="${ry + 66}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
+
+          // Track occupied slots for rendering clickable empty spares
+          const occupied = new Array(layout.cols).fill(false);
+
+          row.items.forEach(item => {
+            for (let s = item.startSlot; s < item.startSlot + item.width && s < layout.cols; s++) occupied[s] = true;
+            const visualCol = layout.rtl ? (layout.cols - item.startSlot - item.width) : item.startSlot;
+            const bx = railX0 + visualCol * MOD_W;
+            const bw = item.width * MOD_W;
+            const isSel = !forExport && ui.selection && ui.selection.kind === item.kind && (item.id === null ? ui.selection.id === null : ui.selection.id === item.id);
+
+            parts.push(`<g class="svg-clickable${isSel ? ' is-selected' : ''}" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" style="cursor:pointer;">`);
+            // Outer breaker body
+            parts.push(`<rect x="${bx + 1}" y="${ry + 4}" width="${bw - 2}" height="${BREAKER_H - 8}" rx="3" fill="url(#brkBody)" stroke="${isSel ? '#2563eb' : '#475569'}" stroke-width="${isSel ? 2.4 : 1.1}"/>`);
+            // Hover ring
+            parts.push(`<rect class="hover-ring" x="${bx + 1}" y="${ry + 4}" width="${bw - 2}" height="${BREAKER_H - 8}" rx="3" fill="#3b82f6" opacity="0"/>`);
+
+            // Top color phase/role accent bar
+            parts.push(`<rect x="${bx + 2}" y="${ry + 5}" width="${bw - 4}" height="8" rx="2" fill="${item.accent}"/>`);
+
+            // Top & Bottom terminal screw holes per pole
+            for (let p = 0; p < item.width; p++) {
+              const cx = bx + p * MOD_W + MOD_W / 2;
+              parts.push(`<circle cx="${cx}" cy="${ry + 20}" r="4.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>`);
+              parts.push(`<line x1="${cx - 2.5}" y1="${ry + 20}" x2="${cx + 2.5}" y2="${ry + 20}" stroke="#64748b" stroke-width="1"/>`);
+              parts.push(`<circle cx="${cx}" cy="${ry + BREAKER_H - 13}" r="4.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>`);
+              parts.push(`<line x1="${cx - 2.5}" y1="${ry + BREAKER_H - 13}" x2="${cx + 2.5}" y2="${ry + BREAKER_H - 13}" stroke="#64748b" stroke-width="1"/>`);
+              if (p > 0) {
+                parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 14}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 8}" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="2,2"/>`);
+              }
+            }
+
+            // Device code & rating text
+            const midX = bx + bw / 2;
+            parts.push(`<text x="${midX}" y="${ry + 37}" text-anchor="middle" fill="#0f172a" font-size="${bw >= 80 ? 11 : 9.5}" font-weight="800" font-family="monospace">${esc(item.code)}</text>`);
+            parts.push(`<text x="${midX}" y="${ry + 49}" text-anchor="middle" fill="${item.accent}" font-size="${bw >= 80 ? 10 : 8.5}" font-weight="700" font-family="monospace">${esc(item.rating)}</text>`);
+
+            // Realistic Front Face Feature by Role
+            if (item.role === 'spd') {
+              // SPD replaceable cartridges with green status indicators
+              for (let p = 0; p < item.width; p++) {
+                const px = bx + p * MOD_W + 6;
+                parts.push(`<rect x="${px}" y="${ry + 56}" width="${MOD_W - 12}" height="38" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>`);
+                parts.push(`<rect x="${px + 6}" y="${ry + 62}" width="${MOD_W - 24}" height="8" rx="1.5" fill="#16a34a"/>`);
+                parts.push(`<text x="${px + (MOD_W - 12) / 2}" y="${ry + 85}" text-anchor="middle" fill="#991b1b" font-size="7.5" font-weight="700" font-family="monospace">${p === item.width - 1 && item.width >= 4 ? 'N-PE' : 'L' + (p + 1)}</text>`);
+              }
+            } else if (item.role === 'meter') {
+              // Digital LCD kWh display
+              parts.push(`<rect x="${bx + 12}" y="${ry + 55}" width="${bw - 24}" height="34" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>`);
+              parts.push(`<text x="${midX}" y="${ry + 71}" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="monospace">${analysis.totalKw.toFixed(1)} kW</text>`);
+              parts.push(`<text x="${midX}" y="${ry + 83}" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">${analysis.maxPhaseDemand.toFixed(1)} A</text>`);
+            } else if (item.role === 'rcd' || item.role === 'rcbo') {
+              // Test (T) button + RCD toggle lever
+              const leverW = Math.min(bw - 30, 44);
+              const leverX = bx + 10;
+              parts.push(`<rect x="${leverX}" y="${ry + 59}" width="${leverW}" height="24" rx="3" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9"/>`);
+              parts.push(`<rect x="${leverX + 3}" y="${ry + 61}" width="${leverW - 6}" height="10" rx="2" fill="#2563eb"/>`);
+              parts.push(`<text x="${leverX + leverW / 2}" y="${ry + 68.5}" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800">I</text>`);
+              // Blue Test button
+              const tx = bx + bw - 14;
+              parts.push(`<rect x="${tx - 7}" y="${ry + 62}" width="14" height="16" rx="2.5" fill="#0284c7" stroke="#0369a1" stroke-width="0.9"/>`);
+              parts.push(`<text x="${tx}" y="${ry + 73}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">T</text>`);
+              parts.push(`<text x="${midX}" y="${ry + 97}" text-anchor="middle" fill="#475569" font-size="8" font-family="monospace">${esc(item.sub)}</text>`);
+            } else {
+              // Standard MCB / Main Breaker / Transfer / Relay Toggle Switch
+              const leverColor = item.role === 'main' ? '#dc2626' : (item.role === 'transfer' ? '#7c3aed' : '#1e293b');
+              const wellW = Math.min(bw - 12, 64);
+              const wellX = midX - wellW / 2;
+              parts.push(`<rect x="${wellX}" y="${ry + 58}" width="${wellW}" height="26" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>`);
+              // Status strip (Green/Red ON flag)
+              parts.push(`<rect x="${wellX + 3}" y="${ry + 75}" width="${wellW - 6}" height="5" rx="1" fill="#16a34a"/>`);
+              // Toggle handle pushed UP (ON)
+              parts.push(`<rect x="${wellX + 2}" y="${ry + 60}" width="${wellW - 4}" height="12" rx="2" fill="${leverColor}"/>`);
+              parts.push(`<text x="${midX}" y="${ry + 68.5}" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800">I</text>`);
+              parts.push(`<text x="${midX}" y="${ry + 97}" text-anchor="middle" fill="#475569" font-size="7.5" font-family="monospace">${esc(item.phase)}</text>`);
+            }
+            parts.push(`</g>`);
+
+            // Under-Rail Hebrew Sticker Strip (aligned 1:1 with module!)
+            if (ui.panelShowLabels) {
+              const ly = ry + BREAKER_H + 3;
+              const maxChars = item.width === 1 ? 8 : (item.width === 2 ? 15 : 22);
+              const words = String(item.label || '').split(/\s+/);
+              let line1 = '', line2 = '';
+              words.forEach(w => {
+                if ((line1 + ' ' + w).trim().length <= maxChars) line1 = (line1 + ' ' + w).trim();
+                else line2 = (line2 + ' ' + w).trim();
+              });
+              if (!line1) line1 = trunc(item.label, maxChars);
+              if (line2) line2 = trunc(line2, maxChars);
+
+              parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" style="cursor:pointer;">`);
+              parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 6}" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>`);
+              parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="4" rx="1.5" fill="${item.accent}"/>`);
+              parts.push(`<text x="${midX}" y="${ly + 14}" text-anchor="middle" fill="#0f172a" font-size="8.5" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+              if (line2) {
+                parts.push(`<text x="${midX}" y="${ly + 26}" text-anchor="middle" fill="#334155" font-size="8.2" font-weight="600" direction="rtl">${esc(line1)}</text>`);
+                parts.push(`<text x="${midX}" y="${ly + 37}" text-anchor="middle" fill="#475569" font-size="8" direction="rtl">${esc(line2)}</text>`);
+              } else {
+                parts.push(`<text x="${midX}" y="${ly + 31}" text-anchor="middle" fill="#334155" font-size="8.5" font-weight="600" direction="rtl">${esc(line1)}</text>`);
+              }
+              parts.push(`</g>`);
+            }
+          });
+
+          // Render Clickable Empty Spare Blanks for remaining slots
+          for (let s = 0; s < layout.cols; s++) {
+            if (occupied[s]) continue;
+            const visualCol = layout.rtl ? (layout.cols - 1 - s) : s;
+            const sx = railX0 + visualCol * MOD_W;
+            parts.push(`<g class="panel-spare-slot" data-panel-add="1" style="cursor:pointer;">`);
+            parts.push(`<rect x="${sx + 2}" y="${ry + 10}" width="${MOD_W - 4}" height="${BREAKER_H - 20}" rx="3" fill="#f8fafc" fill-opacity="0.6" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="3,3"/>`);
+            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 60}" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">+</text>`);
+            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 74}" text-anchor="middle" fill="#94a3b8" font-size="7.5">פנוי</text>`);
+            parts.push(`</g>`);
+            if (ui.panelShowLabels) {
+              const ly = ry + BREAKER_H + 3;
+              parts.push(`<rect x="${sx + 2}" y="${ly}" width="${MOD_W - 4}" height="${LABEL_H - 6}" rx="3" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2"/>`);
+              parts.push(`<text x="${sx + MOD_W / 2}" y="${ly + 25}" text-anchor="middle" fill="#cbd5e1" font-size="7.5">רזרבה</text>`);
+            }
+          }
+        });
+
+        // Bottom Cabinet Engineering Footer Strip
+        const fy = svgH - 12;
+        parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#64748b" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • ארון מומלץ (כולל 20% רזרבה): ${layout.recSize} מודולים</text>`);
+        parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#64748b" font-size="9.5" font-family="monospace">Azikr CAD • DIN 35mm Front View</text>`);
+        parts.push(`</svg>`);
+        return parts.join('');
+      }
+
+      function renderPanelView(analysis) {
+        const an = analysis || analyzePanel();
+        const layout = buildPanelDinLayout(an);
+
+        // Update nav tab badge
+        const navPanelBadge = document.getElementById('nav-panel-badge');
+        if (navPanelBadge) {
+          if (state.circuits.length > 0 || state.rcdGroups.length > 0) {
+            navPanelBadge.textContent = `${layout.usedModules}/${layout.totalSlots}M`;
+            navPanelBadge.classList.remove('hidden');
+          } else {
+            navPanelBadge.classList.add('hidden');
+          }
+        }
+
+        const kpiEl = document.getElementById('panel-kpi-strip');
+        const svgHost = document.getElementById('panel-din-svg-host');
+        if (!kpiEl || !svgHost) return;
+
+        const m = state.meta;
+        const mb = m.mainBreaker;
+        const sysTxt = m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
+        const fillColor = layout.fillPct > 88 ? 'var(--error)' : (layout.fillPct > 75 ? 'var(--warning)' : 'var(--success)');
+        const spareOk = layout.sparePct >= 20;
+
+        kpiEl.innerHTML = `
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
+            <div class="text-[10px] text-[var(--muted-foreground)]">תפוסת מודולים בארון</div>
+            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${layout.usedModules} / ${layout.totalSlots} M (${layout.fillPct}%)</div>
+            <div style="height:5px; border-radius:99px; background:var(--secondary); overflow:hidden;">
+              <div style="height:100%; width:${layout.fillPct}%; background:${fillColor};"></div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
+            <div class="text-[10px] text-[var(--muted-foreground)]">מקום רזרבי (תקן ≥ 20%)</div>
+            <div class="font-bold font-mono ltr-num" style="font-size:16px; color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules} M (${layout.sparePct}%)</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">${spareOk ? '✓ עומד בדרישת רזרבה תקנית' : '⚠ מומלץ להגדיל ארון / שורות'}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
+            <div class="text-[10px] text-[var(--muted-foreground)]">ארון תקני מומלץ</div>
+            <div class="font-bold text-[var(--primary)]" style="font-size:16px;">ארון ${layout.recSize} מודולים</div>
+            <div class="text-[10px] text-[var(--muted-foreground)]">${layout.recRows} שורות • ת"י 61439 (IP40/IP65)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
+            <div class="text-[10px] text-[var(--muted-foreground)]">מפסק ראשי ועומס מרבי</div>
+            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</div>
+            <div class="text-[10px] text-[var(--muted-foreground)] ltr-num">${esc(m.earthing)} • ${esc(m.incomingCable)}</div>
+          </div>
+        `;
+
+        // Render interactive DIN rail front view SVG
+        svgHost.innerHTML = generatePanelDinSVG(layout, an, false);
+        svgHost.querySelectorAll('.svg-clickable').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectEntity(el.getAttribute('data-kind'), el.getAttribute('data-id') || null, true);
+          });
+        });
+        svgHost.querySelectorAll('.panel-spare-slot').forEach(el => {
+          el.addEventListener('click', () => openSmartCircuitModal());
+        });
+
+        // Two-way sync panel configuration form fields without disturbing focused inputs
+        const syncVal = (id, val, isChk) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (isChk) el.checked = Boolean(val);
+          else if (document.activeElement !== el) el.value = String(val ?? '');
+        };
+        const sumBadge = document.getElementById('pv-main-summary-badge');
+        if (sumBadge) sumBadge.textContent = `${sysTxt} ${m.earthing}`;
+        const dfVal = document.getElementById('pv-df-val');
+        if (dfVal) dfVal.textContent = String(m.diversityFactor);
+
+        syncVal('inp-panel-cols', ui.panelCols, false);
+        syncVal('inp-panel-rows', ui.panelRows, false);
+        syncVal('chk-panel-labels', ui.panelShowLabels, true);
+        syncVal('inp-pv-panel', m.panelName, false);
+        syncVal('inp-pv-proj', m.projectName, false);
+        syncVal('inp-pv-des', m.designer, false);
+        syncVal('inp-pv-rev', m.rev, false);
+        syncVal('inp-pv-sys', m.systemType, false);
+        syncVal('inp-pv-earth', m.earthing, false);
+        syncVal('inp-pv-cable', m.incomingCable, false);
+        syncVal('inp-pv-flow', m.flowDir || 'rtl', false);
+        syncVal('inp-pv-mb-type', mb.type, false);
+        syncVal('inp-pv-mb-poles', mb.poles, false);
+        syncVal('inp-pv-mb-amps', mb.amps, false);
+        syncVal('inp-pv-mb-ka', mb.ka, false);
+        syncVal('inp-pv-df', m.diversityFactor, false);
+        syncVal('chk-pv-mainrcd', m.hasMainRcd, true);
+        syncVal('chk-pv-spd', m.hasSpd, true);
+        syncVal('inp-pv-spd-spec', m.spdSpec, false);
+        syncVal('chk-pv-transfer', m.hasTransferSwitch, true);
+        syncVal('inp-pv-transfer-spec', m.transferSwitchSpec, false);
+        syncVal('chk-pv-relay', m.hasPhaseRelay, true);
+        syncVal('chk-pv-meter', m.hasMeter, true);
+
+        const kaEl = document.getElementById('inp-pv-mb-ka');
+        if (kaEl) kaEl.disabled = mb.type === 'Isolator';
+
+        // Render RCD groups quick manager list
+        const rcdListEl = document.getElementById('panel-rcd-list');
+        if (rcdListEl) {
+          if (state.rcdGroups.length === 0) {
+            rcdListEl.innerHTML = `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center text-[var(--muted-foreground)]">אין עדיין קבוצות פחת בלוח. לחץ על <strong>+ הוסף פחת</strong> כדי להוסיף.</div>`;
+          } else {
+            rcdListEl.innerHTML = state.rcdGroups.map((rcd, idx) => {
+              const cnt = state.circuits.filter(c => c.rcdGroupId === rcd.id).length;
+              return `
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-semibold truncate"><span class="font-mono text-[var(--primary)] ltr-num">F${idx + 1}</span> — ${esc(rcd.name)}</div>
+                    <div class="text-[10px] text-[var(--muted-foreground)] font-mono ltr-num">${esc(rcd.poles)} ${rcd.amps}A / ${rcd.ma}mA Type ${esc(rcd.type || 'A')} • ${cnt} מעגלים</div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-pv-rcd-edit="${esc(rcd.id)}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">ערוך</button>
+                    <button type="button" data-pv-rcd-del="${esc(rcd.id)}" class="px-2 py-1 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+            rcdListEl.querySelectorAll('[data-pv-rcd-edit]').forEach(btn => {
+              btn.addEventListener('click', () => selectEntity('rcd', btn.getAttribute('data-pv-rcd-edit'), true));
+            });
+            rcdListEl.querySelectorAll('[data-pv-rcd-del]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                const rid = btn.getAttribute('data-pv-rcd-del');
+                commitChange(() => {
+                  state.rcdGroups = state.rcdGroups.filter(r => r.id !== rid);
+                  state.circuits.forEach(c => { if (c.rcdGroupId === rid) c.rcdGroupId = 'none'; });
+                  if (ui.selection.kind === 'rcd' && ui.selection.id === rid) ui.selection = { kind: 'panel', id: null };
+                });
+                showToast('קבוצת פחת הוסרה מהלוח');
+              });
+            });
+          }
+        }
+      }
+
+      function printPanelLabels() {
+        setPrintPageOrientation('landscape');
+        const an = analyzePanel();
+        const layout = buildPanelDinLayout(an);
+        const m = state.meta;
+        const sysTxt = m.systemType === '3P' ? `3×${m.mainBreaker.amps}A` : `1×${m.mainBreaker.amps}A`;
+        const modMm = layout.cols > 15 ? 14.5 : 17.5; // Fits up to 18-24M cleanly on A4 landscape width (277mm usable), 1:1 17.5mm for 12M!
+
+        const rowsHtml = layout.rows.map((row, rIdx) => {
+          const ordered = layout.rtl ? [...row.items].reverse() : [...row.items];
+          const usedW = row.items.reduce((s, i) => s + i.width, 0);
+          const spareCnt = Math.max(0, layout.cols - usedW);
+          const cells = ordered.map(item => `
+            <div style="width:${(item.width * modMm).toFixed(1)}mm; min-height:22mm; border:0.4mm solid #334155; border-top:2.2mm solid ${item.accent}; box-sizing:border-box; padding:1.2mm 0.8mm; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; background:#fff; overflow:hidden;">
+              <div style="font-family:monospace; font-size:8pt; font-weight:800; color:#0f172a; line-height:1.1;">${esc(item.code)}</div>
+              <div style="font-size:7.5pt; font-weight:700; color:#1e293b; line-height:1.15; word-break:break-word;">${esc(item.label)}</div>
+              <div style="font-family:monospace; font-size:6.8pt; color:#475569;">${esc(item.rating)} ${item.phase !== 'SPD' ? esc(item.phase) : ''}</div>
+            </div>
+          `).join('');
+          const spares = Array.from({ length: spareCnt }).map(() => `
+            <div style="width:${modMm.toFixed(1)}mm; min-height:22mm; border:0.3mm dashed #cbd5e1; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-size:6.5pt; color:#94a3b8;">פנוי</div>
+          `).join('');
+          const rowInner = layout.rtl ? (spares + cells) : (cells + spares);
+          return `
+            <div style="margin-bottom:8mm; page-break-inside:avoid;">
+              <div style="font-size:9pt; font-weight:700; margin-bottom:2mm; color:#334155;">✂ שורה ${rIdx + 1} (${layout.cols} מודולים • רוחב מודול ${modMm} מ"מ)</div>
+              <div style="display:flex; flex-direction:row; direction:ltr; border:0.5mm dashed #64748b; padding:1mm; width:fit-content; background:#fff;">${rowInner}</div>
+            </div>
+          `;
+        }).join('');
+
+        const host = document.getElementById('print-sheet-host');
+        host.innerHTML = `
+          <div class="print-page" style="direction:rtl; padding:4mm;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:3mm; margin-bottom:6mm;">
+              <div>
+                <div style="font-size:14pt; font-weight:800;">מדבקות סימון לוח חשמל — ${esc(m.panelName)}</div>
+                <div style="font-size:9.5pt; color:#475569;">פרויקט: ${esc(m.projectName)} • הזנה: ${esc(sysTxt)} (${esc(m.earthing)}) • ${esc(m.date)}</div>
+              </div>
+              <div style="font-family:monospace; font-size:9pt; text-align:left;">Azikr CAD • ת"י 61439<br/>${layout.usedModules}/${layout.totalSlots} Modules</div>
+            </div>
+            ${rowsHtml}
+          </div>
+          <div class="print-page">
+            ${generatePanelDinSVG(layout, an, true)}
+          </div>
+        `;
+        setTimeout(() => window.print(), 70);
       }
 
       function renderEvView() {
@@ -11073,7 +11892,7 @@
 
       function setView(viewName) {
         ui.view = viewName;
-        ['canvas', 'floorplan', 'table', 'checks', 'boq', 'ev', 'solar'].forEach(v => {
+        ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev', 'solar'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (el) {
             if (v === viewName) el.classList.remove('hidden');
@@ -11093,6 +11912,7 @@
           }
         });
         if (viewName === 'canvas') setTimeout(fitToViewport, 30);
+        else if (viewName === 'panel') renderPanelView();
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
         else if (viewName === 'boq') renderPricedBOQ();
         else if (viewName === 'ev') renderEvView();
@@ -11903,6 +12723,65 @@
         showToast('סכמה סולארית (SVG) הורדה בהצלחה');
       });
       document.getElementById('btn-solar-print').addEventListener('click', printSolarSLD);
+
+      // Electrical Panel Tab Event Listeners (Physical DIN Rail & Direct Main Config)
+      document.getElementById('btn-panel-smart-circuit').addEventListener('click', () => openSmartCircuitModal());
+      document.getElementById('btn-panel-add-rcd').addEventListener('click', addNewRcdGroup);
+      document.getElementById('btn-panel-add-rcd-2').addEventListener('click', addNewRcdGroup);
+      document.getElementById('inp-panel-cols').addEventListener('change', (e) => {
+        ui.panelCols = parseInt(e.target.value, 10) || 18;
+        renderPanelView();
+      });
+      document.getElementById('inp-panel-rows').addEventListener('change', (e) => {
+        ui.panelRows = parseInt(e.target.value, 10) || 0;
+        renderPanelView();
+      });
+      document.getElementById('chk-panel-labels').addEventListener('change', (e) => {
+        ui.panelShowLabels = e.target.checked;
+        renderPanelView();
+      });
+      document.getElementById('btn-panel-export-svg').addEventListener('click', () => {
+        const an = analyzePanel();
+        const svgText = generatePanelDinSVG(buildPanelDinLayout(an), an, true);
+        downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'electrical_panel_din_front.svg');
+        showToast('חזית לוח החשמל (SVG) הורדה בהצלחה');
+      });
+      document.getElementById('btn-panel-print-labels').addEventListener('click', printPanelLabels);
+
+      const bindPvInput = (id, ev, updater) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener(ev, (e) => commitChange(() => updater(e.target)));
+      };
+      bindPvInput('inp-pv-panel', 'change', (el) => { state.meta.panelName = el.value.trim() || 'לוח חשמל'; });
+      bindPvInput('inp-pv-proj', 'change', (el) => { state.meta.projectName = el.value.trim() || 'פרויקט'; });
+      bindPvInput('inp-pv-des', 'change', (el) => { state.meta.designer = el.value.trim(); });
+      bindPvInput('inp-pv-rev', 'change', (el) => { state.meta.rev = el.value.trim() || 'A'; });
+      bindPvInput('inp-pv-cable', 'change', (el) => { state.meta.incomingCable = el.value.trim() || 'NYY 5x10mm²'; });
+      bindPvInput('inp-pv-earth', 'change', (el) => { state.meta.earthing = el.value; });
+      bindPvInput('inp-pv-flow', 'change', (el) => { state.meta.flowDir = el.value; });
+      bindPvInput('inp-pv-sys', 'change', (el) => {
+        state.meta.systemType = el.value;
+        if (el.value === '1P') {
+          state.meta.mainBreaker.poles = '2P';
+          if (state.meta.incomingCable.startsWith('NYY 5x')) state.meta.incomingCable = 'NYY 3x10mm²';
+        } else {
+          state.meta.mainBreaker.poles = '3P';
+          if (state.meta.incomingCable.startsWith('NYY 3x')) state.meta.incomingCable = 'NYY 5x10mm²';
+        }
+      });
+      bindPvInput('inp-pv-mb-type', 'change', (el) => { state.meta.mainBreaker.type = el.value; });
+      bindPvInput('inp-pv-mb-poles', 'change', (el) => { state.meta.mainBreaker.poles = el.value; });
+      bindPvInput('inp-pv-mb-amps', 'change', (el) => { state.meta.mainBreaker.amps = parseInt(el.value, 10) || 40; });
+      bindPvInput('inp-pv-mb-ka', 'change', (el) => { state.meta.mainBreaker.ka = parseInt(el.value, 10) || 10; });
+      bindPvInput('inp-pv-df', 'input', (el) => { state.meta.diversityFactor = parseFloat(el.value) || 0.7; });
+      bindPvInput('chk-pv-mainrcd', 'change', (el) => { state.meta.hasMainRcd = el.checked; });
+      bindPvInput('chk-pv-spd', 'change', (el) => { state.meta.hasSpd = el.checked; });
+      bindPvInput('inp-pv-spd-spec', 'change', (el) => { state.meta.spdSpec = el.value.trim() || 'T2 4P 40kA'; });
+      bindPvInput('chk-pv-transfer', 'change', (el) => { state.meta.hasTransferSwitch = el.checked; });
+      bindPvInput('inp-pv-transfer-spec', 'change', (el) => { state.meta.transferSwitchSpec = el.value.trim() || '1-0-2 4P 40A'; });
+      bindPvInput('chk-pv-relay', 'change', (el) => { state.meta.hasPhaseRelay = el.checked; });
+      bindPvInput('chk-pv-meter', 'change', (el) => { state.meta.hasMeter = el.checked; });
 
       document.getElementById('btn-undo').addEventListener('click', undo);
       document.getElementById('btn-redo').addEventListener('click', redo);
