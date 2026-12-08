@@ -1177,10 +1177,10 @@
         </div>
       </section>
 
-      <!-- VIEW 8: ELECTRICAL PANEL (PHYSICAL DIN RAIL FRONT VIEW, STICKERS & MAIN CONFIG) -->
+      <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->
       <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
-        <!-- Single-Row Scrollable Panel Toolbar (42px) -->
-        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:42px;">
+        <!-- Single-Row Scrollable Panel Toolbar (40px) -->
+        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
           <button id="btn-panel-smart-circuit" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>מעגל חכם</span>
@@ -1207,33 +1207,34 @@
           <button id="btn-panel-print-labels" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">הדפס מדבקות 1:1</button>
         </div>
 
-        <!-- Scrollable Panel Workspace -->
-        <div class="flex-1 overflow-y-auto p-3 sm:p-4">
-          <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
-            <!-- KPI Strip -->
-            <div id="panel-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));"></div>
-
-            <!-- Interactive Physical DIN Rail Front View -->
-            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <h2 class="text-sm font-bold">חזית לוח חשמל פיזית — פריסת פסי DIN (ת"י 61439)</h2>
-                  <p class="text-xs text-[var(--muted-foreground)]">לחץ על כל מפסק, פחת או רכיב על פס ה־DIN לעריכה מיידית, או על מקום פנוי להוספת מעגל</p>
-                </div>
-                <div class="flex items-center gap-2 text-[10px] text-[var(--muted-foreground)] flex-wrap">
-                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#92400e; display:inline-block;"></span>L1</span>
-                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#0f172a; border:1px solid #475569; display:inline-block;"></span>L2</span>
-                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#64748b; display:inline-block;"></span>L3</span>
-                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / 3~</span>
-                  <span class="flex items-center gap-1"><span style="width:9px; height:9px; border-radius:2px; background:#dc2626; display:inline-block;"></span>SPD</span>
-                </div>
-              </div>
-              <div class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--background)] p-2.5">
-                <div id="panel-din-svg-host" style="min-width:680px;"></div>
-              </div>
-            </div>
+        <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
+        <div id="panel-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+          <div id="panel-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
+            <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
+          </div>
+          <!-- Floating CAD Zoom Pill -->
+          <div class="floating-zoom">
+            <button id="btn-panel-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+            <button id="btn-panel-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+            <button id="btn-panel-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+          </div>
+          <!-- Quick hint floating chip (Desktop) -->
+          <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            לחץ על רכיב לעריכה • לחץ על + להוספת מעגל • גרור להזזה • גלגלת לזום
           </div>
         </div>
+
+        <!-- Compact Single-Row Panel Status Footer (34px) -->
+        <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
+          <div id="panel-status-stats" class="flex items-center gap-3"></div>
+          <div class="flex items-center gap-2 text-[10px] text-[var(--muted-foreground)]">
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#92400e; display:inline-block;"></span>L1</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#0f172a; border:1px solid #475569; display:inline-block;"></span>L2</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#64748b; display:inline-block;"></span>L3</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / 3~</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#dc2626; display:inline-block;"></span>SPD</span>
+          </div>
+        </footer>
       </section>
     </main>
 
@@ -9569,6 +9570,34 @@
         };
       }
 
+      let lastPanelSvgW = 824;
+      let lastPanelSvgH = 340;
+      let panelZoom = 1;
+      let panelPanX = 20;
+      let panelPanY = 20;
+      let panelDragMoved = false;
+
+      function applyPanelTransform() {
+        const stage = document.getElementById('panel-stage');
+        if (stage) stage.style.transform = `translate(${panelPanX}px, ${panelPanY}px) scale(${panelZoom})`;
+        const zBtn = document.getElementById('btn-panel-zoom-fit');
+        if (zBtn) zBtn.textContent = `${Math.round(panelZoom * 100)}%`;
+      }
+
+      function fitPanelToViewport() {
+        const vp = document.getElementById('panel-viewport');
+        if (!vp) return;
+        const rect = vp.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const pad = rect.width < 640 ? 12 : 28;
+        const zx = (rect.width - pad * 2) / lastPanelSvgW;
+        const zy = (rect.height - pad * 2) / lastPanelSvgH;
+        panelZoom = Math.max(0.22, Math.min(2.2, Math.min(zx, zy)));
+        panelPanX = Math.max(pad, (rect.width - lastPanelSvgW * panelZoom) / 2);
+        panelPanY = Math.max(12, (rect.height - lastPanelSvgH * panelZoom) / 2);
+        applyPanelTransform();
+      }
+
       function generatePanelDinSVG(layout, analysis, forExport) {
         const m = state.meta;
         const MOD_W = 42;
@@ -9585,10 +9614,15 @@
         const svgW = Math.max(680, railW + PAD_X * 2);
         const railX0 = Math.round((svgW - railW) / 2);
         const svgH = HEADER_H + BUSBAR_H + layout.rows.length * ROW_TOTAL_H + FOOTER_H;
+        if (!forExport) {
+          lastPanelSvgW = svgW;
+          lastPanelSvgH = svgH;
+        }
 
         const sysTxt = m.systemType === '3P' ? `3×${m.mainBreaker.amps}A` : `1×${m.mainBreaker.amps}A`;
         const parts = [];
-        parts.push(`<svg xmlns="http://www.w3.org/2000/svg" direction="ltr" viewBox="0 0 ${svgW} ${svgH}" width="100%" style="max-width:${svgW}px; display:block; margin:0 auto; direction:ltr; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">`);
+        const sizeAttrs = forExport ? `width="100%" style="max-width:${svgW}px; display:block; margin:0 auto;` : `width="${svgW}" height="${svgH}" style="display:block;`;
+        parts.push(`<svg xmlns="http://www.w3.org/2000/svg" direction="ltr" viewBox="0 0 ${svgW} ${svgH}" ${sizeAttrs} direction:ltr; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">`);
         parts.push(`<defs>
           <linearGradient id="dinMetal" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#94a3b8"/>
@@ -9804,51 +9838,40 @@
           }
         }
 
-        const kpiEl = document.getElementById('panel-kpi-strip');
+        const statsEl = document.getElementById('panel-status-stats');
         const svgHost = document.getElementById('panel-din-svg-host');
-        if (!kpiEl || !svgHost) return;
+        if (!svgHost) return;
 
         const m = state.meta;
         const mb = m.mainBreaker;
         const sysTxt = m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
-        const fillColor = layout.fillPct > 88 ? 'var(--error)' : (layout.fillPct > 75 ? 'var(--warning)' : 'var(--success)');
         const spareOk = layout.sparePct >= 20;
 
-        kpiEl.innerHTML = `
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1">
-            <div class="text-[10px] text-[var(--muted-foreground)]">תפוסת מודולים בארון</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${layout.usedModules} / ${layout.totalSlots} M (${layout.fillPct}%)</div>
-            <div style="height:5px; border-radius:99px; background:var(--secondary); overflow:hidden;">
-              <div style="height:100%; width:${layout.fillPct}%; background:${fillColor};"></div>
-            </div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
-            <div class="text-[10px] text-[var(--muted-foreground)]">מקום רזרבי (תקן ≥ 20%)</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px; color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules} M (${layout.sparePct}%)</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${spareOk ? '✓ עומד בדרישת רזרבה תקנית' : '⚠ מומלץ להגדיל ארון / שורות'}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
-            <div class="text-[10px] text-[var(--muted-foreground)]">ארון תקני מומלץ</div>
-            <div class="font-bold text-[var(--primary)]" style="font-size:16px;">ארון ${layout.recSize} מודולים</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${layout.recRows} שורות • ת"י 61439 (IP40/IP65)</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-0.5">
-            <div class="text-[10px] text-[var(--muted-foreground)]">מפסק ראשי ועומס מרבי</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</div>
-            <div class="text-[10px] text-[var(--muted-foreground)] ltr-num">${esc(m.earthing)} • ${esc(m.incomingCable)}</div>
-          </div>
-        `;
+        if (statsEl) {
+          statsEl.innerHTML = `
+            <span>מודולים: <strong class="font-mono ltr-num">${layout.usedModules}/${layout.totalSlots}M (${layout.fillPct}%)</strong></span>
+            <span>רזרבה: <strong class="font-mono ltr-num" style="color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules}M (${layout.sparePct}%) ${spareOk ? '✓' : '⚠'}</strong></span>
+            <span class="desk-only">ארון מומלץ: <strong class="text-[var(--primary)]">${layout.recSize} מודולים</strong></span>
+            <span class="desk-only">הזנה: <strong class="font-mono ltr-num">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</strong></span>
+          `;
+        }
 
         // Render interactive DIN rail front view SVG
+        const prevW = lastPanelSvgW, prevH = lastPanelSvgH;
         svgHost.innerHTML = generatePanelDinSVG(layout, an, false);
         svgHost.querySelectorAll('.svg-clickable').forEach(el => {
           el.addEventListener('click', (e) => {
+            if (panelDragMoved) return;
             e.stopPropagation();
             selectEntity(el.getAttribute('data-kind'), el.getAttribute('data-id') || null, true);
           });
         });
         svgHost.querySelectorAll('.panel-spare-slot').forEach(el => {
-          el.addEventListener('click', () => openSmartCircuitModal());
+          el.addEventListener('click', (e) => {
+            if (panelDragMoved) return;
+            e.stopPropagation();
+            openSmartCircuitModal();
+          });
         });
 
         // Sync toolbar controls
@@ -9861,6 +9884,12 @@
         syncVal('inp-panel-cols', ui.panelCols, false);
         syncVal('inp-panel-rows', ui.panelRows, false);
         syncVal('chk-panel-labels', ui.panelShowLabels, true);
+
+        if (ui.view === 'panel' && (prevW !== lastPanelSvgW || prevH !== lastPanelSvgH)) {
+          setTimeout(fitPanelToViewport, 20);
+        } else {
+          applyPanelTransform();
+        }
       }
 
       function printPanelLabels() {
@@ -11647,6 +11676,7 @@
         p.classList.remove('hidden');
         p.classList.add('flex');
         if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
 
@@ -11655,6 +11685,7 @@
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
         if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
 
@@ -11688,7 +11719,7 @@
           }
         });
         if (viewName === 'canvas') setTimeout(fitToViewport, 30);
-        else if (viewName === 'panel') renderPanelView();
+        else if (viewName === 'panel') { renderPanelView(); setTimeout(fitPanelToViewport, 30); }
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
         else if (viewName === 'boq') renderPricedBOQ();
         else if (viewName === 'ev') renderEvView();
@@ -12506,14 +12537,17 @@
       document.getElementById('inp-panel-cols').addEventListener('change', (e) => {
         ui.panelCols = parseInt(e.target.value, 10) || 18;
         renderPanelView();
+        setTimeout(fitPanelToViewport, 20);
       });
       document.getElementById('inp-panel-rows').addEventListener('change', (e) => {
         ui.panelRows = parseInt(e.target.value, 10) || 0;
         renderPanelView();
+        setTimeout(fitPanelToViewport, 20);
       });
       document.getElementById('chk-panel-labels').addEventListener('change', (e) => {
         ui.panelShowLabels = e.target.checked;
         renderPanelView();
+        setTimeout(fitPanelToViewport, 20);
       });
       document.getElementById('btn-panel-export-svg').addEventListener('click', () => {
         const an = analyzePanel();
@@ -12522,6 +12556,97 @@
         showToast('חזית לוח החשמל (SVG) הורדה בהצלחה');
       });
       document.getElementById('btn-panel-print-labels').addEventListener('click', printPanelLabels);
+
+      // Panel CAD Viewport Pan, Pinch-Zoom & Wheel Zoom
+      const panelVp = document.getElementById('panel-viewport');
+      const panelPointers = new Map();
+      let panelDragStart = null;
+      let panelPinchStart = null;
+
+      document.getElementById('btn-panel-zoom-in').addEventListener('click', () => {
+        panelZoom = Math.min(2.8, panelZoom * 1.15);
+        applyPanelTransform();
+      });
+      document.getElementById('btn-panel-zoom-out').addEventListener('click', () => {
+        panelZoom = Math.max(0.2, panelZoom / 1.15);
+        applyPanelTransform();
+      });
+      document.getElementById('btn-panel-zoom-fit').addEventListener('click', fitPanelToViewport);
+      window.addEventListener('resize', () => {
+        if (ui.view === 'panel') fitPanelToViewport();
+      });
+
+      if (panelVp) {
+        panelVp.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.floating-zoom')) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          panelPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (panelPointers.size === 1) {
+            panelDragMoved = false;
+            panelDragStart = { x: e.clientX, y: e.clientY, panX: panelPanX, panY: panelPanY };
+            panelVp.classList.add('grabbing');
+          } else if (panelPointers.size === 2) {
+            const pts = Array.from(panelPointers.values());
+            const r = panelVp.getBoundingClientRect();
+            panelPinchStart = {
+              dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
+              midX: (pts[0].x + pts[1].x) / 2 - r.left,
+              midY: (pts[0].y + pts[1].y) / 2 - r.top,
+              zoom: panelZoom, panX: panelPanX, panY: panelPanY
+            };
+          }
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!panelPointers.has(e.pointerId)) return;
+          panelPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (panelPointers.size === 2 && panelPinchStart) {
+            const pts = Array.from(panelPointers.values());
+            const r = panelVp.getBoundingClientRect();
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+            const midX = (pts[0].x + pts[1].x) / 2 - r.left;
+            const midY = (pts[0].y + pts[1].y) / 2 - r.top;
+            const nextZ = Math.max(0.2, Math.min(2.8, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
+            panelPanX = midX - (panelPinchStart.midX - panelPinchStart.panX) * (nextZ / panelPinchStart.zoom);
+            panelPanY = midY - (panelPinchStart.midY - panelPinchStart.panY) * (nextZ / panelPinchStart.zoom);
+            panelZoom = nextZ;
+            panelDragMoved = true;
+            applyPanelTransform();
+          } else if (panelPointers.size === 1 && panelDragStart) {
+            const dx = e.clientX - panelDragStart.x;
+            const dy = e.clientY - panelDragStart.y;
+            if (Math.hypot(dx, dy) > 4) panelDragMoved = true;
+            if (panelDragMoved) {
+              panelPanX = panelDragStart.panX + dx;
+              panelPanY = panelDragStart.panY + dy;
+              applyPanelTransform();
+            }
+          }
+        });
+        const onPanelPtrEnd = (e) => {
+          if (!panelPointers.has(e.pointerId)) return;
+          panelPointers.delete(e.pointerId);
+          if (panelPointers.size < 2) panelPinchStart = null;
+          if (panelPointers.size === 0) {
+            panelDragStart = null;
+            panelVp.classList.remove('grabbing');
+            setTimeout(() => { panelDragMoved = false; }, 30);
+          }
+        };
+        window.addEventListener('pointerup', onPanelPtrEnd);
+        window.addEventListener('pointercancel', onPanelPtrEnd);
+        panelVp.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const rect = panelVp.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          const prevZ = panelZoom;
+          const factor = e.deltaY < 0 ? 1.1 : 0.9;
+          panelZoom = Math.max(0.2, Math.min(2.8, prevZ * factor));
+          panelPanX = mx - (mx - panelPanX) * (panelZoom / prevZ);
+          panelPanY = my - (my - panelPanY) * (panelZoom / prevZ);
+          applyPanelTransform();
+        }, { passive: false });
+      }
 
       document.getElementById('btn-undo').addEventListener('click', undo);
       document.getElementById('btn-redo').addEventListener('click', redo);
