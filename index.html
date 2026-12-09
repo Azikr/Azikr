@@ -462,7 +462,7 @@
 
         <!-- SVG Pan/Zoom Viewport -->
         <div id="cad-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="cad-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
+          <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
             <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
           <!-- Floating CAD Zoom Pill (AutoCAD / Figma style) -->
@@ -860,7 +860,7 @@
 
         <!-- Floor Plan SVG Pan/Zoom Viewport -->
         <div id="fp-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="fp-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
+          <div id="fp-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
             <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
           </div>
 
@@ -1209,7 +1209,7 @@
 
         <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
         <div id="panel-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="panel-stage" class="origin-top-left will-change-transform" style="position:absolute; top:0; left:0;">
+          <div id="panel-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
             <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
           </div>
           <!-- Floating CAD Zoom Pill -->
@@ -9579,7 +9579,12 @@
 
       function applyPanelTransform() {
         const stage = document.getElementById('panel-stage');
-        if (stage) stage.style.transform = `translate(${panelPanX}px, ${panelPanY}px) scale(${panelZoom})`;
+        const svg = document.querySelector('#panel-din-svg-host svg');
+        if (svg) {
+          svg.style.width = `${Math.round(lastPanelSvgW * panelZoom)}px`;
+          svg.style.height = `${Math.round(lastPanelSvgH * panelZoom)}px`;
+        }
+        if (stage) stage.style.transform = `translate(${Math.round(panelPanX)}px, ${Math.round(panelPanY)}px)`;
         const zBtn = document.getElementById('btn-panel-zoom-fit');
         if (zBtn) zBtn.textContent = `${Math.round(panelZoom * 100)}%`;
       }
@@ -10113,7 +10118,12 @@
       fpSymbolSel.value = ui.fpSymbol;
 
       function applyFpTransform() {
-        fpStage.style.transform = `translate(${ui.fpPanX}px, ${ui.fpPanY}px) scale(${ui.fpZoom})`;
+        const svg = fpSvgHost ? fpSvgHost.querySelector('svg') : null;
+        if (svg) {
+          svg.style.width = `${Math.round(FP_W * ui.fpZoom)}px`;
+          svg.style.height = `${Math.round(FP_H * ui.fpZoom)}px`;
+        }
+        fpStage.style.transform = `translate(${Math.round(ui.fpPanX)}px, ${Math.round(ui.fpPanY)}px)`;
         document.getElementById('btn-fp-zoom-fit').textContent = Math.round(ui.fpZoom * 100) + '%';
       }
 
@@ -10316,6 +10326,7 @@
         renderFloorTabs();
         fpSvgHost.className = (ui.paperMode ? 'cad-paper-mode' : 'cad-theme-mode') + ' shadow-md rounded-sm overflow-hidden';
         fpSvgHost.innerHTML = generateFloorPlanSVG(false, wallDraft);
+        applyFpTransform();
         document.getElementById('chk-fp-lines').checked = Boolean(fp.showLines);
         document.getElementById('chk-fp-dims').checked = fp.showDims !== false;
         document.getElementById('btn-fp-bg-clear').classList.toggle('hidden', !fp.bgImage);
@@ -11565,7 +11576,12 @@
       let pinchMidX = 0, pinchMidY = 0, pinchPanX = 0, pinchPanY = 0;
 
       function applyTransform() {
-        stage.style.transform = `translate(${ui.panX}px, ${ui.panY}px) scale(${ui.zoom})`;
+        const svg = document.querySelector('#svg-host svg');
+        if (svg) {
+          svg.style.width = `${Math.round(lastSvgWidth * ui.zoom)}px`;
+          svg.style.height = `${Math.round(lastSvgHeight * ui.zoom)}px`;
+        }
+        stage.style.transform = `translate(${Math.round(ui.panX)}px, ${Math.round(ui.panY)}px)`;
         document.getElementById('btn-zoom-fit').textContent = `${Math.round(ui.zoom * 100)}%`;
       }
 
