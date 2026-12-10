@@ -9609,9 +9609,9 @@
         const PAD_X = 34;
         const HEADER_H = 66;
         const BUSBAR_H = 26;
-        const BREAKER_H = 124;
+        const BREAKER_H = 156;
         const LABEL_H = ui.panelShowLabels ? 50 : 0;
-        const ROW_GAP = 22;
+        const ROW_GAP = 24;
         const ROW_TOTAL_H = BREAKER_H + LABEL_H + ROW_GAP;
         const FOOTER_H = 26;
 
@@ -9630,19 +9630,126 @@
         parts.push(`<svg xmlns="http://www.w3.org/2000/svg" direction="ltr" viewBox="0 0 ${svgW} ${svgH}" ${sizeAttrs} direction:ltr; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">`);
         parts.push(`<defs>
           <linearGradient id="dinMetal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#94a3b8"/>
-            <stop offset="50%" stop-color="#cbd5e1"/>
-            <stop offset="100%" stop-color="#64748b"/>
+            <stop offset="0%" stop-color="#64748b"/>
+            <stop offset="22%" stop-color="#cbd5e1"/>
+            <stop offset="50%" stop-color="#f1f5f9"/>
+            <stop offset="78%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#475569"/>
           </linearGradient>
           <linearGradient id="cabBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#f8fafc"/>
-            <stop offset="100%" stop-color="#e2e8f0"/>
+            <stop offset="0%" stop-color="#f1f5f9"/>
+            <stop offset="100%" stop-color="#dce3ec"/>
           </linearGradient>
-          <linearGradient id="brkBody" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="mcbShroudTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#cfd6e0"/>
+            <stop offset="65%" stop-color="#e2e7ef"/>
+            <stop offset="100%" stop-color="#d5dce6"/>
+          </linearGradient>
+          <linearGradient id="mcbShroudBot" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d4dbe5"/>
+            <stop offset="40%" stop-color="#e3e8f0"/>
+            <stop offset="100%" stop-color="#c6cfdb"/>
+          </linearGradient>
+          <linearGradient id="mcbFace" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="100%" stop-color="#f1f5f9"/>
+            <stop offset="72%" stop-color="#f8fafc"/>
+            <stop offset="100%" stop-color="#edf1f7"/>
+          </linearGradient>
+          <radialGradient id="screwWell" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stop-color="#1e293b"/>
+            <stop offset="68%" stop-color="#475569"/>
+            <stop offset="100%" stop-color="#94a3b8"/>
+          </radialGradient>
+          <linearGradient id="screwHead" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f8fafc"/>
+            <stop offset="48%" stop-color="#cbd5e1"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </linearGradient>
+          <linearGradient id="dollyDark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#475569"/>
+            <stop offset="22%" stop-color="#1e293b"/>
+            <stop offset="80%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#334155"/>
+          </linearGradient>
+          <linearGradient id="dollyBlue" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#60a5fa"/>
+            <stop offset="22%" stop-color="#2563eb"/>
+            <stop offset="82%" stop-color="#1d4ed8"/>
+            <stop offset="100%" stop-color="#1e40af"/>
+          </linearGradient>
+          <linearGradient id="dollyRed" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f87171"/>
+            <stop offset="22%" stop-color="#dc2626"/>
+            <stop offset="82%" stop-color="#b91c1c"/>
+            <stop offset="100%" stop-color="#991b1b"/>
+          </linearGradient>
+          <linearGradient id="dollyPurple" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a78bfa"/>
+            <stop offset="22%" stop-color="#7c3aed"/>
+            <stop offset="82%" stop-color="#5b21b6"/>
+            <stop offset="100%" stop-color="#4c1d95"/>
+          </linearGradient>
+          <linearGradient id="dollyShadow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0f172a" stop-opacity="0.48"/>
+            <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="testBtnBlue" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="30%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#0369a1"/>
+          </linearGradient>
+          <linearGradient id="spdRedCart" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f8fafc"/>
+            <stop offset="100%" stop-color="#e5e7eb"/>
+          </linearGradient>
+          <linearGradient id="lcdGlass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#1e293b"/>
           </linearGradient>
         </defs>`);
+
+        // Helper: render realistic Pozidriv (PZ2) recessed terminal screw
+        const renderTerminalScrew = (cx, cy) => `
+          <circle cx="${cx}" cy="${cy}" r="6.4" fill="url(#screwWell)"/>
+          <circle cx="${cx}" cy="${cy}" r="4.4" fill="url(#screwHead)" stroke="#475569" stroke-width="0.6"/>
+          <line x1="${cx - 3.0}" y1="${cy}" x2="${cx + 3.0}" y2="${cy}" stroke="#334155" stroke-width="1.05" stroke-linecap="round"/>
+          <line x1="${cx}" y1="${cy - 2.6}" x2="${cx}" y2="${cy + 2.6}" stroke="#475569" stroke-width="0.85" stroke-linecap="round"/>
+        `;
+
+        // Helper: render 3D extruded toggle switch lever (ganged across poles if w > 1)
+        const renderDolly = (x, y, w, gradId, polesCount) => {
+          const out = [];
+          // Recessed dark mechanical cavities per pole
+          if (polesCount > 1) {
+            const pW = w / polesCount;
+            for (let p = 0; p < polesCount; p++) {
+              const cx = x + p * pW + 5;
+              const cw = pW - 10;
+              out.push(`<rect x="${cx}" y="${y}" width="${cw}" height="28" rx="2.5" fill="#1e293b" stroke="#64748b" stroke-width="0.7"/>`);
+              out.push(`<rect x="${cx + 1.5}" y="${y + 18}" width="${cw - 3}" height="8" rx="1.5" fill="#0f172a" opacity="0.75"/>`);
+            }
+            // Ganged continuous toggle tie-bar across all poles (pushed UP = ON)
+            out.push(`<rect x="${x + 4}" y="${y + 14}" width="${w - 8}" height="7" rx="1.5" fill="url(#dollyShadow)"/>`);
+            out.push(`<rect x="${x + 4}" y="${y + 2}" width="${w - 8}" height="13.5" rx="3" fill="url(#${gradId})" stroke="#0f172a" stroke-width="0.8"/>`);
+            // Specular highlight ridge on top of lever
+            out.push(`<line x1="${x + 7}" y1="${y + 4.2}" x2="${x + w - 7}" y2="${y + 4.2}" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2" stroke-linecap="round"/>`);
+            // Embossed "I" ON mark on center
+            out.push(`<text x="${x + w / 2}" y="${y + 11.8}" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="800">I</text>`);
+          } else {
+            const cx = x + 6;
+            const cw = w - 12;
+            out.push(`<rect x="${cx}" y="${y}" width="${cw}" height="28" rx="2.5" fill="#1e293b" stroke="#64748b" stroke-width="0.7"/>`);
+            // Cast shadow below raised lever
+            out.push(`<rect x="${cx + 1.5}" y="${y + 14.5}" width="${cw - 3}" height="8" rx="1.5" fill="url(#dollyShadow)"/>`);
+            // Raised 3D lever body (ON position = UP)
+            out.push(`<rect x="${cx + 1.5}" y="${y + 2}" width="${cw - 3}" height="13.5" rx="2.8" fill="url(#${gradId})" stroke="#0f172a" stroke-width="0.75"/>`);
+            // Top specular highlight
+            out.push(`<line x1="${cx + 4}" y1="${y + 4.2}" x2="${cx + cw - 4}" y2="${y + 4.2}" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>`);
+            // Grip texture line + I
+            out.push(`<text x="${x + w / 2}" y="${y + 11.6}" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800">I</text>`);
+          }
+          return out.join('');
+        };
 
         // Outer Industrial Cabinet Bezel
         parts.push(`<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="12" fill="url(#cabBody)" stroke="#475569" stroke-width="2"/>`);
@@ -9650,8 +9757,8 @@
 
         // 4 Corner Mounting Screws
         [[20, 20], [svgW - 20, 20], [20, svgH - 20], [svgW - 20, svgH - 20]].forEach(([sx, sy]) => {
-          parts.push(`<circle cx="${sx}" cy="${sy}" r="4" fill="#cbd5e1" stroke="#64748b" stroke-width="1"/>`);
-          parts.push(`<line x1="${sx - 2.5}" y1="${sy - 2.5}" x2="${sx + 2.5}" y2="${sy + 2.5}" stroke="#64748b" stroke-width="1"/>`);
+          parts.push(`<circle cx="${sx}" cy="${sy}" r="4.2" fill="url(#screwHead)" stroke="#64748b" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${sx - 2.6}" y1="${sy - 2.6}" x2="${sx + 2.6}" y2="${sy + 2.6}" stroke="#475569" stroke-width="1"/>`);
         });
 
         // Engraved Cabinet Nameplate Header
@@ -9664,19 +9771,19 @@
         // Top N (Blue) & PE (Green-Yellow) Brass Terminal Busbars
         const barY = HEADER_H;
         const halfBarW = Math.floor((railW - 16) / 2);
-        // PE Busbar (Right)
         parts.push(`<rect x="${railX0 + halfBarW + 16}" y="${barY}" width="${halfBarW}" height="18" rx="4" fill="#dcfce7" stroke="#16a34a" stroke-width="1.2"/>`);
         parts.push(`<text x="${railX0 + railW - 10}" y="${barY + 12.5}" text-anchor="end" fill="#15803d" font-size="9.5" font-weight="700">PE הארקה</text>`);
         for (let k = 0; k < Math.min(12, Math.floor((halfBarW - 76) / 16)); k++) {
           const bx = railX0 + halfBarW + 28 + k * 16;
-          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.2" fill="#eab308" stroke="#15803d" stroke-width="0.9"/>`);
+          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.4" fill="#facc15" stroke="#15803d" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${bx - 2}" y1="${barY + 9}" x2="${bx + 2}" y2="${barY + 9}" stroke="#854d0e" stroke-width="0.8"/>`);
         }
-        // N Busbar (Left)
         parts.push(`<rect x="${railX0}" y="${barY}" width="${halfBarW}" height="18" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>`);
         parts.push(`<text x="${railX0 + 10}" y="${barY + 12.5}" text-anchor="start" fill="#1d4ed8" font-size="9.5" font-weight="700">N אפס</text>`);
         for (let k = 0; k < Math.min(12, Math.floor((halfBarW - 64) / 16)); k++) {
           const bx = railX0 + halfBarW - 14 - k * 16;
-          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.2" fill="#93c5fd" stroke="#1d4ed8" stroke-width="0.9"/>`);
+          parts.push(`<circle cx="${bx}" cy="${barY + 9}" r="3.4" fill="#93c5fd" stroke="#1d4ed8" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${bx - 2}" y1="${barY + 9}" x2="${bx + 2}" y2="${barY + 9}" stroke="#1e3a8a" stroke-width="0.8"/>`);
         }
 
         const trunc = (s, n) => {
@@ -9688,17 +9795,20 @@
         layout.rows.forEach((row, rIdx) => {
           const ry = HEADER_H + BUSBAR_H + rIdx * ROW_TOTAL_H;
 
-          // Recessed DIN Rail Backing Bay
-          parts.push(`<rect x="${railX0 - 4}" y="${ry}" width="${railW + 8}" height="${BREAKER_H}" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>`);
-          // Metallic 35mm DIN rail bar behind modules
-          parts.push(`<rect x="${railX0 - 2}" y="${ry + 44}" width="${railW + 4}" height="36" fill="url(#dinMetal)"/>`);
-          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 50}" x2="${railX0 + railW + 2}" y2="${ry + 50}" stroke="#475569" stroke-width="1" stroke-dasharray="10,4" opacity="0.5"/>`);
-          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 74}" x2="${railX0 + railW + 2}" y2="${ry + 74}" stroke="#475569" stroke-width="1" stroke-dasharray="10,4" opacity="0.5"/>`);
+          // Deep Recessed DIN Cabinet Bay
+          parts.push(`<rect x="${railX0 - 5}" y="${ry}" width="${railW + 10}" height="${BREAKER_H}" rx="4" fill="#cbd5e1" stroke="#64748b" stroke-width="1.1"/>`);
+          parts.push(`<rect x="${railX0 - 3}" y="${ry + 2}" width="${railW + 6}" height="${BREAKER_H - 4}" rx="3" fill="#dde3ec"/>`);
+          // Brushed Steel 35mm DIN Rail Bar behind modules (with stamped oval mounting slots)
+          parts.push(`<rect x="${railX0 - 2}" y="${ry + 58}" width="${railW + 4}" height="40" fill="url(#dinMetal)"/>`);
+          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 64}" x2="${railX0 + railW + 2}" y2="${ry + 64}" stroke="#475569" stroke-width="0.9" opacity="0.6"/>`);
+          parts.push(`<line x1="${railX0 - 2}" y1="${ry + 92}" x2="${railX0 + railW + 2}" y2="${ry + 92}" stroke="#475569" stroke-width="0.9" opacity="0.6"/>`);
+          for (let sx = railX0 + 12; sx < railX0 + railW - 16; sx += 34) {
+            parts.push(`<rect x="${sx}" y="${ry + 75}" width="14" height="6" rx="3" fill="#64748b" opacity="0.55"/>`);
+          }
 
           // Row Number tag on outer margin
-          parts.push(`<text x="${railX0 - 12}" y="${ry + 66}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
+          parts.push(`<text x="${railX0 - 12}" y="${ry + 82}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
 
-          // Track occupied slots for rendering clickable empty spares
           const occupied = new Array(layout.cols).fill(false);
 
           row.items.forEach(item => {
@@ -9706,78 +9816,170 @@
             const visualCol = layout.rtl ? (layout.cols - item.startSlot - item.width) : item.startSlot;
             const bx = railX0 + visualCol * MOD_W;
             const bw = item.width * MOD_W;
+            const midX = bx + bw / 2;
             const isSel = !forExport && ui.selection && ui.selection.kind === item.kind && (item.id === null ? ui.selection.id === null : ui.selection.id === item.id);
 
             parts.push(`<g class="svg-clickable${isSel ? ' is-selected' : ''}" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" style="cursor:pointer;">`);
-            // Outer breaker body
-            parts.push(`<rect x="${bx + 1}" y="${ry + 4}" width="${bw - 2}" height="${BREAKER_H - 8}" rx="3" fill="url(#brkBody)" stroke="${isSel ? '#2563eb' : '#475569'}" stroke-width="${isSel ? 2.4 : 1.1}"/>`);
-            // Hover ring
-            parts.push(`<rect class="hover-ring" x="${bx + 1}" y="${ry + 4}" width="${bw - 2}" height="${BREAKER_H - 8}" rx="3" fill="#3b82f6" opacity="0"/>`);
 
-            // Top color phase/role accent bar
-            parts.push(`<rect x="${bx + 2}" y="${ry + 5}" width="${bw - 4}" height="8" rx="2" fill="${item.accent}"/>`);
+            // 1. Bottom DIN Rail Release Latch peeking below module
+            parts.push(`<rect x="${midX - 6}" y="${ry + BREAKER_H - 4}" width="12" height="4" rx="1" fill="#94a3b8" stroke="#475569" stroke-width="0.6"/>`);
 
-            // Top & Bottom terminal screw holes per pole
+            // 2. Three-Tier Molded Thermoplastic Housing (Top Shroud + Raised Front Faceplate + Bottom Shroud)
+            // Outer silhouette + shadow
+            parts.push(`<rect x="${bx + 0.8}" y="${ry + 3}" width="${bw - 1.6}" height="${BREAKER_H - 7}" rx="2.5" fill="url(#mcbShroudTop)" stroke="${isSel ? '#2563eb' : '#64748b'}" stroke-width="${isSel ? 2.2 : 0.95}"/>`);
+            // Bottom terminal shroud band
+            parts.push(`<rect x="${bx + 1.3}" y="${ry + 123}" width="${bw - 2.6}" height="${BREAKER_H - 127.5}" rx="1.8" fill="url(#mcbShroudBot)"/>`);
+            // Raised Molded Front Escutcheon Faceplate (the iconic protruding DIN window section!)
+            parts.push(`<rect x="${bx + 1.3}" y="${ry + 28}" width="${bw - 2.6}" height="96" rx="1.5" fill="url(#mcbFace)" stroke="#94a3b8" stroke-width="0.75"/>`);
+            // Top & bottom 3D bevel edge lines on faceplate
+            parts.push(`<line x1="${bx + 2}" y1="${ry + 29}" x2="${bx + bw - 2}" y2="${ry + 29}" stroke="#ffffff" stroke-width="1.2"/>`);
+            parts.push(`<line x1="${bx + 2}" y1="${ry + 123.5}" x2="${bx + bw - 2}" y2="${ry + 123.5}" stroke="#64748b" stroke-opacity="0.45" stroke-width="1.2"/>`);
+
+            // Subtle phase wire marker strip at very top edge (real Hager/colored phase cap look)
+            parts.push(`<rect x="${bx + 3}" y="${ry + 3.5}" width="${bw - 6}" height="3" rx="1" fill="${item.accent}"/>`);
+
+            // Per-Pole Pozidriv Screws, Terminal Numbers (1/3/5/N, 2/4/6/N), and Inter-Pole Molding Seams
+            const isNeutralLast = (item.role === 'rcd' || item.role === 'spd') && (item.width === 2 || item.width === 4);
             for (let p = 0; p < item.width; p++) {
-              const cx = bx + p * MOD_W + MOD_W / 2;
-              parts.push(`<circle cx="${cx}" cy="${ry + 20}" r="4.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>`);
-              parts.push(`<line x1="${cx - 2.5}" y1="${ry + 20}" x2="${cx + 2.5}" y2="${ry + 20}" stroke="#64748b" stroke-width="1"/>`);
-              parts.push(`<circle cx="${cx}" cy="${ry + BREAKER_H - 13}" r="4.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.9"/>`);
-              parts.push(`<line x1="${cx - 2.5}" y1="${ry + BREAKER_H - 13}" x2="${cx + 2.5}" y2="${ry + BREAKER_H - 13}" stroke="#64748b" stroke-width="1"/>`);
+              const pcx = bx + p * MOD_W + MOD_W / 2;
+              parts.push(renderTerminalScrew(pcx, ry + 16.5));
+              parts.push(renderTerminalScrew(pcx, ry + 137.5));
+              // Engraved terminal numbers
+              const isN = isNeutralLast && p === item.width - 1;
+              const topNum = isN ? 'N' : String(p * 2 + 1);
+              const botNum = isN ? 'N' : String(p * 2 + 2);
+              parts.push(`<text x="${bx + (p + 1) * MOD_W - 4}" y="${ry + 24.5}" text-anchor="end" fill="${isN ? '#2563eb' : '#64748b'}" font-size="6.8" font-weight="700" font-family="monospace">${topNum}</text>`);
+              parts.push(`<text x="${bx + (p + 1) * MOD_W - 4}" y="${ry + 132}" text-anchor="end" fill="${isN ? '#2563eb' : '#64748b'}" font-size="6.8" font-weight="700" font-family="monospace">${botNum}</text>`);
+              // Inter-pole molding seam line on multi-pole devices
               if (p > 0) {
-                parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 14}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 8}" stroke="#cbd5e1" stroke-width="0.7" stroke-dasharray="2,2"/>`);
+                parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 6}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 5}" stroke="#cbd5e1" stroke-width="0.9"/>`);
               }
             }
 
-            // Device code & rating text
-            const midX = bx + bw / 2;
-            parts.push(`<text x="${midX}" y="${ry + 37}" text-anchor="middle" fill="#0f172a" font-size="${bw >= 80 ? 11 : 9.5}" font-weight="800" font-family="monospace">${esc(item.code)}</text>`);
-            parts.push(`<text x="${midX}" y="${ry + 49}" text-anchor="middle" fill="${item.accent}" font-size="${bw >= 80 ? 10 : 8.5}" font-weight="700" font-family="monospace">${esc(item.rating)}</text>`);
-
-            // Realistic Front Face Feature by Role
+            // 3. Authentic Hardware Faceplate Details by Device Type
             if (item.role === 'spd') {
-              // SPD replaceable cartridges with green status indicators
+              // Pluggable Replaceable SPD Cartridges (L1/L2/L3 red-accented, N-PE blue-accented)
               for (let p = 0; p < item.width; p++) {
-                const px = bx + p * MOD_W + 6;
-                parts.push(`<rect x="${px}" y="${ry + 56}" width="${MOD_W - 12}" height="38" rx="3" fill="#fee2e2" stroke="#dc2626" stroke-width="1"/>`);
-                parts.push(`<rect x="${px + 6}" y="${ry + 62}" width="${MOD_W - 24}" height="8" rx="1.5" fill="#16a34a"/>`);
-                parts.push(`<text x="${px + (MOD_W - 12) / 2}" y="${ry + 85}" text-anchor="middle" fill="#991b1b" font-size="7.5" font-weight="700" font-family="monospace">${p === item.width - 1 && item.width >= 4 ? 'N-PE' : 'L' + (p + 1)}</text>`);
+                const isNpe = p === item.width - 1 && item.width >= 4;
+                const px = bx + p * MOD_W + 4;
+                const pw = MOD_W - 8;
+                const cartCol = isNpe ? '#2563eb' : '#dc2626';
+                parts.push(`<rect x="${px}" y="${ry + 33}" width="${pw}" height="86" rx="3" fill="url(#spdRedCart)" stroke="#94a3b8" stroke-width="0.9"/>`);
+                // Top & bottom molded cartridge pull-grip notches
+                parts.push(`<rect x="${px + 3}" y="${ry + 35}" width="${pw - 6}" height="6" rx="1.5" fill="${cartCol}"/>`);
+                parts.push(`<rect x="${px + 3}" y="${ry + 111}" width="${pw - 6}" height="5" rx="1.5" fill="${cartCol}" opacity="0.85"/>`);
+                // Glassy Green OK status indicator window
+                parts.push(`<rect x="${px + 6}" y="${ry + 46}" width="${pw - 12}" height="12" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="0.7"/>`);
+                parts.push(`<rect x="${px + 7.5}" y="${ry + 47.5}" width="${pw - 15}" height="9" rx="1.2" fill="#16a34a"/>`);
+                parts.push(`<line x1="${px + 9}" y1="${ry + 49.5}" x2="${px + pw - 9}" y2="${ry + 49.5}" stroke="#bbf7d0" stroke-width="1" opacity="0.7"/>`);
+                // Technical printing on cartridge
+                parts.push(`<text x="${px + pw / 2}" y="${ry + 71}" text-anchor="middle" fill="#0f172a" font-size="8" font-weight="800" font-family="monospace">${isNpe ? 'N-PE' : 'L' + (p + 1)}</text>`);
+                parts.push(`<text x="${px + pw / 2}" y="${ry + 82}" text-anchor="middle" fill="${cartCol}" font-size="7" font-weight="700" font-family="monospace">T2</text>`);
+                parts.push(`<text x="${px + pw / 2}" y="${ry + 92}" text-anchor="middle" fill="#475569" font-size="6.2" font-family="monospace">275V~</text>`);
+                parts.push(`<text x="${px + pw / 2}" y="${ry + 102}" text-anchor="middle" fill="#475569" font-size="6.2" font-family="monospace">40kA</text>`);
               }
             } else if (item.role === 'meter') {
-              // Digital LCD kWh display
-              parts.push(`<rect x="${bx + 12}" y="${ry + 55}" width="${bw - 24}" height="34" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>`);
-              parts.push(`<text x="${midX}" y="${ry + 71}" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="monospace">${analysis.totalKw.toFixed(1)} kW</text>`);
-              parts.push(`<text x="${midX}" y="${ry + 83}" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">${analysis.maxPhaseDemand.toFixed(1)} A</text>`);
+              // Authentic Industrial Digital MID kWh Energy Meter
+              parts.push(`<text x="${bx + 9}" y="${ry + 41}" fill="#0f766e" font-size="8.5" font-weight="800" font-family="monospace">MID kWh</text>`);
+              parts.push(`<text x="${bx + bw - 9}" y="${ry + 41}" text-anchor="end" fill="#64748b" font-size="7" font-family="monospace">3×230/400V</text>`);
+              // Recessed backlit LCD window
+              parts.push(`<rect x="${bx + 10}" y="${ry + 47}" width="${bw - 20}" height="42" rx="3" fill="url(#lcdGlass)" stroke="#475569" stroke-width="1.2"/>`);
+              parts.push(`<text x="${bx + bw - 16}" y="${ry + 67}" text-anchor="end" fill="#38bdf8" font-size="13" font-weight="800" font-family="monospace">${analysis.totalKw.toFixed(1)} kW</text>`);
+              parts.push(`<text x="${bx + bw - 16}" y="${ry + 81}" text-anchor="end" fill="#94a3b8" font-size="8.5" font-family="monospace">Imax ${analysis.maxPhaseDemand.toFixed(1)}A • 50Hz</text>`);
+              // Red pulse LED + tactile menu button
+              parts.push(`<circle cx="${bx + 20}" cy="${ry + 104}" r="3.2" fill="#ef4444" stroke="#991b1b" stroke-width="0.7"/>`);
+              parts.push(`<text x="${bx + 27}" y="${ry + 106.5}" fill="#475569" font-size="6.8" font-family="monospace">1000 imp/kWh</text>`);
+              parts.push(`<rect x="${bx + bw - 34}" y="${ry + 97}" width="22" height="14" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="0.8"/>`);
+              parts.push(`<text x="${bx + bw - 23}" y="${ry + 106.5}" text-anchor="middle" fill="#334155" font-size="7" font-weight="700">SET</text>`);
             } else if (item.role === 'rcd' || item.role === 'rcbo') {
-              // Test (T) button + RCD toggle lever
-              const leverW = Math.min(bw - 30, 44);
-              const leverX = bx + 10;
-              parts.push(`<rect x="${leverX}" y="${ry + 59}" width="${leverW}" height="24" rx="3" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9"/>`);
-              parts.push(`<rect x="${leverX + 3}" y="${ry + 61}" width="${leverW - 6}" height="10" rx="2" fill="#2563eb"/>`);
-              parts.push(`<text x="${leverX + leverW / 2}" y="${ry + 68.5}" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800">I</text>`);
-              // Blue Test button
-              const tx = bx + bw - 14;
-              parts.push(`<rect x="${tx - 7}" y="${ry + 62}" width="14" height="16" rx="2.5" fill="#0284c7" stroke="#0369a1" stroke-width="0.9"/>`);
-              parts.push(`<text x="${tx}" y="${ry + 73}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">T</text>`);
-              parts.push(`<text x="${midX}" y="${ry + 97}" text-anchor="middle" fill="#475569" font-size="8" font-family="monospace">${esc(item.sub)}</text>`);
+              // Authentic Hager / Schneider Acti9 iID RCD / RCBO Front Face
+              const leftX = bx + 7;
+              const isWide = item.width >= 3;
+              // Top markings (Brand code, Current rating, IΔn)
+              parts.push(`<text x="${leftX}" y="${ry + 40}" fill="#0284c7" font-size="8" font-weight="800" font-family="monospace">${esc(item.code)} ${item.role === 'rcbo' ? 'RCBO' : 'RCD'}</text>`);
+              parts.push(`<text x="${leftX}" y="${ry + 53}" fill="#0f172a" font-size="11.5" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
+              parts.push(`<text x="${leftX}" y="${ry + 64}" fill="#334155" font-size="7.8" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
+
+              // Authentic IEC Type A / Type B Waveform Box (every electrician knows this!)
+              const icoX = leftX;
+              const icoY = ry + 69;
+              parts.push(`<rect x="${icoX}" y="${icoY}" width="20" height="12" rx="1" fill="#ffffff" stroke="#334155" stroke-width="0.8"/>`);
+              parts.push(`<path d="M${icoX + 2.5} ${icoY + 6} Q${icoX + 5.5} ${icoY + 1.5} ${icoX + 8.5} ${icoY + 6} T${icoX + 14.5} ${icoY + 6}" fill="none" stroke="#0f172a" stroke-width="1"/>`);
+              parts.push(`<path d="M${icoX + 14.5} ${icoY + 9.5} Q${icoX + 16.5} ${icoY + 5} ${icoX + 18.5} ${icoY + 9.5}" fill="none" stroke="#0284c7" stroke-width="0.9"/>`);
+
+              if (isWide) {
+                // Printed differential toroid schematic icon on center-left
+                const scX = leftX + 28;
+                const scY = ry + 71;
+                parts.push(`<line x1="${scX}" y1="${scY - 4}" x2="${scX}" y2="${scY + 16}" stroke="#64748b" stroke-width="0.8"/>`);
+                parts.push(`<line x1="${scX + 6}" y1="${scY - 4}" x2="${scX + 6}" y2="${scY + 16}" stroke="#64748b" stroke-width="0.8"/>`);
+                parts.push(`<line x1="${scX + 12}" y1="${scY - 4}" x2="${scX + 12}" y2="${scY + 16}" stroke="#64748b" stroke-width="0.8"/>`);
+                parts.push(`<ellipse cx="${scX + 6}" cy="${scY + 10}" rx="9" ry="3.2" fill="none" stroke="#334155" stroke-width="0.9"/>`);
+              }
+
+              // Realistic Tactile Blue Test Pushbutton (T)
+              const tBtnX = isWide ? (bx + bw - 56) : (bx + bw - 26);
+              const tBtnY = ry + 41;
+              parts.push(`<rect x="${tBtnX - 1}" y="${tBtnY - 1}" width="20" height="22" rx="4" fill="#cbd5e1" stroke="#64748b" stroke-width="0.7"/>`);
+              parts.push(`<rect x="${tBtnX + 1}" y="${tBtnY + 1}" width="16" height="17" rx="3" fill="url(#testBtnBlue)" stroke="#0369a1" stroke-width="0.8"/>`);
+              parts.push(`<line x1="${tBtnX + 4}" y1="${tBtnY + 3}" x2="${tBtnX + 14}" y2="${tBtnY + 3}" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>`);
+              parts.push(`<text x="${tBtnX + 9}" y="${tBtnY + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">T</text>`);
+              parts.push(`<text x="${tBtnX + 9}" y="${tBtnY + 28}" text-anchor="middle" fill="#64748b" font-size="5.8" font-family="monospace">TEST</text>`);
+
+              // IEC RED "I-ON" Contact Indicator Flag + 3D Toggle Lever
+              const levW = isWide ? 56 : Math.max(30, bw - 14);
+              const levX = isWide ? (bx + bw - levW - 6) : (bx + (bw - levW) / 2);
+              parts.push(`<rect x="${levX + 6}" y="${ry + 76}" width="${levW - 12}" height="7.5" rx="1.5" fill="#dc2626" stroke="#991b1b" stroke-width="0.5"/>`);
+              parts.push(`<text x="${levX + levW / 2}" y="${ry + 82}" text-anchor="middle" fill="#ffffff" font-size="6.2" font-weight="800" font-family="monospace">I-ON</text>`);
+              parts.push(renderDolly(levX, ry + 86, levW, 'dollyBlue', isWide ? 2 : 1));
+              parts.push(`<text x="${leftX}" y="${ry + 116}" fill="#64748b" font-size="6.5" font-family="monospace">${item.width >= 4 ? '400V~' : '230V~'}</text>`);
             } else {
-              // Standard MCB / Main Breaker / Transfer / Relay Toggle Switch
-              const leverColor = item.role === 'main' ? '#dc2626' : (item.role === 'transfer' ? '#7c3aed' : '#1e293b');
-              const wellW = Math.min(bw - 12, 64);
-              const wellX = midX - wellW / 2;
-              parts.push(`<rect x="${wellX}" y="${ry + 58}" width="${wellW}" height="26" rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>`);
-              // Status strip (Green/Red ON flag)
-              parts.push(`<rect x="${wellX + 3}" y="${ry + 75}" width="${wellW - 6}" height="5" rx="1" fill="#16a34a"/>`);
-              // Toggle handle pushed UP (ON)
-              parts.push(`<rect x="${wellX + 2}" y="${ry + 60}" width="${wellW - 4}" height="12" rx="2" fill="${leverColor}"/>`);
-              parts.push(`<text x="${midX}" y="${ry + 68.5}" text-anchor="middle" fill="#ffffff" font-size="7.5" font-weight="800">I</text>`);
-              parts.push(`<text x="${midX}" y="${ry + 97}" text-anchor="middle" fill="#475569" font-size="7.5" font-family="monospace">${esc(item.phase)}</text>`);
+              // Authentic Hager / Schneider Acti9 iC60N MCB / Main Breaker / Transfer / Relay
+              const isMain = item.role === 'main';
+              const isTransfer = item.role === 'transfer';
+              const gradId = isMain ? 'dollyRed' : (isTransfer ? 'dollyPurple' : 'dollyDark');
+              const kaNum = isMain ? ((m.mainBreaker.ka || 10) * 1000) : 6000;
+
+              // Top Faceplate Brand / Circuit ID & Bold Curve+Amps (e.g. C16)
+              if (item.width === 1) {
+                parts.push(`<text x="${bx + 4.5}" y="${ry + 39}" fill="#64748b" font-size="6.8" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
+                parts.push(`<text x="${bx + 4.5}" y="${ry + 51}" fill="#0f172a" font-size="10.5" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
+                // Authentic IEC [6000] Breaking Capacity Box + Class [3]
+                parts.push(`<rect x="${bx + 4.5}" y="${ry + 54.5}" width="22" height="9" fill="#ffffff" stroke="#334155" stroke-width="0.7"/>`);
+                parts.push(`<text x="${bx + 15.5}" y="${ry + 61.3}" text-anchor="middle" fill="#0f172a" font-size="6.6" font-weight="700" font-family="monospace">${kaNum}</text>`);
+                parts.push(`<rect x="${bx + 4.5}" y="${ry + 63.5}" width="8" height="7" fill="#ffffff" stroke="#334155" stroke-width="0.7"/>`);
+                parts.push(`<text x="${bx + 8.5}" y="${ry + 69}" text-anchor="middle" fill="#0f172a" font-size="5.8" font-weight="700" font-family="monospace">3</text>`);
+                parts.push(`<text x="${bx + bw - 4}" y="${ry + 69.5}" text-anchor="end" fill="#64748b" font-size="5.6" font-family="monospace">230V</text>`);
+              } else {
+                const shortSub = item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub;
+                parts.push(`<text x="${bx + 7}" y="${ry + 40}" fill="${isMain ? '#b91c1c' : '#475569'}" font-size="7.8" font-weight="800" font-family="monospace">${esc(item.code)} • ${esc(shortSub)}</text>`);
+                parts.push(`<text x="${bx + 7}" y="${ry + 54}" fill="#0f172a" font-size="12" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
+                // Authentic IEC [10000] / [6000] Box + Class 3 on right
+                parts.push(`<rect x="${bx + bw - 34}" y="${ry + 44}" width="27" height="10.5" fill="#ffffff" stroke="#334155" stroke-width="0.75"/>`);
+                parts.push(`<text x="${bx + bw - 20.5}" y="${ry + 51.8}" text-anchor="middle" fill="#0f172a" font-size="7" font-weight="700" font-family="monospace">${kaNum}</text>`);
+                parts.push(`<text x="${bx + 7}" y="${ry + 65}" fill="#64748b" font-size="6.8" font-family="monospace">${item.width >= 3 ? '400V~ 50Hz' : '230V~ 50Hz'}</text>`);
+              }
+
+              // Authentic IEC RED "I-ON" Mechanical Status Indicator Window (RED = ON / Energized!)
+              const flagW = Math.min(bw - 14, item.width > 1 ? bw - 18 : 26);
+              const flagX = midX - flagW / 2;
+              parts.push(`<rect x="${flagX}" y="${ry + 74}" width="${flagW}" height="8" rx="1.5" fill="#dc2626" stroke="#991b1b" stroke-width="0.5"/>`);
+              parts.push(`<text x="${midX}" y="${ry + 80.2}" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" font-family="monospace">I-ON</text>`);
+
+              // Real 3D Extruded Molded Toggle Lever (ganged across poles on 2P/3P/4P!)
+              parts.push(renderDolly(bx, ry + 84, bw, gradId, item.width));
+
+              // Micro IEC Breaker Symbol + Phase tag on lower faceplate
+              parts.push(`<text x="${midX}" y="${ry + 120.5}" text-anchor="middle" fill="#475569" font-size="6.8" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
             }
+
+            // Selection / hover subtle outline overlay
+            parts.push(`<rect class="hover-ring" x="${bx + 0.8}" y="${ry + 3}" width="${bw - 1.6}" height="${BREAKER_H - 7}" rx="2.5" fill="#3b82f6" opacity="0"/>`);
             parts.push(`</g>`);
 
             // Under-Rail Hebrew Sticker Strip (aligned 1:1 with module!)
             if (ui.panelShowLabels) {
-              const ly = ry + BREAKER_H + 3;
+              const ly = ry + BREAKER_H + 4;
               const maxChars = item.width === 1 ? 8 : (item.width === 2 ? 15 : 22);
               const words = String(item.label || '').split(/\s+/);
               let line1 = '', line2 = '';
@@ -9802,19 +10004,20 @@
             }
           });
 
-          // Render Clickable Empty Spare Blanks for remaining slots
+          // Render Realistic DIN Blank Cover Plates (clickable to add new circuit)
           for (let s = 0; s < layout.cols; s++) {
             if (occupied[s]) continue;
             const visualCol = layout.rtl ? (layout.cols - 1 - s) : s;
             const sx = railX0 + visualCol * MOD_W;
             parts.push(`<g class="panel-spare-slot" data-panel-add="1" style="cursor:pointer;">`);
-            parts.push(`<rect x="${sx + 2}" y="${ry + 10}" width="${MOD_W - 4}" height="${BREAKER_H - 20}" rx="3" fill="#f8fafc" fill-opacity="0.6" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="3,3"/>`);
-            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 60}" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">+</text>`);
-            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 74}" text-anchor="middle" fill="#94a3b8" font-size="7.5">פנוי</text>`);
+            parts.push(`<rect x="${sx + 1.5}" y="${ry + 28}" width="${MOD_W - 3}" height="96" rx="2" fill="#f1f5f9" fill-opacity="0.88" stroke="#94a3b8" stroke-width="0.75"/>`);
+            parts.push(`<line x1="${sx + 3}" y1="${ry + 29.5}" x2="${sx + MOD_W - 3}" y2="${ry + 29.5}" stroke="#ffffff" stroke-width="1"/>`);
+            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 76}" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="500">+</text>`);
+            parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 90}" text-anchor="middle" fill="#94a3b8" font-size="7.5">פנוי</text>`);
             parts.push(`</g>`);
             if (ui.panelShowLabels) {
-              const ly = ry + BREAKER_H + 3;
-              parts.push(`<rect x="${sx + 2}" y="${ly}" width="${MOD_W - 4}" height="${LABEL_H - 6}" rx="3" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2"/>`);
+              const ly = ry + BREAKER_H + 4;
+              parts.push(`<rect x="${sx + 1.5}" y="${ly}" width="${MOD_W - 3}" height="${LABEL_H - 6}" rx="3" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2"/>`);
               parts.push(`<text x="${sx + MOD_W / 2}" y="${ly + 25}" text-anchor="middle" fill="#cbd5e1" font-size="7.5">רזרבה</text>`);
             }
           }
