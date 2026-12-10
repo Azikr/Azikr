@@ -425,10 +425,6 @@
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v6"/><path d="M17 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>
         <span>עמדות EV</span>
       </button>
-      <button data-view="solar" class="view-tab">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.05" y2="7.05"/><line x1="16.95" y1="16.95" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.05" y2="16.95"/><line x1="16.95" y1="7.05" x2="19.07" y2="4.93"/></svg>
-        <span>סולארי ואגירה</span>
-      </button>
     </nav>
   </header>
 
@@ -994,10 +990,6 @@
                     <input id="chk-ev-dlm" type="checkbox" class="accent-[var(--primary)]" checked />
                     <span>מנהל עומסים דינמי (DLM CT)</span>
                   </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer">
-                    <input id="chk-ev-surplus" type="checkbox" class="accent-[var(--primary)]" checked />
-                    <span>טעינה מעודפי שמש (Solar Eco)</span>
-                  </label>
                 </div>
               </div>
             </div>
@@ -1023,155 +1015,6 @@
             </div>
             <div class="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5">
               <div id="ev-sld-host" class="cad-paper-mode" style="min-width:760px;"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- VIEW 7: DEDICATED SOLAR PV & BATTERY STORAGE (BESS) -->
-      <section id="view-solar" class="hidden flex-1 overflow-auto p-4 bg-[var(--background)]">
-        <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
-          <!-- Top Action & Quick Presets Header -->
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-sm font-bold">☀️ מתכנן מערכת סולארית (PV) ואגירת אנרגיה (BESS)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">חישוב מחרוזות DC, הגנות חח"י (SPD 1000V, פקט כבאות IP65, מונה דו-כיווני), גיבוי סוללות ו-SLD סולארי</p>
-            </div>
-            <div class="flex items-center gap-1.5 flex-wrap text-xs">
-              <button type="button" data-solar-preset="home10" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏠 גג 10kW</button>
-              <button type="button" data-solar-preset="villa15" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏡 וילה 15kW + סוללה</button>
-              <button type="button" data-solar-preset="biz25" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🏢 עסקי 25kW</button>
-              <button id="btn-solar-sync-panel" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">⚡ סנכרן PV ללוח ולמחירון</button>
-            </div>
-          </div>
-
-          <!-- KPI Summary Strip -->
-          <div id="solar-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));"></div>
-
-          <!-- 2 Spacious Engineering Cards (PV + Battery BESS) -->
-          <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit, minmax(340px, 1fr));">
-            <!-- Card 1: Solar PV & Inverter -->
-            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold">☀️ מערכת סולארית (פאנלים + ממיר)</h3>
-                <label class="flex items-center gap-1.5 cursor-pointer font-medium">
-                  <input id="chk-sol-enabled" type="checkbox" class="accent-[var(--primary)]" />
-                  <span>כלול בפרויקט ובמחירון</span>
-                </label>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">הספק פאנל (W)</label>
-                  <select id="inp-sol-panel-w" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="450">450 W</option>
-                    <option value="550" selected>550 W</option>
-                    <option value="585">585 W</option>
-                    <option value="620">620 W</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מספר פאנלים</label>
-                  <input id="inp-sol-panel-cnt" type="number" min="4" max="80" step="1" value="18" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מספר מחרוזות (Strings)</label>
-                  <select id="inp-sol-strings" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="1">1 String</option>
-                    <option value="2" selected>2 Strings</option>
-                    <option value="3">3 Strings</option>
-                    <option value="4">4 Strings</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">ממיר AC (אינוורטר)</label>
-                  <select id="inp-sol-inv-kw" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="3.6">3.6 kW (1P)</option>
-                    <option value="5">5 kW (1P)</option>
-                    <option value="6">6 kW (1P)</option>
-                    <option value="8">8 kW (3P)</option>
-                    <option value="10" selected>10 kW (3P)</option>
-                    <option value="12">12 kW (3P)</option>
-                    <option value="15">15 kW (3P)</option>
-                    <option value="17">17 kW (3P)</option>
-                    <option value="20">20 kW (3P)</option>
-                    <option value="25">25 kW (3P)</option>
-                    <option value="30">30 kW (3P)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">אורך כבל DC גג←ממיר (מ׳)</label>
-                  <input id="inp-sol-dc-len" type="number" min="5" max="120" step="1" value="22" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">אורך כבל AC ממיר←לוח (מ׳)</label>
-                  <input id="inp-sol-ac-len" type="number" min="2" max="120" step="1" value="15" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-                </div>
-              </div>
-              <div id="sol-spec-box" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1"></div>
-            </div>
-
-            <!-- Card 2: Battery Energy Storage (BESS) -->
-            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold">🔋 אגירת אנרגיה (סוללת BESS)</h3>
-                <label class="flex items-center gap-1.5 cursor-pointer font-medium">
-                  <input id="chk-bess-enabled" type="checkbox" class="accent-[var(--primary)]" />
-                  <span>הפעל אגירה</span>
-                </label>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">קיבולת סוללה (LiFePO4)</label>
-                  <select id="inp-bess-kwh" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="5">5 kWh</option>
-                    <option value="10" selected>10 kWh</option>
-                    <option value="15">15 kWh</option>
-                    <option value="20">20 kWh</option>
-                    <option value="30">30 kWh</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">הספק פריקה מקסימלי (kW)</label>
-                  <select id="inp-bess-kw" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                    <option value="3.5">3.5 kW</option>
-                    <option value="5" selected>5 kW</option>
-                    <option value="8">8 kW</option>
-                    <option value="10">10 kW</option>
-                    <option value="15">15 kW</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">עומס חירום ממוצע בבית (kW)</label>
-                  <input id="inp-bess-load" type="number" min="0.5" max="15" step="0.5" value="2.0" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
-                </div>
-                <div class="flex" style="align-items:flex-end;">
-                  <label class="w-full flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                    <input id="chk-bess-backup" type="checkbox" class="accent-[var(--primary)]" checked />
-                    <span>קופסת גיבוי (EPS / ATS)</span>
-                  </label>
-                </div>
-              </div>
-              <div id="bess-spec-box" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1"></div>
-            </div>
-          </div>
-
-          <!-- Compliance / Engineering Alerts -->
-          <div id="solar-alerts-box" class="space-y-1.5"></div>
-
-          <!-- Live Solar + Battery Single-Line Diagram SVG -->
-          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <h3 class="text-sm font-bold">📐 סכמה חד-קווית סולארית ואגירה (Solar SLD — IEC 60364-7-712)</h3>
-                <p class="text-xs text-[var(--muted-foreground)]">כולל מחרוזות PV, הגנות DC/AC, פקט כבאות חיצוני, אגירת BESS ומונה דו-כיווני חח"י</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button id="btn-solar-export-svg" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📥 הורד SVG</button>
-                <button id="btn-solar-print" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">🖨️ הדפס SLD סולארי (PDF)</button>
-              </div>
-            </div>
-            <div class="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5">
-              <div id="solar-sld-host" class="cad-paper-mode" style="min-width:860px;"></div>
             </div>
           </div>
         </div>
@@ -1521,8 +1364,6 @@
         { id: 'boiler', label: 'דוד שמש / חימום' },
         { id: 'stove', label: 'כיריים / תנור' },
         { id: 'ev', label: 'עמדת טעינה (EV)' },
-        { id: 'solar', label: 'מערכת סולארית (PV)' },
-        { id: 'battery', label: 'אגירת אנרגיה (BESS)' },
         { id: 'motor', label: 'מנוע / משאבה' },
         { id: 'shutter', label: 'תריס / שער חשמלי' },
         { id: 'comm', label: 'תקשורת / אינטרנט' },
@@ -4482,17 +4323,6 @@
           };
           return table[key] || { mat: 55, lab: 165 };
         }
-        if (group === 'solar') {
-          const sTable = {
-            'sol||panel':      { mat: 420,  lab: 180 },
-            'sol||inverter':   { mat: 4800, lab: 1400 },
-            'sol||dc_prot':    { mat: 950,  lab: 650 },
-            'sol||ac_isol':    { mat: 320,  lab: 280 },
-            'sol||bess_kwh':   { mat: 1850, lab: 250 },
-            'sol||eps_box':    { mat: 1650, lab: 750 }
-          };
-          return sTable[key] || { mat: 500, lab: 300 };
-        }
         return { mat: 0, lab: 0 };
       }
 
@@ -4592,21 +4422,6 @@
           const cnt = allPts.filter(p => bk.syms.includes(p.symbol)).length;
           if (cnt > 0) addRow(bk.key, 'points', 'נקודות ואביזרים', bk.label, 'נק׳', cnt);
         });
-
-        // 3b. Stage 4 Solar PV & Battery Storage (when enabled on project)
-        if (b.solar && b.solar.enabled) {
-          const sc = calculateSolarBessEv(b);
-          addRow('sol||panel', 'solar', 'סולארי ואגירה', `פאנל סולארי ${sc.cfg.panelWatts}W + קונסטרוקציה וכבלי DC`, 'יח׳', sc.cfg.panelCount);
-          addRow('sol||inverter', 'solar', 'סולארי ואגירה', `ממיר ${sc.cfg.bessEnabled ? 'היברידי' : 'סולארי'} ${sc.cfg.inverterKw}kW (${sc.is3P ? '3P' : '1P'}) + מונה חכם CT`, 'יח׳', 1);
-          addRow('sol||dc_prot', 'solar', 'סולארי ואגירה', `ארון הגנות DC (${sc.cfg.strings} מחרוזות, SPD 1000V DC, מנתק DC)`, 'סט', 1);
-          addRow('sol||ac_isol', 'solar', 'סולארי ואגירה', `מפסק פקט כבאות חיצוני IP65 (${sc.acBreakerAmps}A) + שילוט חח"י`, 'יח׳', 1);
-          if (sc.cfg.bessEnabled) {
-            addRow('sol||bess_kwh', 'solar', 'סולארי ואגירה', `סוללת אגירה LiFePO4 (סה"כ ${sc.cfg.bessKwh}kWh)`, 'kWh', sc.cfg.bessKwh);
-            if (sc.cfg.bessBackup) {
-              addRow('sol||eps_box', 'solar', 'סולארי ואגירה', 'קופסת גיבוי הפסקות חשמל (EPS / ATS)', 'יח׳', 1);
-            }
-          }
-        }
 
         // 4. Custom Extra Contractor Items
         quote.customItems.forEach(ci => {
@@ -4816,99 +4631,31 @@
       }
 
       // =========================================================================
-      // STAGE 4: SOLAR PV, BATTERY STORAGE (BESS) & EV CHARGER ENGINEERING + SLD
+      // EV CHARGER ENGINEERING & FEEDER SLD
       // =========================================================================
-      function ensureSolarConfig(board) {
+      function ensureEvConfig(board) {
         const b = board || state;
-        if (!b.solar || typeof b.solar !== 'object') {
-          b.solar = {
-            enabled: false,
-            panelWatts: 550,
-            panelCount: 18,
-            strings: 2,
-            inverterKw: 10,
-            dcLengthM: 22,
-            acLengthM: 15,
-            bessEnabled: false,
-            bessKwh: 10,
-            bessKw: 5,
-            bessLoadKw: 2.0,
-            bessBackup: true,
-            evEnabled: true,
-            evKw: 11,
-            evLengthM: 25,
-            evConductor: 'Cu',
-            evDlm: true,
-            evSolarSurplus: true
+        if (!b.ev || typeof b.ev !== "object") {
+          const legacy = b.solar && typeof b.solar === "object" ? b.solar : {};
+          b.ev = {
+            evEnabled: legacy.evEnabled !== false,
+            evKw: Number(legacy.evKw) || 11,
+            evLengthM: Math.max(3, Math.min(150, Number(legacy.evLengthM) || 25)),
+            evConductor: legacy.evConductor === "Al" ? "Al" : "Cu",
+            evDlm: legacy.evDlm !== false
           };
         }
-        const s = b.solar;
-        s.panelWatts = Number(s.panelWatts) || 550;
-        s.panelCount = Math.max(4, Math.min(80, Number(s.panelCount) || 18));
-        s.strings = Math.max(1, Math.min(4, Number(s.strings) || 2));
-        s.inverterKw = Number(s.inverterKw) || 10;
-        s.dcLengthM = Math.max(5, Math.min(120, Number(s.dcLengthM) || 22));
-        s.acLengthM = Math.max(2, Math.min(120, Number(s.acLengthM) || 15));
-        s.bessKwh = Number(s.bessKwh) || 10;
-        s.bessKw = Number(s.bessKw) || 5;
-        s.bessLoadKw = Math.max(0.5, Math.min(15, Number(s.bessLoadKw) || 2.0));
+        const s = b.ev;
         s.evKw = Number(s.evKw) || 11;
         s.evLengthM = Math.max(3, Math.min(150, Number(s.evLengthM) || 25));
-        s.evConductor = s.evConductor === 'Al' ? 'Al' : 'Cu';
+        s.evConductor = s.evConductor === "Al" ? "Al" : "Cu";
         return s;
       }
 
-      function calculateSolarBessEv(board) {
+      function calculateEvPlan(board) {
         const b = board || state;
-        const cfg = ensureSolarConfig(b);
+        const cfg = ensureEvConfig(b);
 
-        // 1. PV DC Calculations (Israeli rooftop conditions, 0°C cold-morning Voc factor ×1.12)
-        const kwpDc = (cfg.panelWatts * cfg.panelCount) / 1000;
-        const dcAcRatio = cfg.inverterKw > 0 ? kwpDc / cfg.inverterKw : 1;
-        const panelsPerString = Math.ceil(cfg.panelCount / cfg.strings);
-        // Typical 550W-class mono PERC/TOPCon panel electrical characteristics
-        const panelVoc = cfg.panelWatts >= 580 ? 51.5 : (cfg.panelWatts >= 540 ? 49.6 : 41.5);
-        const panelVmp = panelVoc * 0.835;
-        const panelImp = cfg.panelWatts / panelVmp;
-        const panelIsc = panelImp * 1.06;
-        const vocCold = panelsPerString * panelVoc * 1.12;
-        const vmpString = panelsPerString * panelVmp;
-        const needsStringFuses = cfg.strings >= 3;
-        const dcCableSec = (cfg.dcLengthM > 35 || panelIsc > 15) ? 6 : 4;
-        // DC Voltage drop (%) for 1 string loop (2*L)
-        const rhoCu = 0.0178;
-        const dcDropV = (2 * cfg.dcLengthM * panelImp * rhoCu) / dcCableSec;
-        const dcVdPct = vmpString > 0 ? (dcDropV / vmpString) * 100 : 0;
-
-        // Israeli solar irradiance yield (~1,680 kWh/kWp/yr average across Israel) & IEC tariff (~0.54 ₪/kWh blended)
-        const annualKwh = Math.round(kwpDc * 1680);
-        const annualSavingsIls = Math.round(annualKwh * 0.56);
-
-        // 2. PV AC Calculations (IEC 60364-7-712 & Israeli IEC grid connection)
-        const is3P = cfg.inverterKw >= 8;
-        const acAmpsNom = is3P
-          ? (cfg.inverterKw * 1000) / (Math.sqrt(3) * 400 * 0.99)
-          : (cfg.inverterKw * 1000) / (230 * 0.99);
-        const minPvBreaker = acAmpsNom * 1.25;
-        const acBreakerAmps = RATINGS.find(r => r >= minPvBreaker) || 63;
-        const acMinSec = minCrossSectionForBreaker(acBreakerAmps);
-        // PV AC cable best practice: ΔU <= 1.5% to prevent inverter over-voltage tripping
-        let acCableSec = acMinSec;
-        let acVd = calculateVoltageDrop({ lengthM: cfg.acLengthM, kw: cfg.inverterKw, amps: acBreakerAmps, is3P, crossSection: acCableSec, conductor: 'Cu', isLighting: false });
-        for (const sec of CROSS_SECTIONS) {
-          if (sec < acMinSec) continue;
-          const tst = calculateVoltageDrop({ lengthM: cfg.acLengthM, kw: cfg.inverterKw, amps: acBreakerAmps, is3P, crossSection: sec, conductor: 'Cu', isLighting: false });
-          acCableSec = sec;
-          acVd = tst;
-          if (tst.duPct <= 1.5) break;
-        }
-        const acRcdSpec = `${is3P ? '4P' : '2P'} ${Math.max(40, acBreakerAmps)}A / 300mA Type A`;
-
-        // 3. Battery Energy Storage (BESS)
-        const usableKwh = cfg.bessKwh * 0.9; // 90% DoD for LiFePO4
-        const backupHours = cfg.bessLoadKw > 0 ? usableKwh / cfg.bessLoadKw : 0;
-
-        // 4. EV Charger Planner
         const evIs3P = cfg.evKw >= 11;
         const evAmpsNom = evIs3P
           ? (cfg.evKw * 1000) / (Math.sqrt(3) * 400 * 0.98)
@@ -4934,340 +4681,39 @@
           conductor: cfg.evConductor,
           isLighting: false
         });
-        const chargeHours20to80 = (60 * 0.6) / Math.max(1, cfg.evKw * 0.92); // 60kWh battery 20%->80%
+        const chargeHours20to80 = (60 * 0.6) / Math.max(1, cfg.evKw * 0.92);
 
-        // 5. Engineering Alerts & Compliance Checks
         const alerts = [];
-        const maxInvVoc = is3P ? 1000 : 600;
-        if (vocCold > maxInvVoc) {
-          alerts.push({ level: 'error', msg: `מתח מחרוזת קר (${Math.round(vocCold)}V @0°C) חורג מהגבול המותר לממיר (${maxInvVoc}V)! הגדל את מספר המחרוזות (Strings) או הקטן פאנלים.` });
-        }
-        if (dcAcRatio > 1.38) {
-          alerts.push({ level: 'warn', msg: `יחס DC/AC גבוה (${dcAcRatio.toFixed(2)}) — ייתכן קיטום ייצור (Clipping) בצהריים; שקול הגדלת ממיר.` });
-        } else if (dcAcRatio < 0.85) {
-          alerts.push({ level: 'warn', msg: `יחס DC/AC נמוך (${dcAcRatio.toFixed(2)}) — הממיר גדול מדי ביחס להספק הפאנלים.` });
-        }
         const mainIn = Number(b.meta && b.meta.mainBreaker ? b.meta.mainBreaker.amps : 40) || 40;
-        const panelIs3P = b.meta && b.meta.systemType === '3P';
+        const panelIs3P = b.meta && b.meta.systemType === "3P";
         if (cfg.evEnabled) {
           if (evIs3P && !panelIs3P) {
-            alerts.push({ level: 'warn', msg: `עמדת EV ${cfg.evKw}kW הינה תלת-פאזית, אך הלוח הראשי מוגדר חד-פאזי (1P) — סנכרון ללוח ישדרג ל-3P.` });
+            alerts.push({ level: "warn", msg: `עמדת EV ${cfg.evKw}kW הינה תלת-פאזית, אך הלוח הראשי מוגדר חד-פאזי (1P) — סנכרון ללוח ישדרג ל-3P.` });
           }
           if (!cfg.evDlm && (evBreakerAmps >= mainIn || evAmpsNom > mainIn * 0.65)) {
-            alerts.push({ level: 'warn', msg: `חיבור ראשי ${mainIn}A מול עמדת EV ${evBreakerAmps}A ללא DLM — מומלץ מאוד להפעיל מנהל עומסים דינמי (DLM) למניעת קפיצת ראשי.` });
-          }
-        }
-        if (is3P && !panelIs3P && cfg.enabled) {
-          alerts.push({ level: 'warn', msg: `ממיר סולארי ${cfg.inverterKw}kW דורש חיבור תלת-פאזי (3×400V) בלוח הראשי.` });
-        }
-
-        return {
-          cfg,
-          kwpDc,
-          dcAcRatio,
-          panelsPerString,
-          vocCold,
-          vmpString,
-          panelImp,
-          panelIsc,
-          needsStringFuses,
-          dcCableSec,
-          dcVdPct,
-          annualKwh,
-          annualSavingsIls,
-          is3P,
-          acAmpsNom,
-          acBreakerAmps,
-          acCableSec,
-          acVd,
-          acRcdSpec,
-          usableKwh,
-          backupHours,
-          evIs3P,
-          evAmpsNom,
-          evBreakerAmps,
-          evCableSec,
-          evVd,
-          chargeHours20to80,
-          alerts
-        };
-      }
-
-      function generateSolarSLDSVG(calc, forExport) {
-        const c = calc || calculateSolarBessEv();
-        const cfg = c.cfg;
-        const W = 1360;
-        const H = 640;
-        const bg = forExport ? '#ffffff' : 'var(--cad-bg)';
-        const ink = forExport ? '#111827' : 'var(--cad-ink)';
-        const muted = forExport ? '#4b5563' : 'var(--cad-muted)';
-        const border = forExport ? '#1f2937' : 'var(--cad-border)';
-        const accent = '#1d4ed8';
-        const dcCol = '#d97706';
-        const acCol = '#047857';
-        const fireCol = '#dc2626';
-        const bessCol = '#7c3aed';
-        const evCol = '#0284c7';
-
-        // Draw PV Strings on the right side (RTL engineering flow: Roof PV -> DC Box -> Inverter -> AC Prot -> Main Panel -> IEC Grid)
-        const strCount = cfg.strings;
-        const strStartY = 115;
-        const strGap = strCount <= 2 ? 78 : 56;
-        let stringsSvg = '';
-        const dcBusX = 1095;
-        const dcMidY = strStartY + ((strCount - 1) * strGap) / 2;
-
-        for (let i = 0; i < strCount; i++) {
-          const sy = strStartY + i * strGap;
-          const cntThis = i === strCount - 1
-            ? Math.max(1, cfg.panelCount - c.panelsPerString * (strCount - 1))
-            : c.panelsPerString;
-          stringsSvg += `
-            <g>
-              <rect x="1185" y="${sy - 24}" width="136" height="48" rx="6" fill="#fffbeb" stroke="${dcCol}" stroke-width="1.8"/>
-              <line x1="1205" y1="${sy - 10}" x2="1205" y2="${sy + 14}" stroke="${dcCol}" stroke-width="1.2"/>
-              <line x1="1219" y1="${sy - 10}" x2="1219" y2="${sy + 14}" stroke="${dcCol}" stroke-width="1.2"/>
-              <rect x="1195" y="${sy - 10}" width="34" height="24" fill="none" stroke="${dcCol}" stroke-width="1.4"/>
-              <line x1="1195" y1="${sy + 2}" x2="1229" y2="${sy + 2}" stroke="${dcCol}" stroke-width="1.1"/>
-              <text x="1276" y="${sy - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">String ${i + 1} (${cntThis}×${cfg.panelWatts}W)</text>
-              <text x="1276" y="${sy + 12}" text-anchor="middle" font-size="9.5" fill="#78350f">Vmp ~${Math.round(c.vmpString)}V • ${c.dcCableSec}mm² DC</text>
-              <line x1="1185" y1="${sy}" x2="${dcBusX}" y2="${sy}" stroke="${dcCol}" stroke-width="2"/>
-              ${c.needsStringFuses ? `<rect x="1126" y="${sy - 6}" width="24" height="12" fill="#ffffff" stroke="${dcCol}" stroke-width="1.4"/><line x1="1126" y1="${sy}" x2="1150" y2="${sy}" stroke="${dcCol}" stroke-width="1.2"/><text x="1138" y="${sy - 10}" text-anchor="middle" font-size="8.5" fill="${muted}">gPV 15A</text>` : ''}
-            </g>
-          `;
-        }
-        if (strCount > 1) {
-          stringsSvg += `<line x1="${dcBusX}" y1="${strStartY}" x2="${dcBusX}" y2="${strStartY + (strCount - 1) * strGap}" stroke="${dcCol}" stroke-width="2.5"/>`;
-        }
-
-        // DC Protection Box (SPD + DC Isolator)
-        const dcBoxSvg = `
-          <line x1="${dcBusX}" y1="${dcMidY}" x2="965" y2="${dcMidY}" stroke="${dcCol}" stroke-width="2.4"/>
-          <rect x="965" y="${dcMidY - 52}" width="106" height="104" rx="7" fill="#fffbeb" stroke="${dcCol}" stroke-width="1.6" stroke-dasharray="5,3"/>
-          <text x="1018" y="${dcMidY - 35}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">ארון הגנות DC</text>
-          <rect x="980" y="${dcMidY - 22}" width="76" height="22" rx="4" fill="#ffffff" stroke="${dcCol}" stroke-width="1.3"/>
-          <text x="1018" y="${dcMidY - 8}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${ink}">DC Isolator</text>
-          <rect x="980" y="${dcMidY + 8}" width="76" height="22" rx="4" fill="#ffffff" stroke="${dcCol}" stroke-width="1.3"/>
-          <text x="1018" y="${dcMidY + 22}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${ink}">SPD T2 1000V</text>
-          <text x="1018" y="${dcMidY + 46}" text-anchor="middle" font-size="8.5" fill="${muted}">2×${c.dcCableSec}mm² H1Z2Z2-K (${cfg.dcLengthM}m)</text>
-          <line x1="965" y1="${dcMidY}" x2="885" y2="${dcMidY}" stroke="${dcCol}" stroke-width="2.4"/>
-        `;
-
-        // Inverter Box (DC -> AC)
-        const invX = 765, invY = dcMidY - 56, invW = 120, invH = 112;
-        const invSvg = `
-          <rect x="${invX}" y="${invY}" width="${invW}" height="${invH}" rx="8" fill="#eff6ff" stroke="${accent}" stroke-width="2.2"/>
-          <line x1="${invX}" y1="${invY + invH}" x2="${invX + invW}" y2="${invY}" stroke="${accent}" stroke-width="1.2" opacity="0.35"/>
-          <text x="${invX + 94}" y="${invY + 24}" text-anchor="middle" font-size="12" font-weight="800" fill="${dcCol}">DC =</text>
-          <text x="${invX + 28}" y="${invY + invH - 12}" text-anchor="middle" font-size="12" font-weight="800" fill="${acCol}">~ AC</text>
-          <text x="${invX + invW / 2}" y="${invY + 50}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${ink}">${cfg.bessEnabled ? 'ממיר היברידי' : 'ממיר סולארי'}</text>
-          <text x="${invX + invW / 2}" y="${invY + 67}" text-anchor="middle" font-size="11" font-weight="700" fill="${accent}">${cfg.inverterKw} kW (${c.is3P ? '3P 400V' : '1P 230V'})</text>
-          <text x="${invX + invW / 2}" y="${invY + 83}" text-anchor="middle" font-size="9.5" fill="${muted}">In=${c.acAmpsNom.toFixed(1)}A • DC/AC ${c.dcAcRatio.toFixed(2)}</text>
-        `;
-
-        // Optional Battery Storage (BESS) + EPS Backup Box below Inverter
-        let bessSvg = '';
-        if (cfg.bessEnabled) {
-          const bx = invX + invW / 2;
-          const by = invY + invH + 56;
-          bessSvg = `
-            <line x1="${bx}" y1="${invY + invH}" x2="${bx}" y2="${by}" stroke="${bessCol}" stroke-width="2.5"/>
-            <text x="${bx - 8}" y="${invY + invH + 28}" text-anchor="end" font-size="9" font-weight="700" fill="${bessCol}">DC Bus + BMS</text>
-            <rect x="${bx - 70}" y="${by}" width="140" height="74" rx="8" fill="#f5f3ff" stroke="${bessCol}" stroke-width="2"/>
-            <text x="${bx}" y="${by + 22}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${bessCol}">🔋 אגירת אנרגיה BESS</text>
-            <text x="${bx}" y="${by + 40}" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">${cfg.bessKwh} kWh LiFePO4 (${cfg.bessKw}kW)</text>
-            <text x="${bx}" y="${by + 58}" text-anchor="middle" font-size="9.5" fill="${muted}">גיבוי משוער: ~${c.backupHours.toFixed(1)} שעות</text>
-          `;
-          if (cfg.bessBackup) {
-            bessSvg += `
-              <line x1="${invX + 20}" y1="${invY + invH}" x2="${invX + 20}" y2="${by + 115}" stroke="${bessCol}" stroke-width="1.8" stroke-dasharray="5,3"/>
-              <line x1="${invX + 20}" y1="${by + 115}" x2="${invX - 45}" y2="${by + 115}" stroke="${bessCol}" stroke-width="1.8" stroke-dasharray="5,3"/>
-              <rect x="${invX - 185}" y="${by + 88}" width="140" height="54" rx="7" fill="#faf5ff" stroke="${bessCol}" stroke-width="1.6"/>
-              <text x="${invX - 115}" y="${by + 109}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${bessCol}">קופסת גיבוי EPS / ATS</text>
-              <text x="${invX - 115}" y="${by + 126}" text-anchor="middle" font-size="9" fill="${muted}">הזנת חירום בעת הפסקת חשמל</text>
-            `;
+            alerts.push({ level: "warn", msg: `חיבור ראשי ${mainIn}A מול עמדת EV ${evBreakerAmps}A ללא DLM — מומלץ מאוד להפעיל מנהל עומסים דינמי (DLM) למניעת קפיצת ראשי.` });
           }
         }
 
-        // AC Protection & Fire-Fighter Isolator between Inverter and Main Panel
-        const acY = dcMidY;
-        const acSvg = `
-          <line x1="${invX}" y1="${acY}" x2="455" y2="${acY}" stroke="${acCol}" stroke-width="2.6"/>
-          <text x="615" y="${acY - 62}" text-anchor="middle" font-size="10" font-weight="700" fill="${acCol}">כבל AC: NYY ${c.is3P ? 5 : 3}×${c.acCableSec}mm² (${cfg.acLengthM}m • ΔU ${c.acVd.duPct.toFixed(2)}%)</text>
-
-          <!-- AC MCB + RCD + SPD -->
-          <rect x="612" y="${acY - 46}" width="122" height="92" rx="7" fill="#ecfdf5" stroke="${acCol}" stroke-width="1.6"/>
-          <text x="673" y="${acY - 28}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${acCol}">הגנות AC סולארי</text>
-          <text x="673" y="${acY - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="${ink}">MCB ${c.is3P ? '3P' : '1P'} ${c.acBreakerAmps}A C</text>
-          <text x="673" y="${acY + 8}" text-anchor="middle" font-size="9.5" fill="${ink}">RCD ${esc(c.acRcdSpec)}</text>
-          <text x="673" y="${acY + 26}" text-anchor="middle" font-size="9.5" fill="${muted}">AC SPD Type II 40kA</text>
-
-          <!-- External Fire-Fighter AC Isolator (Mandatory IEC Israel) -->
-          <rect x="488" y="${acY - 38}" width="102" height="76" rx="7" fill="#fef2f2" stroke="${fireCol}" stroke-width="2"/>
-          <text x="539" y="${acY - 18}" text-anchor="middle" font-size="10" font-weight="800" fill="${fireCol}">🔴 פקט כבאות</text>
-          <text x="539" y="${acY - 2}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${ink}">AC Isolator IP65</text>
-          <text x="539" y="${acY + 14}" text-anchor="middle" font-size="9" fill="${muted}">${c.is3P ? '4P' : '2P'} ${c.acBreakerAmps}A חיצוני</text>
-          <text x="539" y="${acY + 28}" text-anchor="middle" font-size="8.5" fill="${fireCol}">נגיש מחוץ למבנה</text>
-        `;
-
-        // Main Distribution Panel + Smart Meter CT + Bidirectional IEC Meter + Grid
-        const mainAmps = Number(state.meta && state.meta.mainBreaker ? state.meta.mainBreaker.amps : 40) || 40;
-        const sysTxt = (state.meta && state.meta.systemType === '3P') ? `3×${mainAmps}A` : `1×${mainAmps}A`;
-        const panelSvg = `
-          <rect x="315" y="${acY - 56}" width="140" height="112" rx="8" fill="#f8fafc" stroke="${border}" stroke-width="2.2"/>
-          <text x="385" y="${acY - 32}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${ink}">לוח חשמל ראשי</text>
-          <text x="385" y="${acY - 14}" text-anchor="middle" font-size="10" font-weight="700" fill="${accent}">ראשי ${esc(sysTxt)} (${esc(state.meta.earthing || 'TN-C-S')})</text>
-          <text x="385" y="${acY + 6}" text-anchor="middle" font-size="9.5" fill="${muted}">מונה חכם CT (לניהול ייצוא/DLM)</text>
-          <text x="385" y="${acY + 24}" text-anchor="middle" font-size="9.5" fill="${muted}">צרכנים ביתיים (${state.circuits.length} מעגלים)</text>
-
-          <!-- Connection to Bidirectional IEC Grid Meter -->
-          <line x1="315" y1="${acY}" x2="180" y2="${acY}" stroke="${ink}" stroke-width="2.6"/>
-          <rect x="180" y="${acY - 38}" width="108" height="76" rx="7" fill="#eff6ff" stroke="${accent}" stroke-width="1.8"/>
-          <text x="234" y="${acY - 16}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${accent}">מונה דו-כיווני</text>
-          <text x="234" y="${acY + 2}" text-anchor="middle" font-size="10" font-weight="700" fill="${ink}">kWh ⇄ חח"י</text>
-          <text x="234" y="${acY + 20}" text-anchor="middle" font-size="9" fill="${muted}">ייצור / צריכה נטו</text>
-
-          <!-- Grid Symbol -->
-          <line x1="180" y1="${acY}" x2="115" y2="${acY}" stroke="${ink}" stroke-width="2.6"/>
-          <circle cx="80" cy="${acY}" r="34" fill="#f1f5f9" stroke="${border}" stroke-width="2"/>
-          <text x="80" y="${acY - 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${ink}">רשת חח"י</text>
-          <text x="80" y="${acY + 13}" text-anchor="middle" font-size="9.5" fill="${muted}">${c.is3P ? '3×400V' : '1×230V'}</text>
-        `;
-
-        // Optional EV Charger Branch below Main Panel
-        let evSvg = '';
-        if (cfg.evEnabled) {
-          const ex = 385;
-          const ey = acY + 120;
-          evSvg = `
-            <line x1="${ex}" y1="${acY + 56}" x2="${ex}" y2="${ey}" stroke="${evCol}" stroke-width="2.4"/>
-            <rect x="${ex - 68}" y="${acY + 68}" width="136" height="36" rx="5" fill="#f0f9ff" stroke="${evCol}" stroke-width="1.4"/>
-            <text x="${ex}" y="${acY + 83}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${evCol}">MCB ${c.evIs3P ? '3P' : '1P'} ${c.evBreakerAmps}A + RCD Type B</text>
-            <text x="${ex}" y="${acY + 97}" text-anchor="middle" font-size="8.5" fill="${muted}">${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² ${cfg.evConductor} (${cfg.evLengthM}m • ΔU ${c.evVd.duPct.toFixed(1)}%)</text>
-
-            <rect x="${ex - 82}" y="${ey}" width="164" height="72" rx="8" fill="#e0f2fe" stroke="${evCol}" stroke-width="2"/>
-            <text x="${ex}" y="${ey + 22}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${evCol}">🚗 עמדת טעינה EV</text>
-            <text x="${ex}" y="${ey + 40}" text-anchor="middle" font-size="11" font-weight="700" fill="${ink}">${cfg.evKw} kW (${c.evIs3P ? '3P' : '1P'} • ${c.evAmpsNom.toFixed(0)}A)</text>
-            <text x="${ex}" y="${ey + 58}" text-anchor="middle" font-size="9" fill="${muted}">${cfg.evDlm ? '✓ DLM דינמי' : 'ללא DLM'} • ${cfg.evSolarSurplus ? '☀ עודפי שמש' : 'טעינה רגילה'}</text>
-          `;
-        }
-
-        // Engineering Title Block
-        const titleBlockSvg = `
-          <rect x="24" y="${H - 84}" width="${W - 48}" height="62" rx="6" fill="#f8fafc" stroke="${border}" stroke-width="1.4"/>
-          <text x="${W - 40}" y="${H - 58}" text-anchor="end" font-size="13" font-weight="800" fill="${ink}">סכמה חד-קווית: מערכת סולארית (PV)${cfg.bessEnabled ? ' + אגירת אנרגיה' : ''}${cfg.evEnabled ? ' + עמדת EV' : ''} — ${esc(state.meta.projectName || 'פרויקט')}</text>
-          <text x="${W - 40}" y="${H - 36}" text-anchor="end" font-size="10.5" fill="${muted}">הספק DC: ${c.kwpDc.toFixed(2)} kWp (${cfg.panelCount}×${cfg.panelWatts}W) • ממיר: ${cfg.inverterKw} kW • תפוקה שנתית: ~${c.annualKwh.toLocaleString('he-IL')} kWh (~${formatILS(c.annualSavingsIls)}/שנה)${cfg.bessEnabled ? ` • אגירה: ${cfg.bessKwh} kWh` : ''}${cfg.evEnabled ? ` • EV: ${cfg.evKw} kW` : ''}</text>
-          <text x="40" y="${H - 46}" text-anchor="start" font-size="10" font-family="monospace" fill="${muted}">IEC 60364-7-712 • ${esc(state.meta.date || '')}</text>
-        `;
-
-        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;font-family:'Heebo',system-ui,sans-serif;">
-          <rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>
-          <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="8" fill="none" stroke="${border}" stroke-width="1.6"/>
-          <text x="${W - 32}" y="42" text-anchor="end" font-size="15" font-weight="800" fill="${ink}">SOLAR PV${cfg.bessEnabled ? ' + BESS' : ''}${cfg.evEnabled ? ' + EV' : ''} — SINGLE LINE DIAGRAM</text>
-          <text x="32" y="42" text-anchor="start" font-size="10.5" font-weight="700" fill="${acCol}">תקן חח"י / IEC 60364-7-712</text>
-          ${stringsSvg}
-          ${dcBoxSvg}
-          ${invSvg}
-          ${bessSvg}
-          ${acSvg}
-          ${panelSvg}
-          ${evSvg}
-          ${titleBlockSvg}
-        </svg>`;
-      }
-
-      function syncSolarEvToMainPanel() {
-        const calc = calculateSolarBessEv();
-        const cfg = calc.cfg;
-        let syncedList = [];
-
-        commitChange(() => {
-          cfg.enabled = true;
-          const need3P = calc.is3P || (cfg.evEnabled && calc.evIs3P);
-          if (need3P && state.meta.systemType !== '3P') {
-            state.meta.systemType = '3P';
-            state.meta.mainBreaker.poles = '3P';
-            state.meta.mainBreaker.amps = Math.max(40, Number(state.meta.mainBreaker.amps) || 40);
-            state.meta.incomingCable = state.meta.mainBreaker.amps >= 63 ? 'NYY 5x16mm²' : 'NYY 5x10mm²';
-          }
-          state.meta.hasSpd = true;
-          state.meta.spdSpec = state.meta.systemType === '3P' ? 'T2 4P 40kA' : 'T2 2P 40kA';
-
-          // 1. Upsert PV Inverter Feeder Circuit
-          const pvName = `ממיר סולארי PV ${cfg.inverterKw}kW (${calc.kwpDc.toFixed(1)}kWp)`;
-          const pvSpec = {
-            name: pvName,
-            rcdGroupId: 'none',
-            device: 'MCB',
-            poles: calc.is3P ? '3P' : '1P',
-            amps: calc.acBreakerAmps,
-            curve: 'C',
-            ka: 10,
-            phase: calc.is3P ? '3~' : 'L1',
-            cableType: 'NYY',
-            cores: calc.is3P ? 5 : 3,
-            crossSection: calc.acCableSec,
-            install: 'בצינור / תעלה',
-            lengthM: cfg.acLengthM,
-            conductor: 'Cu',
-            kw: cfg.inverterKw,
-            icon: 'solar',
-            hasSeriesRcd: true,
-            seriesRcd: { amps: Math.max(40, calc.acBreakerAmps), ma: 300, type: 'A' }
-          };
-          const exPv = state.circuits.find(x => x.icon === 'solar');
-          if (exPv) Object.assign(exPv, pvSpec);
-          else state.circuits.push({ id: uid('c'), ...pvSpec });
-          syncedList.push(`PV ${cfg.inverterKw}kW`);
-
-          // 2. Upsert EV Charger Circuit if enabled
-          if (cfg.evEnabled) {
-            const evName = `עמדת טעינה EV ${cfg.evKw}kW${cfg.evDlm ? ' (DLM)' : ''}`;
-            const evSpec = {
-              name: evName,
-              rcdGroupId: 'none',
-              device: 'MCB',
-              poles: calc.evIs3P ? '3P' : '1P',
-              amps: calc.evBreakerAmps,
-              curve: 'C',
-              ka: 6,
-              phase: calc.evIs3P ? '3~' : 'L1',
-              cableType: cfg.evConductor === 'Al' ? 'XLPE (שחור)' : 'NYY',
-              cores: calc.evIs3P ? 5 : 3,
-              crossSection: calc.evCableSec,
-              install: 'בצינור / תעלה',
-              lengthM: cfg.evLengthM,
-              conductor: cfg.evConductor,
-              kw: cfg.evKw,
-              icon: 'ev',
-              hasSeriesRcd: true,
-              seriesRcd: { amps: Math.max(40, calc.evBreakerAmps), ma: 30, type: 'B' }
-            };
-            const exEv = state.circuits.find(x => x.icon === 'ev');
-            if (exEv) Object.assign(exEv, evSpec);
-            else state.circuits.push({ id: uid('c'), ...evSpec });
-            syncedList.push(`EV ${cfg.evKw}kW`);
-          }
-        });
-        return syncedList;
+        return { cfg, evIs3P, evAmpsNom, evBreakerAmps, evCableSec, evVd, chargeHours20to80, alerts };
       }
 
       function generateEvSLDSVG(calc, forExport) {
-        const c = calc || calculateSolarBessEv();
+        const c = calc || calculateEvPlan();
         const cfg = c.cfg;
         const W = 1120;
         const H = 360;
-        const bg = forExport ? '#ffffff' : 'var(--cad-bg)';
-        const ink = forExport ? '#111827' : 'var(--cad-ink)';
-        const muted = forExport ? '#4b5563' : 'var(--cad-muted)';
-        const border = forExport ? '#1f2937' : 'var(--cad-border)';
-        const accent = '#1d4ed8';
-        const evCol = '#0284c7';
-        const okCol = '#047857';
-        const warnCol = '#d97706';
+        const bg = forExport ? "#ffffff" : "var(--cad-bg)";
+        const ink = forExport ? "#111827" : "var(--cad-ink)";
+        const muted = forExport ? "#4b5563" : "var(--cad-muted)";
+        const border = forExport ? "#1f2937" : "var(--cad-border)";
+        const accent = "#1d4ed8";
+        const evCol = "#0284c7";
+        const okCol = "#047857";
+        const warnCol = "#d97706";
 
         const mainAmps = Number(state.meta && state.meta.mainBreaker ? state.meta.mainBreaker.amps : 40) || 40;
-        const sysTxt = (state.meta && state.meta.systemType === '3P') ? `3×${mainAmps}A` : `1×${mainAmps}A`;
+        const sysTxt = (state.meta && state.meta.systemType === "3P") ? `3×${mainAmps}A` : `1×${mainAmps}A`;
         const cy = 155;
 
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;font-family:'Heebo',system-ui,sans-serif;">
@@ -5276,87 +4722,80 @@
           <text x="${W - 32}" y="42" text-anchor="end" font-size="14" font-weight="800" fill="${ink}">EV CHARGER FEEDER — סכמה חד-קווית להזנת עמדת טעינה</text>
           <text x="32" y="42" text-anchor="start" font-size="10.5" font-weight="700" fill="${evCol}">הנחיות מינהל החשמל • RCD Type B</text>
 
-          <!-- Main Panel -->
           <rect x="890" y="${cy - 54}" width="185" height="108" rx="8" fill="#f8fafc" stroke="${border}" stroke-width="2.2"/>
           <text x="982" y="${cy - 28}" text-anchor="middle" font-size="12" font-weight="800" fill="${ink}">לוח חשמל ראשי</text>
-          <text x="982" y="${cy - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${accent}">ראשי ${esc(sysTxt)} (${esc(state.meta.earthing || 'TN-C-S')})</text>
-          <text x="982" y="${cy + 14}" text-anchor="middle" font-size="9.5" fill="${cfg.evDlm ? okCol : muted}">${cfg.evDlm ? '✓ חיישן זרם DLM CT מותקן' : 'ללא מנהל עומסים DLM'}</text>
-          <text x="982" y="${cy + 34}" text-anchor="middle" font-size="9" fill="${muted}">${esc(state.meta.panelName || 'לוח ראשי')}</text>
+          <text x="982" y="${cy - 8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${accent}">ראשי ${esc(sysTxt)} (${esc(state.meta.earthing || "TN-C-S")})</text>
+          <text x="982" y="${cy + 14}" text-anchor="middle" font-size="9.5" fill="${cfg.evDlm ? okCol : muted}">${cfg.evDlm ? "✓ חיישן זרם DLM CT מותקן" : "ללא מנהל עומסים DLM"}</text>
+          <text x="982" y="${cy + 34}" text-anchor="middle" font-size="9" fill="${muted}">${esc(state.meta.panelName || "לוח ראשי")}</text>
 
-          <!-- Bus line Panel -> MCB/RCD -> Cable -> Wallbox -->
           <line x1="890" y1="${cy}" x2="235" y2="${cy}" stroke="${evCol}" stroke-width="2.8"/>
 
-          <!-- Dedicated MCB -->
           <rect x="705" y="${cy - 44}" width="145" height="88" rx="7" fill="#eff6ff" stroke="${accent}" stroke-width="1.8"/>
           <text x="777" y="${cy - 22}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${accent}">מא"ז ייעודי (MCB)</text>
-          <text x="777" y="${cy - 2}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${ink}">${c.evIs3P ? '3P' : '1P'} ${c.evBreakerAmps}A אופיין C</text>
+          <text x="777" y="${cy - 2}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${ink}">${c.evIs3P ? "3P" : "1P"} ${c.evBreakerAmps}A אופיין C</text>
           <text x="777" y="${cy + 18}" text-anchor="middle" font-size="9.5" fill="${muted}">כושר ניתוק 6kA / 10kA</text>
           <text x="777" y="${cy + 34}" text-anchor="middle" font-size="9" fill="${muted}">זרם עבודה Ib=${c.evAmpsNom.toFixed(1)}A</text>
 
-          <!-- Mandatory Type B RCD -->
           <rect x="515" y="${cy - 44}" width="155" height="88" rx="7" fill="#ecfdf5" stroke="${okCol}" stroke-width="2"/>
           <text x="592" y="${cy - 22}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${okCol}">🛡️ פחת חובה (RCD)</text>
-          <text x="592" y="${cy - 2}" text-anchor="middle" font-size="11" font-weight="800" fill="${ink}">${c.evIs3P ? '4P' : '2P'} ${Math.max(40, c.evBreakerAmps)}A / 30mA</text>
+          <text x="592" y="${cy - 2}" text-anchor="middle" font-size="11" font-weight="800" fill="${ink}">${c.evIs3P ? "4P" : "2P"} ${Math.max(40, c.evBreakerAmps)}A / 30mA</text>
           <text x="592" y="${cy + 18}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${okCol}">Type B (הגנת זליגת DC)</text>
           <text x="592" y="${cy + 34}" text-anchor="middle" font-size="8.5" fill="${muted}">טורי ייעודי לעמדת הטעינה</text>
 
-          <!-- Feeder Cable Callout -->
-          <rect x="275" y="${cy - 36}" width="205" height="72" rx="7" fill="#ffffff" stroke="${c.evVd.severity !== 'error' ? evCol : warnCol}" stroke-width="1.6" stroke-dasharray="5,3"/>
-          <text x="377" y="${cy - 14}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${ink}">כבל הזנה ${cfg.evConductor === 'Al' ? 'XLPE (Al)' : 'NYY / XLPE (Cu)'}</text>
+          <rect x="275" y="${cy - 36}" width="205" height="72" rx="7" fill="#ffffff" stroke="${c.evVd.severity !== "error" ? evCol : warnCol}" stroke-width="1.6" stroke-dasharray="5,3"/>
+          <text x="377" y="${cy - 14}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${ink}">כבל הזנה ${cfg.evConductor === "Al" ? "XLPE (Al)" : "NYY / XLPE (Cu)"}</text>
           <text x="377" y="${cy + 5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${evCol}">${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² • אורך ${cfg.evLengthM}m</text>
-          <text x="377" y="${cy + 24}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${c.evVd.severity !== 'error' ? okCol : warnCol}">מפל מתח ΔU = ${c.evVd.duPct.toFixed(2)}% (תקן ≤ 5%)</text>
+          <text x="377" y="${cy + 24}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${c.evVd.severity !== "error" ? okCol : warnCol}">מפל מתח ΔU = ${c.evVd.duPct.toFixed(2)}% (תקן ≤ 5%)</text>
 
-          <!-- EV Wallbox Charger -->
           <rect x="45" y="${cy - 56}" width="190" height="112" rx="10" fill="#e0f2fe" stroke="${evCol}" stroke-width="2.4"/>
           <text x="140" y="${cy - 28}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${evCol}">🚗 עמדת טעינה EV</text>
-          <text x="140" y="${cy - 6}" text-anchor="middle" font-size="13" font-weight="800" fill="${ink}">${cfg.evKw} kW (${c.evIs3P ? '3P 400V' : '1P 230V'})</text>
+          <text x="140" y="${cy - 6}" text-anchor="middle" font-size="13" font-weight="800" fill="${ink}">${cfg.evKw} kW (${c.evIs3P ? "3P 400V" : "1P 230V"})</text>
           <text x="140" y="${cy + 16}" text-anchor="middle" font-size="9.5" fill="${muted}">טעינה 20%→80%: ~${c.chargeHours20to80.toFixed(1)} שעות</text>
-          <text x="140" y="${cy + 36}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${okCol}">${cfg.evDlm ? '✓ DLM דינמי' : 'ללא DLM'} • ${cfg.evSolarSurplus ? '☀ עודפי שמש' : 'מצב רגיל'}</text>
+          <text x="140" y="${cy + 36}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${okCol}">${cfg.evDlm ? "✓ ניהול עומסים דינמי DLM" : "ללא מנהל עומסים DLM"}</text>
 
-          <!-- Title Block -->
           <rect x="24" y="${H - 72}" width="${W - 48}" height="48" rx="6" fill="#f8fafc" stroke="${border}" stroke-width="1.3"/>
-          <text x="${W - 40}" y="${H - 43}" text-anchor="end" font-size="11.5" font-weight="800" fill="${ink}">פרויקט: ${esc(state.meta.projectName || 'פרויקט')} • עמדת EV ${cfg.evKw}kW • כבל ${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² (${cfg.evLengthM}m) • מא"ז ${c.evBreakerAmps}A + פחת Type B</text>
-          <text x="40" y="${H - 43}" text-anchor="start" font-size="10" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')}</text>
+          <text x="${W - 40}" y="${H - 43}" text-anchor="end" font-size="11.5" font-weight="800" fill="${ink}">פרויקט: ${esc(state.meta.projectName || "פרויקט")} • עמדת EV ${cfg.evKw}kW • כבל ${c.evIs3P ? 5 : 3}×${c.evCableSec}mm² (${cfg.evLengthM}m) • מא"ז ${c.evBreakerAmps}A + פחת Type B</text>
+          <text x="40" y="${H - 43}" text-anchor="start" font-size="10" font-family="monospace" fill="${muted}">${esc(state.meta.date || "")}</text>
         </svg>`;
       }
 
       function syncEvOnlyToMainPanel() {
-        const calc = calculateSolarBessEv();
+        const calc = calculateEvPlan();
         const cfg = calc.cfg;
         commitChange(() => {
           cfg.evEnabled = true;
-          if (calc.evIs3P && state.meta.systemType !== '3P') {
-            state.meta.systemType = '3P';
-            state.meta.mainBreaker.poles = '3P';
+          if (calc.evIs3P && state.meta.systemType !== "3P") {
+            state.meta.systemType = "3P";
+            state.meta.mainBreaker.poles = "3P";
             state.meta.mainBreaker.amps = Math.max(40, Number(state.meta.mainBreaker.amps) || 40);
-            state.meta.incomingCable = state.meta.mainBreaker.amps >= 63 ? 'NYY 5x16mm²' : 'NYY 5x10mm²';
+            state.meta.incomingCable = state.meta.mainBreaker.amps >= 63 ? "NYY 5x16mm²" : "NYY 5x10mm²";
           }
-          const evName = `עמדת טעינה EV ${cfg.evKw}kW${cfg.evDlm ? ' (DLM)' : ''}`;
+          const evName = `עמדת טעינה EV ${cfg.evKw}kW${cfg.evDlm ? " (DLM)" : ""}`;
           const evSpec = {
             name: evName,
-            rcdGroupId: 'none',
-            device: 'MCB',
-            poles: calc.evIs3P ? '3P' : '1P',
+            rcdGroupId: "none",
+            device: "MCB",
+            poles: calc.evIs3P ? "3P" : "1P",
             amps: calc.evBreakerAmps,
-            curve: 'C',
+            curve: "C",
             ka: 6,
-            phase: calc.evIs3P ? '3~' : 'L1',
-            cableType: cfg.evConductor === 'Al' ? 'XLPE (שחור)' : 'NYY',
+            phase: calc.evIs3P ? "3~" : "L1",
+            cableType: cfg.evConductor === "Al" ? "XLPE (שחור)" : "NYY",
             cores: calc.evIs3P ? 5 : 3,
             crossSection: calc.evCableSec,
-            install: 'בצינור / תעלה',
+            install: "בצינור / תעלה",
             lengthM: cfg.evLengthM,
             conductor: cfg.evConductor,
             kw: cfg.evKw,
-            icon: 'ev',
+            icon: "ev",
             hasSeriesRcd: true,
-            seriesRcd: { amps: Math.max(40, calc.evBreakerAmps), ma: 30, type: 'B' }
+            seriesRcd: { amps: Math.max(40, calc.evBreakerAmps), ma: 30, type: "B" }
           };
-          const exEv = state.circuits.find(x => x.icon === 'ev');
+          const exEv = state.circuits.find(x => x.icon === "ev");
           if (exEv) Object.assign(exEv, evSpec);
-          else state.circuits.push({ id: uid('c'), ...evSpec });
+          else state.circuits.push({ id: uid("c"), ...evSpec });
         });
-        return `EV ${cfg.evKw}kW (${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A + Type B)`;
+        return `EV ${cfg.evKw}kW (${calc.evIs3P ? "3P" : "1P"} ${calc.evBreakerAmps}A + Type B)`;
       }
 
       // =========================================================================
@@ -5526,20 +4965,6 @@
             return `
               <rect x="${cx - 16}" y="${y + 4}" width="32" height="23" rx="3" fill="${bg}" stroke="${ink}" stroke-width="1.6"/>
               <text x="${cx}" y="${y + 20}" text-anchor="middle" font-size="12" font-weight="700" fill="${ink}">EV</text>
-            `;
-          case 'solar':
-            return `
-              <rect x="${cx - 16}" y="${y + 4}" width="32" height="23" rx="2" fill="${bg}" stroke="${ink}" stroke-width="1.6"/>
-              <line x1="${cx - 16}" y1="${y + 15.5}" x2="${cx + 16}" y2="${y + 15.5}" stroke="${ink}" stroke-width="1"/>
-              <line x1="${cx - 5}" y1="${y + 4}" x2="${cx - 5}" y2="${y + 27}" stroke="${ink}" stroke-width="1"/>
-              <line x1="${cx + 5}" y1="${y + 4}" x2="${cx + 5}" y2="${y + 27}" stroke="${ink}" stroke-width="1"/>
-              <text x="${cx}" y="${y + 13}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${ink}">PV</text>
-            `;
-          case 'battery':
-            return `
-              <rect x="${cx - 14}" y="${y + 6}" width="28" height="20" rx="2" fill="${bg}" stroke="${ink}" stroke-width="1.6"/>
-              <rect x="${cx - 5}" y="${y + 3}" width="10" height="3" fill="${ink}"/>
-              <text x="${cx}" y="${y + 20}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${ink}">BESS</text>
             `;
           case 'motor':
             return `
@@ -9383,7 +8808,6 @@
         renderFloorPlan();
         renderPanelView(analysis);
         renderEvView();
-        renderSolarView();
         renderInspector(analysis);
         applyTransform();
       }
@@ -10156,7 +9580,7 @@
         const sldHost = document.getElementById('ev-sld-host');
         if (!kpiEl || !specEl || !sldHost) return;
 
-        const calc = calculateSolarBessEv();
+        const calc = calculateEvPlan();
         const cfg = calc.cfg;
         const syncVal = (id, val, isChk) => {
           const el = document.getElementById(id);
@@ -10169,7 +9593,6 @@
         syncVal('inp-ev-len', cfg.evLengthM, false);
         syncVal('inp-ev-cond', cfg.evConductor, false);
         syncVal('chk-ev-dlm', cfg.evDlm, true);
-        syncVal('chk-ev-surplus', cfg.evSolarSurplus, true);
 
         kpiEl.innerHTML = `
           <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
@@ -10198,10 +9621,10 @@
           <div>• <strong>מבטח ראשי לעמדה:</strong> מא"ז <strong class="font-mono ltr-num">${calc.evIs3P ? '3P' : '1P'} ${calc.evBreakerAmps}A C</strong> (זרם עבודה <span class="font-mono ltr-num">Ib=${calc.evAmpsNom.toFixed(1)}A</span>)</div>
           <div>• <strong>ממסר פחת חובה:</strong> <strong class="font-mono ltr-num">RCD ${calc.evIs3P ? '4P' : '2P'} ${Math.max(40, calc.evBreakerAmps)}A / 30mA Type B</strong> (או Type A + זיהוי 6mA DC תקני)</div>
           <div>• <strong>כבל הזנה (${cfg.evLengthM}m ${cfg.evConductor}):</strong> <strong class="font-mono ltr-num">${calc.evIs3P ? 5 : 3}×${calc.evCableSec}mm²</strong> • מפל מתח <strong class="font-mono ltr-num ${calc.evVd.severity !== 'error' ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${calc.evVd.duPct.toFixed(2)}%</strong> (סף תקן 5%)</div>
-          <div>• <strong>ניהול עומסים ואנרגיה:</strong> ${cfg.evDlm ? '✓ מנהל עומסים דינמי DLM (חיישן CT בלוח הראשי)' : 'ללא DLM'} • ${cfg.evSolarSurplus ? '☀ תומך טעינה מעודפי שמש' : 'מצב רגיל'}</div>
+          <div>• <strong>ניהול עומסים:</strong> ${cfg.evDlm ? '✓ מנהל עומסים דינמי DLM (חיישן CT בלוח הראשי)' : 'ללא מנהל עומסים DLM'}</div>
         ` : `<div class="text-[var(--muted-foreground)]">תכנון עמדת EV כבוי כעת. סמן "עמדת EV פעילה בפרויקט" כדי לכלול אותה בסכמות ובלוח.</div>`;
 
-        const evAlerts = calc.alerts.filter(a => /EV|DLM/.test(a.msg));
+        const evAlerts = calc.alerts;
         const evAlertsEl = document.getElementById('ev-alerts-box');
         if (evAlertsEl) {
           if (evAlerts.length === 0) {
@@ -10217,92 +9640,6 @@
         }
 
         sldHost.innerHTML = generateEvSLDSVG(calc, false);
-      }
-
-      function renderSolarView() {
-        const kpiEl = document.getElementById('solar-kpi-strip');
-        const sldHost = document.getElementById('solar-sld-host');
-        if (!kpiEl || !sldHost) return;
-
-        const calc = calculateSolarBessEv();
-        const cfg = calc.cfg;
-
-        const syncVal = (id, val, isChk) => {
-          const el = document.getElementById(id);
-          if (!el) return;
-          if (isChk) el.checked = Boolean(val);
-          else if (document.activeElement !== el) el.value = String(val);
-        };
-        syncVal('chk-sol-enabled', cfg.enabled, true);
-        syncVal('inp-sol-panel-w', cfg.panelWatts, false);
-        syncVal('inp-sol-panel-cnt', cfg.panelCount, false);
-        syncVal('inp-sol-strings', cfg.strings, false);
-        syncVal('inp-sol-inv-kw', cfg.inverterKw, false);
-        syncVal('inp-sol-dc-len', cfg.dcLengthM, false);
-        syncVal('inp-sol-ac-len', cfg.acLengthM, false);
-
-        syncVal('chk-bess-enabled', cfg.bessEnabled, true);
-        syncVal('inp-bess-kwh', cfg.bessKwh, false);
-        syncVal('inp-bess-kw', cfg.bessKw, false);
-        syncVal('inp-bess-load', cfg.bessLoadKw, false);
-        syncVal('chk-bess-backup', cfg.bessBackup, true);
-
-        kpiEl.innerHTML = `
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-            <div class="text-[10px] text-[var(--muted-foreground)]">☀️ הספק PV מותקן (DC)</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${calc.kwpDc.toFixed(2)} kWp</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${cfg.panelCount}×${cfg.panelWatts}W • יחס DC/AC: ${calc.dcAcRatio.toFixed(2)}</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-            <div class="text-[10px] text-[var(--muted-foreground)]">📈 ייצור שנתי משוער בישראל</div>
-            <div class="font-bold font-mono ltr-num text-[var(--success)]" style="font-size:16px;">~${calc.annualKwh.toLocaleString('he-IL')} kWh</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">חיסכון / הכנסה משוערת: ~${formatILS(calc.annualSavingsIls)}/שנה</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-            <div class="text-[10px] text-[var(--muted-foreground)]">⚡ הזנת AC לממיר</div>
-            <div class="font-bold font-mono ltr-num text-[var(--primary)]" style="font-size:16px;">${calc.is3P ? '3P' : '1P'} ${calc.acBreakerAmps}A • ${calc.acCableSec}mm²</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">מפל מתח AC: ΔU ${calc.acVd.duPct.toFixed(2)}% (יעד ≤1.5%)</div>
-          </div>
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
-            <div class="text-[10px] text-[var(--muted-foreground)]">🔋 אגירת אנרגיה (BESS)</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">${cfg.bessEnabled ? `${cfg.bessKwh} kWh` : 'לא פעיל'}</div>
-            <div class="text-[10px] text-[var(--muted-foreground)]">${cfg.bessEnabled ? `~${calc.backupHours.toFixed(1)} שעות גיבוי (${cfg.bessLoadKw}kW)` : 'סמן "הפעל אגירה" לחישוב גיבוי'}</div>
-          </div>
-        `;
-
-        document.getElementById('sol-spec-box').innerHTML = `
-          <div class="font-semibold">מפרט הגנות וכבילה אוטומטי (IEC 60364-7-712):</div>
-          <div>• <strong>צד DC:</strong> ${cfg.strings} מחרוזות (${calc.panelsPerString} פאנלים/מחרוזת) • <span class="font-mono ltr-num">Voc@0°C ≈ ${Math.round(calc.vocCold)}V</span> • כבל <span class="font-mono ltr-num">2×${calc.dcCableSec}mm² H1Z2Z2-K</span> (ΔU ${calc.dcVdPct.toFixed(2)}%)</div>
-          <div>• <strong>הגנות DC:</strong> מנתק DC + SPD Type II 1000V DC${calc.needsStringFuses ? ' + נתיכי gPV 15A למחרוזות' : ''}</div>
-          <div>• <strong>צד AC:</strong> מא"ז <span class="font-mono ltr-num">${calc.is3P ? '3P' : '1P'} ${calc.acBreakerAmps}A C</span> • פחת <span class="font-mono ltr-num">${esc(calc.acRcdSpec)}</span> • פקט כבאות חיצוני IP65</div>
-          <div>• <strong>כבל AC ללוח:</strong> <span class="font-mono ltr-num">NYY ${calc.is3P ? 5 : 3}×${calc.acCableSec}mm²</span> (${cfg.acLengthM}m) • מפל מתח <strong class="font-mono ltr-num ${calc.acVd.duPct <= 1.5 ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${calc.acVd.duPct.toFixed(2)}%</strong> (יעד ≤1.5%)</div>
-        `;
-
-        document.getElementById('bess-spec-box').innerHTML = cfg.bessEnabled ? `
-          <div class="font-semibold">מפרט אגירת אנרגיה LiFePO4:</div>
-          <div>• <strong>קיבולת שימושית (90% DoD):</strong> <span class="font-mono ltr-num">${calc.usableKwh.toFixed(1)} kWh</span> • הספק פריקה עד <span class="font-mono ltr-num">${cfg.bessKw} kW</span></div>
-          <div>• <strong>זמן גיבוי משוער בהפסקת חשמל:</strong> <strong class="font-mono ltr-num text-[var(--primary)]">~${calc.backupHours.toFixed(1)} שעות</strong> בעומס ${cfg.bessLoadKw}kW</div>
-          <div>• <strong>גיבוי EPS / ATS:</strong> ${cfg.bessBackup ? '✓ כולל קופסת מיתוג אוטומטית EPS לעומסים חיוניים' : 'מחובר לייעול צריכה עצמית (ללא גיבוי הפסקת חשמל)'}</div>
-        ` : `
-          <div class="text-[var(--muted-foreground)]">האגירה כבויה כעת. הפעל "הפעל אגירה" כדי לכלול סוללת LiFePO4 + קופסת גיבוי EPS בסכמה ובמחירון.</div>
-        `;
-
-        const solAlerts = calc.alerts.filter(a => !/EV|DLM/.test(a.msg));
-        const alertsEl = document.getElementById('solar-alerts-box');
-        if (alertsEl) {
-          if (solAlerts.length === 0) {
-            alertsEl.innerHTML = `<div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--success)] font-medium">✓ כל בדיקות התכנון הסולארי, מתח מחרוזות (Voc@0°C) ומפל מתח AC עומדות בדרישות התקן.</div>`;
-          } else {
-            alertsEl.innerHTML = solAlerts.map(a => `
-              <div class="p-3 rounded-xl bg-[var(--card)] border text-xs flex items-center gap-2 ${a.level === 'error' ? 'border-[var(--error)] text-[var(--error)]' : 'border-[var(--warning)] text-[var(--warning)]'}">
-                <span>${a.level === 'error' ? '⛔' : '⚠'}</span>
-                <span class="text-[var(--foreground)] font-medium">${esc(a.msg)}</span>
-              </div>
-            `).join('');
-          }
-        }
-
-        sldHost.innerHTML = generateSolarSLDSVG(calc, false);
       }
 
       // =========================================================================
@@ -11918,7 +11255,7 @@
 
       function setView(viewName) {
         ui.view = viewName;
-        ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev', 'solar'].forEach(v => {
+        ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (el) {
             if (v === viewName) el.classList.remove('hidden');
@@ -11942,7 +11279,6 @@
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
         else if (viewName === 'boq') renderPricedBOQ();
         else if (viewName === 'ev') renderEvView();
-        else if (viewName === 'solar') renderSolarView();
       }
 
       function addNewCircuit(preferredRcdId, count, keepSelection) {
@@ -12027,12 +11363,13 @@
 
       function exportSVG() {
         const isFp = ui.view === 'floorplan';
-        const isSol = ui.view === 'solar';
         const isEv = ui.view === 'ev';
-        const svgText = isEv ? generateEvSLDSVG(calculateSolarBessEv(), true) : (isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true)));
-        const fname = isEv ? 'ev_charger_sld.svg' : (isSol ? 'solar_bess_sld.svg' : (isFp ? 'house_electrical_plan.svg' : 'single_line_diagram.svg'));
+        const isPanel = ui.view === 'panel';
+        const an = analyzePanel();
+        const svgText = isEv ? generateEvSLDSVG(calculateEvPlan(), true) : (isPanel ? generatePanelDinSVG(buildPanelDinLayout(an), an, true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(an, true)));
+        const fname = isEv ? 'ev_charger_sld.svg' : (isPanel ? 'electrical_panel_din_front.svg' : (isFp ? 'house_electrical_plan.svg' : 'single_line_diagram.svg'));
         downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), fname);
-        showToast(isEv ? 'סכמת EV (SVG) הורדה בהצלחה' : (isSol ? 'סכמה סולארית (SVG) הורדה בהצלחה' : (isFp ? 'תכנית הבית הורדה כקובץ SVG' : 'קובץ שרטוט SVG הורד בהצלחה')));
+        showToast(isEv ? 'סכמת EV (SVG) הורדה בהצלחה' : (isPanel ? 'חזית לוח החשמל (SVG) הורדה בהצלחה' : (isFp ? 'תכנית הבית הורדה כקובץ SVG' : 'קובץ שרטוט SVG הורד בהצלחה')));
       }
 
       function renderPngBlob(cb) {
@@ -12104,24 +11441,18 @@
       function printDiagram() {
         setPrintPageOrientation('landscape');
         const isFp = ui.view === 'floorplan';
-        const isSol = ui.view === 'solar';
         const isEv = ui.view === 'ev';
+        const isPanel = ui.view === 'panel';
+        const an = analyzePanel();
         const host = document.getElementById('print-sheet-host');
-        host.innerHTML = isEv ? generateEvSLDSVG(calculateSolarBessEv(), true) : (isSol ? generateSolarSLDSVG(calculateSolarBessEv(), true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(analyzePanel(), true)));
+        host.innerHTML = isEv ? generateEvSLDSVG(calculateEvPlan(), true) : (isPanel ? generatePanelDinSVG(buildPanelDinLayout(an), an, true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(an, true)));
         setTimeout(() => window.print(), 60);
       }
 
       function printEvSLD() {
         setPrintPageOrientation('landscape');
         const host = document.getElementById('print-sheet-host');
-        host.innerHTML = `<div class="print-page">${generateEvSLDSVG(calculateSolarBessEv(), true)}</div>`;
-        setTimeout(() => window.print(), 60);
-      }
-
-      function printSolarSLD() {
-        setPrintPageOrientation('landscape');
-        const host = document.getElementById('print-sheet-host');
-        host.innerHTML = `<div class="print-page">${generateSolarSLDSVG(calculateSolarBessEv(), true)}</div>`;
+        host.innerHTML = `<div class="print-page">${generateEvSLDSVG(calculateEvPlan(), true)}</div>`;
         setTimeout(() => window.print(), 60);
       }
 
@@ -12239,17 +11570,6 @@
             </table>
           </div>
         </div>`;
-
-        if (state.solar && state.solar.enabled) {
-          const solCalc = calculateSolarBessEv();
-          pages += `<div class="print-page">
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
-              <strong>עמוד ${4 + floors.length} — סכמה חד-קווית סולארית (PV${solCalc.cfg.bessEnabled ? ' + אגירה' : ''}${solCalc.cfg.evEnabled ? ' + EV' : ''})</strong>
-              <span style="font-family:monospace;">${solCalc.kwpDc.toFixed(2)} kWp • Inverter ${solCalc.cfg.inverterKw}kW • IEC 60364-7-712</span>
-            </div>
-            ${generateSolarSLDSVG(solCalc, true)}
-          </div>`;
-        }
 
         const host = document.getElementById('print-sheet-host');
         host.innerHTML = pages;
@@ -12662,40 +11982,23 @@
         showToast('נוסף סעיף מותאם אישית — ניתן לערוך את השם והמחיר בטבלה');
       });
 
-      // Stage 4: Solar PV, Battery Storage (BESS) & EV Charger Planner Event Wiring
-      const syncSolarInputsToState = () => {
-        const s = ensureSolarConfig();
-        s.enabled = document.getElementById('chk-sol-enabled').checked;
-        s.panelWatts = Number(document.getElementById('inp-sol-panel-w').value) || 550;
-        s.panelCount = Math.max(4, Math.min(80, Number(document.getElementById('inp-sol-panel-cnt').value) || 18));
-        s.strings = Math.max(1, Math.min(4, Number(document.getElementById('inp-sol-strings').value) || 2));
-        s.inverterKw = Number(document.getElementById('inp-sol-inv-kw').value) || 10;
-        s.dcLengthM = Math.max(5, Math.min(120, Number(document.getElementById('inp-sol-dc-len').value) || 22));
-        s.acLengthM = Math.max(2, Math.min(120, Number(document.getElementById('inp-sol-ac-len').value) || 15));
-
-        s.bessEnabled = document.getElementById('chk-bess-enabled').checked;
-        s.bessKwh = Number(document.getElementById('inp-bess-kwh').value) || 10;
-        s.bessKw = Number(document.getElementById('inp-bess-kw').value) || 5;
-        s.bessLoadKw = Math.max(0.5, Math.min(15, Number(document.getElementById('inp-bess-load').value) || 2.0));
-        s.bessBackup = document.getElementById('chk-bess-backup').checked;
-
+      // EV Charger Planner Event Wiring
+      const syncEvInputsToState = () => {
+        const s = ensureEvConfig();
         s.evEnabled = document.getElementById('chk-ev-enabled').checked;
         s.evKw = Number(document.getElementById('inp-ev-kw').value) || 11;
         s.evLengthM = Math.max(3, Math.min(150, Number(document.getElementById('inp-ev-len').value) || 25));
         s.evConductor = document.getElementById('inp-ev-cond').value === 'Al' ? 'Al' : 'Cu';
         s.evDlm = document.getElementById('chk-ev-dlm').checked;
-        s.evSolarSurplus = document.getElementById('chk-ev-surplus').checked;
-
         renderEvView();
-        renderSolarView();
         renderPricedBOQ();
       };
 
-      ['chk-sol-enabled', 'inp-sol-panel-w', 'inp-sol-panel-cnt', 'inp-sol-strings', 'inp-sol-inv-kw', 'inp-sol-dc-len', 'inp-sol-ac-len', 'chk-bess-enabled', 'inp-bess-kwh', 'inp-bess-kw', 'inp-bess-load', 'chk-bess-backup', 'chk-ev-enabled', 'inp-ev-kw', 'inp-ev-len', 'inp-ev-cond', 'chk-ev-dlm', 'chk-ev-surplus'].forEach(id => {
+      ['chk-ev-enabled', 'inp-ev-kw', 'inp-ev-len', 'inp-ev-cond', 'chk-ev-dlm'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
-          el.addEventListener('input', syncSolarInputsToState);
-          el.addEventListener('change', syncSolarInputsToState);
+          el.addEventListener('input', syncEvInputsToState);
+          el.addEventListener('change', syncEvInputsToState);
         }
       });
 
@@ -12703,7 +12006,7 @@
         btn.addEventListener('click', () => {
           const kw = Number(btn.getAttribute('data-ev-preset')) || 11;
           commitChange(() => {
-            const s = ensureSolarConfig();
+            const s = ensureEvConfig();
             s.evEnabled = true;
             s.evKw = kw;
           });
@@ -12715,40 +12018,11 @@
         showToast(`עמדת טעינה ${desc} נוספה/עודכנה בלוח הראשי!`);
       });
       document.getElementById('btn-ev-export-svg').addEventListener('click', () => {
-        const svgText = generateEvSLDSVG(calculateSolarBessEv(), true);
+        const svgText = generateEvSLDSVG(calculateEvPlan(), true);
         downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'ev_charger_sld.svg');
         showToast('סכמת EV (SVG) הורדה בהצלחה');
       });
       document.getElementById('btn-ev-print').addEventListener('click', printEvSLD);
-
-      document.querySelectorAll('#view-solar button[data-solar-preset]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const p = btn.getAttribute('data-solar-preset');
-          commitChange(() => {
-            const s = ensureSolarConfig();
-            s.enabled = true;
-            if (p === 'home10') {
-              Object.assign(s, { panelWatts: 550, panelCount: 18, strings: 2, inverterKw: 10, dcLengthM: 20, acLengthM: 14, bessEnabled: false, evEnabled: true, evKw: 11, evLengthM: 22, evConductor: 'Cu', evDlm: true, evSolarSurplus: true });
-            } else if (p === 'villa15') {
-              Object.assign(s, { panelWatts: 585, panelCount: 26, strings: 2, inverterKw: 15, dcLengthM: 26, acLengthM: 18, bessEnabled: true, bessKwh: 15, bessKw: 8, bessLoadKw: 2.5, bessBackup: true, evEnabled: true, evKw: 11, evLengthM: 25, evConductor: 'Cu', evDlm: true, evSolarSurplus: true });
-            } else if (p === 'biz25') {
-              Object.assign(s, { panelWatts: 620, panelCount: 42, strings: 3, inverterKw: 25, dcLengthM: 35, acLengthM: 25, bessEnabled: true, bessKwh: 30, bessKw: 15, bessLoadKw: 5.0, bessBackup: true, evEnabled: true, evKw: 22, evLengthM: 32, evConductor: 'Cu', evDlm: true, evSolarSurplus: true });
-            }
-          });
-          showToast('נטענה תצורת מערכת סולארית — ניתן לסנכרן ללוח ולהפיק SLD!');
-        });
-      });
-
-      document.getElementById('btn-solar-sync-panel').addEventListener('click', () => {
-        const synced = syncSolarEvToMainPanel();
-        showToast(`סונכרנו ללוח הראשי ולמחירון: ${synced.join(' + ')} (כולל SPD והגנות תקניות)!`);
-      });
-      document.getElementById('btn-solar-export-svg').addEventListener('click', () => {
-        const svgText = generateSolarSLDSVG(calculateSolarBessEv(), true);
-        downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'solar_bess_ev_sld.svg');
-        showToast('סכמה סולארית (SVG) הורדה בהצלחה');
-      });
-      document.getElementById('btn-solar-print').addEventListener('click', printSolarSLD);
 
       // Electrical Panel Tab Event Listeners (Physical DIN Rail Front View & 1:1 Labels)
       document.getElementById('btn-panel-smart-circuit').addEventListener('click', () => openSmartCircuitModal());
