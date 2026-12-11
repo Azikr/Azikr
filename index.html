@@ -126,7 +126,82 @@
       font-weight: 500;
       transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
     }
-    .icon-btn.hidden, .tool-ribbon.hidden { display: none !important; }
+    .icon-btn.hidden, .tool-ribbon.hidden, .ltr-num.hidden { display: none !important; }
+    /* Unified responsive Pro-CAD header: 2 rows (85px) on mobile/tablet (<1340px), single 50px top bar on desktop (>=1340px) */
+    .header-shell {
+      position: relative;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-brand {
+      order: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 0%;
+      height: 48px;
+      padding-inline-start: 12px;
+      padding-inline-end: 8px;
+    }
+    .header-actions {
+      order: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      height: 48px;
+      padding-inline-end: 12px;
+    }
+    .header-nav {
+      order: 3;
+      width: 100%;
+      border-top: 1px solid var(--border);
+      padding: 0 8px;
+    }
+    @media (min-width: 1340px) {
+      .header-shell {
+        flex-wrap: nowrap;
+        height: 50px;
+        padding: 0 12px;
+        gap: 10px;
+      }
+      .header-brand {
+        order: 1;
+        flex: 0 1 auto;
+        max-width: 210px;
+        height: auto;
+        padding: 0;
+      }
+      .header-nav {
+        order: 2;
+        width: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        border-top: none;
+        padding: 0 4px;
+        justify-content: safe center;
+      }
+      .header-nav .view-tab {
+        height: 100%;
+        padding: 0 9px;
+      }
+      .header-actions {
+        order: 3;
+        height: auto;
+        padding: 0;
+      }
+    }
+    @media (min-width: 1340px) and (max-width: 1480px) {
+      .header-shell { gap: 6px; padding: 0 10px; }
+      .header-brand { max-width: 165px; }
+      .header-nav .view-tab { padding: 0 7px; font-size: 11.5px; gap: 4px; }
+      .header-actions .icon-btn { padding: 0 7px; font-size: 11.5px; }
+    }
     /* Native full-screen inspector sheet on mobile (< 1024px) */
     @keyframes inspectorSlideIn {
       from { opacity: 0; transform: translateY(10px); }
@@ -304,96 +379,22 @@
   <div id="print-sheet-host" class="hidden"></div>
 
   <!-- Top Navigation & Command Bar (Ultra-Clean Native Pro-CAD Shell) -->
-  <header class="no-print bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-20">
-    <!-- Row 1: Single-Line Compact Command Header (48px on Mobile & Desktop) -->
-    <div class="px-3 flex items-center justify-between gap-2" style="height:48px;">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:30px; height:30px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
-          <svg style="width:17px; height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
-          </svg>
-        </div>
-        <div class="min-w-0">
-          <h1 class="font-bold leading-tight truncate" style="font-size:13.5px;">Azikr CAD</h1>
-          <p id="header-subtitle" class="text-[var(--muted-foreground)] truncate" style="font-size:10.5px; line-height:1.15;">לוח ראשי • 3×40A</p>
-        </div>
+  <header class="no-print header-shell bg-[var(--card)] border-b border-[var(--border)] shrink-0">
+    <!-- Brand -->
+    <div class="header-brand">
+      <div class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:30px; height:30px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
+        <svg style="width:17px; height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+        </svg>
       </div>
-
-      <!-- Compact Single-Line Actions (Never Wraps!) -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btn-ai-plan-header" type="button" title="מחולל פרויקט חכם בעברית (AI)" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="box-shadow:0 1px 4px rgba(37,99,235,0.28);">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l1 2.5L8.5 22 6 23l-1 2.5" opacity="0.7"/></svg>
-          <span class="mob-only">AI</span>
-          <span class="desk-only">מחולל פרויקט</span>
-        </button>
-        <button id="btn-quote-header" type="button" title="הצעת מחיר PDF ללקוח" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-          <span class="desk-only">הצעת מחיר</span>
-        </button>
-        <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">התקן</button>
-        <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-        <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
-          <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
-          <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
-        </div>
-
-        <!-- Export Dropdown -->
-        <div class="relative">
-          <button id="btn-export-menu" title="קובץ, ייצוא והדפסה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span class="desk-only">קובץ / ייצוא</span>
-            <span class="text-[10px]">▾</span>
-          </button>
-          <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs" style="width:224px;">
-            <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
-            <div class="my-1 border-t border-[var(--border)]"></div>
-            <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-              <span>הורד שרטוט SVG</span>
-              <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
-            </button>
-            <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-              <span>ייצוא AutoCAD</span>
-              <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
-            </button>
-            <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-              <span>הורד תמונה PNG</span>
-              <span class="text-[var(--muted-foreground)] font-mono">HD</span>
-            </button>
-            <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-              <span>שתף שרטוט (WhatsApp)</span>
-              <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
-            </button>
-            <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-              <span>הדפסה / PDF (מסך נוכחי)</span>
-              <span class="text-[var(--muted-foreground)] font-mono">A4</span>
-            </button>
-            <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-              <span>תיק תכנון מלא</span>
-              <span class="font-mono">PDF</span>
-            </button>
-            <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
-              <span>הצעת מחיר ללקוח</span>
-              <span class="font-mono">PDF</span>
-            </button>
-            <div class="my-1 border-t border-[var(--border)]"></div>
-            <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
-            <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
-          </div>
-          <input id="input-load-json" type="file" accept=".json" class="hidden" />
-        </div>
-
-        <!-- Inspector Toggle -->
-        <button id="btn-toggle-inspector" title="מאפיינים ועריכה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          <span class="desk-only">מאפיינים</span>
-        </button>
+      <div class="min-w-0">
+        <h1 class="font-bold leading-tight truncate" style="font-size:13.5px;">Azikr CAD</h1>
+        <p id="header-subtitle" class="text-[var(--muted-foreground)] truncate" style="font-size:10.5px; line-height:1.15;">לוח ראשי • 3×40A</p>
       </div>
     </div>
 
-    <!-- Row 2: Sleek Underline 7-Topic Navigation Strip (No Scrollbar Clutter) -->
-    <nav class="no-scrollbar px-2 border-t border-[var(--border)] bg-[var(--card)] flex items-center gap-0.5 overflow-x-auto whitespace-nowrap">
+    <!-- Sleek Underline 7-Topic Navigation Strip (Unified in Top Bar on Desktop, Row 2 on Mobile) -->
+    <nav class="header-nav no-scrollbar bg-[var(--card)] flex items-center gap-0.5 overflow-x-auto whitespace-nowrap">
       <button data-view="canvas" class="view-tab is-active">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
         <span>שרטוט SLD</span>
@@ -426,6 +427,78 @@
         <span>עמדות EV</span>
       </button>
     </nav>
+
+    <!-- Compact Single-Line Actions (Never Wraps!) -->
+    <div class="header-actions">
+      <button id="btn-ai-plan-header" type="button" title="מחולל פרויקט חכם בעברית (AI)" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="box-shadow:0 1px 4px rgba(37,99,235,0.28);">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l1 2.5L8.5 22 6 23l-1 2.5" opacity="0.7"/></svg>
+        <span class="mob-only">AI</span>
+        <span class="desk-only">מחולל פרויקט</span>
+      </button>
+      <button id="btn-quote-header" type="button" title="הצעת מחיר PDF ללקוח" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span class="desk-only">הצעת מחיר</span>
+      </button>
+      <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">התקן</button>
+      <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <div class="hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
+        <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
+        <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
+      </div>
+
+      <!-- Export Dropdown -->
+      <div class="relative">
+        <button id="btn-export-menu" title="קובץ, ייצוא והדפסה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="desk-only">קובץ / ייצוא</span>
+          <span class="text-[10px]">▾</span>
+        </button>
+        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs" style="width:224px;">
+          <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
+          <div class="my-1 border-t border-[var(--border)]"></div>
+          <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>הורד שרטוט SVG</span>
+            <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
+          </button>
+          <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>ייצוא AutoCAD</span>
+            <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
+          </button>
+          <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>הורד תמונה PNG</span>
+            <span class="text-[var(--muted-foreground)] font-mono">HD</span>
+          </button>
+          <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>שתף שרטוט (WhatsApp)</span>
+            <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
+          </button>
+          <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>הדפסה / PDF (מסך נוכחי)</span>
+            <span class="text-[var(--muted-foreground)] font-mono">A4</span>
+          </button>
+          <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+            <span>תיק תכנון מלא</span>
+            <span class="font-mono">PDF</span>
+          </button>
+          <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
+            <span>הצעת מחיר ללקוח</span>
+            <span class="font-mono">PDF</span>
+          </button>
+          <div class="my-1 border-t border-[var(--border)]"></div>
+          <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
+          <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
+        </div>
+        <input id="input-load-json" type="file" accept=".json" class="hidden" />
+      </div>
+
+      <!-- Inspector Toggle -->
+      <button id="btn-toggle-inspector" title="מאפיינים ועריכה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span class="desk-only">מאפיינים</span>
+      </button>
+    </div>
   </header>
 
   <!-- Main Workspace -->
