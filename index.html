@@ -318,7 +318,36 @@
         padding: 0 8px;
         font-size: 11.5px;
       }
+      #fp-tools-sidebar {
+        width: 174px;
+      }
       #tools-drawer-backdrop { display: none !important; }
+    }
+    .fp-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .fp-grid-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      padding: 0 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 11.5px;
+      font-weight: 500;
+      transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+    }
+    .fp-grid-btn:hover { background: var(--secondary); }
+    .fp-grid-btn.is-active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+      font-weight: 700;
     }
     /* Ultra-compact single-row header & maximum canvas height on mobile landscape (e.g. Galaxy S24 Ultra 740x350 / 915x412) */
     @media (max-height: 539px) {
@@ -1138,151 +1167,182 @@
 
       <!-- VIEW 4: PRO ARCHITECTURAL HOUSE FLOOR PLAN -->
       <section id="view-floorplan" class="hidden flex-1 flex flex-col min-h-0">
-        <!-- Single-Row Scrollable Floor Plan CAD Toolbar (40px) -->
-        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
-          <div class="flex items-center border border-[var(--border)] rounded-lg overflow-hidden bg-[var(--background)]" style="height:28px;">
-            <button data-fp-tool="select" class="fp-tool-btn px-2 h-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors">בחר</button>
-            <button data-fp-tool="box" title="בחירה מרובה" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">מרובה</button>
-            <button data-fp-tool="place" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">נקודה</button>
-            <button data-fp-tool="wire" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">פיקוד</button>
-            <button data-fp-tool="conduit" title="צנרת (Polyline)" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">צנרת</button>
-            <button data-fp-tool="opening" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">פתח</button>
-            <button data-fp-tool="wall" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">קיר</button>
-            <button data-fp-tool="furn" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">ריהוט</button>
-            <button data-fp-tool="measure" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">מדידה</button>
-            <button data-fp-tool="note" class="fp-tool-btn px-2 h-full border-r border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">הערה</button>
-          </div>
-          <button id="btn-fp-finish-poly" type="button" class="hidden px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת</button>
-          <button id="btn-fp-add-room" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ חדר</button>
-          <button id="btn-fp-autopop" type="button" title="אכלס נקודות אוטומטית" class="icon-btn border text-[var(--primary)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold" style="height:28px; border-color:var(--primary);">אכלס נקודות</button>
-          <select id="fp-template-select" title="תבנית דירה" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
-            <option value="">תבנית דירה...</option>
-            <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
-            <option value="apt4">דירת 4 חדרים + ממ"ד</option>
-            <option value="studio">יחידת דיור / סטודיו</option>
-            <option value="clear">נקה קומה נוכחית</option>
-          </select>
-          <select id="fp-opening-select" title="סוג פתח" class="hidden px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
-            <option value="door">דלת</option>
-            <option value="window">חלון</option>
-            <option value="opening">פתח מעבר</option>
-          </select>
-          <select id="fp-furn-select" title="ריהוט" class="hidden px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
-            <option value="kitchen">שיש מטבח + כיור</option>
-            <option value="sofa">ספה (סלון)</option>
-            <option value="table">פינת אוכל</option>
-            <option value="bed">מיטה זוגית</option>
-            <option value="wardrobe">ארון קיר</option>
-            <option value="toilet">אסלה</option>
-            <option value="shower">מקלחון / אמבטיה</option>
-          </select>
-          <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px; max-width:170px;"></select>
-          <select id="fp-symbol-select" title="סמל נקודת חשמל" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px; max-width:145px;"></select>
-          <button id="btn-fp-bg" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">רקע</button>
-          <button id="btn-fp-calibrate" title="כיול קנ״מ" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">כיול קנ"מ</button>
-          <label id="fp-bg-opacity-wrap" class="hidden flex items-center gap-1 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
-            <span class="text-[var(--muted-foreground)]">שקיפות</span>
-            <input id="inp-fp-bg-opacity" type="range" min="0.15" max="0.9" step="0.05" value="0.45" class="accent-[var(--primary)]" style="width:54px;" />
-          </label>
-          <button id="btn-fp-bg-clear" class="hidden icon-btn border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]" style="height:28px;">הסר רקע</button>
-          <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
-          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
-            <input id="chk-fp-dims" type="checkbox" class="accent-[var(--primary)]" checked />
-            <span>מידות</span>
-          </label>
-          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
-            <input id="chk-fp-lines" type="checkbox" class="accent-[var(--primary)]" />
-            <span>קווי מעגל</span>
-          </label>
-        </div>
+        <!-- Main Floor Plan Area: Right-Side Collapsible CAD Sidebar + Full-Canvas Viewport -->
+        <div class="sld-workspace flex-1 min-h-0 overflow-hidden">
+          <aside id="fp-tools-sidebar" class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="כלי תכנית בית">
+            <div class="sld-mobile-header">
+              <span class="font-bold text-sm">כלי תכנית בית</span>
+              <button type="button" class="btn-close-tools-drawer icon-btn bg-[var(--secondary)] hover:opacity-90 font-semibold" style="height:28px; padding:0 10px;">✓ סיום</button>
+            </div>
 
-        <!-- Multi-Floor, Layers/Locks, Grid Snap, Ortho, Spotlight & Color Mode Strip -->
-        <div id="fp-floors-bar" class="tool-ribbon no-scrollbar bg-[var(--background)] border-b border-[var(--border)] px-3 justify-between text-xs shrink-0" style="height:34px;">
-          <div id="fp-floors-tabs" class="flex items-center gap-1 whitespace-nowrap"></div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-fp-layers" type="button" title="נעילה והצגת שכבות" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">שכבות</button>
-            <select id="fp-grid-select" title="הצמדה לרשת" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
+            <div class="sld-sidebar-title">כלי שרטוט</div>
+            <div class="fp-tool-grid">
+              <button data-fp-tool="select" class="fp-tool-btn fp-grid-btn is-active">בחר</button>
+              <button data-fp-tool="box" title="בחירה מרובה" class="fp-tool-btn fp-grid-btn">מרובה</button>
+              <button data-fp-tool="place" class="fp-tool-btn fp-grid-btn">נקודה</button>
+              <button data-fp-tool="wire" class="fp-tool-btn fp-grid-btn">פיקוד</button>
+              <button data-fp-tool="conduit" title="צנרת (Polyline)" class="fp-tool-btn fp-grid-btn">צנרת</button>
+              <button data-fp-tool="opening" class="fp-tool-btn fp-grid-btn">פתח</button>
+              <button data-fp-tool="wall" class="fp-tool-btn fp-grid-btn">קיר</button>
+              <button data-fp-tool="furn" class="fp-tool-btn fp-grid-btn">ריהוט</button>
+              <button data-fp-tool="measure" class="fp-tool-btn fp-grid-btn">מדידה</button>
+              <button data-fp-tool="note" class="fp-tool-btn fp-grid-btn">הערה</button>
+            </div>
+            <button id="btn-fp-finish-poly" type="button" class="hidden icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ סיים צנרת</button>
+
+            <!-- Contextual tool selects -->
+            <select id="fp-symbol-select" title="סמל נקודת חשמל" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+            <select id="fp-circuit-select" title="שיוך למעגל מהלוח" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+            <select id="fp-opening-select" title="סוג פתח" class="hidden sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <option value="door">דלת</option>
+              <option value="window">חלון</option>
+              <option value="opening">פתח מעבר</option>
+            </select>
+            <select id="fp-furn-select" title="ריהוט" class="hidden sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <option value="kitchen">שיש מטבח + כיור</option>
+              <option value="sofa">ספה (סלון)</option>
+              <option value="table">פינת אוכל</option>
+              <option value="bed">מיטה זוגית</option>
+              <option value="wardrobe">ארון קיר</option>
+              <option value="toilet">אסלה</option>
+              <option value="shower">מקלחון / אמבטיה</option>
+            </select>
+
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">חדרים ותבניות</div>
+            <button id="btn-fp-add-room" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>הוסף חדר</span>
+            </button>
+            <button id="btn-fp-autopop" type="button" title="אכלס נקודות אוטומטית" class="icon-btn sld-tool-btn border text-[var(--primary)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold" style="border-color:var(--primary);">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>אכלס נקודות</span>
+            </button>
+            <select id="fp-template-select" title="תבנית דירה" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <option value="">תבנית דירה...</option>
+              <option value="apt3">דירת 3 חדרים (סלון+מטבח L)</option>
+              <option value="apt4">דירת 4 חדרים + ממ"ד</option>
+              <option value="studio">יחידת דיור / סטודיו</option>
+              <option value="clear">נקה קומה נוכחית</option>
+            </select>
+
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">קומות</div>
+            <div id="fp-floors-tabs" class="flex flex-wrap items-center gap-1"></div>
+            <div class="fp-tool-grid">
+              <button id="btn-fp-rename-floor" title="שנה שם קומה" class="fp-grid-btn">שנה שם</button>
+              <button id="btn-fp-del-floor" title="מחק קומה נוכחית" class="hidden fp-grid-btn border-[var(--error)] text-[var(--error)]">מחק קומה</button>
+            </div>
+
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">שכבות ותצוגה</div>
+            <div class="fp-tool-grid">
+              <button id="btn-fp-layers" type="button" title="נעילה והצגת שכבות" class="fp-grid-btn font-medium">שכבות</button>
+              <button id="btn-fp-ortho" type="button" title="נעילת זווית Ortho" class="fp-grid-btn font-medium">Ortho</button>
+            </div>
+            <select id="fp-grid-select" title="הצמדה לרשת" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
               <option value="0">רשת: חופשי</option>
               <option value="0.05">רשת: 5 ס"מ</option>
               <option value="0.10">רשת: 10 ס"מ</option>
               <option value="0.25">רשת: 25 ס"מ</option>
             </select>
-            <button id="btn-fp-ortho" type="button" title="נעילת זווית Ortho" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors">Ortho</button>
-            <select id="fp-spotlight-select" title="הדגש מעגל בודד" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]" style="max-width:130px;"></select>
-            <select id="fp-color-select" title="ערכת צבע" class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
+            <select id="fp-spotlight-select" title="הדגש מעגל בודד" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"></select>
+            <select id="fp-color-select" title="ערכת צבע" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
               <option value="phase">צבע: פאזות</option>
               <option value="system">צבע: מערכות</option>
               <option value="mono">שחור-לבן</option>
             </select>
-            <span id="fp-scale-badge" class="font-mono ltr-num text-[var(--muted-foreground)] px-1.5 py-0.5 rounded bg-[var(--secondary)]">1m=40px</span>
-            <button id="btn-fp-rename-floor" title="שנה שם קומה" class="px-2 py-0.5 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)]">שנה שם</button>
-            <button id="btn-fp-del-floor" title="מחק קומה נוכחית" class="hidden px-2 py-0.5 rounded-md border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק קומה</button>
-          </div>
-        </div>
+            <label class="icon-btn sld-tool-chk border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]">
+              <input id="chk-fp-dims" type="checkbox" class="accent-[var(--primary)]" checked />
+              <span>מידות</span>
+            </label>
+            <label class="icon-btn sld-tool-chk border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]">
+              <input id="chk-fp-lines" type="checkbox" class="accent-[var(--primary)]" />
+              <span>קווי מעגל</span>
+            </label>
 
-        <!-- Floor Plan SVG Pan/Zoom Viewport -->
-        <div id="fp-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="fp-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
-            <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
-          </div>
-
-          <!-- Floating CAD Zoom Pill -->
-          <div class="floating-zoom">
-            <button id="btn-fp-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-            <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-            <button id="btn-fp-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
-          </div>
-
-          <!-- 60fps Lightweight CAD Crosshair Overlay -->
-          <div id="fp-crosshair-h" class="hidden pointer-events-none absolute" style="left:0; right:0; top:0; height:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
-          <div id="fp-crosshair-v" class="hidden pointer-events-none absolute" style="top:0; bottom:0; left:0; width:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
-
-          <!-- Floating Layers & Lock Control Panel -->
-          <div id="fp-layers-popover" class="hidden absolute bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl p-3 text-xs space-y-2.5 z-30" style="top:8px; left:12px; width:272px;">
-            <div class="flex items-center justify-between border-b border-[var(--border)]" style="padding-bottom:6px">
-              <strong class="text-xs">שכבות ונעילת תזוזה</strong>
-              <button id="btn-fp-layers-close" type="button" class="px-1.5 py-0.5 rounded hover:bg-[var(--secondary)]">✕</button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">רקע וקנה מידה</div>
+            <div class="fp-tool-grid">
+              <button id="btn-fp-bg" class="fp-grid-btn">רקע</button>
+              <button id="btn-fp-calibrate" title="כיול קנ״מ" class="fp-grid-btn">כיול קנ"מ</button>
             </div>
-            <button id="btn-fp-lock-elec-mode" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition-opacity">
-              מצב עבודת חשמל (נעל שלד + ריהוט)
-            </button>
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">שלד הבית (חדרים/קירות/פתחים)</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-layer-lock="structure" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">ריהוט אדריכלי</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-layer-vis="furniture" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
-                  <button type="button" data-layer-lock="furniture" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">חשמל (נקודות, פיקוד ולוח)</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-layer-vis="wires" title="הצג/הסתר קווי פיקוד" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
-                  <button type="button" data-layer-lock="electrical" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <span class="font-medium">הערות ומדידות</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-layer-vis="annotations" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
-                  <button type="button" data-layer-lock="annotations" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
-                </div>
-              </div>
+            <label id="fp-bg-opacity-wrap" class="hidden flex items-center justify-between gap-1.5 px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:30px;">
+              <span class="text-[var(--muted-foreground)]">שקיפות</span>
+              <input id="inp-fp-bg-opacity" type="range" min="0.15" max="0.9" step="0.05" value="0.45" class="accent-[var(--primary)]" style="width:74px;" />
+            </label>
+            <button id="btn-fp-bg-clear" class="hidden icon-btn sld-tool-btn border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)]">הסר רקע</button>
+            <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
+            <div class="flex items-center justify-between px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[10px]">
+              <span class="text-[var(--muted-foreground)]">קנ"מ</span>
+              <span id="fp-scale-badge" class="font-mono ltr-num font-semibold">1m=40px</span>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
-              <button id="btn-fp-layers-reset" type="button" class="text-[var(--primary)] px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] font-medium">שחרר והצג הכל</button>
-              <span class="text-[var(--muted-foreground)]">🔒 נעילה ל-Pan חלק</span>
-            </div>
-          </div>
+          </aside>
 
-          <div id="fp-hint" class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            קיצורי CAD: חיצים להזזה • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • F להתאמה
+          <!-- Floor Plan SVG Pan/Zoom Viewport -->
+          <div id="fp-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+            <div id="fp-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
+              <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
+            </div>
+
+            <!-- Floating CAD Zoom Pill -->
+            <div class="floating-zoom">
+              <button id="btn-fp-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+              <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+              <button id="btn-fp-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+            </div>
+
+            <!-- 60fps Lightweight CAD Crosshair Overlay -->
+            <div id="fp-crosshair-h" class="hidden pointer-events-none absolute" style="left:0; right:0; top:0; height:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
+            <div id="fp-crosshair-v" class="hidden pointer-events-none absolute" style="top:0; bottom:0; left:0; width:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
+
+            <!-- Floating Layers & Lock Control Panel -->
+            <div id="fp-layers-popover" class="hidden absolute bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl p-3 text-xs space-y-2.5 z-30" style="top:8px; left:12px; width:272px;">
+              <div class="flex items-center justify-between border-b border-[var(--border)]" style="padding-bottom:6px">
+                <strong class="text-xs">שכבות ונעילת תזוזה</strong>
+                <button id="btn-fp-layers-close" type="button" class="px-1.5 py-0.5 rounded hover:bg-[var(--secondary)]">✕</button>
+              </div>
+              <button id="btn-fp-lock-elec-mode" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 transition-opacity">
+                מצב עבודת חשמל (נעל שלד + ריהוט)
+              </button>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span class="font-medium">שלד הבית (חדרים/קירות/פתחים)</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-layer-lock="structure" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span class="font-medium">ריהוט אדריכלי</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-layer-vis="furniture" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
+                    <button type="button" data-layer-lock="furniture" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span class="font-medium">חשמל (נקודות, פיקוד ולוח)</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-layer-vis="wires" title="הצג/הסתר קווי פיקוד" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
+                    <button type="button" data-layer-lock="electrical" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                  <span class="font-medium">הערות ומדידות</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-layer-vis="annotations" title="הצג/הסתר" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">👁️</button>
+                    <button type="button" data-layer-lock="annotations" title="נעל/שחרר תזוזה" class="px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--secondary)]">🔓</button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
+                <button id="btn-fp-layers-reset" type="button" class="text-[var(--primary)] px-1.5 py-0.5 rounded hover:bg-[var(--secondary)] font-medium">שחרר והצג הכל</button>
+                <span class="text-[var(--muted-foreground)]">🔒 נעילה ל-Pan חלק</span>
+              </div>
+            </div>
+
+            <div id="fp-hint" class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+              קיצורי CAD: חיצים להזזה • Space+גרירה ל-Pan • R לסיבוב • Ctrl+D לשכפול • F להתאמה
+            </div>
           </div>
         </div>
 
@@ -5732,16 +5792,43 @@
         const flIdx = (typeof floorIdxOverride === 'number') ? floorIdxOverride : (state.activeFloorIdx || 0);
         const pxM = fpPxPerM(fp);
         const fpCheckFlags = !forExport ? analyzeFloorPlanChecks().flaggedPointIds : new Map();
-        const W = FP_W;
-        const H = FP_H;
+        const vpEl = !forExport ? document.getElementById('fp-viewport') : null;
+        const isShortLandscape = !forExport && vpEl && vpEl.clientHeight > 0 && vpEl.clientHeight < 500 && vpEl.clientWidth > vpEl.clientHeight;
+        let screenBottomClear = 0;
+        if (!forExport) {
+          const pillPx = isShortLandscape ? 44 : 52;
+          const approxScale = (vpEl && vpEl.clientWidth > 0 && vpEl.clientHeight > 0)
+            ? Math.min(vpEl.clientWidth / FP_W, vpEl.clientHeight / FP_H, 1.4)
+            : 1;
+          screenBottomClear = Math.max(46, Math.min(175, Math.ceil(pillPx / Math.max(0.24, approxScale))));
+        }
+        const frameBottomPad = 14 + screenBottomClear;
+        let W = FP_W;
+        let H = FP_H + screenBottomClear;
+        if (!forExport) {
+          if (vpEl && vpEl.clientWidth > 120 && vpEl.clientHeight > 120) {
+            const vpAspect = vpEl.clientWidth / vpEl.clientHeight;
+            if (W / H > vpAspect) {
+              H = Math.ceil(W / vpAspect);
+            } else if (W / H < vpAspect) {
+              W = Math.ceil(H * vpAspect);
+            }
+          }
+          lastFpSvgW = W;
+          lastFpSvgH = H;
+        } else {
+          const a4Aspect = 287 / 197;
+          if (W / H > a4Aspect) H = Math.ceil(W / a4Aspect);
+          else if (W / H < a4Aspect) W = Math.ceil(H * a4Aspect);
+        }
         const legX = 24;
         const legY = 24;
         const legW = FP_LEGEND_W;
-        const legH = FP_PLAN_H;
+        const legH = H - 24 - (frameBottomPad + 10);
         const planLeft = FP_PLAN_LEFT;
         const planTop = FP_PLAN_TOP;
-        const planW = FP_PLAN_W;
-        const planH = FP_PLAN_H;
+        const planW = W - planLeft - 24;
+        const planH = legH;
 
         const exportStyle = forExport ? `
           <style>
@@ -5814,8 +5901,8 @@
 
         // Outer CAD sheet border
         svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="var(--cad-bg)"/>`;
-        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="var(--cad-border)" stroke-width="1.9"/>`;
-        svg += `<rect x="18" y="18" width="${W - 36}" height="${H - 36}" fill="none" stroke="var(--cad-border)" stroke-width="0.6"/>`;
+        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 14 - frameBottomPad}" fill="none" stroke="var(--cad-border)" stroke-width="1.9"/>`;
+        svg += `<rect x="18" y="18" width="${W - 36}" height="${H - 18 - frameBottomPad - 4}" fill="none" stroke="var(--cad-border)" stroke-width="0.6"/>`;
 
         // Main drawing frame
         svg += `<rect x="${planLeft}" y="${planTop}" width="${planW}" height="${planH}" fill="url(#fp-grid-major)" stroke="var(--cad-border)" stroke-width="1.2"/>`;
@@ -5833,8 +5920,8 @@
           const cy = planTop + planH / 2;
           svg += `<rect x="${cx - 265}" y="${cy - 60}" width="530" height="120" rx="10" fill="var(--cad-bg)" fill-opacity="0.94" stroke="var(--cad-border)" stroke-width="1.2" stroke-dasharray="6,4"/>`;
           svg += svgTextHe(cx, cy - 18, 'center', 'font-size="15" font-weight="700" fill="var(--cad-ink)"', 'תכנית חשמל אדריכלית תקנית');
-          svg += svgTextHe(cx, cy + 8, 'center', 'font-size="12" fill="var(--cad-muted)"', 'בחר "📐 תבנית דירה..." בסרגל העליון להתחלה מיידית, או לחץ "+ חדר" לבנייה חופשית');
-          svg += svgTextHe(cx, cy + 30, 'center', 'font-size="11.5" fill="var(--cad-muted)"', 'נקודות החשמל נצמדות ומסתובבות אוטומטית על הקירות • חבר מפסקים למנורות עם "〰️ פיקוד"');
+          svg += svgTextHe(cx, cy + 8, 'center', 'font-size="12" fill="var(--cad-muted)"', 'בחר "תבנית דירה..." בתפריט הכלים להתחלה מיידית, או לחץ "+ הוסף חדר" לבנייה חופשית');
+          svg += svgTextHe(cx, cy + 30, 'center', 'font-size="11.5" fill="var(--cad-muted)"', 'נקודות החשמל נצמדות ומסתובבות אוטומטית על הקירות • חבר מפסקים למנורות עם "פיקוד"');
         }
 
         // 1. Rooms (connected components for automatic overlap wall removal!)
@@ -8736,6 +8823,8 @@
 
       let lastPanelSvgW = 824;
       let lastPanelSvgH = 340;
+      let lastFpSvgW = FP_W;
+      let lastFpSvgH = FP_H;
       let panelZoom = 1;
       let panelBaseZoom = 1;
       let fpBaseZoom = 1;
@@ -9473,49 +9562,64 @@
       fpSymbolSel.value = ui.fpSymbol;
 
       function applyFpTransform() {
-        const baseZ = computeBaseFitZoom(fpViewport, FP_W, FP_H, 0);
+        const baseZ = computeBaseFitZoom(fpViewport, lastFpSvgW, lastFpSvgH, 0);
         if (baseZ > 0) fpBaseZoom = baseZ;
         ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 3, ui.fpZoom));
-        const clamped = clampViewportPan(fpViewport, FP_W, FP_H, ui.fpZoom, ui.fpPanX, ui.fpPanY);
+        const clamped = clampViewportPan(fpViewport, lastFpSvgW, lastFpSvgH, ui.fpZoom, ui.fpPanX, ui.fpPanY);
         ui.fpPanX = clamped.x;
         ui.fpPanY = clamped.y;
         if (fpViewport) fpViewport.classList.toggle('pan-locked', !clamped.canPan);
         const svg = fpSvgHost ? fpSvgHost.querySelector('svg') : null;
         if (svg) {
-          svg.style.width = `${Math.round(FP_W * ui.fpZoom)}px`;
-          svg.style.height = `${Math.round(FP_H * ui.fpZoom)}px`;
+          let sw = Math.round(lastFpSvgW * ui.fpZoom);
+          let sh = Math.round(lastFpSvgH * ui.fpZoom);
+          if (fpViewport && !clamped.canPan && Math.abs(fpViewport.clientWidth - sw) <= 3 && Math.abs(fpViewport.clientHeight - sh) <= 3) {
+            sw = fpViewport.clientWidth;
+            sh = fpViewport.clientHeight;
+            ui.fpPanX = 0;
+            ui.fpPanY = 0;
+          }
+          svg.style.width = `${sw}px`;
+          svg.style.height = `${sh}px`;
         }
         fpStage.style.transform = `translate(${Math.round(ui.fpPanX)}px, ${Math.round(ui.fpPanY)}px)`;
         updateZoomPillUI('btn-fp-zoom-fit', 'btn-fp-zoom-out', 'btn-fp-zoom-in', ui.fpZoom, fpBaseZoom);
       }
 
       function fitFpToViewport() {
-        const vw = fpViewport.clientWidth || 900;
-        const vh = fpViewport.clientHeight || 560;
-        const baseZ = computeBaseFitZoom(fpViewport, FP_W, FP_H, 0) || Math.min(vw / FP_W, vh / FP_H);
+        const vw = fpViewport.clientWidth;
+        const vh = fpViewport.clientHeight;
+        if (vw <= 0 || vh <= 0) return;
+        const baseZ = computeBaseFitZoom(fpViewport, lastFpSvgW, lastFpSvgH, 0);
+        if (baseZ <= 0) return;
         fpBaseZoom = baseZ;
         ui.fpZoom = baseZ;
-        ui.fpPanX = Math.max(0, (vw - FP_W * ui.fpZoom) / 2);
-        ui.fpPanY = Math.max(0, (vh - FP_H * ui.fpZoom) / 2);
+        ui.fpPanX = Math.max(0, (vw - lastFpSvgW * ui.fpZoom) / 2);
+        ui.fpPanY = Math.max(0, (vh - lastFpSvgH * ui.fpZoom) / 2);
         applyFpTransform();
+      }
+
+      function refreshFpForViewport() {
+        if (ui.view !== 'floorplan') return;
+        renderFloorPlan();
+        fitFpToViewport();
       }
 
       function setFpTool(tool) {
         ui.fpTool = tool;
         ui.fpWireFromId = null;
         if (tool !== 'conduit') ui.fpPolyDraft = null;
-        document.querySelectorAll('.fp-tool-btn').forEach((btn, idx) => {
+        document.querySelectorAll('.fp-tool-btn').forEach(btn => {
           const active = btn.getAttribute('data-fp-tool') === tool;
-          const borderCls = idx === 0 ? '' : ' border-r border-[var(--border)]';
           btn.className = active
-            ? 'fp-tool-btn px-2 h-full font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors' + borderCls
-            : 'fp-tool-btn px-2 h-full hover:bg-[var(--secondary)] transition-colors' + borderCls;
+            ? 'fp-tool-btn fp-grid-btn is-active'
+            : 'fp-tool-btn fp-grid-btn';
         });
         const calBtn = document.getElementById('btn-fp-calibrate');
         if (calBtn) {
           calBtn.className = tool === 'calibrate'
-            ? 'icon-btn bg-[var(--warning)] text-white font-semibold'
-            : 'icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]';
+            ? 'fp-grid-btn bg-[var(--warning)] text-white font-semibold'
+            : 'fp-grid-btn';
         }
         const finPolyBtn = document.getElementById('btn-fp-finish-poly');
         if (finPolyBtn) finPolyBtn.classList.toggle('hidden', !(tool === 'conduit' && ui.fpPolyDraft && ui.fpPolyDraft.pts.length >= 2));
@@ -9591,11 +9695,11 @@
         const btn = document.getElementById('btn-fp-layers');
         if (btn) {
           if (lockedCount > 0 || hiddenCount > 0) {
-            btn.textContent = `🔒 שכבות (${lockedCount} נעול${hiddenCount ? ` • ${hiddenCount} מוסתר` : ''})`;
-            btn.className = 'px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold transition-colors';
+            btn.textContent = `שכבות (${lockedCount + hiddenCount})`;
+            btn.className = 'fp-grid-btn is-active';
           } else {
-            btn.textContent = '🎛️ שכבות ונעילה';
-            btn.className = 'px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors';
+            btn.textContent = 'שכבות';
+            btn.className = 'fp-grid-btn font-medium';
           }
         }
         const elecModeOn = Boolean(locks.structure && locks.furniture);
@@ -9626,8 +9730,8 @@
         const orthoBtn = document.getElementById('btn-fp-ortho');
         if (orthoBtn) {
           orthoBtn.className = ui.fpOrtho
-            ? 'px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold transition-colors'
-            : 'px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium transition-colors';
+            ? 'fp-grid-btn is-active'
+            : 'fp-grid-btn font-medium';
         }
         const finPolyBtn = document.getElementById('btn-fp-finish-poly');
         if (finPolyBtn) {
@@ -9742,11 +9846,11 @@
         const rect = svgEl.getBoundingClientRect();
         let x, y;
         if (isForceLandscapeRotated()) {
-          x = ((clientY - rect.top) / rect.height) * FP_W;
-          y = ((rect.right - clientX) / rect.width) * FP_H;
+          x = ((clientY - rect.top) / rect.height) * lastFpSvgW;
+          y = ((rect.right - clientX) / rect.width) * lastFpSvgH;
         } else {
-          x = ((clientX - rect.left) / rect.width) * FP_W;
-          y = ((clientY - rect.top) / rect.height) * FP_H;
+          x = ((clientX - rect.left) / rect.width) * lastFpSvgW;
+          y = ((clientY - rect.top) / rect.height) * lastFpSvgH;
         }
         const gridM = Number(ui.fpGridSnapM) || 0;
         if (!rawMode && gridM > 0) {
@@ -9758,8 +9862,8 @@
           y = Math.round(y);
         }
         return {
-          x: Math.max(FP_PLAN_LEFT + 8, Math.min(FP_W - 28, x)),
-          y: Math.max(FP_PLAN_TOP + 8, Math.min(FP_H - 28, y))
+          x: Math.max(FP_PLAN_LEFT + 8, Math.min(lastFpSvgW - 28, x)),
+          y: Math.max(FP_PLAN_TOP + 8, Math.min(lastFpSvgH - 28, y))
         };
       }
 
@@ -10021,11 +10125,11 @@
 
       function getFpPinchMetrics() {
         const pts = Array.from(fpPointers.values());
-        const rect = fpViewport.getBoundingClientRect();
+        const mid = toLocalPoint(fpViewport, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
         return {
           dist: Math.max(1, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
-          midX: (pts[0].x + pts[1].x) / 2 - rect.left,
-          midY: (pts[0].y + pts[1].y) / 2 - rect.top
+          midX: mid.x,
+          midY: mid.y
         };
       }
 
@@ -10374,14 +10478,14 @@
       const fpCoordBadge = document.getElementById('fp-coord-badge');
       fpViewport.addEventListener('pointermove', (e) => {
         if (ui.view !== 'floorplan') return;
-        const rect = fpViewport.getBoundingClientRect();
         const showCross = ['place', 'wall', 'conduit', 'measure', 'calibrate', 'box'].includes(ui.fpTool) && !ui.fpSpacePan;
         if (fpCrossH && fpCrossV) {
           fpCrossH.classList.toggle('hidden', !showCross);
           fpCrossV.classList.toggle('hidden', !showCross);
           if (showCross) {
-            fpCrossH.style.top = `${Math.round(e.clientY - rect.top)}px`;
-            fpCrossV.style.left = `${Math.round(e.clientX - rect.left)}px`;
+            const local = toLocalPoint(fpViewport, e.clientX, e.clientY);
+            fpCrossH.style.top = `${Math.round(local.y)}px`;
+            fpCrossV.style.left = `${Math.round(local.x)}px`;
           }
         }
         const svgPt = fpClientToSvg(e.clientX, e.clientY);
@@ -10425,12 +10529,11 @@
 
         if (!fpAction) return;
         if (fpAction.type === 'pan') {
-          const dx = e.clientX - fpAction.startX;
-          const dy = e.clientY - fpAction.startY;
-          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) fpAction.moved = true;
+          const d = toLocalDelta(e.clientX - fpAction.startX, e.clientY - fpAction.startY);
+          if (Math.abs(d.dx) > 4 || Math.abs(d.dy) > 4) fpAction.moved = true;
           if (fpAction.moved) {
-            ui.fpPanX = fpAction.panX + dx;
-            ui.fpPanY = fpAction.panY + dy;
+            ui.fpPanX = fpAction.panX + d.dx;
+            ui.fpPanY = fpAction.panY + d.dy;
             applyFpTransform();
           }
           return;
@@ -10685,20 +10788,21 @@
 
       fpViewport.addEventListener('wheel', (e) => {
         e.preventDefault();
-        const rect = fpViewport.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
+        const pt = toLocalPoint(fpViewport, e.clientX, e.clientY);
         const prevZoom = ui.fpZoom;
         const factor = e.deltaY < 0 ? 1.1 : 0.9;
         ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 3, prevZoom * factor));
-        ui.fpPanX = mx - (mx - ui.fpPanX) * (ui.fpZoom / prevZoom);
-        ui.fpPanY = my - (my - ui.fpPanY) * (ui.fpZoom / prevZoom);
+        ui.fpPanX = pt.x - (pt.x - ui.fpPanX) * (ui.fpZoom / prevZoom);
+        ui.fpPanY = pt.y - (pt.y - ui.fpPanY) * (ui.fpZoom / prevZoom);
         applyFpTransform();
       }, { passive: false });
 
       // Floor Plan Toolbar Wiring
       document.querySelectorAll('.fp-tool-btn').forEach(btn => {
-        btn.addEventListener('click', () => setFpTool(btn.getAttribute('data-fp-tool')));
+        btn.addEventListener('click', () => {
+          setFpTool(btn.getAttribute('data-fp-tool'));
+          if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
+        });
       });
       document.getElementById('btn-fp-finish-poly').addEventListener('click', finishFpPolyDraft);
       document.getElementById('fp-grid-select').addEventListener('change', (e) => {
@@ -10713,6 +10817,7 @@
       });
       document.getElementById('btn-fp-layers').addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
         const pop = document.getElementById('fp-layers-popover');
         if (pop) pop.classList.toggle('hidden');
       });
@@ -10775,6 +10880,7 @@
           setFpTool('calibrate');
           showToast('גרור קו לאורך קיר בעל אורך ידוע לכיול קנה המידה');
         }
+        if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
       });
       document.getElementById('btn-fp-rename-floor').addEventListener('click', () => {
         const cur = ensureFloorPlan();
@@ -10796,7 +10902,7 @@
           ui.selection = { kind: 'none', id: null };
         });
         showToast(`הקומה "${curName}" נמחקה`);
-        requestAnimationFrame(fitFpToViewport);
+        requestAnimationFrame(refreshFpForViewport);
       });
       document.getElementById('fp-checks-btn').addEventListener('click', () => {
         setView('checks');
@@ -10814,6 +10920,7 @@
         e.target.value = '';
         if (!val) return;
         closeInspector();
+        if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
         const curName = ensureFloorPlan().name;
         if (val === 'clear') {
           commitChange(() => {
@@ -10833,7 +10940,7 @@
           });
           showToast(`נטענה תבנית ${tplNames[val] || 'דירה'} ל"${curName}" — הצב כעת את מעגלי הלוח!`);
         }
-        requestAnimationFrame(fitFpToViewport);
+        requestAnimationFrame(refreshFpForViewport);
       });
       document.getElementById('fp-sync-btn').addEventListener('click', () => {
         const placedIds = new Set(getAllFloorPoints().map(e => e.pt.circuitId).filter(Boolean));
@@ -11092,6 +11199,7 @@
       function getActiveToolsSidebar() {
         if (ui.view === 'canvas') return document.getElementById('sld-tools-sidebar');
         if (ui.view === 'panel') return document.getElementById('panel-tools-sidebar');
+        if (ui.view === 'floorplan') return document.getElementById('fp-tools-sidebar');
         return null;
       }
 
@@ -11122,6 +11230,7 @@
           syncToolsToggleBtn();
           if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
           else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+          else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
         } else {
           const willOpen = !sb.classList.contains('is-open-mobile');
           closeMobileToolsDrawer();
@@ -11142,7 +11251,7 @@
         p.classList.add('flex');
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
-        else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
+        else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
       }
 
       function closeInspector() {
@@ -11151,7 +11260,7 @@
         p.classList.remove('flex', 'lg:flex');
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
-        else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
+        else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
       }
 
       function selectEntity(kind, id, shouldOpenInspector) {
@@ -11187,7 +11296,7 @@
         });
         if (viewName === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (viewName === 'panel') { renderPanelView(); setTimeout(fitPanelToViewport, 30); }
-        else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
+        else if (viewName === 'floorplan') setTimeout(refreshFpForViewport, 30);
         else if (viewName === 'boq') renderPricedBOQ();
         else if (viewName === 'ev') renderEvView();
       }
@@ -11293,14 +11402,16 @@
         const img = new Image();
         img.onload = () => {
           const scale = 2;
+          const outW = img.naturalWidth || w;
+          const outH = img.naturalHeight || h;
           const canvas = document.createElement('canvas');
-          canvas.width = w * scale;
-          canvas.height = h * scale;
+          canvas.width = outW * scale;
+          canvas.height = outH * scale;
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.scale(scale, scale);
-          ctx.drawImage(img, 0, 0);
+          ctx.drawImage(img, 0, 0, outW, outH);
           URL.revokeObjectURL(url);
           canvas.toBlob((blob) => cb(blob, isFp), 'image/png');
         };
@@ -12036,8 +12147,8 @@
               ui.selection = { kind: 'panel', id: null };
             });
             setTimeout(() => {
-              if (ui.view === 'floorplan') fitFpToViewport();
-              else fitToViewport();
+              if (ui.view === 'floorplan') refreshFpForViewport();
+              else refreshSldForViewport();
             }, 40);
             showToast('הפרויקט נטען בהצלחה');
           } catch {
@@ -12232,7 +12343,7 @@
         syncToolsToggleBtn();
         if (ui.view === 'canvas') refreshSldForViewport();
         else if (ui.view === 'panel') fitPanelToViewport();
-        else if (ui.view === 'floorplan') fitFpToViewport();
+        else if (ui.view === 'floorplan') refreshFpForViewport();
       });
 
       // Initial boot — automatically enter landscape mode on portrait phones without asking
@@ -12260,7 +12371,7 @@
           syncToolsToggleBtn();
           if (ui.view === 'canvas') refreshSldForViewport();
           else if (ui.view === 'panel') fitPanelToViewport();
-          else if (ui.view === 'floorplan') fitFpToViewport();
+          else if (ui.view === 'floorplan') refreshFpForViewport();
         }, 140);
       });
 
