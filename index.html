@@ -417,8 +417,8 @@
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
-      @page { size: A4 landscape; margin: 8mm; }
-      body { background: #ffffff !important; color: #000000 !important; height: auto !important; overflow: visible !important; }
+      @page { size: A4 landscape; margin: 5mm; }
+      body { background: #ffffff !important; color: #000000 !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
       .no-print { display: none !important; }
       #print-sheet-host {
         display: block !important;
@@ -428,15 +428,24 @@
         background: #ffffff !important;
         color: #111827 !important;
       }
-      #print-sheet-host svg {
+      #print-sheet-host > svg {
         width: 100% !important;
         height: auto !important;
-        max-height: 190mm !important;
+        max-height: 198mm !important;
+        display: block !important;
+        margin: 0 auto !important;
+      }
+      #print-sheet-host .print-page svg {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 174mm !important;
+        display: block !important;
+        margin: 0 auto !important;
       }
       .print-page {
         page-break-after: always;
         break-after: page;
-        padding: 4mm 0;
+        padding: 3mm 0;
       }
       .print-page:last-child {
         page-break-after: auto;
@@ -5321,6 +5330,15 @@
               W = Math.ceil(H * vpAspect);
             }
           }
+        } else {
+          // Match ISO A4 Landscape printable area (287mm x 197mm with 5mm page margins)
+          const a4Aspect = 287 / 197;
+          if (W / H > a4Aspect) {
+            H = Math.ceil(W / a4Aspect);
+            extraV = Math.max(0, H - baseH);
+          } else if (W / H < a4Aspect) {
+            W = Math.ceil(H * a4Aspect);
+          }
         }
         const vShift = extraV > 0 ? Math.round(extraV * 0.25) : 0;
 
@@ -5338,8 +5356,10 @@
         const yTableTop = baseYTableTop + vShift;
         const yTitleTop = H - frameBottomPad - titleBlockH - 14;
 
-        lastSvgWidth = W;
-        lastSvgHeight = H;
+        if (!forExport) {
+          lastSvgWidth = W;
+          lastSvgHeight = H;
+        }
 
         // Compute X range for circuit area (leaving space for RTL/LTR row headers)
         const circuitsAreaLeft = flowRtl ? padSide + 12 : padSide + 12 + headerColW;
@@ -11691,7 +11711,7 @@
         }
         styleEl.textContent = mode === 'portrait'
           ? '@media print { @page { size: A4 portrait; margin: 10mm; } }'
-          : '@media print { @page { size: A4 landscape; margin: 8mm; } }';
+          : '@media print { @page { size: A4 landscape; margin: 5mm; } }';
       }
 
       function printDiagram() {
