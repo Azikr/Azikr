@@ -308,6 +308,11 @@
       overflow: hidden;
       font-size: 12px;
     }
+    .floating-zoom button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
     /* Crisp underline navigation tab style */
     .view-tab {
       position: relative;
@@ -9155,9 +9160,30 @@
       let lastPanelSvgW = 824;
       let lastPanelSvgH = 340;
       let panelZoom = 1;
+      let panelBaseZoom = 1;
+      let fpBaseZoom = 1;
+      let sldBaseZoom = 1;
       let panelPanX = 20;
       let panelPanY = 20;
       let panelDragMoved = false;
+
+      function computeBaseFitZoom(vpEl, contentW, contentH, pad = 0) {
+        if (!vpEl || contentW <= 0 || contentH <= 0) return 0;
+        const vw = vpEl.clientWidth;
+        const vh = vpEl.clientHeight;
+        if (vw <= 0 || vh <= 0) return 0;
+        return Math.max(0.1, Math.min((vw - pad * 2) / contentW, (vh - pad * 2) / contentH));
+      }
+
+      function updateZoomPillUI(fitId, outId, inId, zoom, baseZoom) {
+        const pct = Math.max(100, Math.min(300, Math.round((zoom / (baseZoom || 1)) * 100)));
+        const fitBtn = document.getElementById(fitId);
+        const outBtn = document.getElementById(outId);
+        const inBtn = document.getElementById(inId);
+        if (fitBtn) fitBtn.textContent = `${pct}%`;
+        if (outBtn) outBtn.disabled = pct <= 100;
+        if (inBtn) inBtn.disabled = pct >= 300;
+      }
 
       function clampViewportPan(vpEl, contentW, contentH, zoom, panX, panY) {
         if (!vpEl) return { x: panX, y: panY, canPan: true };
@@ -9187,6 +9213,10 @@
         const vp = document.getElementById('panel-viewport');
         const stage = document.getElementById('panel-stage');
         const svg = document.querySelector('#panel-din-svg-host svg');
+        const pad = vp && vp.clientWidth < 640 ? 4 : 8;
+        const baseZ = computeBaseFitZoom(vp, lastPanelSvgW, lastPanelSvgH, pad);
+        if (baseZ > 0) panelBaseZoom = baseZ;
+        panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, panelZoom));
         const clamped = clampViewportPan(vp, lastPanelSvgW, lastPanelSvgH, panelZoom, panelPanX, panelPanY);
         panelPanX = clamped.x;
         panelPanY = clamped.y;
@@ -9196,8 +9226,7 @@
           svg.style.height = `${Math.round(lastPanelSvgH * panelZoom)}px`;
         }
         if (stage) stage.style.transform = `translate(${Math.round(panelPanX)}px, ${Math.round(panelPanY)}px)`;
-        const zBtn = document.getElementById('btn-panel-zoom-fit');
-        if (zBtn) zBtn.textContent = `${Math.round(panelZoom * 100)}%`;
+        updateZoomPillUI('btn-panel-zoom-fit', 'btn-panel-zoom-out', 'btn-panel-zoom-in', panelZoom, panelBaseZoom);
       }
 
       function fitPanelToViewport() {
@@ -9206,9 +9235,10 @@
         const rect = vp.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
         const pad = rect.width < 640 ? 4 : 8;
-        const zx = (rect.width - pad * 2) / lastPanelSvgW;
-        const zy = (rect.height - pad * 2) / lastPanelSvgH;
-        panelZoom = Math.max(0.22, Math.min(2.6, Math.min(zx, zy)));
+        const baseZ = computeBaseFitZoom(vp, lastPanelSvgW, lastPanelSvgH, pad);
+        if (baseZ <= 0) return;
+        panelBaseZoom = baseZ;
+        panelZoom = baseZ;
         panelPanX = Math.max(pad, (rect.width - lastPanelSvgW * panelZoom) / 2);
         panelPanY = Math.max(pad, (rect.height - lastPanelSvgH * panelZoom) / 2);
         applyPanelTransform();
@@ -9845,6 +9875,9 @@
       fpSymbolSel.value = ui.fpSymbol;
 
       function applyFpTransform() {
+        const baseZ = computeBaseFitZoom(fpViewport, FP_W, FP_H, 0);
+        if (baseZ > 0) fpBaseZoom = baseZ;
+        ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 3, ui.fpZoom));
         const clamped = clampViewportPan(fpViewport, FP_W, FP_H, ui.fpZoom, ui.fpPanX, ui.fpPanY);
         ui.fpPanX = clamped.x;
         ui.fpPanY = clamped.y;
@@ -9855,14 +9888,15 @@
           svg.style.height = `${Math.round(FP_H * ui.fpZoom)}px`;
         }
         fpStage.style.transform = `translate(${Math.round(ui.fpPanX)}px, ${Math.round(ui.fpPanY)}px)`;
-        document.getElementById('btn-fp-zoom-fit').textContent = Math.round(ui.fpZoom * 100) + '%';
+        updateZoomPillUI('btn-fp-zoom-fit', 'btn-fp-zoom-out', 'btn-fp-zoom-in', ui.fpZoom, fpBaseZoom);
       }
 
       function fitFpToViewport() {
         const vw = fpViewport.clientWidth || 900;
         const vh = fpViewport.clientHeight || 560;
-        const scale = Math.min(vw / FP_W, vh / FP_H, 2.6);
-        ui.fpZoom = Math.max(0.25, Math.min(2.6, scale));
+        const baseZ = computeBaseFitZoom(fpViewport, FP_W, FP_H, 0) || Math.min(vw / FP_W, vh / FP_H);
+        fpBaseZoom = baseZ;
+        ui.fpZoom = baseZ;
         ui.fpPanX = Math.max(0, (vw - FP_W * ui.fpZoom) / 2);
         ui.fpPanY = Math.max(0, (vh - FP_H * ui.fpZoom) / 2);
         applyFpTransform();
@@ -10776,7 +10810,7 @@
 
         if (fpPointers.size === 2) {
           const m = getFpPinchMetrics();
-          const newZoom = Math.max(0.25, Math.min(2.6, fpPinchZoom * (m.dist / fpPinchDist)));
+          const newZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 3, fpPinchZoom * (m.dist / fpPinchDist)));
           const ratio = newZoom / fpPinchZoom;
           ui.fpZoom = newZoom;
           ui.fpPanX = m.midX - (fpPinchMidX - fpPinchPanX) * ratio;
@@ -11052,7 +11086,7 @@
         const my = e.clientY - rect.top;
         const prevZoom = ui.fpZoom;
         const factor = e.deltaY < 0 ? 1.1 : 0.9;
-        ui.fpZoom = Math.max(0.25, Math.min(2.6, prevZoom * factor));
+        ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 3, prevZoom * factor));
         ui.fpPanX = mx - (mx - ui.fpPanX) * (ui.fpZoom / prevZoom);
         ui.fpPanY = my - (my - ui.fpPanY) * (ui.fpZoom / prevZoom);
         applyFpTransform();
@@ -11286,14 +11320,14 @@
       });
       document.getElementById('btn-fp-zoom-in').addEventListener('click', () => {
         const prev = ui.fpZoom;
-        ui.fpZoom = Math.min(2.6, prev * 1.15);
+        ui.fpZoom = Math.min(fpBaseZoom * 3, prev * 1.15);
         const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
         ui.fpPanX = z.x; ui.fpPanY = z.y;
         applyFpTransform();
       });
       document.getElementById('btn-fp-zoom-out').addEventListener('click', () => {
         const prev = ui.fpZoom;
-        ui.fpZoom = Math.max(0.25, prev / 1.15);
+        ui.fpZoom = Math.max(fpBaseZoom, prev / 1.15);
         const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
         ui.fpPanX = z.x; ui.fpPanY = z.y;
         applyFpTransform();
@@ -11313,6 +11347,9 @@
       let pinchMidX = 0, pinchMidY = 0, pinchPanX = 0, pinchPanY = 0;
 
       function applyTransform() {
+        const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, 0);
+        if (baseZ > 0) sldBaseZoom = baseZ;
+        ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, ui.zoom));
         const clamped = clampViewportPan(viewport, lastSvgWidth, lastSvgHeight, ui.zoom, ui.panX, ui.panY);
         ui.panX = clamped.x;
         ui.panY = clamped.y;
@@ -11331,15 +11368,16 @@
           svg.style.height = `${sh}px`;
         }
         stage.style.transform = `translate(${Math.round(ui.panX)}px, ${Math.round(ui.panY)}px)`;
-        document.getElementById('btn-zoom-fit').textContent = `${Math.round(ui.zoom * 100)}%`;
+        updateZoomPillUI('btn-zoom-fit', 'btn-zoom-out', 'btn-zoom-in', ui.zoom, sldBaseZoom);
       }
 
       function fitToViewport() {
         const rect = viewport.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const zx = rect.width / lastSvgWidth;
-        const zy = rect.height / lastSvgHeight;
-        ui.zoom = Math.max(0.12, Math.min(2.6, Math.min(zx, zy)));
+        const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, 0);
+        if (baseZ <= 0) return;
+        sldBaseZoom = baseZ;
+        ui.zoom = baseZ;
         ui.panX = Math.max(0, (rect.width - lastSvgWidth * ui.zoom) / 2);
         ui.panY = Math.max(0, (rect.height - lastSvgHeight * ui.zoom) / 2);
         applyTransform();
@@ -11393,7 +11431,7 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size === 2) {
           const m = getPinchMetrics();
-          const newZoom = Math.max(0.22, Math.min(2.6, pinchStartZoom * (m.dist / pinchStartDist)));
+          const newZoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, pinchStartZoom * (m.dist / pinchStartDist)));
           const scaleRatio = newZoom / pinchStartZoom;
           ui.zoom = newZoom;
           ui.panX = m.midX - (pinchMidX - pinchPanX) * scaleRatio;
@@ -11436,7 +11474,7 @@
         const my = e.clientY - rect.top;
         const prevZoom = ui.zoom;
         const factor = e.deltaY < 0 ? 1.1 : 0.9;
-        ui.zoom = Math.max(0.22, Math.min(2.6, prevZoom * factor));
+        ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, prevZoom * factor));
         ui.panX = mx - (mx - ui.panX) * (ui.zoom / prevZoom);
         ui.panY = my - (my - ui.panY) * (ui.zoom / prevZoom);
         applyTransform();
@@ -12276,14 +12314,14 @@
 
       document.getElementById('btn-panel-zoom-in').addEventListener('click', () => {
         const prev = panelZoom;
-        panelZoom = Math.min(2.8, prev * 1.15);
+        panelZoom = Math.min(panelBaseZoom * 3, prev * 1.15);
         const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
         panelPanX = z.x; panelPanY = z.y;
         applyPanelTransform();
       });
       document.getElementById('btn-panel-zoom-out').addEventListener('click', () => {
         const prev = panelZoom;
-        panelZoom = Math.max(0.2, prev / 1.15);
+        panelZoom = Math.max(panelBaseZoom, prev / 1.15);
         const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
         panelPanX = z.x; panelPanY = z.y;
         applyPanelTransform();
@@ -12322,7 +12360,7 @@
             const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
             const midX = (pts[0].x + pts[1].x) / 2 - r.left;
             const midY = (pts[0].y + pts[1].y) / 2 - r.top;
-            const nextZ = Math.max(0.2, Math.min(2.8, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
+            const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
             panelPanX = midX - (panelPinchStart.midX - panelPinchStart.panX) * (nextZ / panelPinchStart.zoom);
             panelPanY = midY - (panelPinchStart.midY - panelPinchStart.panY) * (nextZ / panelPinchStart.zoom);
             panelZoom = nextZ;
@@ -12359,7 +12397,7 @@
           const my = e.clientY - rect.top;
           const prevZ = panelZoom;
           const factor = e.deltaY < 0 ? 1.1 : 0.9;
-          panelZoom = Math.max(0.2, Math.min(2.8, prevZ * factor));
+          panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, prevZ * factor));
           panelPanX = mx - (mx - panelPanX) * (panelZoom / prevZ);
           panelPanY = my - (my - panelPanY) * (panelZoom / prevZ);
           applyPanelTransform();
@@ -12381,14 +12419,14 @@
 
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
         const prev = ui.zoom;
-        ui.zoom = Math.min(2.6, prev * 1.15);
+        ui.zoom = Math.min(sldBaseZoom * 3, prev * 1.15);
         const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
         ui.panX = z.x; ui.panY = z.y;
         applyTransform();
       });
       document.getElementById('btn-zoom-out').addEventListener('click', () => {
         const prev = ui.zoom;
-        ui.zoom = Math.max(0.22, prev / 1.15);
+        ui.zoom = Math.max(sldBaseZoom, prev / 1.15);
         const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
         ui.panX = z.x; ui.panY = z.y;
         applyTransform();
