@@ -518,6 +518,38 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 
+    /* Mobile Landscape-Only Guard: shown automatically on portrait phones (<= 640px & portrait) */
+    #mobile-rotate-overlay {
+      display: none;
+    }
+    @keyframes rotatePhoneHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+    @media (max-width: 640px) and (orientation: portrait) {
+      #mobile-rotate-overlay {
+        display: flex;
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 28px;
+        text-align: center;
+        background: var(--background);
+        color: var(--foreground);
+      }
+      .rotate-phone-svg {
+        animation: rotatePhoneHint 2.4s ease-in-out infinite;
+      }
+    }
+
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
       @page { size: A4 landscape; margin: 5mm; }
@@ -561,6 +593,25 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
+
+  <!-- Mobile Landscape-Only Guard Overlay -->
+  <div id="mobile-rotate-overlay" class="no-print" role="alert" aria-live="polite">
+    <div class="rounded-xl text-[var(--primary-foreground)] flex items-center justify-center" style="width:44px; height:44px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 4px 14px rgba(37,99,235,0.32);">
+      <svg style="width:24px; height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+      </svg>
+    </div>
+    <div class="flex items-center justify-center rounded-2xl bg-[var(--card)] border border-[var(--border)]" style="width:92px; height:92px; box-shadow:0 8px 24px rgba(15,23,42,0.14);">
+      <svg class="rotate-phone-svg text-[var(--primary)]" style="width:46px; height:46px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="2" width="12" height="20" rx="2.5"/>
+        <line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2.4"/>
+      </svg>
+    </div>
+    <div class="space-y-1.5" style="max-width:290px;">
+      <h2 class="font-bold" style="font-size:19px;">סובב את המכשיר לרוחב</h2>
+      <p class="text-xs text-[var(--muted-foreground)]" style="line-height:1.55;">לעבודה מקצועית ונוחה ב־Azikr CAD, העבודה בנייד זמינה במסך לרוחב בלבד.</p>
+    </div>
+  </div>
 
   <!-- Hidden print host populated on print -->
   <div id="print-sheet-host" class="hidden"></div>
@@ -12132,6 +12183,22 @@
       if (isDockedDesktopLayout()) openInspector();
       renderAll();
       setTimeout(refreshSldForViewport, 60);
+
+      // Enforce landscape orientation on mobile PWA when supported & re-fit smoothly on rotate
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+          syncToolsToggleBtn();
+          if (ui.view === 'canvas') refreshSldForViewport();
+          else if (ui.view === 'panel') fitPanelToViewport();
+          else if (ui.view === 'floorplan') fitFpToViewport();
+        }, 140);
+      });
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+        const isSmallTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 640;
+        if (isSmallTouch) {
+          window.screen.orientation.lock('landscape').catch(() => {});
+        }
+      }
 
       // =========================================================================
       // PWA INSTALL PROMPT, THEME TOGGLE & OFFLINE SERVICE WORKER
