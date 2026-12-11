@@ -518,42 +518,98 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 
-    /* Mobile Landscape-Only Guard: shown automatically on portrait phones (<= 640px & portrait) */
-    #mobile-rotate-overlay {
+    /* Automatic 90-degree landscape rotation on portrait phones (no rotate prompt!) */
+    html.force-landscape-rot,
+    html.force-landscape-rot body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    html.force-landscape-rot body {
+      position: fixed;
+      top: 0;
+      left: 100vw;
+      left: 100dvw;
+      width: 100vh;
+      width: 100dvh;
+      height: 100vw;
+      height: 100dvw;
+      transform-origin: 0 0;
+      transform: rotate(90deg);
+    }
+    html.force-landscape-rot .header-shell {
+      flex-wrap: nowrap;
+      height: 44px;
+      padding: 0 8px;
+      gap: 6px;
+    }
+    html.force-landscape-rot .header-brand {
+      order: 1;
+      flex: 0 0 auto;
+      height: auto;
+      padding: 0;
+      gap: 6px;
+    }
+    html.force-landscape-rot .header-brand h1,
+    html.force-landscape-rot #header-subtitle {
       display: none;
     }
-    @keyframes rotatePhoneHint {
-      0%, 20% { transform: rotate(0deg); }
-      55%, 80% { transform: rotate(-90deg); }
-      100% { transform: rotate(0deg); }
+    html.force-landscape-rot .header-nav {
+      order: 2;
+      width: auto;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      border-top: none;
+      padding: 0 2px;
+      justify-content: safe center;
     }
-    @media (max-width: 640px) and (orientation: portrait) {
-      #mobile-rotate-overlay {
-        display: flex;
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 9999;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        padding: 28px;
-        text-align: center;
-        background: var(--background);
-        color: var(--foreground);
-      }
-      .rotate-phone-svg {
-        animation: rotatePhoneHint 2.4s ease-in-out infinite;
-      }
+    html.force-landscape-rot .header-nav .view-tab {
+      height: 100%;
+      padding: 0 6px;
+      font-size: 11px;
+      gap: 4px;
+    }
+    html.force-landscape-rot .header-actions {
+      order: 3;
+      height: auto;
+      padding: 0;
+      gap: 4px;
+    }
+    html.force-landscape-rot .header-actions .icon-btn {
+      height: 30px;
+      padding: 0 7px;
+      font-size: 11px;
+    }
+    html.force-landscape-rot .header-actions .desk-only,
+    html.force-landscape-rot .header-undo-group,
+    html.force-landscape-rot .cad-hint-chip {
+      display: none !important;
+    }
+    html.force-landscape-rot .header-actions .mob-only {
+      display: inline !important;
+    }
+    html.force-landscape-rot #view-canvas > footer,
+    html.force-landscape-rot #view-panel > footer,
+    html.force-landscape-rot #view-floorplan > footer {
+      height: 26px !important;
+    }
+    html.force-landscape-rot .floating-zoom {
+      bottom: 6px;
+      left: 8px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+    html.force-landscape-rot .floating-zoom button {
+      padding-top: 3px !important;
+      padding-bottom: 3px !important;
     }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
       @page { size: A4 landscape; margin: 5mm; }
-      body { background: #ffffff !important; color: #000000 !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
+      html.force-landscape-rot body,
+      body { background: #ffffff !important; color: #000000 !important; position: static !important; transform: none !important; width: auto !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
       .no-print { display: none !important; }
       #print-sheet-host {
         display: block !important;
@@ -593,25 +649,6 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
-
-  <!-- Mobile Landscape-Only Guard Overlay -->
-  <div id="mobile-rotate-overlay" class="no-print" role="alert" aria-live="polite">
-    <div class="rounded-xl text-[var(--primary-foreground)] flex items-center justify-center" style="width:44px; height:44px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 4px 14px rgba(37,99,235,0.32);">
-      <svg style="width:24px; height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
-      </svg>
-    </div>
-    <div class="flex items-center justify-center rounded-2xl bg-[var(--card)] border border-[var(--border)]" style="width:92px; height:92px; box-shadow:0 8px 24px rgba(15,23,42,0.14);">
-      <svg class="rotate-phone-svg text-[var(--primary)]" style="width:46px; height:46px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="6" y="2" width="12" height="20" rx="2.5"/>
-        <line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2.4"/>
-      </svg>
-    </div>
-    <div class="space-y-1.5" style="max-width:290px;">
-      <h2 class="font-bold" style="font-size:19px;">סובב את המכשיר לרוחב</h2>
-      <p class="text-xs text-[var(--muted-foreground)]" style="line-height:1.55;">לעבודה מקצועית ונוחה ב־Azikr CAD, העבודה בנייד זמינה במסך לרוחב בלבד.</p>
-    </div>
-  </div>
 
   <!-- Hidden print host populated on print -->
   <div id="print-sheet-host" class="hidden"></div>
@@ -8769,18 +8806,39 @@
         updateZoomPillUI('btn-panel-zoom-fit', 'btn-panel-zoom-out', 'btn-panel-zoom-in', panelZoom, panelBaseZoom);
       }
 
+      function isForceLandscapeRotated() {
+        return document.documentElement.classList.contains('force-landscape-rot');
+      }
+
+      function syncForceLandscapeMode() {
+        const shouldRotate = window.innerWidth <= 640 && window.innerHeight > window.innerWidth;
+        document.documentElement.classList.toggle('force-landscape-rot', shouldRotate);
+        return shouldRotate;
+      }
+
+      function toLocalDelta(dx, dy) {
+        return isForceLandscapeRotated() ? { dx: dy, dy: -dx } : { dx, dy };
+      }
+
+      function toLocalPoint(el, clientX, clientY) {
+        const r = el.getBoundingClientRect();
+        if (!isForceLandscapeRotated()) return { x: clientX - r.left, y: clientY - r.top };
+        return { x: clientY - r.top, y: r.right - clientX };
+      }
+
       function fitPanelToViewport() {
         const vp = document.getElementById('panel-viewport');
         if (!vp) return;
-        const rect = vp.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const pad = rect.width < 640 ? 4 : 8;
+        const vw = vp.clientWidth;
+        const vh = vp.clientHeight;
+        if (vw <= 0 || vh <= 0) return;
+        const pad = vw < 640 ? 4 : 8;
         const baseZ = computeBaseFitZoom(vp, lastPanelSvgW, lastPanelSvgH, pad);
         if (baseZ <= 0) return;
         panelBaseZoom = baseZ;
         panelZoom = baseZ;
-        panelPanX = Math.max(pad, (rect.width - lastPanelSvgW * panelZoom) / 2);
-        panelPanY = Math.max(pad, (rect.height - lastPanelSvgH * panelZoom) / 2);
+        panelPanX = Math.max(pad, (vw - lastPanelSvgW * panelZoom) / 2);
+        panelPanY = Math.max(pad, (vh - lastPanelSvgH * panelZoom) / 2);
         applyPanelTransform();
       }
 
@@ -9682,8 +9740,14 @@
         const svgEl = document.getElementById('fp-svg-root');
         if (!svgEl) return { x: FP_PLAN_LEFT + 120, y: FP_PLAN_TOP + 120 };
         const rect = svgEl.getBoundingClientRect();
-        let x = ((clientX - rect.left) / rect.width) * FP_W;
-        let y = ((clientY - rect.top) / rect.height) * FP_H;
+        let x, y;
+        if (isForceLandscapeRotated()) {
+          x = ((clientY - rect.top) / rect.height) * FP_W;
+          y = ((rect.right - clientX) / rect.width) * FP_H;
+        } else {
+          x = ((clientX - rect.left) / rect.width) * FP_W;
+          y = ((clientY - rect.top) / rect.height) * FP_H;
+        }
         const gridM = Number(ui.fpGridSnapM) || 0;
         if (!rawMode && gridM > 0) {
           const stepPx = Math.max(2, gridM * fpPxPerM(ensureFloorPlan()));
@@ -10912,14 +10976,15 @@
       }
 
       function fitToViewport() {
-        const rect = viewport.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
+        const vw = viewport.clientWidth;
+        const vh = viewport.clientHeight;
+        if (vw <= 0 || vh <= 0) return;
         const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, 0);
         if (baseZ <= 0) return;
         sldBaseZoom = baseZ;
         ui.zoom = baseZ;
-        ui.panX = Math.max(0, (rect.width - lastSvgWidth * ui.zoom) / 2);
-        ui.panY = Math.max(0, (rect.height - lastSvgHeight * ui.zoom) / 2);
+        ui.panX = Math.max(0, (vw - lastSvgWidth * ui.zoom) / 2);
+        ui.panY = Math.max(0, (vh - lastSvgHeight * ui.zoom) / 2);
         applyTransform();
       }
 
@@ -10936,11 +11001,11 @@
         const pts = Array.from(activePointers.values());
         const dx = pts[1].x - pts[0].x;
         const dy = pts[1].y - pts[0].y;
-        const rect = viewport.getBoundingClientRect();
+        const mid = toLocalPoint(viewport, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
         return {
           dist: Math.hypot(dx, dy) || 1,
-          midX: (pts[0].x + pts[1].x) / 2 - rect.left,
-          midY: (pts[0].y + pts[1].y) / 2 - rect.top
+          midX: mid.x,
+          midY: mid.y
         };
       }
 
@@ -10979,12 +11044,11 @@
           applyTransform();
         } else if (activePointers.size === 1) {
           if (viewport.classList.contains('pan-locked')) return;
-          const dx = e.clientX - dragStartX;
-          const dy = e.clientY - dragStartY;
-          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) isDraggingMoved = true;
+          const d = toLocalDelta(e.clientX - dragStartX, e.clientY - dragStartY);
+          if (Math.abs(d.dx) > 4 || Math.abs(d.dy) > 4) isDraggingMoved = true;
           if (isDraggingMoved) {
-            ui.panX = panStartX + dx;
-            ui.panY = panStartY + dy;
+            ui.panX = panStartX + d.dx;
+            ui.panY = panStartY + d.dy;
             applyTransform();
           }
         }
@@ -11009,14 +11073,12 @@
 
       viewport.addEventListener('wheel', (e) => {
         e.preventDefault();
-        const rect = viewport.getBoundingClientRect();
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
+        const pt = toLocalPoint(viewport, e.clientX, e.clientY);
         const prevZoom = ui.zoom;
         const factor = e.deltaY < 0 ? 1.1 : 0.9;
         ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, prevZoom * factor));
-        ui.panX = mx - (mx - ui.panX) * (ui.zoom / prevZoom);
-        ui.panY = my - (my - ui.panY) * (ui.zoom / prevZoom);
+        ui.panX = pt.x - (pt.x - ui.panX) * (ui.zoom / prevZoom);
+        ui.panY = pt.y - (pt.y - ui.panY) * (ui.zoom / prevZoom);
         applyTransform();
       }, { passive: false });
 
@@ -11837,11 +11899,11 @@
             if (!panelVp.classList.contains('pan-locked')) panelVp.classList.add('grabbing');
           } else if (panelPointers.size === 2) {
             const pts = Array.from(panelPointers.values());
-            const r = panelVp.getBoundingClientRect();
+            const mid = toLocalPoint(panelVp, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
             panelPinchStart = {
               dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
-              midX: (pts[0].x + pts[1].x) / 2 - r.left,
-              midY: (pts[0].y + pts[1].y) / 2 - r.top,
+              midX: mid.x,
+              midY: mid.y,
               zoom: panelZoom, panX: panelPanX, panY: panelPanY
             };
           }
@@ -11851,24 +11913,21 @@
           panelPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (panelPointers.size === 2 && panelPinchStart) {
             const pts = Array.from(panelPointers.values());
-            const r = panelVp.getBoundingClientRect();
             const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-            const midX = (pts[0].x + pts[1].x) / 2 - r.left;
-            const midY = (pts[0].y + pts[1].y) / 2 - r.top;
+            const mid = toLocalPoint(panelVp, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
             const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
-            panelPanX = midX - (panelPinchStart.midX - panelPinchStart.panX) * (nextZ / panelPinchStart.zoom);
-            panelPanY = midY - (panelPinchStart.midY - panelPinchStart.panY) * (nextZ / panelPinchStart.zoom);
+            panelPanX = mid.x - (panelPinchStart.midX - panelPinchStart.panX) * (nextZ / panelPinchStart.zoom);
+            panelPanY = mid.y - (panelPinchStart.midY - panelPinchStart.panY) * (nextZ / panelPinchStart.zoom);
             panelZoom = nextZ;
             panelDragMoved = true;
             applyPanelTransform();
           } else if (panelPointers.size === 1 && panelDragStart) {
             if (panelVp.classList.contains('pan-locked')) return;
-            const dx = e.clientX - panelDragStart.x;
-            const dy = e.clientY - panelDragStart.y;
-            if (Math.hypot(dx, dy) > 4) panelDragMoved = true;
+            const d = toLocalDelta(e.clientX - panelDragStart.x, e.clientY - panelDragStart.y);
+            if (Math.hypot(d.dx, d.dy) > 4) panelDragMoved = true;
             if (panelDragMoved) {
-              panelPanX = panelDragStart.panX + dx;
-              panelPanY = panelDragStart.panY + dy;
+              panelPanX = panelDragStart.panX + d.dx;
+              panelPanY = panelDragStart.panY + d.dy;
               applyPanelTransform();
             }
           }
@@ -11887,14 +11946,12 @@
         window.addEventListener('pointercancel', onPanelPtrEnd);
         panelVp.addEventListener('wheel', (e) => {
           e.preventDefault();
-          const rect = panelVp.getBoundingClientRect();
-          const mx = e.clientX - rect.left;
-          const my = e.clientY - rect.top;
+          const pt = toLocalPoint(panelVp, e.clientX, e.clientY);
           const prevZ = panelZoom;
           const factor = e.deltaY < 0 ? 1.1 : 0.9;
           panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, prevZ * factor));
-          panelPanX = mx - (mx - panelPanX) * (panelZoom / prevZ);
-          panelPanY = my - (my - panelPanY) * (panelZoom / prevZ);
+          panelPanX = pt.x - (pt.x - panelPanX) * (panelZoom / prevZ);
+          panelPanY = pt.y - (pt.y - panelPanY) * (panelZoom / prevZ);
           applyPanelTransform();
         }, { passive: false });
       }
@@ -12170,6 +12227,7 @@
       });
 
       window.addEventListener('resize', () => {
+        syncForceLandscapeMode();
         if (isDockedDesktopLayout()) closeMobileToolsDrawer();
         syncToolsToggleBtn();
         if (ui.view === 'canvas') refreshSldForViewport();
@@ -12177,28 +12235,34 @@
         else if (ui.view === 'floorplan') fitFpToViewport();
       });
 
-      // Initial boot
+      // Initial boot — automatically enter landscape mode on portrait phones without asking
+      syncForceLandscapeMode();
       updateUndoRedoButtons();
       setView('canvas');
       if (isDockedDesktopLayout()) openInspector();
       renderAll();
       setTimeout(refreshSldForViewport, 60);
 
-      // Enforce landscape orientation on mobile PWA when supported & re-fit smoothly on rotate
+      // Try native OS landscape lock (succeeds in installed PWA/fullscreen); CSS 90deg rotation covers regular portrait tabs automatically
+      function tryNativeLandscapeLock() {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+          const isSmallTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 640;
+          if (isSmallTouch) {
+            window.screen.orientation.lock('landscape').catch(() => {});
+          }
+        }
+      }
+      tryNativeLandscapeLock();
+      window.addEventListener('pointerdown', tryNativeLandscapeLock, { once: true, passive: true });
       window.addEventListener('orientationchange', () => {
         setTimeout(() => {
+          syncForceLandscapeMode();
           syncToolsToggleBtn();
           if (ui.view === 'canvas') refreshSldForViewport();
           else if (ui.view === 'panel') fitPanelToViewport();
           else if (ui.view === 'floorplan') fitFpToViewport();
         }, 140);
       });
-      if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
-        const isSmallTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 640;
-        if (isSmallTouch) {
-          window.screen.orientation.lock('landscape').catch(() => {});
-        }
-      }
 
       // =========================================================================
       // PWA INSTALL PROMPT, THEME TOGGLE & OFFLINE SERVICE WORKER
