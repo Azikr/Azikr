@@ -9152,12 +9152,12 @@
         if (!vp) return;
         const rect = vp.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const pad = rect.width < 640 ? 12 : 28;
+        const pad = rect.width < 640 ? 4 : 8;
         const zx = (rect.width - pad * 2) / lastPanelSvgW;
         const zy = (rect.height - pad * 2) / lastPanelSvgH;
-        panelZoom = Math.max(0.22, Math.min(2.2, Math.min(zx, zy)));
+        panelZoom = Math.max(0.22, Math.min(2.6, Math.min(zx, zy)));
         panelPanX = Math.max(pad, (rect.width - lastPanelSvgW * panelZoom) / 2);
-        panelPanY = Math.max(12, (rect.height - lastPanelSvgH * panelZoom) / 2);
+        panelPanY = Math.max(pad, (rect.height - lastPanelSvgH * panelZoom) / 2);
         applyPanelTransform();
       }
 
@@ -9804,10 +9804,10 @@
       function fitFpToViewport() {
         const vw = fpViewport.clientWidth || 900;
         const vh = fpViewport.clientHeight || 560;
-        const scale = Math.min((vw - 32) / FP_W, (vh - 32) / FP_H, 1.15);
-        ui.fpZoom = Math.max(0.25, Math.min(2.4, scale));
-        ui.fpPanX = Math.max(12, (vw - FP_W * ui.fpZoom) / 2);
-        ui.fpPanY = Math.max(12, (vh - FP_H * ui.fpZoom) / 2);
+        const scale = Math.min(vw / FP_W, vh / FP_H, 2.6);
+        ui.fpZoom = Math.max(0.25, Math.min(2.6, scale));
+        ui.fpPanX = Math.max(0, (vw - FP_W * ui.fpZoom) / 2);
+        ui.fpPanY = Math.max(0, (vh - FP_H * ui.fpZoom) / 2);
         applyFpTransform();
       }
 
@@ -11262,12 +11262,11 @@
       function fitToViewport() {
         const rect = viewport.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const pad = rect.width < 640 ? 12 : 28;
-        const zx = (rect.width - pad * 2) / lastSvgWidth;
-        const zy = (rect.height - pad * 2) / lastSvgHeight;
-        ui.zoom = Math.max(0.12, Math.min(1.15, Math.min(zx, zy)));
-        ui.panX = Math.max(pad, (rect.width - lastSvgWidth * ui.zoom) / 2);
-        ui.panY = Math.max(12, (rect.height - lastSvgHeight * ui.zoom) / 2);
+        const zx = rect.width / lastSvgWidth;
+        const zy = rect.height / lastSvgHeight;
+        ui.zoom = Math.max(0.12, Math.min(2.6, Math.min(zx, zy)));
+        ui.panX = Math.max(0, (rect.width - lastSvgWidth * ui.zoom) / 2);
+        ui.panY = Math.max(0, (rect.height - lastSvgHeight * ui.zoom) / 2);
         applyTransform();
       }
 
@@ -12531,6 +12530,7 @@
 
       window.addEventListener('resize', () => {
         if (ui.view === 'canvas') fitToViewport();
+        else if (ui.view === 'panel') fitPanelToViewport();
         else if (ui.view === 'floorplan') fitFpToViewport();
       });
 
