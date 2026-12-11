@@ -83,6 +83,7 @@
       background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
     }
     .cad-viewport.grabbing { cursor: grabbing; }
+    .cad-viewport.pan-locked { cursor: default; }
     .svg-clickable { cursor: pointer; }
     .svg-clickable:hover .hover-ring { opacity: 0.22; }
     .svg-clickable.is-selected .selected-ring { opacity: 1; }
@@ -9135,9 +9136,38 @@
       let panelPanY = 20;
       let panelDragMoved = false;
 
+      function clampViewportPan(vpEl, contentW, contentH, zoom, panX, panY) {
+        if (!vpEl) return { x: panX, y: panY, canPan: true };
+        const vw = vpEl.clientWidth;
+        const vh = vpEl.clientHeight;
+        if (vw <= 0 || vh <= 0) return { x: panX, y: panY, canPan: true };
+        const sw = contentW * zoom;
+        const sh = contentH * zoom;
+        const canPanX = sw > vw + 1;
+        const canPanY = sh > vh + 1;
+        const x = canPanX ? Math.max(vw - sw, Math.min(0, panX)) : (vw - sw) / 2;
+        const y = canPanY ? Math.max(vh - sh, Math.min(0, panY)) : (vh - sh) / 2;
+        return { x, y, canPan: canPanX || canPanY };
+      }
+
+      function zoomAroundCenter(vpEl, prevZoom, nextZoom, panX, panY) {
+        if (!vpEl || prevZoom <= 0) return { x: panX, y: panY };
+        const cx = vpEl.clientWidth / 2;
+        const cy = vpEl.clientHeight / 2;
+        return {
+          x: cx - (cx - panX) * (nextZoom / prevZoom),
+          y: cy - (cy - panY) * (nextZoom / prevZoom)
+        };
+      }
+
       function applyPanelTransform() {
+        const vp = document.getElementById('panel-viewport');
         const stage = document.getElementById('panel-stage');
         const svg = document.querySelector('#panel-din-svg-host svg');
+        const clamped = clampViewportPan(vp, lastPanelSvgW, lastPanelSvgH, panelZoom, panelPanX, panelPanY);
+        panelPanX = clamped.x;
+        panelPanY = clamped.y;
+        if (vp) vp.classList.toggle('pan-locked', !clamped.canPan);
         if (svg) {
           svg.style.width = `${Math.round(lastPanelSvgW * panelZoom)}px`;
           svg.style.height = `${Math.round(lastPanelSvgH * panelZoom)}px`;
@@ -9792,6 +9822,10 @@
       fpSymbolSel.value = ui.fpSymbol;
 
       function applyFpTransform() {
+        const clamped = clampViewportPan(fpViewport, FP_W, FP_H, ui.fpZoom, ui.fpPanX, ui.fpPanY);
+        ui.fpPanX = clamped.x;
+        ui.fpPanY = clamped.y;
+        if (fpViewport) fpViewport.classList.toggle('pan-locked', !clamped.canPan);
         const svg = fpSvgHost ? fpSvgHost.querySelector('svg') : null;
         if (svg) {
           svg.style.width = `${Math.round(FP_W * ui.fpZoom)}px`;
@@ -11228,11 +11262,17 @@
         }
       });
       document.getElementById('btn-fp-zoom-in').addEventListener('click', () => {
-        ui.fpZoom = Math.min(2.6, ui.fpZoom * 1.15);
+        const prev = ui.fpZoom;
+        ui.fpZoom = Math.min(2.6, prev * 1.15);
+        const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
+        ui.fpPanX = z.x; ui.fpPanY = z.y;
         applyFpTransform();
       });
       document.getElementById('btn-fp-zoom-out').addEventListener('click', () => {
-        ui.fpZoom = Math.max(0.25, ui.fpZoom / 1.15);
+        const prev = ui.fpZoom;
+        ui.fpZoom = Math.max(0.25, prev / 1.15);
+        const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
+        ui.fpPanX = z.x; ui.fpPanY = z.y;
         applyFpTransform();
       });
       document.getElementById('btn-fp-zoom-fit').addEventListener('click', fitFpToViewport);
@@ -11250,6 +11290,10 @@
       let pinchMidX = 0, pinchMidY = 0, pinchPanX = 0, pinchPanY = 0;
 
       function applyTransform() {
+        const clamped = clampViewportPan(viewport, lastSvgWidth, lastSvgHeight, ui.zoom, ui.panX, ui.panY);
+        ui.panX = clamped.x;
+        ui.panY = clamped.y;
+        if (viewport) viewport.classList.toggle('pan-locked', !clamped.canPan);
         const svg = document.querySelector('#svg-host svg');
         if (svg) {
           svg.style.width = `${Math.round(lastSvgWidth * ui.zoom)}px`;
@@ -11291,7 +11335,7 @@
           dragStartY = e.clientY;
           panStartX = ui.panX;
           panStartY = ui.panY;
-          viewport.classList.add('grabbing');
+          if (!viewport.classList.contains('pan-locked')) viewport.classList.add('grabbing');
         } else if (activePointers.size === 2) {
           isDraggingMoved = true;
           const m = getPinchMetrics();
@@ -11316,6 +11360,7 @@
           ui.panY = m.midY - (pinchMidY - pinchPanY) * scaleRatio;
           applyTransform();
         } else if (activePointers.size === 1) {
+          if (viewport.classList.contains('pan-locked')) return;
           const dx = e.clientX - dragStartX;
           const dy = e.clientY - dragStartY;
           if (Math.abs(dx) > 4 || Math.abs(dy) > 4) isDraggingMoved = true;
@@ -12190,11 +12235,17 @@
       let panelPinchStart = null;
 
       document.getElementById('btn-panel-zoom-in').addEventListener('click', () => {
-        panelZoom = Math.min(2.8, panelZoom * 1.15);
+        const prev = panelZoom;
+        panelZoom = Math.min(2.8, prev * 1.15);
+        const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
+        panelPanX = z.x; panelPanY = z.y;
         applyPanelTransform();
       });
       document.getElementById('btn-panel-zoom-out').addEventListener('click', () => {
-        panelZoom = Math.max(0.2, panelZoom / 1.15);
+        const prev = panelZoom;
+        panelZoom = Math.max(0.2, prev / 1.15);
+        const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
+        panelPanX = z.x; panelPanY = z.y;
         applyPanelTransform();
       });
       document.getElementById('btn-panel-zoom-fit').addEventListener('click', fitPanelToViewport);
@@ -12210,7 +12261,7 @@
           if (panelPointers.size === 1) {
             panelDragMoved = false;
             panelDragStart = { x: e.clientX, y: e.clientY, panX: panelPanX, panY: panelPanY };
-            panelVp.classList.add('grabbing');
+            if (!panelVp.classList.contains('pan-locked')) panelVp.classList.add('grabbing');
           } else if (panelPointers.size === 2) {
             const pts = Array.from(panelPointers.values());
             const r = panelVp.getBoundingClientRect();
@@ -12238,6 +12289,7 @@
             panelDragMoved = true;
             applyPanelTransform();
           } else if (panelPointers.size === 1 && panelDragStart) {
+            if (panelVp.classList.contains('pan-locked')) return;
             const dx = e.clientX - panelDragStart.x;
             const dy = e.clientY - panelDragStart.y;
             if (Math.hypot(dx, dy) > 4) panelDragMoved = true;
@@ -12288,11 +12340,17 @@
       });
 
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
-        ui.zoom = Math.min(2.6, ui.zoom * 1.15);
+        const prev = ui.zoom;
+        ui.zoom = Math.min(2.6, prev * 1.15);
+        const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
+        ui.panX = z.x; ui.panY = z.y;
         applyTransform();
       });
       document.getElementById('btn-zoom-out').addEventListener('click', () => {
-        ui.zoom = Math.max(0.22, ui.zoom / 1.15);
+        const prev = ui.zoom;
+        ui.zoom = Math.max(0.22, prev / 1.15);
+        const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
+        ui.panX = z.x; ui.panY = z.y;
         applyTransform();
       });
       document.getElementById('btn-zoom-fit').addEventListener('click', fitToViewport);
