@@ -225,7 +225,8 @@
     .sld-sidebar-title, .sld-sidebar-sep { display: none; }
     .sld-sidebar-spacer { flex: 1 1 auto; min-width: 4px; }
     .sld-sidebar .sld-tool-btn,
-    .sld-sidebar .sld-tool-chk { height: 28px; }
+    .sld-sidebar .sld-tool-chk,
+    .sld-sidebar .sld-tool-sel { height: 28px; }
     @media (min-width: 768px) {
       .sld-workspace {
         flex-direction: row;
@@ -270,6 +271,12 @@
         justify-content: flex-start;
         padding: 0 10px;
         gap: 8px;
+      }
+      .sld-sidebar .sld-tool-sel {
+        width: 100%;
+        height: 32px;
+        padding: 0 8px;
+        font-size: 11.5px;
       }
     }
     /* Native full-screen inspector sheet on mobile (< 1024px) */
@@ -1193,48 +1200,64 @@
 
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->
       <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
-        <!-- Single-Row Scrollable Panel Toolbar (40px) -->
-        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
-          <button id="btn-panel-smart-circuit" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">
-            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>מעגל חכם</span>
-          </button>
-          <button id="btn-panel-add-rcd" type="button" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ פחת</button>
-          <select id="inp-panel-cols" title="מודולים בשורה" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" style="height:28px;">
-            <option value="12">12 מודול / שורה</option>
-            <option value="18" selected>18 מודול / שורה</option>
-            <option value="24">24 מודול / שורה</option>
-          </select>
-          <select id="inp-panel-rows" title="מספר שורות בארון" class="px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="height:28px;">
-            <option value="0" selected>שורות: אוטומטי</option>
-            <option value="1">שורה 1</option>
-            <option value="2">2 שורות</option>
-            <option value="3">3 שורות</option>
-            <option value="4">4 שורות</option>
-          </select>
-          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
-            <input id="chk-panel-labels" type="checkbox" class="accent-[var(--primary)]" checked />
-            <span>מדבקות</span>
-          </label>
-          <div style="flex:1; min-width:4px;"></div>
-          <button id="btn-panel-export-svg" type="button" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">הורד SVG</button>
-          <button id="btn-panel-print-labels" type="button" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">הדפס מדבקות 1:1</button>
-        </div>
+        <!-- Main Panel Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
+        <div class="sld-workspace flex-1 min-h-0 overflow-hidden">
+          <aside class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="כלי לוח חשמל">
+            <div class="sld-sidebar-title">כלי לוח</div>
+            <button id="btn-panel-smart-circuit" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>מעגל חכם</span>
+            </button>
+            <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
+              <span>+ פחת</span>
+            </button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">תצורת ארון</div>
+            <select id="inp-panel-cols" title="מודולים בשורה" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+              <option value="12">12 מודול / שורה</option>
+              <option value="18" selected>18 מודול / שורה</option>
+              <option value="24">24 מודול / שורה</option>
+            </select>
+            <select id="inp-panel-rows" title="מספר שורות בארון" class="sld-tool-sel px-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <option value="0" selected>שורות: אוטומטי</option>
+              <option value="1">שורה 1</option>
+              <option value="2">2 שורות</option>
+              <option value="3">3 שורות</option>
+              <option value="4">4 שורות</option>
+            </select>
+            <label class="icon-btn sld-tool-chk border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]">
+              <input id="chk-panel-labels" type="checkbox" class="accent-[var(--primary)]" checked />
+              <span>מדבקות</span>
+            </label>
+            <div class="sld-sidebar-spacer"></div>
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">ייצוא והדפסה</div>
+            <button id="btn-panel-export-svg" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>הורד SVG</span>
+            </button>
+            <button id="btn-panel-print-labels" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="font-size:11.5px;">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>מדבקות 1:1</span>
+            </button>
+          </aside>
 
-        <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
-        <div id="panel-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="panel-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
-            <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
-          </div>
-          <!-- Floating CAD Zoom Pill -->
-          <div class="floating-zoom">
-            <button id="btn-panel-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-            <button id="btn-panel-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-            <button id="btn-panel-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
-          </div>
-          <!-- Quick hint floating chip (Desktop) -->
-          <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            לחץ על רכיב לעריכה • לחץ על + להוספת מעגל • גרור להזזה • גלגלת לזום
+          <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
+          <div id="panel-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+            <div id="panel-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
+              <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
+            </div>
+            <!-- Floating CAD Zoom Pill -->
+            <div class="floating-zoom">
+              <button id="btn-panel-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+              <button id="btn-panel-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+              <button id="btn-panel-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+            </div>
+            <!-- Quick hint floating chip (Desktop) -->
+            <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+              לחץ על רכיב לעריכה • לחץ על + להוספת מעגל • גרור להזזה • גלגלת לזום
+            </div>
           </div>
         </div>
 
