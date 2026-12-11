@@ -5287,7 +5287,7 @@
         const padSide = 44;
         const needsWideAux = state.meta.hasMeter && state.meta.hasPhaseRelay;
         const innerCircuitsW = Math.max(needsWideAux ? 960 : 760, actualCircuitsSpan);
-        const W = Math.max(needsWideAux ? 1200 : 1060, innerCircuitsW + headerColW + padSide * 2 + 24);
+        const baseW = Math.max(needsWideAux ? 1200 : 1060, innerCircuitsW + headerColW + padSide * 2 + 24);
 
         const topOff = state.meta.hasTransferSwitch ? 64 : 0;
         const mainRcdOff = state.meta.hasMainRcd ? 76 : 0;
@@ -5295,21 +5295,43 @@
         const circRcdOff = hasAnySeriesRcd ? 68 : 0;
         const tableH = showTable ? 192 : 0;
         const titleBlockH = 74;
+        const screenBottomClear = !forExport ? 44 : 0;
+        const frameBottomPad = 14 + screenBottomClear;
+
+        // Base content height before adapting sheet aspect ratio to desktop viewport
+        const baseYTableTop = 516 + topOff + mainRcdOff + circRcdOff;
+        const baseH = baseYTableTop + tableH + 16 + titleBlockH + 14 + frameBottomPad;
+
+        let W = baseW;
+        let H = baseH;
+        let extraV = 0;
+        if (!forExport) {
+          const vpEl = document.getElementById('cad-viewport');
+          if (vpEl && vpEl.clientWidth >= 640 && vpEl.clientHeight > 120) {
+            const vpAspect = vpEl.clientWidth / vpEl.clientHeight;
+            if (W / H > vpAspect) {
+              H = Math.ceil(W / vpAspect);
+              extraV = Math.max(0, H - baseH);
+            } else if (W / H < vpAspect) {
+              W = Math.ceil(H * vpAspect);
+            }
+          }
+        }
+        const vShift = extraV > 0 ? Math.round(extraV * 0.25) : 0;
 
         // Vertical landmarks
-        const yFeedTop = 48;
-        const yMainBrkTop = 104 + topOff;
-        const yAuxBranch = 178 + topOff;
+        const yFeedTop = 48 + vShift;
+        const yMainBrkTop = 104 + topOff + vShift;
+        const yAuxBranch = 178 + topOff + vShift;
         const yMainRcdTop = yAuxBranch + 14;
-        const yMainBus = 194 + topOff + mainRcdOff; // Upper distribution busbar
-        const yRcdTop = 216 + topOff + mainRcdOff;
-        const ySubBus = 294 + topOff + mainRcdOff;  // Circuit busbar
-        const yCircBrkTop = 322 + topOff + mainRcdOff;
-        const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff;
-        const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff;
-        const yTableTop = 516 + topOff + mainRcdOff + circRcdOff;
-        const yTitleTop = yTableTop + tableH + 16;
-        const H = yTitleTop + titleBlockH + 28;
+        const yMainBus = 194 + topOff + mainRcdOff + vShift; // Upper distribution busbar
+        const yRcdTop = 216 + topOff + mainRcdOff + vShift;
+        const ySubBus = 294 + topOff + mainRcdOff + vShift;  // Circuit busbar
+        const yCircBrkTop = 322 + topOff + mainRcdOff + vShift;
+        const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff + vShift;
+        const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff + vShift;
+        const yTableTop = baseYTableTop + vShift;
+        const yTitleTop = H - frameBottomPad - titleBlockH - 14;
 
         lastSvgWidth = W;
         lastSvgHeight = H;
@@ -5399,8 +5421,8 @@
         svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="var(--cad-bg)"/>`;
 
         // Double CAD sheet border
-        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="var(--cad-border)" stroke-width="1.8"/>`;
-        svg += `<rect x="20" y="20" width="${W - 40}" height="${H - 40}" fill="none" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.6"/>`;
+        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 14 - frameBottomPad}" fill="none" stroke="var(--cad-border)" stroke-width="1.8"/>`;
+        svg += `<rect x="20" y="20" width="${W - 40}" height="${H - 20 - frameBottomPad - 6}" fill="none" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.6"/>`;
 
         // =====================================================================
         // 1. INCOMING SUPPLY (+ OPTIONAL 1-0-2 TRANSFER SWITCH) + MAIN BREAKER Q0
@@ -5411,8 +5433,8 @@
 
         svg += `<g class="svg-clickable ${panelSel ? 'is-selected' : ''}" data-kind="panel">`;
         const selTopH = 146 + topOff + mainRcdOff;
-        svg += `<rect class="selected-ring" x="${centerX - 30}" y="30" width="224" height="${selTopH}" rx="8" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-        svg += `<rect class="hover-ring" x="${centerX - 30}" y="30" width="224" height="${selTopH}" rx="8" fill="var(--cad-sel)" opacity="0"/>`;
+        svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
+        svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="var(--cad-sel)" opacity="0"/>`;
 
         // Supply source header & arrow
         svg += `<polygon points="${centerX - 6},${yFeedTop} ${centerX + 6},${yFeedTop} ${centerX},${yFeedTop + 10}" fill="var(--cad-ink)"/>`;
@@ -5555,9 +5577,10 @@
           svg += `<circle cx="${centerX}" cy="${yMainBus}" r="3.8" fill="var(--cad-bus)"/>`;
           svg += svgTextHe(busL + 4, yMainBus - 10, 'right-of', 'font-size="12" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
           if (!forExport) {
-            svg += `<rect x="${centerX - 210}" y="${yMainBus + 68}" width="420" height="84" rx="10" fill="none" stroke="var(--cad-grid)" stroke-width="1.5" stroke-dasharray="6,4"/>`;
-            svg += svgTextHe(centerX, yMainBus + 104, 'center', 'font-size="14" font-weight="700" fill="var(--cad-muted)"', 'קובץ שרטוט ריק');
-            svg += svgTextHe(centerX, yMainBus + 128, 'center', 'font-size="12" fill="var(--cad-muted)"', 'הוסף קבוצת פחת מתפריט הכלים או מעגל מטבלת המעגלים להתחלת השרטוט');
+            const emptyBoxY = Math.max(yMainBus + 48, Math.round(yMainBus + (yTitleTop - yMainBus - 84) / 2));
+            svg += `<rect x="${centerX - 210}" y="${emptyBoxY}" width="420" height="84" rx="10" fill="none" stroke="var(--cad-grid)" stroke-width="1.5" stroke-dasharray="6,4"/>`;
+            svg += svgTextHe(centerX, emptyBoxY + 36, 'center', 'font-size="14" font-weight="700" fill="var(--cad-muted)"', 'קובץ שרטוט ריק');
+            svg += svgTextHe(centerX, emptyBoxY + 60, 'center', 'font-size="12" fill="var(--cad-muted)"', 'הוסף קבוצת פחת מתפריט הכלים או מעגל מטבלת המעגלים להתחלת השרטוט');
           }
         }
 
@@ -11296,8 +11319,16 @@
         if (viewport) viewport.classList.toggle('pan-locked', !clamped.canPan);
         const svg = document.querySelector('#svg-host svg');
         if (svg) {
-          svg.style.width = `${Math.round(lastSvgWidth * ui.zoom)}px`;
-          svg.style.height = `${Math.round(lastSvgHeight * ui.zoom)}px`;
+          let sw = Math.round(lastSvgWidth * ui.zoom);
+          let sh = Math.round(lastSvgHeight * ui.zoom);
+          if (viewport && !clamped.canPan && Math.abs(viewport.clientWidth - sw) <= 3 && Math.abs(viewport.clientHeight - sh) <= 3) {
+            sw = viewport.clientWidth;
+            sh = viewport.clientHeight;
+            ui.panX = 0;
+            ui.panY = 0;
+          }
+          svg.style.width = `${sw}px`;
+          svg.style.height = `${sh}px`;
         }
         stage.style.transform = `translate(${Math.round(ui.panX)}px, ${Math.round(ui.panY)}px)`;
         document.getElementById('btn-zoom-fit').textContent = `${Math.round(ui.zoom * 100)}%`;
@@ -11312,6 +11343,15 @@
         ui.panX = Math.max(0, (rect.width - lastSvgWidth * ui.zoom) / 2);
         ui.panY = Math.max(0, (rect.height - lastSvgHeight * ui.zoom) / 2);
         applyTransform();
+      }
+
+      function refreshSldForViewport() {
+        if (ui.view !== 'canvas') return;
+        const svgHost = document.getElementById('svg-host');
+        if (svgHost) {
+          svgHost.innerHTML = generateSLDSVG(analyzePanel(), false);
+        }
+        fitToViewport();
       }
 
       function getPinchMetrics() {
@@ -11409,7 +11449,7 @@
         const p = document.getElementById('inspector-panel');
         p.classList.remove('hidden');
         p.classList.add('flex');
-        if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
@@ -11418,7 +11458,7 @@
         const p = document.getElementById('inspector-panel');
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
-        if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(fitFpToViewport, 30);
       }
@@ -11452,7 +11492,7 @@
             }
           }
         });
-        if (viewName === 'canvas') setTimeout(fitToViewport, 30);
+        if (viewName === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (viewName === 'panel') { renderPanelView(); setTimeout(fitPanelToViewport, 30); }
         else if (viewName === 'floorplan') setTimeout(fitFpToViewport, 30);
         else if (viewName === 'boq') renderPricedBOQ();
@@ -12587,7 +12627,7 @@
       });
 
       window.addEventListener('resize', () => {
-        if (ui.view === 'canvas') fitToViewport();
+        if (ui.view === 'canvas') refreshSldForViewport();
         else if (ui.view === 'panel') fitPanelToViewport();
         else if (ui.view === 'floorplan') fitFpToViewport();
       });
@@ -12597,7 +12637,7 @@
       setView('canvas');
       if (window.innerWidth >= 1024) openInspector();
       renderAll();
-      setTimeout(fitToViewport, 60);
+      setTimeout(refreshSldForViewport, 60);
 
       // =========================================================================
       // PWA INSTALL PROMPT, THEME TOGGLE & OFFLINE SERVICE WORKER
