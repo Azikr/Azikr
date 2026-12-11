@@ -202,6 +202,75 @@
       .header-nav .view-tab { padding: 0 7px; font-size: 11.5px; gap: 4px; }
       .header-actions .icon-btn { padding: 0 7px; font-size: 11.5px; }
     }
+    /* SLD Canvas Workspace: Right-side vertical CAD sidebar on Desktop (>=768px), compact top ribbon on Mobile (<768px) */
+    .sld-workspace {
+      display: flex;
+      flex-direction: column;
+    }
+    .sld-sidebar {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+    }
+    .sld-sidebar > * { flex-shrink: 0; }
+    .sld-sidebar-title, .sld-sidebar-sep { display: none; }
+    .sld-sidebar-spacer { flex: 1 1 auto; min-width: 4px; }
+    .sld-sidebar .sld-tool-btn,
+    .sld-sidebar .sld-tool-chk { height: 28px; }
+    @media (min-width: 768px) {
+      .sld-workspace {
+        flex-direction: row;
+      }
+      .sld-sidebar {
+        flex-direction: column;
+        align-items: stretch;
+        width: 156px;
+        height: auto;
+        padding: 12px 10px;
+        gap: 6px;
+        border-bottom: none;
+        border-left: 1px solid var(--border);
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+      .sld-sidebar-title {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 600;
+        color: var(--muted-foreground);
+        padding: 2px 4px 2px;
+      }
+      .sld-sidebar-sep {
+        display: block;
+        height: 1px;
+        background: var(--border);
+        margin: 6px 2px;
+      }
+      .sld-sidebar-spacer { display: none; }
+      .sld-sidebar .sld-tool-btn {
+        width: 100%;
+        height: 34px;
+        justify-content: flex-start;
+        padding: 0 10px;
+        gap: 7px;
+      }
+      .sld-sidebar .sld-tool-chk {
+        display: inline-flex;
+        width: 100%;
+        height: 32px;
+        justify-content: flex-start;
+        padding: 0 10px;
+        gap: 8px;
+      }
+    }
     /* Native full-screen inspector sheet on mobile (< 1024px) */
     @keyframes inspectorSlideIn {
       from { opacity: 0; transform: translateY(10px); }
@@ -509,40 +578,54 @@
 
       <!-- VIEW 1: INTERACTIVE CAD CANVAS -->
       <section id="view-canvas" class="flex-1 flex flex-col min-h-0">
-        <!-- Single-Row Non-Wrapping Canvas Toolbar (40px) -->
-        <div class="tool-ribbon no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 text-xs shrink-0" style="height:40px;">
-          <button id="btn-smart-circuit-canvas" class="icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90" style="height:28px;">
-            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>מעגל חכם</span>
-          </button>
-          <button id="btn-add-rcd" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">+ פחת</button>
-          <button id="btn-sel-panel" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">לוח וראשי</button>
-          <button id="btn-auto-balance" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:28px;">איזון פאזות</button>
-          <div style="flex:1; min-width:4px;"></div>
-          <label class="icon-btn border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]" style="height:28px;">
-            <input id="chk-paper-mode" type="checkbox" class="accent-[var(--primary)]" checked />
-            <span>נייר לבן</span>
-          </label>
-          <label class="hidden sm:flex items-center gap-1 cursor-pointer px-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]" style="height:28px;">
-            <input id="chk-show-table" type="checkbox" class="accent-[var(--primary)]" checked />
-            <span>טבלת נתונים</span>
-          </label>
-        </div>
+        <!-- Main SLD Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
+        <div class="sld-workspace flex-1 min-h-0 overflow-hidden">
+          <aside class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="כלי שרטוט SLD">
+            <div class="sld-sidebar-title">כלי שרטוט</div>
+            <button id="btn-smart-circuit-canvas" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>מעגל חכם</span>
+            </button>
+            <button id="btn-add-rcd" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
+              <span>+ פחת</span>
+            </button>
+            <button id="btn-sel-panel" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              <span>לוח וראשי</span>
+            </button>
+            <button id="btn-auto-balance" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
+              <span>איזון פאזות</span>
+            </button>
+            <div class="sld-sidebar-spacer"></div>
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">תצוגה</div>
+            <label class="icon-btn sld-tool-chk border border-[var(--border)] bg-[var(--background)] cursor-pointer hover:bg-[var(--secondary)]">
+              <input id="chk-paper-mode" type="checkbox" class="accent-[var(--primary)]" checked />
+              <span>נייר לבן</span>
+            </label>
+            <label class="hidden sm:flex sld-tool-chk items-center gap-1 cursor-pointer px-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+              <input id="chk-show-table" type="checkbox" class="accent-[var(--primary)]" checked />
+              <span>טבלת נתונים</span>
+            </label>
+          </aside>
 
-        <!-- SVG Pan/Zoom Viewport -->
-        <div id="cad-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
-          <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
-            <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
-          </div>
-          <!-- Floating CAD Zoom Pill (AutoCAD / Figma style) -->
-          <div class="floating-zoom">
-            <button id="btn-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-            <button id="btn-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-            <button id="btn-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
-          </div>
-          <!-- Quick hint floating chip (Desktop) -->
-          <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
-            לחץ על כל רכיב לעריכה • גרור להזזה • גלגלת לזום
+          <!-- SVG Pan/Zoom Viewport -->
+          <div id="cad-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+            <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
+              <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
+            </div>
+            <!-- Floating CAD Zoom Pill (AutoCAD / Figma style) -->
+            <div class="floating-zoom">
+              <button id="btn-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
+              <button id="btn-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
+              <button id="btn-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
+            </div>
+            <!-- Quick hint floating chip (Desktop) -->
+            <div class="pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+              לחץ על כל רכיב לעריכה • גרור להזזה • גלגלת לזום
+            </div>
           </div>
         </div>
 
@@ -5473,7 +5556,7 @@
           if (!forExport) {
             svg += `<rect x="${centerX - 210}" y="${yMainBus + 68}" width="420" height="84" rx="10" fill="none" stroke="var(--cad-grid)" stroke-width="1.5" stroke-dasharray="6,4"/>`;
             svg += svgTextHe(centerX, yMainBus + 104, 'center', 'font-size="14" font-weight="700" fill="var(--cad-muted)"', 'קובץ שרטוט ריק');
-            svg += svgTextHe(centerX, yMainBus + 128, 'center', 'font-size="12" fill="var(--cad-muted)"', 'הוסף קבוצת פחת מהסרגל למעלה או מעגל מטבלת המעגלים להתחלת השרטוט');
+            svg += svgTextHe(centerX, yMainBus + 128, 'center', 'font-size="12" fill="var(--cad-muted)"', 'הוסף קבוצת פחת מתפריט הכלים או מעגל מטבלת המעגלים להתחלת השרטוט');
           }
         }
 
