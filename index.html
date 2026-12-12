@@ -560,8 +560,12 @@
       transform: rotate(90deg);
     }
     html.force-landscape-rot .sld-sidebar,
-    html.force-landscape-rot #inspector-body {
+    html.force-landscape-rot #inspector-body,
+    html.force-landscape-rot #rot-select-list {
       touch-action: none;
+    }
+    #rot-select-list > * {
+      flex-shrink: 0;
     }
     html.force-landscape-rot .header-shell {
       flex-wrap: nowrap;
@@ -1389,6 +1393,17 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="no-print fixed bottom-12 right-4 px-4 py-2 rounded-lg bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <!-- Upright Landscape Custom Select Picker Overlay (used in force-landscape-rot instead of sideways Android/iOS OS select dialog) -->
+  <div id="rot-select-overlay" class="no-print hidden fixed flex items-center justify-center p-3" style="top:0; right:0; bottom:0; left:0; z-index:95; background:rgba(15,23,42,0.52);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(360px, 86%); max-height:84%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--card)]">
+        <strong id="rot-select-title" class="text-xs font-bold truncate">בחר אפשרות</strong>
+        <button id="btn-rot-select-close" type="button" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:26px; padding:0 9px; font-size:11px;">✕ סגור</button>
+      </div>
+      <div id="rot-select-list" class="flex-1 overflow-y-auto no-scrollbar p-2 space-y-1.5" style="overscroll-behavior:contain; -webkit-overflow-scrolling:touch;"></div>
+    </div>
+  </div>
 
   <!-- Wall Elevation View Modal (True Heights Architectural Section) -->
   <div id="wall-elev-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
@@ -12837,7 +12852,8 @@
         window.visualViewport.addEventListener('resize', handleViewportResize);
       }
 
-      // Smooth rotated touch-scroll with inertial momentum for sidebars in force-landscape-rot
+      // Smooth rotated touch-scroll with inertial momentum for sidebars & pickers in force-landscape-rot
+      let lastRotScrollDragTs = 0;
       function attachRotatedTouchScroll(el) {
         if (!el || el.dataset.rotScrollBound) return;
         el.dataset.rotScrollBound = '1';
@@ -12868,6 +12884,7 @@
           if (el.scrollHeight <= el.clientHeight + 1) return;
           e.preventDefault();
           const now = performance.now();
+          lastRotScrollDragTs = now;
           const step = toLocalDelta(t.clientX - prevX, t.clientY - prevY);
           const dt = Math.max(8, now - lastTs);
           el.scrollTop -= step.dy;
@@ -12879,6 +12896,7 @@
         const onEnd = () => {
           if (!active) return;
           active = false;
+          if (dragged) lastRotScrollDragTs = performance.now();
           if (!dragged || Math.abs(vel) < 0.6) return;
           let v = Math.max(-36, Math.min(36, vel));
           const stepGlide = () => {
@@ -12894,7 +12912,168 @@
         el.addEventListener('touchend', onEnd, { passive: true });
         el.addEventListener('touchcancel', onEnd, { passive: true });
       }
-      document.querySelectorAll('.sld-sidebar, #inspector-body').forEach(attachRotatedTouchScroll);
+      document.querySelectorAll('.sld-sidebar, #inspector-body, #rot-select-list').forEach(attachRotatedTouchScroll);
+
+      // Upright Landscape <select> Picker for force-landscape-rot (prevents sideways Android/iOS OS select dialogs!)
+      let activeRotSelect = null;
+      const rotSelOverlay = document.getElementById('rot-select-overlay');
+      const rotSelTitle = document.getElementById('rot-select-title');
+      const rotSelList = document.getElementById('rot-select-list');
+      const rotSelCloseBtn = document.getElementById('btn-rot-select-close');
+
+      function closeRotatedSelectPicker() {
+        activeRotSelect = null;
+        if (rotSelOverlay) rotSelOverlay.classList.add('hidden');
+      }
+
+      function inferSelectLabel(sel) {
+        if (!sel) return 'בחר אפשרות';
+        const t = sel.getAttribute('title') || sel.getAttribute('aria-label');
+        if (t && t.trim()) return t.trim();
+        const prev = sel.previousElementSibling;
+        if (prev && prev.tagName === 'LABEL' && prev.textContent.trim()) return prev.textContent.trim().replace(/:$/, '');
+        const parentLbl = sel.closest('label');
+        if (parentLbl) {
+          const span = parentLbl.querySelector('span');
+          if (span && span.textContent.trim()) return span.textContent.trim().replace(/:$/, '');
+        }
+        const wrap = sel.parentElement;
+        if (wrap) {
+          const lbl = wrap.querySelector('label');
+          if (lbl && lbl.textContent.trim()) return lbl.textContent.trim().replace(/:$/, '');
+        }
+        return 'בחר אפשרות';
+      }
+
+      function openRotatedSelectPicker(sel) {
+        if (!sel || sel.disabled || !rotSelOverlay || !rotSelList) return;
+        activeRotSelect = sel;
+        if (rotSelTitle) rotSelTitle.textContent = inferSelectLabel(sel);
+        rotSelList.innerHTML = '';
+
+        const curIdx = sel.selectedIndex;
+        const appendOpt = (opt) => {
+          const isSel = opt.index === curIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = Boolean(opt.disabled);
+          btn.className = isSel
+            ? 'w-full px-3 py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold flex items-center justify-between gap-2 text-right transition-colors'
+            : 'w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-between gap-2 text-right transition-colors disabled:opacity-40';
+          btn.style.fontSize = '12px';
+          btn.innerHTML = `<span class="flex-1 truncate">${esc(opt.textContent || opt.label || opt.value)}</span><span class="shrink-0 font-bold" style="font-size:13px;">${isSel ? '✓' : '○'}</span>`;
+          btn.addEventListener('click', () => {
+            if (activeRotSelect) {
+              const target = activeRotSelect;
+              const changed = target.selectedIndex !== opt.index;
+              target.selectedIndex = opt.index;
+              target.value = opt.value;
+              closeRotatedSelectPicker();
+              if (changed) {
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+                target.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            } else {
+              closeRotatedSelectPicker();
+            }
+          });
+          rotSelList.appendChild(btn);
+          return isSel ? btn : null;
+        };
+
+        let activeBtn = null;
+        Array.from(sel.children).forEach(child => {
+          if (child.tagName === 'OPTGROUP') {
+            const grp = document.createElement('div');
+            grp.className = 'px-2 pt-2 pb-1 font-semibold text-[var(--muted-foreground)]';
+            grp.style.fontSize = '11px';
+            grp.textContent = child.label || '';
+            rotSelList.appendChild(grp);
+            Array.from(child.children).forEach(opt => {
+              if (opt.tagName === 'OPTION') {
+                const hit = appendOpt(opt);
+                if (hit) activeBtn = hit;
+              }
+            });
+          } else if (child.tagName === 'OPTION') {
+            const hit = appendOpt(child);
+            if (hit) activeBtn = hit;
+          }
+        });
+
+        rotSelOverlay.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          if (activeBtn && activeBtn.scrollIntoView) {
+            try { activeBtn.scrollIntoView({ block: 'center' }); } catch (e) {}
+          } else {
+            rotSelList.scrollTop = 0;
+          }
+        });
+      }
+
+      if (rotSelCloseBtn) rotSelCloseBtn.addEventListener('click', closeRotatedSelectPicker);
+      if (rotSelOverlay) {
+        rotSelOverlay.addEventListener('click', (e) => {
+          if (e.target === rotSelOverlay) closeRotatedSelectPicker();
+        });
+      }
+
+      // Intercept native <select> taps/clicks in force-landscape-rot before Android/iOS opens a sideways OS dialog
+      let rotSelTouch = null;
+      document.addEventListener('touchstart', (e) => {
+        if (!isForceLandscapeRotated() || e.touches.length !== 1) { rotSelTouch = null; return; }
+        const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+        if (!sel || sel.disabled) { rotSelTouch = null; return; }
+        const t = e.touches[0];
+        rotSelTouch = { el: sel, x: t.clientX, y: t.clientY, moved: false };
+      }, { capture: true, passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!rotSelTouch || !e.touches.length) return;
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - rotSelTouch.x, t.clientY - rotSelTouch.y) > 8) {
+          rotSelTouch.moved = true;
+        }
+      }, { capture: true, passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!rotSelTouch) return;
+        const info = rotSelTouch;
+        rotSelTouch = null;
+        if (!isForceLandscapeRotated() || info.moved) return;
+        if (performance.now() - lastRotScrollDragTs < 140) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        openRotatedSelectPicker(info.el);
+      }, { capture: true, passive: false });
+
+      document.addEventListener('touchcancel', () => { rotSelTouch = null; }, { capture: true, passive: true });
+
+      document.addEventListener('mousedown', (e) => {
+        if (!isForceLandscapeRotated()) return;
+        const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+        if (!sel || sel.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+
+      document.addEventListener('click', (e) => {
+        if (!isForceLandscapeRotated()) return;
+        const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+        if (!sel || sel.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (rotSelOverlay && rotSelOverlay.classList.contains('hidden')) {
+          openRotatedSelectPicker(sel);
+        }
+      }, true);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && rotSelOverlay && !rotSelOverlay.classList.contains('hidden')) {
+          closeRotatedSelectPicker();
+        }
+      });
 
       // Wire right-sidebar category buttons whose sub-buttons open in the left sidebar
       document.querySelectorAll('[data-sub-panel]').forEach(btn => {
