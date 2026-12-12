@@ -508,9 +508,9 @@
       --cad-rcd-bg: #eff6ff;
       --cad-rcd-stroke: #2563eb;
       --cad-sel: #2563eb;
-      --cad-l1: #92400e;
-      --cad-l2: #1f2937;
-      --cad-l3: #1d4ed8;
+      --cad-l1: #854d0e;
+      --cad-l2: #ea580c;
+      --cad-l3: #1c1917;
       --cad-3p: #047857;
       --cad-warn: #d97706;
       --cad-err: #dc2626;
@@ -527,9 +527,9 @@
       --cad-rcd-bg: var(--secondary);
       --cad-rcd-stroke: var(--primary);
       --cad-sel: var(--primary);
-      --cad-l1: var(--warning);
-      --cad-l2: var(--foreground);
-      --cad-l3: var(--chart-1);
+      --cad-l1: #b45309;
+      --cad-l2: #f97316;
+      --cad-l3: var(--foreground);
       --cad-3p: var(--success);
       --cad-warn: var(--warning);
       --cad-err: var(--error);
@@ -975,6 +975,18 @@
             </div>
           </div>
 
+          <!-- SI 61439 Thermal Dissipation & Israeli Standard Legend Card -->
+          <div id="thermal-61439-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🌡️ חישוב פיזור חום בלוח (ת"י 61439 / IEC 60890)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">בדיקת עומס תרמי בלוח (W) ביחס לקיבולת הארון ומקדם בו-זמניות (RDF) + אימות עכבת לולאת תקלה Zs (IEC 60364)</p>
+              </div>
+              <span id="thermal-summary-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+            </div>
+            <div id="thermal-61439-body" class="space-y-2.5 text-xs"></div>
+          </div>
+
           <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
           <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1402,10 +1414,10 @@
         <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
           <div id="panel-status-stats" class="flex items-center gap-3"></div>
           <div class="flex items-center gap-2 text-[10px] text-[var(--muted-foreground)]">
-            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#92400e; display:inline-block;"></span>L1</span>
-            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#0f172a; border:1px solid #475569; display:inline-block;"></span>L2</span>
-            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#64748b; display:inline-block;"></span>L3</span>
-            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / 3~</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#854d0e; display:inline-block;"></span>L1</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#ea580c; display:inline-block;"></span>L2</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#1c1917; border:1px solid #475569; display:inline-block;"></span>L3</span>
+            <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / N</span>
             <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#dc2626; display:inline-block;"></span>SPD</span>
           </div>
         </footer>
@@ -2311,7 +2323,7 @@
         const circMeta = new Map();
         state.circuits.forEach((c, idx) => {
           const ph = c.poles === '3P' ? '3P' : (c.phase || 'L1');
-          const col = ph === 'L1' ? '#b45309' : (ph === 'L2' ? '#1d4ed8' : (ph === 'L3' ? '#334155' : '#047857'));
+          const col = ph === 'L1' ? '#854d0e' : (ph === 'L2' ? '#ea580c' : (ph === 'L3' ? '#1c1917' : '#047857'));
           circMeta.set(c.id, { num: idx + 1, c, color: col });
         });
 
@@ -3333,6 +3345,118 @@
         return { suggest: false, reason: '' };
       }
 
+      // IEC 81346-2 Reference Designations (-Q, -FC, -KM, -KT)
+      function getIecDeviceTag(c, origIdx) {
+        const n = origIdx + 1;
+        if (!c) return `-Q${n}`;
+        if (c.device === 'RCBO') return `-FC${n}`;
+        if (c.device === 'Contactor') return `-KM${n}`;
+        if (c.device === 'Timer' || c.device === 'TimerContactor') return `-KT${n}`;
+        return `-Q${n}`;
+      }
+
+      // IEC 60364-4-41 / Israeli Electricity Law Fault Loop Impedance (Zs) Validator (U0 = 230V, 0.4s trip)
+      function calculateZsLimit(c) {
+        const amps = Math.max(1, Number(c && c.amps) || 16);
+        const curve = String((c && c.curve) || 'C').toUpperCase();
+        const mult = curve === 'B' ? 5 : (curve === 'D' ? 20 : 10); // C & TM = 10xIn
+        const ia = amps * mult;
+        const zsMax = 230 / ia;        // Theoretical 0.4s trip limit (U0 / Ia)
+        const zsField = zsMax * 0.8;   // Cold-conductor field test limit (0.8 safety factor)
+        const rawStr = String((c && c.zs) || '').trim().replace(',', '.');
+        const parsed = rawStr !== '' ? Number(rawStr) : NaN;
+        const hasVal = Number.isFinite(parsed) && parsed > 0;
+        let status = 'none'; // 'none' | 'ok' | 'warning' | 'error'
+        if (hasVal) {
+          if (parsed > zsMax) status = 'error';
+          else if (parsed > zsField) status = 'warning';
+          else status = 'ok';
+        }
+        return { amps, curve, mult, ia, zsMax, zsField, measured: hasVal ? parsed : null, status };
+      }
+
+      // SI 61439-1/2 / IEC 60890 Cabinet Thermal Power Dissipation Calculator (Watts)
+      function calculatePanelThermal(maxPhaseDemand, totalKw) {
+        const rdf = Math.max(0.4, Math.min(1, Number(state.meta.diversityFactor) || 0.7));
+        const rdf2 = rdf * rdf;
+        const mb = state.meta.mainBreaker || { poles: '3P', amps: 40, type: 'MCB' };
+        const mbIn = Math.max(16, Number(mb.amps) || 40);
+        const mbPoles = (mb.poles === '4P' || mb.poles === '3P+N') ? 4 : (mb.poles === '3P' ? 3 : (mb.poles === '2P' || mb.poles === '1P+N' ? 2 : 1));
+        const mbRatedPerPole = mbIn <= 25 ? 2.1 : (mbIn <= 40 ? 2.9 : (mbIn <= 63 ? 4.2 : 6.8));
+        const mbLoadRatio = Math.min(1.15, Math.max(0.25, (Number(maxPhaseDemand) || 0) / mbIn));
+        const mainWatts = mbRatedPerPole * Math.min(3, mbPoles) * (mbLoadRatio * mbLoadRatio);
+
+        // RCDs (Main Selective + Group RCDs)
+        let rcdWatts = 0;
+        const rcdLoss = (poles, amps, loadFrac) => {
+          const p = (poles === '4P') ? 3 : 2;
+          const perPole = amps <= 40 ? 1.1 : (amps <= 63 ? 1.7 : 2.5);
+          return perPole * p * Math.max(0.2, loadFrac * loadFrac);
+        };
+        if (state.meta.hasMainRcd) {
+          const mr = getMainRcd();
+          rcdWatts += rcdLoss(mr.poles, mr.amps, mbLoadRatio);
+        }
+        state.rcdGroups.forEach(g => {
+          rcdWatts += rcdLoss(g.poles || '4P', Number(g.amps) || 40, Math.min(0.85, rdf));
+        });
+
+        // Outgoing Circuits (MCB / RCBO / Contactor / Timer)
+        let circWatts = 0;
+        let usedMods = mbPoles + (state.meta.hasMainRcd ? 4 : 0) + (state.meta.hasTransferSwitch ? 4 : 0)
+          + (state.meta.hasSpd ? (state.meta.systemType === '3P' ? 4 : 2) : 0)
+          + (state.meta.hasPhaseRelay ? 2 : 0) + (state.meta.hasMeter ? 4 : 0);
+        state.rcdGroups.forEach(g => { usedMods += (g.poles === '4P' ? 4 : 2); });
+
+        state.circuits.forEach(c => {
+          const cIs3P = isThreePhasePoles(c.poles);
+          const cMods = cIs3P ? (c.poles === '4P' || c.poles === '3P+N' ? 4 : 3) : (c.poles === '2P' || c.poles === '1P+N' ? 2 : 1);
+          usedMods += (c.device === 'RCBO' ? Math.max(2, cMods) : cMods);
+          if (c.device === 'Reserve') return;
+          const cIn = Math.max(6, Number(c.amps) || 16);
+          const kw = Math.max(0, Number(c.kw) || 0);
+          const iCalc = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * 0.95) : (kw * 1000) / (230 * 0.95);
+          const loadFrac = Math.min(1.1, iCalc / cIn);
+          const ratedPerPole = cIn <= 10 ? 1.8 : (cIn <= 16 ? 2.4 : (cIn <= 25 ? 3.1 : (cIn <= 40 ? 3.9 : 5.2)));
+          const activePoles = cIs3P ? 3 : 1;
+          let w = ratedPerPole * activePoles * (loadFrac * loadFrac) * rdf2;
+          if (c.device === 'RCBO') w += 0.9;
+          if (c.device === 'Contactor' || c.device === 'TimerContactor') w += 2.2;
+          if (c.device === 'Timer') w += 0.8;
+          circWatts += w;
+        });
+
+        const auxWatts = (state.meta.hasMeter ? 1.5 : 0) + (state.meta.hasPhaseRelay ? 1.2 : 0);
+        const wiringWatts = (mainWatts + rcdWatts + circWatts) * 0.15;
+        const totalWatts = mainWatts + rcdWatts + circWatts + auxWatts + wiringWatts;
+
+        // Standard residential/commercial enclosure thermal capacity (IEC 60890 / SI 61439-3)
+        const cols = Number(ui.panelCols) || 18;
+        const autoRows = Math.max(1, Math.ceil((Math.max(usedMods, 6) * 1.25) / cols));
+        const effRows = Number(ui.panelRows) > 0 ? Math.max(autoRows, Number(ui.panelRows)) : autoRows;
+        const enclosureMods = effRows * cols;
+        const capTable = [
+          [12, 22], [18, 28], [24, 34], [36, 46], [48, 58], [54, 64], [72, 80], [96, 102]
+        ];
+        let maxWatts = 115;
+        for (const [mSz, cap] of capTable) {
+          if (enclosureMods <= mSz) { maxWatts = cap; break; }
+        }
+        const loadPct = maxWatts > 0 ? (totalWatts / maxWatts) * 100 : 0;
+        const ok = totalWatts <= maxWatts;
+        const severity = totalWatts > maxWatts ? 'error' : (loadPct > 80 ? 'warning' : 'ok');
+        return {
+          totalWatts,
+          maxWatts,
+          loadPct,
+          ok,
+          severity,
+          rdf,
+          enclosureMods,
+          breakdown: { mainWatts, rcdWatts, circWatts, auxWatts, wiringWatts }
+        };
+      }
+
       function analyzePanel() {
         const cosPhi = 0.95;
         const is3P = state.meta.systemType === '3P';
@@ -3343,6 +3467,7 @@
         const phaseAmpsNominal = { L1: 0, L2: 0, L3: 0 };
         const circuitIssues = new Map(); // circuitId -> [{severity, msg}]
         const vdMap = new Map();         // circuitId -> voltage drop result
+        const zsMap = new Map();         // circuitId -> Zs loop impedance check
         const issues = [];
 
         const mainIn = Number(state.meta.mainBreaker.amps) || 40;
@@ -3493,6 +3618,19 @@
             issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
           }
 
+          // IEC 60364-4-41 Fault Loop Impedance (Zs) verification against breaker magnetic trip curve (B/C/D)
+          const zsRes = calculateZsLimit(c);
+          zsMap.set(c.id, zsRes);
+          if (zsRes.status === 'error') {
+            const msg = `מעגל ${cNum} (${c.name}): עכבת לולאת תקלה Zs = ${zsRes.measured.toFixed(2)}Ω חורגת מהמקסימום המותר ${zsRes.zsMax.toFixed(2)}Ω למא"ז ${c.amps}A ${c.curve} (Ia=${zsRes.ia}A) — לא ינותק תוך 0.4 שניות!`;
+            cList.push({ severity: 'error', msg });
+            issues.push({ severity: 'error', target: { kind: 'circuit', id: c.id }, msg });
+          } else if (zsRes.status === 'warning') {
+            const msg = `מעגל ${cNum} (${c.name}): עכבת לולאת תקלה Zs = ${zsRes.measured.toFixed(2)}Ω גבולית (מעל סף מדידה בשטח ${zsRes.zsField.toFixed(2)}Ω במקדם 0.8) — מומלץ לשפר הארקה או לעבור לאופיין B.`;
+            cList.push({ severity: 'warning', msg });
+            issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+          }
+
           // Phase accumulation
           if (cIs3P) {
             const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
@@ -3546,6 +3684,22 @@
           });
         }
 
+        // SI 61439 Thermal Power Dissipation check
+        const thermal = calculatePanelThermal(maxPhaseDemand, totalKw);
+        if (thermal.severity === 'error') {
+          issues.push({
+            severity: 'error',
+            target: { kind: 'panel', id: null },
+            msg: `פיזור חום בלוח (ת"י 61439): ${thermal.totalWatts.toFixed(1)}W חורג מיכולת הפיזור של ארון ${thermal.enclosureMods} מודולים (${thermal.maxWatts}W) — הגדל ארון או הוסף אוורור.`
+          });
+        } else if (thermal.severity === 'warning') {
+          issues.push({
+            severity: 'warning',
+            target: { kind: 'panel', id: null },
+            msg: `פיזור חום גבוה בלוח (ת"י 61439): ${thermal.totalWatts.toFixed(1)}W מתוך ${thermal.maxWatts}W (${thermal.loadPct.toFixed(0)}%) — מומלץ להגדיל ארון לרזרבה תרמית.`
+          });
+        }
+
         const errorCount = issues.filter(i => i.severity === 'error').length;
         const warnCount = issues.filter(i => i.severity === 'warning').length;
 
@@ -3559,6 +3713,8 @@
           issues,
           circuitIssues,
           vdMap,
+          zsMap,
+          thermal,
           errorCount,
           warnCount
         };
@@ -4957,10 +5113,10 @@
         const baseYTableTop = (state.circuits.length === 0 && isShortLandscape)
           ? (368 + topOff + mainRcdOff)
           : ((showTable ? 516 : 570) + topOff + mainRcdOff + circRcdOff);
-        const frameBottomPad = 14;
+        const frameBottomPad = 24;
 
         // Base content height before adapting sheet aspect ratio to viewport
-        const baseH = baseYTableTop + tableH + 16 + titleBlockH + 14 + frameBottomPad;
+        const baseH = baseYTableTop + tableH + 14 + titleBlockH + 8 + frameBottomPad;
 
         let W = baseW;
         let H = baseH;
@@ -4990,7 +5146,7 @@
         const vShift = extraV > 0 ? Math.round(isPortraitVp ? Math.min(extraV * 0.14, 180) : extraV * 0.25) : 0;
 
         // Vertical landmarks
-        const yFeedTop = 48 + vShift;
+        const yFeedTop = 50 + vShift;
         const yMainBrkTop = 104 + topOff + vShift;
         const yAuxBranch = 178 + topOff + vShift;
         const yMainRcdTop = yAuxBranch + 14;
@@ -5001,7 +5157,7 @@
         const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff + vShift;
         const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff + vShift;
         const yTableTop = baseYTableTop + vShift;
-        const yTitleTop = H - frameBottomPad - titleBlockH - 14;
+        const yTitleTop = H - frameBottomPad - titleBlockH - 8;
 
         if (!forExport) {
           lastSvgWidth = W;
@@ -5067,9 +5223,9 @@
               --cad-rcd-bg: #eff6ff;
               --cad-rcd-stroke: #2563eb;
               --cad-sel: #2563eb;
-              --cad-l1: #92400e;
-              --cad-l2: #1f2937;
-              --cad-l3: #1d4ed8;
+              --cad-l1: #854d0e;
+              --cad-l2: #ea580c;
+              --cad-l3: #1c1917;
               --cad-3p: #047857;
               --cad-warn: #d97706;
               --cad-err: #dc2626;
@@ -5079,7 +5235,8 @@
 
         function svgTextHe(x, y, side, attrs, content) {
           const anchor = side === 'right-of' ? 'end' : (side === 'left-of' ? 'start' : 'middle');
-          return `<text x="${x}" y="${y}" direction="rtl" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${content}</text>`;
+          const bidiSafe = String(content).replace(/(^|[\s(])(-[A-Z]+[0-9]*)(?=[\s—–•)]|$)/g, '$1\u200E$2\u200E');
+          return `<text x="${x}" y="${y}" direction="rtl" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${bidiSafe}</text>`;
         }
         function svgTextLtr(x, y, side, attrs, content) {
           const anchor = side === 'right-of' ? 'start' : (side === 'left-of' ? 'end' : 'middle');
@@ -5092,12 +5249,42 @@
         // Sheet background
         svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="var(--cad-bg)"/>`;
 
-        // Double CAD sheet border
-        svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 14 - frameBottomPad}" fill="none" stroke="var(--cad-border)" stroke-width="1.8"/>`;
-        svg += `<rect x="20" y="20" width="${W - 40}" height="${H - 20 - frameBottomPad - 6}" fill="none" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.6"/>`;
+        // IEC 61082-1 Technical Drawing Coordinate Frame (Columns 1-8, Rows A-F)
+        const fOut = 8;
+        const fIn = 24;
+        const fInW = W - fIn * 2;
+        const fInH = H - fIn - frameBottomPad;
+        const fOutW = W - fOut * 2;
+        const fOutH = H - fOut - (frameBottomPad - 16);
+        svg += `<rect x="${fOut}" y="${fOut}" width="${fOutW}" height="${fOutH}" fill="none" stroke="var(--cad-border)" stroke-width="1.2" opacity="0.8"/>`;
+        svg += `<rect x="${fIn}" y="${fIn}" width="${fInW}" height="${fInH}" fill="none" stroke="var(--cad-border)" stroke-width="1.6"/>`;
+        const gridCols = 8;
+        const gridColW = fInW / gridCols;
+        for (let ci = 0; ci < gridCols; ci++) {
+          const gx = fIn + ci * gridColW;
+          const gMid = gx + gridColW / 2;
+          if (ci > 0) {
+            svg += `<line x1="${gx}" y1="${fOut}" x2="${gx}" y2="${fIn}" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.65"/>`;
+            svg += `<line x1="${gx}" y1="${H - frameBottomPad}" x2="${gx}" y2="${H - frameBottomPad + 16}" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.65"/>`;
+          }
+          svg += `<text x="${gMid}" y="${fOut + 11.5}" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="var(--cad-muted)">${ci + 1}</text>`;
+          svg += `<text x="${gMid}" y="${H - frameBottomPad + 11.5}" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="var(--cad-muted)">${ci + 1}</text>`;
+        }
+        const rowLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const gridRowH = fInH / rowLetters.length;
+        for (let ri = 0; ri < rowLetters.length; ri++) {
+          const gy = fIn + ri * gridRowH;
+          const gMid = gy + gridRowH / 2 + 3;
+          if (ri > 0) {
+            svg += `<line x1="${fOut}" y1="${gy}" x2="${fIn}" y2="${gy}" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.65"/>`;
+            svg += `<line x1="${W - fIn}" y1="${gy}" x2="${W - fOut}" y2="${gy}" stroke="var(--cad-border)" stroke-width="0.7" opacity="0.65"/>`;
+          }
+          svg += `<text x="${fOut + 8}" y="${gMid}" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="var(--cad-muted)">${rowLetters[ri]}</text>`;
+          svg += `<text x="${W - fOut - 8}" y="${gMid}" text-anchor="middle" font-size="9" font-family="monospace" font-weight="700" fill="var(--cad-muted)">${rowLetters[ri]}</text>`;
+        }
 
         // =====================================================================
-        // 1. INCOMING SUPPLY (+ OPTIONAL 1-0-2 TRANSFER SWITCH) + MAIN BREAKER Q0
+        // 1. INCOMING SUPPLY (+ OPTIONAL 1-0-2 TRANSFER SWITCH) + MAIN BREAKER -Q0
         // =====================================================================
         const panelSel = !forExport && ui.selection.kind === 'panel';
         const mb = state.meta.mainBreaker;
@@ -5134,8 +5321,8 @@
           svg += `<path d="M ${centerX - 15} ${yTsTop + 14} A 18 18 0 0 1 ${centerX - 2} ${yTsTop + 9}" fill="none" stroke="var(--cad-muted)" stroke-width="1.1" stroke-dasharray="2,2"/>`;
           svg += `<line x1="${centerX}" y1="${yTsBot}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
 
-          // Labels for Transfer Switch
-          svg += svgTextHe(centerX + 18, yTsTop + 14, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', 'QS — מפסק מחליף 1-0-2');
+          // Labels for Transfer Switch (IEC 81346-2: -QS1)
+          svg += svgTextHe(centerX + 18, yTsTop + 14, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-QS1 — מפסק מחליף 1-0-2');
           svg += svgTextLtr(centerX + 18, yTsTop + 30, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.transferSwitchSpec));
         } else {
           svg += `<line x1="${centerX}" y1="${yFeedTop + 8}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
@@ -5149,9 +5336,9 @@
           svg += svgTextLtr(centerX + 18, yFeedTop + 42, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', esc(state.meta.incomingCable));
         }
 
-        // Main Breaker / Isolator Symbol
+        // Main Breaker / Isolator Symbol (IEC 81346-2: -Q0)
         svg += renderBreakerSymbol(centerX, yMainBrkTop, mb.type, mb.poles);
-        const q0Title = mb.type === 'Isolator' ? 'Q0 — מפסק מנתק ראשי' : 'Q0 — מפסק ראשי';
+        const q0Title = mb.type === 'Isolator' ? '-Q0 — מפסק מנתק ראשי' : '-Q0 — מפסק ראשי';
         svg += svgTextHe(centerX + 18, yMainBrkTop + 18, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', q0Title);
         if (mb.type === 'Isolator') {
           svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `Isolator ${esc(mb.poles)} ${mb.amps}A`);
@@ -5167,7 +5354,7 @@
           svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainRcdTop}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
           svg += renderRcdSymbol(centerX, yMainRcdTop);
           svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
-          const f0Title = mr.type === 'S' ? 'F0 — פחת ראשי סלקטיבי' : 'F0 — פחת ראשי';
+          const f0Title = mr.type === 'S' ? '-F0 — פחת ראשי סלקטיבי' : '-F0 — פחת ראשי';
           svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
           svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
           if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
@@ -5190,7 +5377,7 @@
           svg += `<line x1="${spdX - 11}" y1="${yAuxBranch - 98}" x2="${spdX + 11}" y2="${yAuxBranch - 98}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
           svg += `<line x1="${spdX - 7}" y1="${yAuxBranch - 103}" x2="${spdX + 7}" y2="${yAuxBranch - 103}" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
           svg += `<line x1="${spdX - 3}" y1="${yAuxBranch - 108}" x2="${spdX + 3}" y2="${yAuxBranch - 108}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
-          svg += svgTextHe(spdX - 24, yAuxBranch - 71, 'left-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', 'מגן נחשולים SPD');
+          svg += svgTextHe(spdX - 24, yAuxBranch - 71, 'left-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-FA1 — מגן נחשולים SPD');
           svg += svgTextLtr(spdX - 24, yAuxBranch - 56, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.spdSpec));
           svg += `</g>`;
         }
@@ -5202,7 +5389,7 @@
           svg += `<polyline points="${centerX},${yAuxBranch} ${mX},${yAuxBranch} ${mX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
           svg += `<circle cx="${mX}" cy="${yAuxBranch - 66}" r="18" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
           svg += `<text x="${mX}" y="${yAuxBranch - 62}" font-size="12" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">kWh</text>`;
-          svg += svgTextHe(mX + 24, yAuxBranch - 62, 'right-of', 'font-size="12" fill="var(--cad-muted)"', 'רב-מודד / מונה');
+          svg += svgTextHe(mX + 24, yAuxBranch - 62, 'right-of', 'font-size="12" fill="var(--cad-muted)"', '-P1 — רב-מודד / מונה');
           svg += `</g>`;
         }
 
@@ -5219,7 +5406,7 @@
           svg += `<polyline points="${centerX},${yAuxBranch} ${prX},${yAuxBranch} ${prX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
           svg += `<rect x="${prX - 18}" y="${yAuxBranch - 80}" width="36" height="32" rx="3" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
           svg += `<text x="${prX}" y="${yAuxBranch - 60}" font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">U&lt;&gt;</text>`;
-          svg += svgTextHe(prLx, yAuxBranch - 69, prSide, 'font-size="12" font-weight="700" fill="var(--cad-ink)"', 'ממסר חוסר פאזה');
+          svg += svgTextHe(prLx, yAuxBranch - 69, prSide, 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-KF1 — ממסר חוסר פאזה');
           svg += svgTextLtr(prLx, yAuxBranch - 54, prSide, 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.phaseRelaySpec));
           svg += `</g>`;
         }
@@ -5267,7 +5454,7 @@
           }
         }
 
-        // Draw each Group RCD Protection Zone & its sub-busbar (unmistakable grouping for F1 / F2 / ...)
+        // Draw each Group RCD Protection Zone & its sub-busbar (unmistakable grouping for -F1 / -F2 / ...)
         groupGeo.forEach(g => {
           if (g.kind === 'rcd') {
             const isSel = !forExport && ui.selection.kind === 'rcd' && ui.selection.id === g.group.id;
@@ -5298,8 +5485,8 @@
             // Drop from RCD bottom to sub-busbar
             svg += `<line x1="${rcdX}" y1="${yRcdTop + 54}" x2="${rcdX}" y2="${ySubBus}" stroke="var(--cad-rcd-stroke)" stroke-width="2.3"/>`;
 
-            // RCD Labels cleanly to the right of RCD symbol, strictly inside group bounds
-            svg += svgTextHe(lx, yRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', `F${g.rcdIndex} — ${esc(dispName)}`);
+            // RCD Labels cleanly to the right of RCD symbol, strictly inside group bounds (IEC 81346-2: -F1)
+            svg += svgTextHe(lx, yRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', `-F${g.rcdIndex} — ${esc(dispName)}`);
             svg += svgTextLtr(lx, yRcdTop + 34, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(g.group.poles)} ${g.group.amps}A / ${g.group.ma}mA`);
             if (!isCompact) {
               svg += svgTextLtr(lx, yRcdTop + 49, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `RCD Type ${esc(g.group.type)}`);
@@ -5384,9 +5571,10 @@
             svg += svgTextLtr(phBoxX + 13, yCircBrkTop + 29, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
           }
 
-          // RIGHT of breaker: Circuit Code + Protection (MCB-only under Group RCD; sensitivity included for RCBO)
+          // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) + Protection Rating
+          const iecTag = getIecDeviceTag(c, slot.origIdx);
           const rLblX = isRcbo ? (cx + 25) : (cx + 13);
-          svg += svgTextLtr(rLblX, yCircBrkTop + 15, 'right-of', 'font-size="11" font-weight="800" fill="var(--cad-ink)"', esc(circCode));
+          svg += svgTextLtr(rLblX, yCircBrkTop + 15, 'right-of', 'font-size="10.8" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
           if (c.device !== 'Reserve') {
             svg += svgTextLtr(rLblX, yCircBrkTop + 31, 'right-of', 'font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${c.amps}A ${esc(c.curve)}`);
             if (isRcbo) {
@@ -5611,42 +5799,43 @@
         }
 
         // =====================================================================
-        // 6. ENGINEERING TITLE BLOCK (כותרת תכנית / מסגרת שרטוט)
+        // 6. ISO 7200 ENGINEERING TITLE BLOCK (כותרת תכנית תקנית + תקן + דף)
         // =====================================================================
-        const tbLeft = 28;
-        const tbW = W - 56;
+        const tbLeft = 32;
+        const tbW = W - 64;
+        const th = analysis.thermal || calculatePanelThermal(analysis.maxPhaseDemand, analysis.totalKw);
         svg += `<g class="svg-clickable" data-kind="panel">`;
         svg += `<rect x="${tbLeft}" y="${yTitleTop}" width="${tbW}" height="${titleBlockH}" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="1.4"/>`;
 
-        const c1 = tbLeft + tbW * 0.22;
-        const c2 = tbLeft + tbW * 0.48;
-        const c3 = tbLeft + tbW * 0.74;
+        const c1 = tbLeft + tbW * 0.24;
+        const c2 = tbLeft + tbW * 0.50;
+        const c3 = tbLeft + tbW * 0.76;
         svg += `<line x1="${c1}" y1="${yTitleTop}" x2="${c1}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
         svg += `<line x1="${c2}" y1="${yTitleTop}" x2="${c2}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
         svg += `<line x1="${c3}" y1="${yTitleTop}" x2="${c3}" y2="${yTitleTop + titleBlockH}" stroke="var(--cad-border)" stroke-width="1"/>`;
 
         // Box 4 (Rightmost): Project & Panel Name
-        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'שם פרויקט ולוח:');
-        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 43, 'left-of', 'font-size="14" font-weight="700" fill="var(--cad-ink)"', esc(state.meta.panelName));
-        svg += svgTextHe(tbLeft + tbW - 14, yTitleTop + 61, 'left-of', 'font-size="12" fill="var(--cad-muted)"', esc(state.meta.projectName));
+        svg += svgTextHe(tbLeft + tbW - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', 'שם פרויקט ולוח:');
+        svg += svgTextHe(tbLeft + tbW - 12, yTitleTop + 42, 'left-of', 'font-size="14" font-weight="700" fill="var(--cad-ink)"', esc(state.meta.panelName));
+        svg += svgTextHe(tbLeft + tbW - 12, yTitleTop + 61, 'left-of', 'font-size="11.5" fill="var(--cad-muted)"', esc(state.meta.projectName));
 
         // Box 3: Electrical System Specs
-        svg += svgTextHe(c3 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', 'נתוני הזנה ושיטת הגנה:');
-        svg += svgTextLtr(c3 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${esc(sysVoltage)} | ${esc(state.meta.earthing)}`);
-        svg += svgTextLtr(c3 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Main: ${esc(mb.poles)} ${mb.amps}A | ${esc(state.meta.incomingCable)}`);
+        svg += svgTextHe(c3 - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', 'נתוני הזנה ושיטת הגנה:');
+        svg += svgTextLtr(c3 - 12, yTitleTop + 42, 'left-of', 'font-size="11.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${esc(sysVoltage)} | ${esc(state.meta.earthing)}`);
+        svg += svgTextLtr(c3 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `-Q0: ${esc(mb.poles)} ${mb.amps}A | ${esc(state.meta.incomingCable)}`);
 
-        // Box 2: Load Summary
-        svg += svgTextHe(c2 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `סיכום עומסים (מקדם ביקוש ${state.meta.diversityFactor}):`);
-        svg += svgTextLtr(c2 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P = ${analysis.totalKw.toFixed(1)} kW | Imax = ${analysis.maxPhaseDemand.toFixed(1)} A`);
+        // Box 2: Load & SI 61439 Thermal Summary
+        svg += svgTextHe(c2 - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', `עומסים ופיזור חום (RDF ${state.meta.diversityFactor}):`);
+        svg += svgTextLtr(c2 - 12, yTitleTop + 42, 'left-of', 'font-size="11.2" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P=${analysis.totalKw.toFixed(1)}kW | Imax=${analysis.maxPhaseDemand.toFixed(1)}A | ΔP=${th.totalWatts.toFixed(1)}W`);
         const phText = state.meta.systemType === '3P'
           ? `L1:${analysis.phaseAmpsDemand.L1.toFixed(1)}A  L2:${analysis.phaseAmpsDemand.L2.toFixed(1)}A  L3:${analysis.phaseAmpsDemand.L3.toFixed(1)}A`
           : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A (1~)`;
-        svg += svgTextLtr(c2 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', phText);
+        svg += svgTextLtr(c2 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', phText);
 
-        // Box 1 (Leftmost): Designer, Date, Rev
-        svg += svgTextHe(c1 - 14, yTitleTop + 23, 'left-of', 'font-size="12" fill="var(--cad-muted)"', `מתכנן: ${esc(state.meta.designer)}`);
-        svg += svgTextLtr(c1 - 14, yTitleTop + 43, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `Date: ${esc(state.meta.date)}`);
-        svg += svgTextLtr(c1 - 14, yTitleTop + 61, 'left-of', 'font-size="12" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-01`);
+        // Box 1 (Leftmost): ISO 7200 Designer, Standard, Date, Rev & Sheet 1/1
+        svg += svgTextHe(c1 - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', `מתכנן: ${esc(state.meta.designer || '—')} • ${esc(state.meta.date)}`);
+        svg += svgTextLtr(c1 - 12, yTitleTop + 42, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', 'IEC 60617 / 81346 / SI 61439');
+        svg += svgTextLtr(c1 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-01 • Sheet 1/1`);
         svg += `</g>`;
 
         svg += `</svg>`;
@@ -5970,9 +6159,9 @@
               --cad-rcd-bg: #eff6ff;
               --cad-rcd-stroke: #2563eb;
               --cad-sel: #2563eb;
-              --cad-l1: #92400e;
-              --cad-l2: #1f2937;
-              --cad-l3: #1d4ed8;
+              --cad-l1: #854d0e;
+              --cad-l2: #ea580c;
+              --cad-l3: #1c1917;
               --cad-3p: #047857;
               --cad-warn: #d97706;
               --cad-err: #dc2626;
@@ -8382,6 +8571,18 @@
                 <div>
                   <label class="block text-[var(--muted-foreground)] mb-1">עכבת לולאת תקלה Zs (Ω)</label>
                   <input id="inp-c-zs" type="text" value="${esc(c.zs || '')}" placeholder="לדוגמה: 0.42" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+                  ${c.device !== 'Reserve' ? (() => {
+                    const zs = (analysis.zsMap && analysis.zsMap.get(c.id)) || calculateZsLimit(c);
+                    const zClr = zs.status === 'error' ? 'var(--error)' : (zs.status === 'warning' ? 'var(--warning)' : (zs.status === 'ok' ? 'var(--success)' : 'var(--muted-foreground)'));
+                    const zMsg = zs.status === 'error'
+                      ? `✕ חורג ממקס׳ ${zs.zsMax.toFixed(2)}Ω (לא ינותק תוך 0.4s!)`
+                      : (zs.status === 'warning'
+                        ? `⚠ גבולי — מעל סף שטח ${zs.zsField.toFixed(2)}Ω (מקס׳ ${zs.zsMax.toFixed(2)}Ω)`
+                        : (zs.status === 'ok'
+                          ? `✓ תקין (${zs.measured.toFixed(2)}Ω ≤ ${zs.zsField.toFixed(2)}Ω בשטח)`
+                          : `סף ל-${zs.amps}A ${zs.curve}: ≤${zs.zsField.toFixed(2)}Ω בשטח (מקס׳ ${zs.zsMax.toFixed(2)}Ω)`));
+                    return `<div class="mt-1 text-[10.5px] font-medium" style="color:${zClr};">${zMsg}</div>`;
+                  })() : ''}
                 </div>
                 <div>
                   <label class="block text-[var(--muted-foreground)] mb-1">התנגדות בידוד (MΩ)</label>
@@ -9168,11 +9369,11 @@
         const barsEl = document.getElementById('phase-bars-container');
         const phases = is3P
           ? [
-              { key: 'L1', label: 'פאזה L1 (R)', color: 'var(--warning)' },
-              { key: 'L2', label: 'פאזה L2 (S)', color: 'var(--chart-2)' },
-              { key: 'L3', label: 'פאזה L3 (T)', color: 'var(--chart-1)' }
+              { key: 'L1', label: 'פאזה L1 (חום)', color: '#854d0e' },
+              { key: 'L2', label: 'פאזה L2 (חום-כתום)', color: '#ea580c' },
+              { key: 'L3', label: 'פאזה L3 (חום-שחור)', color: '#292524' }
             ]
-          : [{ key: 'L1', label: 'פאזה יחידה L1', color: 'var(--primary)' }];
+          : [{ key: 'L1', label: 'פאזה יחידה L1 (חום)', color: '#854d0e' }];
 
         barsEl.innerHTML = phases.map(p => {
           const ampsD = analysis.phaseAmpsDemand[p.key];
@@ -9200,6 +9401,72 @@
             <span class="font-bold ${analysis.imbalancePct > 25 ? 'text-[var(--warning)]' : 'text-[var(--success)]'}"><span class="font-mono ltr-num">${analysis.imbalancePct.toFixed(0)}%</span> ${analysis.imbalancePct <= 25 ? '(מאוזן ✓)' : '(מומלץ לאזן)'}</span>
           </div>
         ` : '');
+
+        // SI 61439 Thermal Dissipation & Israeli Conductor Standard Card
+        const thBody = document.getElementById('thermal-61439-body');
+        const thPill = document.getElementById('thermal-summary-pill');
+        const th = analysis.thermal || calculatePanelThermal(analysis.maxPhaseDemand, analysis.totalKw);
+        if (thPill) {
+          if (th.severity === 'error') {
+            thPill.textContent = 'חריגה תרמית ✕';
+            thPill.style.background = 'rgba(220,38,38,0.14)';
+            thPill.style.color = 'var(--error)';
+          } else if (th.severity === 'warning') {
+            thPill.textContent = 'עומס תרמי גבוה ⚠';
+            thPill.style.background = 'rgba(217,119,6,0.15)';
+            thPill.style.color = 'var(--warning)';
+          } else {
+            thPill.textContent = 'עומד בת"י 61439 ✓';
+            thPill.style.background = 'rgba(22,163,74,0.14)';
+            thPill.style.color = 'var(--success)';
+          }
+        }
+        if (thBody) {
+          const b = th.breakdown;
+          const barClr = th.severity === 'error' ? 'var(--error)' : (th.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+          const zsChecked = analysis.zsMap ? Array.from(analysis.zsMap.values()).filter(z => z.measured !== null) : [];
+          const zsFails = zsChecked.filter(z => z.status === 'error').length;
+          thBody.innerHTML = `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span>פיזור חום משוער בלוח (מקדם בו-זמניות <strong class="font-mono ltr-num">RDF=${th.rdf}</strong>):</span>
+                <strong class="font-mono ltr-num" style="color:${barClr};">${th.totalWatts.toFixed(1)}W / ${th.maxWatts}W (${th.loadPct.toFixed(0)}%)</strong>
+              </div>
+              <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${Math.min(100, th.loadPct).toFixed(1)}%; background:${barClr};"></div>
+              </div>
+            </div>
+            <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));">
+              <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[10px] text-[var(--muted-foreground)]">מפסק ראשי (-Q0)</div>
+                <div class="font-mono font-bold ltr-num">${b.mainWatts.toFixed(1)} W</div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[10px] text-[var(--muted-foreground)]">פחתים (-F0/-F#)</div>
+                <div class="font-mono font-bold ltr-num">${b.rcdWatts.toFixed(1)} W</div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[10px] text-[var(--muted-foreground)]">מא"זים וציוד (-Q/-FC)</div>
+                <div class="font-mono font-bold ltr-num">${(b.circWatts + b.auxWatts).toFixed(1)} W</div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                <div class="text-[10px] text-[var(--muted-foreground)]">קיבולת ארון (${th.enclosureMods}M)</div>
+                <div class="font-mono font-bold ltr-num">${th.maxWatts} W</div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--muted-foreground)]">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-[var(--foreground)]">צבעי מוליכים (תקנות החשמל):</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#854d0e;"></span>L1 חום</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#ea580c;"></span>L2 חום-כתום</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#1c1917;"></span>L3 חום-שחור</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#2563eb;"></span>N כחול</span>
+                <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:linear-gradient(135deg,#eab308 50%,#16a34a 50%);"></span>PE צהוב-ירוק</span>
+              </div>
+              <span>בדיקות Zs שהוזנו: <strong class="font-mono ltr-num">${zsChecked.length}</strong>${zsFails > 0 ? ` (<span style="color:var(--error);">${zsFails} חורגים!</span>)` : ''}</span>
+            </div>
+          `;
+        }
 
         // Validation list
         const pill = document.getElementById('checks-summary-pill');
@@ -9543,7 +9810,7 @@
         const cols = Number(ui.panelCols) || 18;
         const items = [];
 
-        // 1. Main Breaker Q0
+        // 1. Main Breaker -Q0 (IEC 81346-2)
         const mbBaseW = getDinPolesWidth(mb.poles);
         const mbW = mb.type === 'MCCB' ? Math.max(4, mbBaseW) : mbBaseW;
         items.push({
@@ -9551,7 +9818,7 @@
           id: null,
           role: 'main',
           width: mbW,
-          code: 'Q0',
+          code: '-Q0',
           rating: `${mb.poles} ${mb.amps}A`,
           sub: mb.type === 'Isolator' ? 'מנתק ראשי' : `${mb.type} ${mb.ka}kA`,
           label: 'מפסק ראשי',
@@ -9559,11 +9826,11 @@
           accent: '#1e3a8a'
         });
 
-        // 2. Special DIN devices on main supply
+        // 2. Special DIN devices on main supply (IEC 81346-2)
         if (m.hasTransferSwitch) {
           items.push({
             kind: 'panel', id: null, role: 'transfer', width: 4,
-            code: 'QS', rating: '1-0-2', sub: m.transferSwitchSpec || '4P 40A',
+            code: '-QS1', rating: '1-0-2', sub: m.transferSwitchSpec || '4P 40A',
             label: 'מחליף רשת/גנר׳', phase: '3~', accent: '#7c3aed'
           });
         }
@@ -9571,50 +9838,51 @@
           const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
           items.push({
             kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
-            code: 'F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA S`,
+            code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA S`,
             label: 'פחת ראשי S', phase: '3~', accent: '#0369a1'
           });
         }
         if (m.hasSpd) {
           items.push({
             kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
-            code: 'SPD', rating: 'T2 40kA', sub: m.spdSpec || 'T2 4P',
-            label: 'מגן ברקים', phase: 'SPD', accent: '#dc2626'
+            code: '-FA1', rating: 'T2 40kA', sub: m.spdSpec || 'T2 4P',
+            label: 'מגן ברקים SPD', phase: 'SPD', accent: '#dc2626'
           });
         }
         if (m.hasPhaseRelay) {
           items.push({
             kind: 'panel', id: null, role: 'relay', width: 2,
-            code: 'KV', rating: 'U</U>', sub: 'הגנת מתח',
+            code: '-KF1', rating: 'U</U>', sub: 'הגנת מתח',
             label: 'ממסר פאזות', phase: '3~', accent: '#d97706'
           });
         }
         if (m.hasMeter) {
           items.push({
             kind: 'panel', id: null, role: 'meter', width: 4,
-            code: 'kWh', rating: 'MID', sub: 'מונה אנרגיה',
+            code: '-P1', rating: 'MID', sub: 'מונה אנרגיה',
             label: 'מונה kWh', phase: '3~', accent: '#0f766e'
           });
         }
 
         // Helper to push a circuit (plus optional series RCD right before it)
         const circIndexMap = new Map();
-        state.circuits.forEach((c, idx) => circIndexMap.set(c.id, idx + 1));
+        state.circuits.forEach((c, idx) => circIndexMap.set(c.id, idx));
 
         const phaseAccent = (ph) => {
-          if (ph === 'L1') return '#92400e';
-          if (ph === 'L2') return '#0f172a';
-          if (ph === 'L3') return '#64748b';
-          return '#2563eb';
+          if (ph === 'L1') return '#854d0e'; // חום
+          if (ph === 'L2') return '#ea580c'; // חום-כתום
+          if (ph === 'L3') return '#1c1917'; // חום-שחור
+          return '#047857';                  // 3P
         };
 
         const pushCircuit = (c) => {
-          const num = circIndexMap.get(c.id) || 1;
-          if (c.hasSeriesRcd) {
+          const origIdx = circIndexMap.has(c.id) ? circIndexMap.get(c.id) : 0;
+          const num = origIdx + 1;
+          if (c.hasSeriesRcd && c.device !== 'RCBO') {
             const srW = (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') ? 4 : 2;
             items.push({
               kind: 'circuit', id: c.id, role: 'rcd', width: srW,
-              code: `FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
+              code: `-FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
               label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7'
             });
           }
@@ -9626,16 +9894,16 @@
             id: c.id,
             role: isRcbo ? 'rcbo' : 'mcb',
             width: effectiveW,
-            code: `Q${num}`,
+            code: getIecDeviceTag(c, origIdx),
             rating: `${c.curve || 'C'}${c.amps}`,
             sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
             label: c.name || `מעגל ${num}`,
             phase: c.phase || 'L1',
-            accent: phaseAccent(c.phase)
+            accent: isRcbo ? '#2563eb' : phaseAccent(c.phase)
           });
         };
 
-        // 3. RCD groups followed immediately by their child circuits
+        // 3. RCD groups followed immediately by their child circuits (excluding RCBOs which feed direct)
         state.rcdGroups.forEach((rcd, rIdx) => {
           const rcdW = getDinPolesWidth(rcd.poles || (m.systemType === '3P' ? '4P' : '2P'));
           items.push({
@@ -9643,19 +9911,19 @@
             id: rcd.id,
             role: 'rcd',
             width: rcdW,
-            code: `F${rIdx + 1}`,
+            code: `-F${rIdx + 1}`,
             rating: `${rcd.amps}A`,
             sub: `${rcd.ma || 30}mA ${rcd.type || 'A'}`,
             label: rcd.name || `פחת ${rIdx + 1}`,
             phase: rcdW >= 4 ? '3~' : 'L1',
             accent: '#2563eb'
           });
-          state.circuits.filter(c => c.rcdGroupId === rcd.id).forEach(pushCircuit);
+          state.circuits.filter(c => c.rcdGroupId === rcd.id && c.device !== 'RCBO').forEach(pushCircuit);
         });
 
-        // 4. Direct circuits (no RCD group)
+        // 4. Direct circuits (RCBOs & non-grouped feeders)
         const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
-        state.circuits.filter(c => !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
+        state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
 
         // Pack into DIN rows without splitting any multi-module device across rows
         const rows = [];
@@ -9958,21 +10226,21 @@
           <path d="${d}" fill="none" stroke="#fef08a" stroke-opacity="0.4" stroke-width="1" stroke-linecap="round"/>
         `;
 
-        // Helper: phase color -> insulated wire palette (Israeli IEC 60446)
+        // Helper: phase color -> insulated wire palette (Israeli Electricity Regulations / IEC 60445)
         const wireColorsForPole = (item, poleIdx, isNeutralPole) => {
-          if (isNeutralPole) return ['#2563eb', '#93c5fd']; // Neutral = Vivid Blue
+          if (isNeutralPole) return ['#2563eb', '#93c5fd']; // N = Blue (כחול)
           if (item.width >= 3) {
             const p3 = [
-              ['#92400e', '#d97706'], // L1 Brown
-              ['#1e293b', '#64748b'], // L2 Black
-              ['#6b7280', '#cbd5e1']  // L3 Gray
+              ['#854d0e', '#d97706'], // L1 = Brown (חום)
+              ['#c2410c', '#fb923c'], // L2 = Brown-Orange (חום-כתום)
+              ['#1c1917', '#78350f']  // L3 = Brown-Black (חום-שחור)
             ];
             return p3[poleIdx % 3];
           }
           const ph = String(item.phase || 'L1');
-          if (ph === 'L2') return ['#1e293b', '#64748b'];
-          if (ph === 'L3') return ['#6b7280', '#cbd5e1'];
-          return ['#92400e', '#d97706'];
+          if (ph === 'L2') return ['#c2410c', '#fb923c'];
+          if (ph === 'L3') return ['#1c1917', '#78350f'];
+          return ['#854d0e', '#d97706'];
         };
 
         // Helper: render realistic deep recessed Phillips/Pozidriv terminal screw cavity (ABB style)
@@ -10192,8 +10460,9 @@
               const leftX = bx + 6;
               // Crisp full-width ABB red accent stripe
               parts.push(`<rect x="${bx + 1.5}" y="${ry + 42}" width="${bw - 3}" height="5" fill="#dc2626"/>`);
-              parts.push(`<text x="${leftX}" y="${ry + 38.5}" fill="#374151" font-size="7.2" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
-              parts.push(`<text x="${bx + bw - 6}" y="${ry + 38.5}" text-anchor="end" fill="#6b7280" font-size="6.4" font-family="monospace">${esc(item.sub)}</text>`);
+              parts.push(`<text x="${leftX}" y="${ry + 38.5}" fill="#374151" font-size="6.8" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+              const rcboShortSub = item.width <= 2 ? String(item.sub || '').split('•').pop().trim() : item.sub;
+              parts.push(`<text x="${bx + bw - 5}" y="${ry + 38.5}" text-anchor="end" fill="#6b7280" font-size="6.1" font-family="monospace">${esc(rcboShortSub)}</text>`);
 
               // Left pole: molded white recessed square T (TEST) pushbutton
               const tbX = bx + 8;
@@ -10378,18 +10647,19 @@
               parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="2.2" fill="url(#screwHead)"/>`);
             }
             // Crisp bar label pill on right edge
-            parts.push(`<rect x="${x0 + wBar - 66}" y="${barY + 5}" width="50" height="16" rx="3" fill="#ffffff" stroke="${labelColor}" stroke-width="0.9"/>`);
-            parts.push(`<text x="${x0 + wBar - 41}" y="${barY + 16}" text-anchor="middle" fill="${labelColor}" font-size="8.5" font-weight="800">${labelText}</text>`);
+            parts.push(`<rect x="${x0 + wBar - 74}" y="${barY + 5}" width="58" height="16" rx="3" fill="#ffffff" stroke="${labelColor}" stroke-width="0.9"/>`);
+            parts.push(`<text x="${x0 + wBar - 45}" y="${barY + 16}" direction="ltr" unicode-bidi="embed" text-anchor="middle" fill="${labelColor}" font-size="8" font-weight="800">${labelText}</text>`);
           };
 
-          renderBottomTermBar(railX0, halfW, 'N אפס', '#1d4ed8', false, nCount);
-          renderBottomTermBar(railX0 + halfW + 22, halfW, 'PE הארקה', '#15803d', true, peCount);
+          renderBottomTermBar(railX0, halfW, '-XN • אפס', '#1d4ed8', false, nCount);
+          renderBottomTermBar(railX0 + halfW + 22, halfW, '-XPE • הארקה', '#15803d', true, peCount);
         }
 
-        // Bottom Cabinet Engineering Footer Strip
+        // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal)
+        const thP = (analysis && analysis.thermal) || calculatePanelThermal(analysis ? analysis.maxPhaseDemand : 0, analysis ? analysis.totalKw : 0);
         const fy = svgH - 11;
-        parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • ארון מומלץ (כולל 20% רזרבה): ${layout.recSize} מודולים</text>`);
-        parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">Azikr CAD • DIN 35mm System Pro Front View</text>`);
+        parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • פיזור חום ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W • מומלץ: ${layout.recSize}M</text>`);
+        parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">Azikr CAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
         parts.push(`</svg>`);
         return parts.join('');
       }
@@ -10417,12 +10687,14 @@
         const mb = m.mainBreaker;
         const sysTxt = m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
         const spareOk = layout.sparePct >= 20;
+        const th = an.thermal || calculatePanelThermal(an.maxPhaseDemand, an.totalKw);
+        const thColor = th.severity === 'error' ? 'var(--error)' : (th.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
 
         if (statsEl) {
           statsEl.innerHTML = `
             <span>מודולים: <strong class="font-mono ltr-num">${layout.usedModules}/${layout.totalSlots}M (${layout.fillPct}%)</strong></span>
             <span>רזרבה: <strong class="font-mono ltr-num" style="color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules}M (${layout.sparePct}%) ${spareOk ? '✓' : '⚠'}</strong></span>
-            <span class="desk-only">ארון מומלץ: <strong class="text-[var(--primary)]">${layout.recSize} מודולים</strong></span>
+            <span class="desk-only">פיזור חום (61439): <strong class="font-mono ltr-num" style="color:${thColor};">${th.totalWatts.toFixed(1)}W/${th.maxWatts}W ${th.ok ? '✓' : '✕'}</strong></span>
             <span class="desk-only">הזנה: <strong class="font-mono ltr-num">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</strong></span>
           `;
         }
