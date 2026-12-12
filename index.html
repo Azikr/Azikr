@@ -561,8 +561,27 @@
     }
     html.force-landscape-rot .sld-sidebar,
     html.force-landscape-rot #inspector-body,
-    html.force-landscape-rot #rot-select-list {
+    html.force-landscape-rot #rot-select-list,
+    html.force-landscape-rot #export-dropdown,
+    html.force-landscape-rot #view-checks,
+    html.force-landscape-rot #view-boq,
+    html.force-landscape-rot #view-ev,
+    html.force-landscape-rot #view-table .overflow-auto,
+    html.force-landscape-rot #checks-list,
+    html.force-landscape-rot #fp-checks-list,
+    html.force-landscape-rot #wall-elev-host,
+    html.force-landscape-rot #phase-balance-body,
+    html.force-landscape-rot #quote-modal-body {
       touch-action: none;
+    }
+    html.force-landscape-rot #export-dropdown {
+      max-height: calc(var(--fl-vw, 100vw) - 52px) !important;
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+    html.force-landscape-rot #export-dropdown button {
+      padding-top: 6px;
+      padding-bottom: 6px;
     }
     #rot-select-list > * {
       flex-shrink: 0;
@@ -762,12 +781,12 @@
           <span class="desk-only">קובץ / ייצוא</span>
           <span class="text-[10px]">▾</span>
         </button>
-        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs" style="width:224px;">
+        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:224px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
           <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
           <div class="my-1 border-t border-[var(--border)]"></div>
           <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
             <span>הורד שרטוט SVG</span>
-            <span class="text-[var(--muted-foreground)] font-mono">וקטורי</span>
+            <span class="text-[var(--muted-foreground)]" style="font-size:10.5px;">וקטורי</span>
           </button>
           <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
             <span>ייצוא AutoCAD</span>
@@ -845,6 +864,11 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>תצוגת שרטוט</span>
             </button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="fp-tool-grid">
+              <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
+              <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
+            </div>
           </aside>
 
           <!-- SVG Pan/Zoom Viewport -->
@@ -1036,7 +1060,7 @@
               </div>
             </div>
 
-            <div id="priced-boq-summary" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));"></div>
+            <div id="priced-boq-summary" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"></div>
 
             <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
               <table class="w-full text-xs text-right border-collapse">
@@ -1198,6 +1222,11 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
               <span>רקע וקנ"מ</span>
             </button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="fp-tool-grid">
+              <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
+              <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
+            </div>
             <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
           </aside>
 
@@ -1250,7 +1279,7 @@
           </div>
 
           <!-- EV KPI Strip -->
-          <div id="ev-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(195px, 1fr));"></div>
+          <div id="ev-kpi-strip" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"></div>
 
           <!-- EV Config + Auto Engineering Spec -->
           <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));">
@@ -1346,6 +1375,11 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               <span>ייצוא והדפסה</span>
             </button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="fp-tool-grid">
+              <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
+              <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
+            </div>
           </aside>
 
           <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
@@ -1405,13 +1439,31 @@
     </div>
   </div>
 
+  <!-- Upright In-App Prompt Modal (replaces sideways Android window.prompt dialogs) -->
+  <div id="rot-prompt-overlay" class="no-print hidden fixed flex items-center justify-center p-3" style="top:0; right:0; bottom:0; left:0; z-index:96; background:rgba(15,23,42,0.52);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(360px, 88%); max-height:86%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--card)]">
+        <strong id="rot-prompt-title" class="text-xs font-bold truncate">הזנת ערך</strong>
+        <button id="btn-rot-prompt-close" type="button" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:26px; padding:0 9px; font-size:11px;">✕</button>
+      </div>
+      <div class="p-3 space-y-2.5 text-xs bg-[var(--background)]">
+        <label id="rot-prompt-label" for="rot-prompt-input" class="block font-medium text-[var(--foreground)]"></label>
+        <input id="rot-prompt-input" type="text" class="w-full px-2.5 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
+      </div>
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs bg-[var(--card)]">
+        <button id="btn-rot-prompt-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
+        <button id="btn-rot-prompt-ok" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ אישור</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Wall Elevation View Modal (True Heights Architectural Section) -->
-  <div id="wall-elev-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(940px, 96vw); max-height:90vh;">
-      <div class="px-4 py-2.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+  <div id="wall-elev-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(940px, 94%); max-height:92%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold">📐 חזית קיר</span>
-          <strong id="wall-elev-title" class="text-sm">מבט חזית גבהים</strong>
+          <strong id="wall-elev-title" class="text-xs sm:text-sm">מבט חזית גבהים</strong>
         </div>
         <div class="flex items-center gap-2">
           <label class="flex items-center gap-1 text-[var(--muted-foreground)]">
@@ -1422,24 +1474,24 @@
           <button id="btn-wall-elev-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
         </div>
       </div>
-      <div id="wall-elev-host" class="flex-1 overflow-auto p-4 flex items-center justify-center bg-[var(--background)]"></div>
+      <div id="wall-elev-host" class="flex-1 overflow-auto p-3 flex items-center justify-center bg-[var(--background)]"></div>
     </div>
   </div>
 
   <!-- Before / After Auto Phase Optimizer Modal -->
-  <div id="phase-balance-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(680px, 96vw); max-height:90vh;">
-      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold">⚖ אופטימיזציית פאזות</span>
-          <strong class="text-sm">השוואת לפני / אחרי (L1 / L2 / L3)</strong>
+  <div id="phase-balance-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(680px, 94%); max-height:92%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-[var(--secondary)] font-bold shrink-0">⚖ אופטימיזציית פאזות</span>
+          <strong class="text-xs truncate">השוואת לפני / אחרי (L1 / L2 / L3)</strong>
         </div>
-        <button id="btn-pb-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+        <button id="btn-pb-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0">✕ סגור</button>
       </div>
-      <div id="phase-balance-body" class="flex-1 overflow-auto p-4 space-y-4 text-xs bg-[var(--background)]"></div>
-      <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)]">
-        <span id="pb-footer-note" class="text-[var(--muted-foreground)]">השינוי נשמר בהיסטוריית הביטול (Ctrl+Z)</span>
-        <div class="flex items-center gap-2">
+      <div id="phase-balance-body" class="flex-1 overflow-auto p-3 space-y-3 text-xs bg-[var(--background)]"></div>
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)] shrink-0">
+        <span id="pb-footer-note" class="text-[var(--muted-foreground)] truncate">השינוי נשמר בהיסטוריית הביטול (Ctrl+Z)</span>
+        <div class="flex items-center gap-2 shrink-0">
           <button id="btn-pb-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
           <button id="btn-pb-apply" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ אשר והחל איזון</button>
         </div>
@@ -1448,16 +1500,16 @@
   </div>
 
   <!-- Stage 3: Customer Quote PDF Generator Modal (Logo, Price, Work Description, Signature) -->
-  <div id="quote-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(840px, 96vw); max-height:92vh;">
-      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">💰 הצעת מחיר PDF</span>
-          <strong class="text-sm">הפקת הצעת מחיר רשמית ללקוח (לוגו, מחירון, תיאור עבודה וחתימה)</strong>
+  <div id="quote-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(840px, 94%); max-height:92%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold shrink-0">💰 הצעת מחיר PDF</span>
+          <strong class="text-xs truncate">הפקת הצעת מחיר רשמית ללקוח (לוגו, מחירון, תיאור עבודה וחתימה)</strong>
         </div>
-        <button id="btn-quote-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
+        <button id="btn-quote-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0">✕ סגור</button>
       </div>
-      <div class="flex-1 overflow-auto p-4 space-y-3 text-xs bg-[var(--background)]">
+      <div id="quote-modal-body" class="flex-1 overflow-auto p-3 space-y-3 text-xs bg-[var(--background)]">
         <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));">
           <!-- Contractor Details (persisted across projects) -->
           <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
@@ -3151,8 +3203,12 @@
       function updateUndoRedoButtons() {
         const u = document.getElementById('btn-undo');
         const r = document.getElementById('btn-redo');
-        if (u) u.disabled = historyStack.length === 0;
-        if (r) r.disabled = redoStack.length === 0;
+        const canUndo = historyStack.length > 0;
+        const canRedo = redoStack.length > 0;
+        if (u) u.disabled = !canUndo;
+        if (r) r.disabled = !canRedo;
+        document.querySelectorAll('[data-undo-btn]').forEach(b => { b.disabled = !canUndo; });
+        document.querySelectorAll('[data-redo-btn]').forEach(b => { b.disabled = !canRedo; });
       }
 
       // =========================================================================
@@ -6615,7 +6671,7 @@
             <div class="space-y-2">
               <button type="button" id="sub-panel-svg" class="${rowBtnCls(false)}" style="font-size:11.5px;">
                 <span>הורד שרטוט חזית לוח (SVG)</span>
-                <span class="font-mono text-[var(--muted-foreground)]">וקטורי</span>
+                <span class="text-[var(--muted-foreground)]" style="font-size:10.5px;">וקטורי</span>
               </button>
               <button type="button" id="sub-panel-print" class="${rowBtnCls(true)}" style="font-size:11.5px;">
                 <span>הדפסת מדבקות לוח 1:1</span>
@@ -8892,10 +8948,11 @@
           const over = ampsD > mainIn;
           return `
             <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center justify-between text-xs gap-2">
                 <span class="font-semibold">${p.label}</span>
-                <span class="font-mono ltr-num ${over ? 'text-[var(--error)] font-bold' : ''}">
-                  ${ampsD.toFixed(1)}A / ${mainIn}A  <span class="text-[var(--muted-foreground)]">(מותקן: ${kw.toFixed(1)}kW | ${ampsN.toFixed(1)}A)</span>
+                <span class="flex items-center gap-1.5 ${over ? 'text-[var(--error)] font-bold' : ''}">
+                  <span class="font-mono ltr-num">${ampsD.toFixed(1)}A / ${mainIn}A</span>
+                  <span class="text-[var(--muted-foreground)]">(מותקן: <span class="font-mono ltr-num">${kw.toFixed(1)}kW | ${ampsN.toFixed(1)}A</span>)</span>
                 </span>
               </div>
               <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
@@ -8906,7 +8963,7 @@
         }).join('') + (is3P ? `
           <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
             <span class="text-[var(--muted-foreground)]">הפרש חוסר איזון בין הפאזות:</span>
-            <span class="font-mono font-bold ltr-num ${analysis.imbalancePct > 25 ? 'text-[var(--warning)]' : 'text-[var(--success)]'}">${analysis.imbalancePct.toFixed(0)}% ${analysis.imbalancePct <= 25 ? '(מאוזן ✓)' : '(מומלץ לאזן)'}</span>
+            <span class="font-bold ${analysis.imbalancePct > 25 ? 'text-[var(--warning)]' : 'text-[var(--success)]'}"><span class="font-mono ltr-num">${analysis.imbalancePct.toFixed(0)}%</span> ${analysis.imbalancePct <= 25 ? '(מאוזן ✓)' : '(מומלץ לאזן)'}</span>
           </div>
         ` : '');
 
@@ -10261,7 +10318,7 @@
           </div>
           <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
             <div class="text-[10px] text-[var(--muted-foreground)]">⏱️ זמן טעינה משוער (20%→80%)</div>
-            <div class="font-bold font-mono ltr-num" style="font-size:16px;">~${calc.chargeHours20to80.toFixed(1)} שעות</div>
+            <div class="font-bold" style="font-size:15px;"><span class="font-mono ltr-num">~${calc.chargeHours20to80.toFixed(1)}</span> שעות</div>
             <div class="text-[10px] text-[var(--muted-foreground)]">לסוללת רכב 60kWh ${cfg.evDlm ? '• ✓ DLM' : ''}</div>
           </div>
         `;
@@ -11400,15 +11457,23 @@
             const dPx = Math.hypot(act.x2 - act.x1, act.y2 - act.y1);
             if (dPx >= 20) {
               const curGuess = (dPx / fpPxPerM(ensureFloorPlan())).toFixed(1);
-              const ans = window.prompt('מה האורך האמיתי של הקטע שסימנת (במטרים)?', curGuess);
-              const realM = ans !== null ? parseFloat(ans.replace(',', '.')) : NaN;
-              if (isFinite(realM) && realM >= 0.2 && realM <= 100) {
-                const newPxPerM = Math.max(8, Math.min(300, dPx / realM));
-                commitChange(() => {
-                  ensureFloorPlan().pxPerMeter = Math.round(newPxPerM * 10) / 10;
-                });
-                showToast(`קנה המידה כויל: 1 מ׳ = ${Math.round(newPxPerM)} פיקסלים`);
-              }
+              openUprightPrompt({
+                title: 'כיול קנה מידה',
+                label: 'מה האורך האמיתי של הקטע שסימנת (במטרים)?',
+                defaultValue: curGuess,
+                inputType: 'number',
+                placeholder: 'לדוגמה: 4.5',
+                onConfirm: (ans) => {
+                  const realM = ans !== null ? parseFloat(String(ans).replace(',', '.')) : NaN;
+                  if (isFinite(realM) && realM >= 0.2 && realM <= 100) {
+                    const newPxPerM = Math.max(8, Math.min(300, dPx / realM));
+                    commitChange(() => {
+                      ensureFloorPlan().pxPerMeter = Math.round(newPxPerM * 10) / 10;
+                    });
+                    showToast(`קנה המידה כויל: 1 מ׳ = ${Math.round(newPxPerM)} פיקסלים`);
+                  }
+                }
+              });
             }
             setFpTool('select');
             return;
@@ -11521,11 +11586,19 @@
 
       function renameCurrentFloor() {
         const cur = ensureFloorPlan();
-        const nextName = window.prompt('שם הקומה / המפלס:', cur.name || 'קומת קרקע');
-        if (nextName && nextName.trim()) {
-          commitChange(() => { ensureFloorPlan().name = nextName.trim().slice(0, 24); });
-          showToast(`שם הקומה עודכן ל-"${nextName.trim()}"`);
-        }
+        openUprightPrompt({
+          title: 'שינוי שם קומה',
+          label: 'הזן שם חדש לקומה / המפלס:',
+          defaultValue: cur.name || 'קומת קרקע',
+          inputType: 'text',
+          placeholder: 'לדוגמה: קומה א׳',
+          onConfirm: (nextName) => {
+            if (nextName && nextName.trim()) {
+              commitChange(() => { ensureFloorPlan().name = nextName.trim().slice(0, 24); });
+              showToast(`שם הקומה עודכן ל-"${nextName.trim()}"`);
+            }
+          }
+        });
       }
 
       function deleteCurrentFloor() {
@@ -12852,12 +12925,12 @@
         window.visualViewport.addEventListener('resize', handleViewportResize);
       }
 
-      // Smooth rotated touch-scroll with inertial momentum for sidebars & pickers in force-landscape-rot
+      // Smooth rotated touch-scroll (vertical + horizontal) with inertial momentum for all scrollable views/sidebars/modals in force-landscape-rot
       let lastRotScrollDragTs = 0;
       function attachRotatedTouchScroll(el) {
         if (!el || el.dataset.rotScrollBound) return;
         el.dataset.rotScrollBound = '1';
-        let active = false, dragged = false, startX = 0, startY = 0, prevX = 0, prevY = 0, lastTs = 0, vel = 0, rafId = 0;
+        let active = false, axis = '', startX = 0, startY = 0, prevX = 0, prevY = 0, lastTs = 0, vel = 0, rafId = 0;
         const stopMomentum = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } };
         el.addEventListener('touchstart', (e) => {
           if (!isForceLandscapeRotated() || e.touches.length !== 1) return;
@@ -12866,7 +12939,7 @@
           stopMomentum();
           const t = e.touches[0];
           active = true;
-          dragged = false;
+          axis = '';
           startX = prevX = t.clientX;
           startY = prevY = t.clientY;
           lastTs = performance.now();
@@ -12875,20 +12948,30 @@
         el.addEventListener('touchmove', (e) => {
           if (!active || !isForceLandscapeRotated() || e.touches.length !== 1) return;
           const t = e.touches[0];
-          if (!dragged) {
+          const canY = el.scrollHeight > el.clientHeight + 1;
+          const canX = el.scrollWidth > el.clientWidth + 1;
+          if (!canY && !canX) return;
+          if (!axis) {
             const total = toLocalDelta(t.clientX - startX, t.clientY - startY);
             if (Math.abs(total.dy) < 6 && Math.abs(total.dx) < 6) return;
-            if (Math.abs(total.dy) >= Math.abs(total.dx)) dragged = true;
+            if (Math.abs(total.dy) >= Math.abs(total.dx) && canY) axis = 'y';
+            else if (Math.abs(total.dx) > Math.abs(total.dy) && canX) axis = 'x';
+            else if (canY) axis = 'y';
+            else if (canX) axis = 'x';
             else { active = false; return; }
           }
-          if (el.scrollHeight <= el.clientHeight + 1) return;
           e.preventDefault();
           const now = performance.now();
           lastRotScrollDragTs = now;
           const step = toLocalDelta(t.clientX - prevX, t.clientY - prevY);
           const dt = Math.max(8, now - lastTs);
-          el.scrollTop -= step.dy;
-          vel = (-step.dy / dt) * 16;
+          if (axis === 'y') {
+            el.scrollTop -= step.dy;
+            vel = (-step.dy / dt) * 16;
+          } else {
+            el.scrollLeft -= step.dx;
+            vel = (-step.dx / dt) * 16;
+          }
           prevX = t.clientX;
           prevY = t.clientY;
           lastTs = now;
@@ -12896,14 +12979,21 @@
         const onEnd = () => {
           if (!active) return;
           active = false;
-          if (dragged) lastRotScrollDragTs = performance.now();
-          if (!dragged || Math.abs(vel) < 0.6) return;
+          if (axis) lastRotScrollDragTs = performance.now();
+          if (!axis || Math.abs(vel) < 0.6) return;
+          const glideAxis = axis;
           let v = Math.max(-36, Math.min(36, vel));
           const stepGlide = () => {
             if (Math.abs(v) < 0.35) { rafId = 0; return; }
-            const before = el.scrollTop;
-            el.scrollTop += v;
-            if (Math.abs(el.scrollTop - before) < 0.1) { rafId = 0; return; }
+            if (glideAxis === 'y') {
+              const before = el.scrollTop;
+              el.scrollTop += v;
+              if (Math.abs(el.scrollTop - before) < 0.1) { rafId = 0; return; }
+            } else {
+              const before = el.scrollLeft;
+              el.scrollLeft += v;
+              if (Math.abs(el.scrollLeft - before) < 0.1) { rafId = 0; return; }
+            }
             v *= 0.92;
             rafId = requestAnimationFrame(stepGlide);
           };
@@ -12912,7 +13002,76 @@
         el.addEventListener('touchend', onEnd, { passive: true });
         el.addEventListener('touchcancel', onEnd, { passive: true });
       }
-      document.querySelectorAll('.sld-sidebar, #inspector-body, #rot-select-list').forEach(attachRotatedTouchScroll);
+      document.querySelectorAll(
+        '.sld-sidebar, #inspector-body, #rot-select-list, #export-dropdown, #view-checks, #view-boq, #view-ev, #view-table .overflow-auto, #checks-list, #fp-checks-list, #wall-elev-host, #phase-balance-body, #quote-modal-body'
+      ).forEach(attachRotatedTouchScroll);
+
+      // Upright In-App Text/Number Prompt Modal (replaces sideways Android window.prompt dialogs)
+      let pendingPromptCb = null;
+      const rotPromptOverlay = document.getElementById('rot-prompt-overlay');
+      const rotPromptTitle = document.getElementById('rot-prompt-title');
+      const rotPromptLabel = document.getElementById('rot-prompt-label');
+      const rotPromptInput = document.getElementById('rot-prompt-input');
+      const rotPromptOk = document.getElementById('btn-rot-prompt-ok');
+      const rotPromptCancel = document.getElementById('btn-rot-prompt-cancel');
+      const rotPromptClose = document.getElementById('btn-rot-prompt-close');
+
+      function closeUprightPrompt() {
+        pendingPromptCb = null;
+        if (rotPromptOverlay) rotPromptOverlay.classList.add('hidden');
+      }
+
+      function openUprightPrompt({ title, label, defaultValue, inputType, placeholder, onConfirm }) {
+        if (!rotPromptOverlay || !rotPromptInput) {
+          const fallback = window.prompt(label || title || '', defaultValue ?? '');
+          if (fallback !== null && onConfirm) onConfirm(fallback);
+          return;
+        }
+        pendingPromptCb = onConfirm || null;
+        if (rotPromptTitle) rotPromptTitle.textContent = title || 'הזנת ערך';
+        if (rotPromptLabel) rotPromptLabel.textContent = label || '';
+        rotPromptInput.type = inputType || 'text';
+        if (inputType === 'number') {
+          rotPromptInput.setAttribute('step', 'any');
+          rotPromptInput.setAttribute('inputmode', 'decimal');
+          rotPromptInput.classList.add('ltr-num', 'font-mono');
+        } else {
+          rotPromptInput.removeAttribute('step');
+          rotPromptInput.removeAttribute('inputmode');
+          rotPromptInput.classList.remove('ltr-num', 'font-mono');
+        }
+        rotPromptInput.placeholder = placeholder || '';
+        rotPromptInput.value = defaultValue != null ? String(defaultValue) : '';
+        rotPromptOverlay.classList.remove('hidden');
+        setTimeout(() => {
+          try { rotPromptInput.focus(); rotPromptInput.select(); } catch (e) {}
+        }, 40);
+      }
+
+      function submitUprightPrompt() {
+        const cb = pendingPromptCb;
+        const val = rotPromptInput ? rotPromptInput.value : '';
+        closeUprightPrompt();
+        if (cb) cb(val);
+      }
+      if (rotPromptOk) rotPromptOk.addEventListener('click', submitUprightPrompt);
+      if (rotPromptCancel) rotPromptCancel.addEventListener('click', closeUprightPrompt);
+      if (rotPromptClose) rotPromptClose.addEventListener('click', closeUprightPrompt);
+      if (rotPromptOverlay) {
+        rotPromptOverlay.addEventListener('click', (e) => {
+          if (e.target === rotPromptOverlay) closeUprightPrompt();
+        });
+      }
+      if (rotPromptInput) {
+        rotPromptInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitUprightPrompt(); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeUprightPrompt(); }
+        });
+      }
+
+      // Wire mobile Undo/Redo buttons in sidebars
+      document.querySelectorAll('[data-undo-btn]').forEach(b => b.addEventListener('click', undo));
+      document.querySelectorAll('[data-redo-btn]').forEach(b => b.addEventListener('click', redo));
 
       // Upright Landscape <select> Picker for force-landscape-rot (prevents sideways Android/iOS OS select dialogs!)
       let activeRotSelect = null;
@@ -13070,8 +13229,9 @@
       }, true);
 
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && rotSelOverlay && !rotSelOverlay.classList.contains('hidden')) {
-          closeRotatedSelectPicker();
+        if (e.key === 'Escape') {
+          if (rotPromptOverlay && !rotPromptOverlay.classList.contains('hidden')) closeUprightPrompt();
+          else if (rotSelOverlay && !rotSelOverlay.classList.contains('hidden')) closeRotatedSelectPicker();
         }
       });
 
