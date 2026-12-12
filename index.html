@@ -3131,7 +3131,7 @@
         view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
         selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
         paperMode: true,
-        showTable: true,
+        showTable: false,
         sldCompact: false,
         panelCols: 18,
         panelRows: 0,
@@ -3297,6 +3297,42 @@
       // =========================================================================
       // ENGINEERING ANALYSIS & VALIDATION
       // =========================================================================
+      function isEvCircuit(c) {
+        if (!c) return false;
+        return c.icon === 'ev' || /\bev\b|טעינ|רכב חשמלי/i.test(String(c.name || ''));
+      }
+
+      function getSldCircuitCode(c, origIdx, allCircuits) {
+        if (isEvCircuit(c)) {
+          let evOrd = 0;
+          for (let i = 0; i <= origIdx && i < allCircuits.length; i++) {
+            if (isEvCircuit(allCircuits[i])) evOrd++;
+          }
+          return `EV${Math.max(1, evOrd)}`;
+        }
+        return `C${origIdx + 1}`;
+      }
+
+      function shouldSuggestDedicatedRcbo(c, validRcdIds) {
+        if (!c || c.device === 'Reserve' || c.device === 'RCBO') return { suggest: false, reason: '' };
+        if (!validRcdIds || !validRcdIds.has(c.rcdGroupId)) return { suggest: false, reason: '' };
+        if (isEvCircuit(c)) {
+          return {
+            suggest: true,
+            isEv: true,
+            reason: 'עמדת EV מחוברת לפחת קבוצתי — מומלץ להעביר ל-RCBO ייעודי (Type B/A) לבידוד תקלות.'
+          };
+        }
+        if (Number(c.amps) >= 25 || Number(c.kw) >= 5.5) {
+          return {
+            suggest: true,
+            isEv: false,
+            reason: `מעגל בעל זרם/הספק גבוה (${c.amps}A / ${Number(c.kw || 0).toFixed(1)}kW) על פחת קבוצתי — מומלץ לשקול RCBO ייעודי למניעת ניתוק שאר המעגלים.`
+          };
+        }
+        return { suggest: false, reason: '' };
+      }
+
       function analyzePanel() {
         const cosPhi = 0.95;
         const is3P = state.meta.systemType === '3P';
@@ -3414,12 +3450,17 @@
             issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
           }
 
-          // EV Charger Israeli Standard check (Type B RCD or Type A + 6mA DC)
-          if (c.icon === 'ev') {
+          // EV Charger Israeli Standard check (Type B RCD/RCBO + dedicated isolation off Group RCD)
+          if (isEvCircuit(c)) {
             const grp = validRcdMap.get(c.rcdGroupId);
-            const hasTypeB = (sr && sr.type === 'B') || (grp && grp.type === 'B');
+            const hasTypeB = (sr && sr.type === 'B') || (grp && grp.type === 'B') || (c.device === 'RCBO' && c.rcdType === 'B');
             if (!hasTypeB) {
               const msg = `מעגל ${cNum} (${c.name}): עמדת טעינה EV דורשת פחת Type B (או Type A עם גילוי זליגת 6mA DC מובנה בעמדה).`;
+              cList.push({ severity: 'warning', msg });
+              issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+            }
+            if (grp && c.device !== 'RCBO') {
+              const msg = `מעגל ${cNum} (${c.name}): עמדת EV מחוברת לפחת קבוצתי "${grp.name}" — מומלץ להעביר ל-RCBO ייעודי לבידוד תקלות.`;
               cList.push({ severity: 'warning', msg });
               issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
             }
@@ -4877,20 +4918,20 @@
         state.rcdGroups.forEach((g, idx) => {
           const list = state.circuits
             .map((c, origIdx) => ({ c, origIdx }))
-            .filter(item => item.c.rcdGroupId === g.id);
+            .filter(item => item.c.rcdGroupId === g.id && item.c.device !== 'RCBO');
           groupOrder.push({ kind: 'rcd', group: g, rcdIndex: idx + 1, items: list });
         });
 
         const directItems = state.circuits
           .map((c, origIdx) => ({ c, origIdx }))
-          .filter(item => !validRcdIds.has(item.c.rcdGroupId));
+          .filter(item => item.c.device === 'RCBO' || !validRcdIds.has(item.c.rcdGroupId));
         if (directItems.length > 0) {
           groupOrder.push({ kind: 'direct', group: null, rcdIndex: 0, items: directItems });
         }
 
         // Order groups visually left-to-right on canvas (in RTL: F1 rightmost, F2 to its left, etc.)
-        const colW = isCompact ? 118 : 128;
-        const minRcdGroupW = 228;
+        const colW = isCompact ? 136 : 146;
+        const minRcdGroupW = 240;
         const visualGroups = (flowRtl ? [...groupOrder].reverse() : [...groupOrder]).map(entry => {
           const slotCount = Math.max(1, entry.items.length);
           const gWidth = entry.kind === 'rcd' ? Math.max(minRcdGroupW, slotCount * colW) : (slotCount * colW);
@@ -4915,7 +4956,7 @@
         const isShortLandscape = !forExport && vpEl && vpEl.clientHeight > 0 && vpEl.clientHeight < 500 && vpEl.clientWidth > vpEl.clientHeight;
         const baseYTableTop = (state.circuits.length === 0 && isShortLandscape)
           ? (368 + topOff + mainRcdOff)
-          : ((showTable ? 516 : 538) + topOff + mainRcdOff + circRcdOff);
+          : ((showTable ? 516 : 570) + topOff + mainRcdOff + circRcdOff);
         const frameBottomPad = 14;
 
         // Base content height before adapting sheet aspect ratio to viewport
@@ -5280,7 +5321,7 @@
         });
 
         // =====================================================================
-        // 4. OUTGOING CIRCUITS (BALANCED LEFT/RIGHT CALLOUTS, ZERO COLLISIONS)
+        // 4. OUTGOING CIRCUITS (GROUP RCD vs COMBINED RCBO + 3-LINE CIRCUIT CARDS)
         // =====================================================================
         visualSlots.forEach((slot) => {
           const cx = slot.cx;
@@ -5292,8 +5333,10 @@
 
           const c = slot.c;
           const cNum = slot.origIdx + 1;
-          const isDirect = !validRcdIds.has(c.rcdGroupId);
+          const circCode = getSldCircuitCode(c, slot.origIdx, state.circuits);
           const isRcbo = c.device === 'RCBO';
+          const isDirect = isRcbo || !validRcdIds.has(c.rcdGroupId);
+          const rcboHint = shouldSuggestDedicatedRcbo(c, validRcdIds);
           const tapY = isDirect ? yMainBus : ySubBus;
           const tapColor = isDirect ? 'var(--cad-bus)' : 'var(--cad-rcd-stroke)';
           const isSel = !forExport && ui.selection.kind === 'circuit' && ui.selection.id === c.id;
@@ -5301,62 +5344,70 @@
           const hasErr = cIssues.some(i => i.severity === 'error');
           const hasWarn = cIssues.some(i => i.severity === 'warning');
           const cIs3P = isThreePhasePoles(c.poles);
-          const phLabel = cIs3P ? '3~' : (state.meta.systemType === '3P' ? c.phase : 'L1');
-          const phColor = phaseColorVar(phLabel, cIs3P);
+          const phLabel = cIs3P ? '3P' : (state.meta.systemType === '3P' ? c.phase : 'L1');
+          const phColor = phaseColorVar(cIs3P ? '3~' : phLabel, cIs3P);
+          const rcboMa = c.rcdMa || 30;
+          const rcboType = c.rcdType || 'A';
 
           svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
-          const selH = showTable ? (yTableTop + tableH - yCircBrkTop + 14) : (yLoadTop + 68 - yCircBrkTop + 12);
-          const selBoxW = Math.min(slot.colWidth - 6, colW + 16);
-          svg += `<rect class="selected-ring" x="${cx - selBoxW / 2}" y="${yCircBrkTop - 14}" width="${selBoxW}" height="${selH}" rx="6" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-          svg += `<rect class="hover-ring" x="${cx - selBoxW / 2}" y="${yCircBrkTop - 14}" width="${selBoxW}" height="${selH}" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
+          svg += `<title>${esc(circCode)} — ${esc(c.name)}${rcboHint.suggest ? ' | ' + esc(rcboHint.reason) : ''}</title>`;
+          const selTopY = isRcbo ? (yCircBrkTop - 22) : (yCircBrkTop - 14);
+          const selBotY = showTable ? (yTableTop + tableH + 6) : (yLoadTop + 116);
+          const selH = selBotY - selTopY;
+          const selBoxW = Math.min(slot.colWidth - 4, colW + 4);
+          svg += `<rect class="selected-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="7" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
+          svg += `<rect class="hover-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="7" fill="var(--cad-sel)" opacity="0"/>`;
 
-          // Busbar tap-off dot + feeder drop to breaker
+          // Busbar tap-off dot + feeder drop to breaker / RCBO block
           svg += `<circle cx="${cx}" cy="${tapY}" r="3.2" fill="${tapColor}"/>`;
-          svg += `<line x1="${cx}" y1="${tapY}" x2="${cx}" y2="${yCircBrkTop}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
+          svg += `<line x1="${cx}" y1="${tapY}" x2="${cx}" y2="${isRcbo ? (yCircBrkTop - 16) : yCircBrkTop}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
 
-          if (isDirect) {
-            if (isRcbo) {
-              // Distinct combined RCBO feeder pill on direct tap (EV, wet room, dedicated appliance)
-              svg += `<rect x="${cx - 22}" y="${ySubBus - 10}" width="44" height="18" rx="4" fill="var(--cad-rcd-bg)" stroke="var(--cad-rcd-stroke)" stroke-width="1.1"/>`;
-              svg += svgTextLtr(cx, ySubBus + 3, 'center', 'font-size="10" font-family="monospace" font-weight="800" fill="var(--cad-rcd-stroke)"', 'RCBO');
-            } else {
-              svg += `<rect x="${cx - 20}" y="${ySubBus - 10}" width="40" height="18" rx="4" fill="var(--cad-bg)" stroke="var(--cad-grid)" stroke-width="1"/>`;
-              svg += svgTextHe(cx, ySubBus + 3, 'center', 'font-size="10.5" fill="var(--cad-muted)"', 'ישיר');
-            }
+          if (isDirect && !isRcbo) {
+            svg += `<rect x="${cx - 20}" y="${ySubBus - 10}" width="40" height="18" rx="4" fill="var(--cad-bg)" stroke="var(--cad-grid)" stroke-width="1"/>`;
+            svg += svgTextHe(cx, ySubBus + 3, 'center', 'font-size="10.5" fill="var(--cad-muted)"', 'ישיר');
           }
 
-          // Breaker Symbol
+          if (isRcbo) {
+            // Distinct single-stage Combined RCBO housing block directly on circuit branch
+            svg += `<rect x="${cx - 21}" y="${yCircBrkTop - 6}" width="42" height="68" rx="6" fill="var(--cad-rcd-bg)" fill-opacity="0.6" stroke="var(--cad-rcd-stroke)" stroke-width="1.4"/>`;
+            svg += `<rect x="${cx - 19}" y="${yCircBrkTop - 16}" width="38" height="13" rx="3.5" fill="var(--cad-rcd-stroke)"/>`;
+            svg += svgTextLtr(cx, yCircBrkTop - 6.5, 'center', 'font-size="8.5" font-family="monospace" font-weight="800" fill="#ffffff"', 'RCBO');
+          }
+
+          // Breaker / RCBO IEC Symbol
           svg += renderBreakerSymbol(cx, yCircBrkTop, c.device, c.poles);
 
-          // LEFT of breaker: crisp Phase badge (balanced symmetry — zero right-side text crowding!)
+          // LEFT of breaker: crisp Phase badge (offset wider for RCBO housing block)
           if (c.device !== 'Reserve') {
-            svg += `<rect x="${cx - 46}" y="${yCircBrkTop + 17}" width="26" height="16" rx="4" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.3"/>`;
-            svg += svgTextLtr(cx - 33, yCircBrkTop + 29, 'center', `font-size="10.5" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
+            const phBoxX = isRcbo ? (cx - 52) : (cx - 46);
+            svg += `<rect x="${phBoxX}" y="${yCircBrkTop + 17}" width="26" height="16" rx="4" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.3"/>`;
+            svg += svgTextLtr(phBoxX + 13, yCircBrkTop + 29, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
           }
 
-          // RIGHT of breaker: Circuit ID + Rating (+ distinct RCBO sensitivity badge)
-          svg += svgTextLtr(cx + 13, yCircBrkTop + 15, 'right-of', 'font-size="11.5" font-weight="800" fill="var(--cad-ink)"', `Q${cNum}`);
+          // RIGHT of breaker: Circuit Code + Protection (MCB-only under Group RCD; sensitivity included for RCBO)
+          const rLblX = isRcbo ? (cx + 25) : (cx + 13);
+          svg += svgTextLtr(rLblX, yCircBrkTop + 15, 'right-of', 'font-size="11" font-weight="800" fill="var(--cad-ink)"', esc(circCode));
           if (c.device !== 'Reserve') {
-            svg += svgTextLtr(cx + 13, yCircBrkTop + 31, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${c.amps}A ${esc(c.curve)}`);
+            svg += svgTextLtr(rLblX, yCircBrkTop + 31, 'right-of', 'font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${c.amps}A ${esc(c.curve)}`);
             if (isRcbo) {
-              const rcboMa = c.rcdMa || 30;
-              const rcboType = c.rcdType || 'A';
               const rcboTxt = isCompact ? `${rcboMa}mA` : `${rcboMa}mA ${esc(rcboType)}`;
-              svg += svgTextLtr(cx + 13, yCircBrkTop + 45, 'right-of', 'font-size="10" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
+              svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
             } else if (!isCompact && cIs3P) {
-              svg += svgTextLtr(cx + 13, yCircBrkTop + 45, 'right-of', 'font-size="10" font-family="monospace" fill="var(--cad-muted)"', esc(c.poles));
+              svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" fill="var(--cad-muted)"', esc(c.poles));
             }
           }
 
           // Outgoing cable line (with optional per-circuit Series RCD, or spare dashed stub for Reserve)
+          const hasSeriesRcd = Boolean(c.hasSeriesRcd && c.device !== 'RCBO' && c.device !== 'Reserve');
+          const sr = hasSeriesRcd ? getSeriesRcd(c) : null;
           if (c.device === 'Reserve') {
-            svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCircBrkTop + 102}" stroke="var(--cad-muted)" stroke-width="1.6" stroke-dasharray="4,3"/>`;
-            svg += `<circle cx="${cx}" cy="${yCircBrkTop + 106}" r="4.5" fill="var(--cad-bg)" stroke="var(--cad-muted)" stroke-width="1.6"/>`;
-            svg += svgTextHe(cx, yCircBrkTop + 126, 'center', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'עתודה (ספייר)');
+            svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCableEnd - 12}" stroke="var(--cad-muted)" stroke-width="1.6" stroke-dasharray="4,3"/>`;
+            svg += `<circle cx="${cx}" cy="${yCableEnd - 8}" r="4.5" fill="var(--cad-bg)" stroke="var(--cad-muted)" stroke-width="1.6"/>`;
+            if (showTable) {
+              svg += svgTextHe(cx, yCableEnd + 14, 'center', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'עתודה (ספייר)');
+            }
           } else {
-            const hasSeriesRcd = Boolean(c.hasSeriesRcd && c.device !== 'RCBO');
             if (hasSeriesRcd) {
-              const sr = getSeriesRcd(c);
               const yCircRcdTop = yCircBrkTop + 68;
               svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCircRcdTop}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
               svg += renderRcdSymbol(cx, yCircRcdTop);
@@ -5370,30 +5421,80 @@
 
             const yCab = yCircBrkTop + 84 + circRcdOff;
             svg += `<line x1="${cx - 6}" y1="${yCab + 4}" x2="${cx + 6}" y2="${yCab - 4}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
-            svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
-            if (isCompact) {
-              svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `${Number(c.kw || 0).toFixed(1)}kW`);
+            if (!isCompact || showTable) {
+              svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="11" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
+              svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
             } else {
-              svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10.5" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
+              svg += svgTextLtr(cx + 10, yCab + 3, 'right-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', `${c.cores}×${c.crossSection}`);
             }
 
             if (hasErr || hasWarn) {
               const bCol = hasErr ? 'var(--cad-err)' : 'var(--cad-warn)';
-              svg += `<circle cx="${cx - 22}" cy="${yCab}" r="9" fill="${bCol}"/>`;
-              svg += `<text x="${cx - 22}" y="${yCab + 4}" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">!</text>`;
+              svg += `<circle cx="${cx - 22}" cy="${yCab}" r="8.5" fill="${bCol}"/>`;
+              svg += `<text x="${cx - 22}" y="${yCab + 4}" font-size="11.5" font-weight="800" fill="#ffffff" text-anchor="middle">!</text>`;
             }
 
             // Load IEC Symbol
             svg += renderLoadSymbol(c.icon, cx, yLoadTop);
           }
 
-          if (!showTable && c.device !== 'Reserve') {
-            const lines = wrapHebrew(c.name, isCompact ? 13 : 15);
-            lines.forEach((ln, li) => {
-              svg += svgTextHe(cx, yLoadTop + 44 + li * 15, 'center', 'font-size="11.5" font-weight="700" fill="var(--cad-ink)"', esc(ln));
-            });
-            if (!isCompact) {
-              svg += svgTextLtr(cx, yLoadTop + 44 + lines.length * 15 + 2, 'center', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `${Number(c.kw || 0).toFixed(1)} kW`);
+          // UNIFIED 3-LINE SLD CIRCUIT CARD (Default & Compact view when 7-row bottom table is hidden)
+          if (!showTable) {
+            const cardW = Math.min(slot.colWidth - 8, colW - 8);
+            const cardH = 68;
+            const cardX = cx - cardW / 2;
+            const cardY = yLoadTop + 44;
+            const cardBorder = isRcbo ? 'var(--cad-rcd-stroke)' : (rcboHint.suggest ? 'var(--cad-warn)' : 'var(--cad-border)');
+            const cardHdrFill = isRcbo ? 'var(--cad-rcd-bg)' : 'var(--cad-table-head)';
+
+            // Card container
+            svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="6" fill="var(--cad-bg)" stroke="${cardBorder}" stroke-width="${isRcbo || rcboHint.suggest ? 1.4 : 1.1}"/>`;
+            // Row 1 shaded header strip (rounded top corners)
+            svg += `<path d="M ${cardX + 6} ${cardY + 0.6} H ${cardX + cardW - 6} Q ${cardX + cardW - 0.6} ${cardY + 0.6} ${cardX + cardW - 0.6} ${cardY + 6} V ${cardY + 23} H ${cardX + 0.6} V ${cardY + 6} Q ${cardX + 0.6} ${cardY + 0.6} ${cardX + 6} ${cardY + 0.6} Z" fill="${cardHdrFill}"/>`;
+            svg += `<line x1="${cardX}" y1="${cardY + 23}" x2="${cardX + cardW}" y2="${cardY + 23}" stroke="var(--cad-grid)" stroke-width="0.9"/>`;
+            svg += `<line x1="${cardX}" y1="${cardY + 46}" x2="${cardX + cardW}" y2="${cardY + 46}" stroke="var(--cad-grid)" stroke-width="0.9"/>`;
+
+            // Smart Visual Warning Corner Badge (suggests moving EV / high-current circuit off Group RCD to dedicated RCBO)
+            if (rcboHint.suggest) {
+              const bW = 58;
+              const bH = 13.5;
+              svg += `<g><title>${esc(rcboHint.reason)}</title>`;
+              svg += `<rect x="${cardX + 4}" y="${cardY - 10}" width="${bW}" height="${bH}" rx="3.5" fill="#fef3c7" stroke="var(--cad-warn)" stroke-width="1"/>`;
+              svg += svgTextLtr(cardX + 4 + bW / 2, cardY - 0.5, 'center', 'font-size="8.2" font-family="monospace" font-weight="800" fill="#b45309"', '⚡ RCBO?');
+              svg += `</g>`;
+            }
+
+            // ROW 1 — Identity (Code • Short Name) + Phase pill (L1 / L2 / L3 / 3P)
+            if (c.device !== 'Reserve') {
+              svg += `<rect x="${cardX + 5}" y="${cardY + 4}" width="24" height="15" rx="3.5" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.2"/>`;
+              svg += svgTextLtr(cardX + 17, cardY + 14.8, 'center', `font-size="9" font-family="monospace" font-weight="800" fill="${phColor}"`, esc(phLabel));
+            }
+            const rawTitle = String(c.name || '').trim() || (c.device === 'Reserve' ? 'עתודה' : `מעגל ${cNum}`);
+            const maxTitleChars = Math.max(8, (isCompact ? 13 : 15) - circCode.length);
+            const shortTitle = rawTitle.length > maxTitleChars ? (rawTitle.slice(0, maxTitleChars - 1) + '…') : rawTitle;
+            svg += svgTextHe(cardX + cardW - 6, cardY + 15.2, 'left-of', 'font-size="9.6" font-weight="700" fill="var(--cad-ink)"', `${esc(circCode)} • ${esc(shortTitle)}`);
+
+            // ROW 2 — Protection (MCB-only under Group RCD; combined RCBO rating + 30mA on RCBO)
+            if (c.device === 'Reserve') {
+              svg += svgTextHe(cx, cardY + 38.5, 'center', 'font-size="10" font-weight="600" fill="var(--cad-muted)"', `עתודה ${esc(c.poles)}`);
+            } else if (isRcbo) {
+              const rcboCardTxt = `RCBO ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}/${rcboMa}mA`;
+              svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="8.8" font-family="monospace" font-weight="800" fill="var(--cad-rcd-stroke)"', rcboCardTxt);
+            } else if (hasSeriesRcd) {
+              const srCardTxt = `${esc(c.poles)} ${c.amps}A ${esc(c.curve)} + ${sr.ma}mA`;
+              svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="9.2" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', srCardTxt);
+            } else {
+              const devTag = { MCB: 'MCB', MCCB: 'MCCB', Contactor: 'KM', Timer: 'T', TimerContactor: 'T+KM' }[c.device] || 'MCB';
+              const mcbCardTxt = `${devTag} ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}`;
+              svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="9.6" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', mcbCardTxt);
+            }
+
+            // ROW 3 — Cable Cross-Section & Primary Load Power
+            if (c.device === 'Reserve') {
+              svg += svgTextLtr(cx, cardY + 60.5, 'center', 'font-size="9.5" font-family="monospace" fill="var(--cad-muted)"', '—');
+            } else {
+              const cabPwrTxt = `${c.cores}×${c.crossSection}mm² • ${Number(c.kw || 0).toFixed(1)}kW`;
+              svg += svgTextLtr(cx, cardY + 60.5, 'center', 'font-size="9.4" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', cabPwrTxt);
             }
           }
           svg += `</g>`;
@@ -8064,11 +8165,21 @@
           const cIssues = analysis.circuitIssues.get(c.id) || [];
           const cIs3P = isThreePhasePoles(c.poles);
           const is3PPanel = state.meta.systemType === '3P';
+          const validRcdIds = new Set(state.rcdGroups.map(g => g.id));
+          const circCode = getSldCircuitCode(c, idx, state.circuits);
+          const rcboHint = shouldSuggestDedicatedRcbo(c, validRcdIds);
 
-          badge.textContent = `מעגל ${idx + 1}`;
+          badge.textContent = circCode;
           title.textContent = c.name || `מעגל ${idx + 1}`;
 
           body.innerHTML = `
+            ${rcboHint.suggest ? `
+              <div class="p-2.5 rounded-lg border text-xs space-y-2 mb-2" style="border-color:var(--warning); background:var(--background);">
+                <div class="font-semibold" style="color:var(--warning);">⚡ המלצת תכנון: מעבר ל-RCBO ייעודי</div>
+                <div class="text-[var(--muted-foreground)] leading-relaxed">${esc(rcboHint.reason)}</div>
+                <button id="btn-c-convert-rcbo" type="button" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">⚡ העבר ל-RCBO ייעודי (${rcboHint.isEv ? '30mA Type B' : '30mA Type A'})</button>
+              </div>
+            ` : ''}
             ${cIssues.length ? `
               <div class="space-y-1.5">
                 ${cIssues.map(iss => `
@@ -8096,15 +8207,15 @@
                 </div>
                 <div>
                   <label class="block text-[var(--muted-foreground)] mb-1">קבוצת פחת</label>
-                  <select id="inp-c-rcd" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                    ${state.rcdGroups.map(g => `<option value="${esc(g.id)}" ${c.rcdGroupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
-                    <option value="none" ${c.rcdGroupId === 'none' ? 'selected' : ''}>ללא / הזנה ישירה (RCBO)</option>
+                  <select id="inp-c-rcd" ${c.device === 'RCBO' ? 'disabled' : ''} class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] disabled:opacity-60">
+                    ${state.rcdGroups.map(g => `<option value="${esc(g.id)}" ${c.device !== 'RCBO' && c.rcdGroupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
+                    <option value="none" ${c.device === 'RCBO' || c.rcdGroupId === 'none' ? 'selected' : ''}>ללא / הזנה ישירה מהפס (RCBO)</option>
                   </select>
                 </div>
               </div>
 
               <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
-                <div class="font-semibold text-[var(--foreground)]">רכיב הגנה (מא"ז / מאמ"ת)</div>
+                <div class="font-semibold text-[var(--foreground)]">רכיב הגנה (מא"ז / מאמ"ת / RCBO)</div>
                 <div class="space-y-2.5">
                   <div>
                     <label class="block text-[var(--muted-foreground)] mb-1">סוג רכיב</label>
@@ -8136,6 +8247,20 @@
                       ${['B', 'C', 'D', 'TM'].map(cv => `<option value="${cv}" ${c.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
                     </select>
                   </div>
+                  ${c.device === 'RCBO' ? `
+                    <div>
+                      <label class="block text-[var(--muted-foreground)] mb-1">רגישות פחת RCBO (IΔn)</label>
+                      <select id="inp-c-rcbo-ma" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                        ${[10, 30, 100, 300].map(m => `<option value="${m}" ${(Number(c.rcdMa) || 30) === m ? 'selected' : ''}>${m}mA</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[var(--muted-foreground)] mb-1">סוג פחת RCBO (Type)</label>
+                      <select id="inp-c-rcbo-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                        ${['A', 'B', 'F', 'AC'].map(t => `<option value="${t}" ${(c.rcdType || 'A') === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
                 </div>
                 ${c.device !== 'RCBO' && c.device !== 'Reserve' ? (() => {
                   const sr = getSeriesRcd(c);
@@ -8252,6 +8377,26 @@
                 })()}
               </div>
 
+              <div class="pt-2 border-t border-[var(--border)] space-y-2.5">
+                <div class="font-semibold text-[var(--foreground)]">בדיקות, תקן ודגם (שכבה משנית)</div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">עכבת לולאת תקלה Zs (Ω)</label>
+                  <input id="inp-c-zs" type="text" value="${esc(c.zs || '')}" placeholder="לדוגמה: 0.42" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+                </div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">התנגדות בידוד (MΩ)</label>
+                  <input id="inp-c-insul" type="text" value="${esc(c.insulMohm || '')}" placeholder="לדוגמה: >250" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+                </div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">יצרן / דגם מבטח</label>
+                  <input id="inp-c-model" type="text" value="${esc(c.model || '')}" placeholder="לדוגמה: ABB S201-C16" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                </div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1">הערות בדיקה</label>
+                  <input id="inp-c-notes" type="text" value="${esc(c.testNotes || '')}" placeholder="תוצאות בדיקה / הערות שטח" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                </div>
+              </div>
+
               <div class="pt-3 border-t border-[var(--border)] flex flex-wrap gap-2">
                 <button id="btn-c-move-prev" class="flex-1 px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">→ הזז</button>
                 <button id="btn-c-move-next" class="flex-1 px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">הזז ←</button>
@@ -8263,6 +8408,21 @@
 
           // Bind circuit events
           const updateField = (fn) => commitChange(() => fn(state.circuits[idx]));
+          const convRcboBtn = document.getElementById('btn-c-convert-rcbo');
+          if (convRcboBtn) {
+            convRcboBtn.addEventListener('click', () => {
+              const targetType = rcboHint.isEv ? 'B' : 'A';
+              updateField(x => {
+                x.device = 'RCBO';
+                x.rcdGroupId = 'none';
+                x.hasSeriesRcd = false;
+                x.rcdMa = 30;
+                x.rcdType = targetType;
+              });
+              setTimeout(refreshSldForViewport, 20);
+              showToast(`המעגל הועבר ל-RCBO ייעודי (30mA Type ${targetType}) בהזנה ישירה מהפס!`);
+            });
+          }
           document.getElementById('inp-c-name').addEventListener('change', e => updateField(x => x.name = e.target.value));
           document.getElementById('inp-c-icon').addEventListener('change', e => updateField(x => x.icon = e.target.value));
           document.getElementById('inp-c-rcd').addEventListener('change', e => updateField(x => x.rcdGroupId = e.target.value));
@@ -8274,8 +8434,19 @@
               if (!x.name || x.name.startsWith('מעגל כוח')) x.name = 'עתודה (ספייר)';
             } else if (x.device === 'RCBO') {
               x.hasSeriesRcd = false;
+              x.rcdGroupId = 'none';
+              if (!x.rcdMa) x.rcdMa = 30;
+              if (!x.rcdType) x.rcdType = isEvCircuit(x) ? 'B' : 'A';
             }
           }));
+          const rcboMaEl = document.getElementById('inp-c-rcbo-ma');
+          if (rcboMaEl) rcboMaEl.addEventListener('change', e => updateField(x => { x.rcdMa = Number(e.target.value) || 30; }));
+          const rcboTypeEl = document.getElementById('inp-c-rcbo-type');
+          if (rcboTypeEl) rcboTypeEl.addEventListener('change', e => updateField(x => { x.rcdType = e.target.value || 'A'; }));
+          document.getElementById('inp-c-zs').addEventListener('change', e => updateField(x => x.zs = e.target.value.trim()));
+          document.getElementById('inp-c-insul').addEventListener('change', e => updateField(x => x.insulMohm = e.target.value.trim()));
+          document.getElementById('inp-c-model').addEventListener('change', e => updateField(x => x.model = e.target.value.trim()));
+          document.getElementById('inp-c-notes').addEventListener('change', e => updateField(x => x.testNotes = e.target.value.trim()));
           const srcdChk = document.getElementById('inp-c-srcd');
           if (srcdChk) srcdChk.addEventListener('change', e => {
             updateField(x => {
