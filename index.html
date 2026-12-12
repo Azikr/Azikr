@@ -1503,6 +1503,7 @@
         </button>
       </div>
       <div id="inspector-body" class="flex-1 overflow-y-auto no-scrollbar space-y-3.5 text-xs"></div>
+      <div id="inspector-footer" class="hidden px-2.5 py-2 border-t border-[var(--border)] bg-[var(--card)] shrink-0"></div>
     </aside>
   </div>
 
@@ -1546,57 +1547,6 @@
         <div class="flex items-center gap-2">
           <button id="btn-pb-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
           <button id="btn-pb-apply" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">✓ אשר והחל איזון</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Smart Auto Circuit & EV Wizard Modal -->
-  <div id="smart-circuit-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(740px, 96vw); max-height:92vh;">
-      <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold">⚡ אשף מעגל חכם</span>
-          <strong class="text-sm">בחירת מא"ז, פחת, כבל ופאזה אוטומטית (כולל EV)</strong>
-        </div>
-        <button id="btn-sc-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold">✕ סגור</button>
-      </div>
-      <div class="flex-1 overflow-auto p-4 space-y-4 text-xs bg-[var(--background)]">
-        <div>
-          <div class="font-semibold mb-1" style="margin-bottom:8px;">1. בחר סוג צרכן (תקינה ישראלית):</div>
-          <div id="sc-presets-grid" class="grid gap-1.5" style="grid-template-columns:repeat(auto-fill, minmax(132px, 1fr));"></div>
-        </div>
-        <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
-          <div class="font-semibold">2. נתוני התקנה (המערכת מחשבת אוטומטית את שאר הפרמטרים):</div>
-          <div class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));">
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">שם המעגל</label>
-              <input id="inp-sc-name" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">הספק משוער (kW)</label>
-              <input id="inp-sc-kw" type="number" step="0.1" min="0.1" max="100" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">אורך כבל משוער (מ׳)</label>
-              <input id="inp-sc-len" type="number" step="1" min="1" max="300" value="18" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
-            </div>
-            <div>
-              <label class="block text-[var(--muted-foreground)] mb-1">חומר מוליך</label>
-              <select id="inp-sc-cond" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-                <option value="Cu">נחושת (Cu)</option>
-                <option value="Al">אלומיניום (Al)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        <div id="sc-preview-card" class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2"></div>
-      </div>
-      <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs bg-[var(--card)]">
-        <span class="text-[var(--muted-foreground)]">הפאזה נבחרת אוטומטית לפאזה הפחות עמוסה בלוח</span>
-        <div class="flex items-center gap-2">
-          <button id="btn-sc-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">ביטול</button>
-          <button id="btn-sc-add" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">+ הוסף מעגל ללוח</button>
         </div>
       </div>
     </div>
@@ -6607,6 +6557,76 @@
         const badge = document.getElementById('inspector-badge');
         const title = document.getElementById('inspector-title');
         const body = document.getElementById('inspector-body');
+        const footer = document.getElementById('inspector-footer');
+        if (footer) {
+          footer.classList.add('hidden');
+          footer.innerHTML = '';
+        }
+
+        if (ui.selection.kind === 'smart-circuit') {
+          badge.textContent = '⚡ חדש';
+          title.textContent = 'מעגל חכם';
+          body.innerHTML = `
+            <div class="space-y-2.5">
+              <div>
+                <div class="font-semibold mb-1" style="font-size:11px;">1. סוג צרכן (תקינה ישראלית):</div>
+                <div id="sc-presets-grid" class="grid grid-cols-2 gap-1">
+                  ${SMART_CIRCUIT_PRESETS.map(p => `<button type="button" data-sc-preset="${esc(p.id)}" class="px-1.5 py-1.5 rounded-lg text-right leading-tight border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">${esc(p.label)}</button>`).join('')}
+                </div>
+              </div>
+              <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-2">
+                <div class="font-semibold" style="font-size:11px;">2. נתוני התקנה:</div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1" style="font-size:10.5px;">שם המעגל</label>
+                  <input id="inp-sc-name" type="text" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs" />
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1" style="font-size:10.5px;">הספק (kW)</label>
+                    <input id="inp-sc-kw" type="number" step="0.1" min="0.1" max="100" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono ltr-num text-xs" />
+                  </div>
+                  <div>
+                    <label class="block text-[var(--muted-foreground)] mb-1" style="font-size:10.5px;">אורך כבל (מ׳)</label>
+                    <input id="inp-sc-len" type="number" step="1" min="1" max="300" value="18" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono ltr-num text-xs" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[var(--muted-foreground)] mb-1" style="font-size:10.5px;">חומר מוליך</label>
+                  <select id="inp-sc-cond" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs">
+                    <option value="Cu">נחושת (Cu)</option>
+                    <option value="Al">אלומיניום (Al)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="sc-preview-card" class="p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] space-y-1.5"></div>
+            </div>
+          `;
+          if (footer) {
+            footer.classList.remove('hidden');
+            footer.innerHTML = `
+              <div class="flex items-center gap-1.5">
+                <button id="btn-sc-add" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">+ הוסף מעגל ללוח</button>
+                <button id="btn-sc-cancel" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-xs font-medium">ביטול</button>
+              </div>
+            `;
+          }
+          body.querySelectorAll('[data-sc-preset]').forEach(btn => {
+            btn.addEventListener('click', () => selectSmartPreset(btn.getAttribute('data-sc-preset')));
+          });
+          ['inp-sc-name', 'inp-sc-kw', 'inp-sc-len', 'inp-sc-cond'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.addEventListener('input', renderSmartCircuitPreview);
+              el.addEventListener('change', renderSmartCircuitPreview);
+            }
+          });
+          const addBtn = document.getElementById('btn-sc-add');
+          if (addBtn) addBtn.addEventListener('click', addSmartCircuitFromSidebar);
+          const cancelBtn = document.getElementById('btn-sc-cancel');
+          if (cancelBtn) cancelBtn.addEventListener('click', closeInspector);
+          selectSmartPreset(activeSmartPresetId || 'sockets');
+          return;
+        }
 
         if (ui.selection.kind === 'none') {
           badge.textContent = 'לוח';
@@ -8295,47 +8315,47 @@
         mod.classList.remove('hidden');
       }
 
-      // Smart Auto Circuit & EV Wizard Controller
+      // Smart Auto Circuit & EV Wizard Controller (Docked in Left-Side Inspector Sidebar)
       let activeSmartPresetId = 'sockets';
       function renderSmartCircuitPreview() {
-        const nameVal = document.getElementById('inp-sc-name').value;
-        const kwVal = document.getElementById('inp-sc-kw').value;
-        const lenVal = document.getElementById('inp-sc-len').value;
-        const condVal = document.getElementById('inp-sc-cond').value;
-        const spec = computeSmartCircuitSpec(activeSmartPresetId, kwVal, lenVal, condVal, nameVal);
+        const nameEl = document.getElementById('inp-sc-name');
+        const kwEl = document.getElementById('inp-sc-kw');
+        const lenEl = document.getElementById('inp-sc-len');
+        const condEl = document.getElementById('inp-sc-cond');
         const card = document.getElementById('sc-preview-card');
-        if (!card) return;
+        if (!nameEl || !kwEl || !lenEl || !condEl || !card) return null;
+        const spec = computeSmartCircuitSpec(activeSmartPresetId, kwEl.value, lenEl.value, condEl.value, nameEl.value);
         const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
         const rcdTxt = spec.hasSeriesRcd
-          ? `פחת טורי 30mA Type ${spec.seriesRcd.type} (${spec.seriesRcd.amps}A)`
+          ? `טורי Type ${spec.seriesRcd.type} (${spec.seriesRcd.amps}A)`
           : (state.rcdGroups.find(g => g.id === spec.rcdGroupId)?.name || 'פחת קבוצתי Type A');
 
         card.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <strong class="text-xs">3. מפרט אוטומטי שנבחר לפי חוק החשמל:</strong>
-            <span class="font-mono ltr-num font-bold" style="color:${vdCol};">ΔU = ${spec.vd.duPct.toFixed(2)}% (${spec.vd.duV.toFixed(1)}V) ${spec.vd.ok ? '✓ תקין' : '⚠'}</span>
+          <div class="flex items-center justify-between gap-1 flex-wrap">
+            <strong style="font-size:11px;">3. מפרט אוטומטי:</strong>
+            <span class="font-mono ltr-num font-bold" style="font-size:10.5px; color:${vdCol};">ΔU ${spec.vd.duPct.toFixed(2)}% ${spec.vd.ok ? '✓' : '⚠'}</span>
           </div>
-          <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));">
-            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">מא"ז (MCB)</div>
-              <strong class="font-mono ltr-num">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">מא"ז (MCB)</div>
+              <strong class="font-mono ltr-num" style="font-size:11px;">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
             </div>
-            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">כבל וחתך</div>
-              <strong class="font-mono ltr-num">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</strong>
+            <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">כבל וחתך</div>
+              <strong class="font-mono ltr-num" style="font-size:11px;">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</strong>
             </div>
-            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">הגנת פחת</div>
-              <strong>${esc(rcdTxt)}</strong>
+            <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">הגנת פחת</div>
+              <strong class="leading-tight block truncate" style="font-size:10.5px;" title="${esc(rcdTxt)}">${esc(rcdTxt)}</strong>
             </div>
-            <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-              <div class="text-[var(--muted-foreground)]">פאזה מאוזנת</div>
-              <strong class="font-mono ltr-num">${esc(spec.phase)}</strong>
+            <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[10px] text-[var(--muted-foreground)]">פאזה מאוזנת</div>
+              <strong class="font-mono ltr-num" style="font-size:11px;">${esc(spec.phase)}</strong>
             </div>
           </div>
           ${spec.notes.length ? `
             <div class="space-y-1 pt-1">
-              ${spec.notes.map(n => `<div class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="color:${n.startsWith('⚠') ? 'var(--warning)' : 'var(--foreground)'};">${esc(n)}</div>`).join('')}
+              ${spec.notes.map(n => `<div class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] leading-tight" style="font-size:10.5px; color:${n.startsWith('⚠') ? 'var(--warning)' : 'var(--foreground)'};">${esc(n)}</div>`).join('')}
             </div>
           ` : ''}
         `;
@@ -8345,29 +8365,67 @@
       function selectSmartPreset(presetId) {
         activeSmartPresetId = presetId;
         const pr = SMART_CIRCUIT_PRESETS.find(p => p.id === presetId) || SMART_CIRCUIT_PRESETS[0];
-        document.getElementById('inp-sc-name').value = pr.defName;
-        document.getElementById('inp-sc-kw').value = pr.kw;
-        document.getElementById('inp-sc-len').value = pr.len;
-        document.getElementById('inp-sc-cond').value = 'Cu';
+        const nameEl = document.getElementById('inp-sc-name');
+        const kwEl = document.getElementById('inp-sc-kw');
+        const lenEl = document.getElementById('inp-sc-len');
+        const condEl = document.getElementById('inp-sc-cond');
+        if (nameEl) nameEl.value = pr.defName;
+        if (kwEl) kwEl.value = pr.kw;
+        if (lenEl) lenEl.value = pr.len;
+        if (condEl) condEl.value = 'Cu';
         document.querySelectorAll('[data-sc-preset]').forEach(btn => {
           const active = btn.getAttribute('data-sc-preset') === presetId;
           btn.className = active
-            ? 'px-2 py-2 rounded-lg text-right font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
-            : 'px-2 py-2 rounded-lg text-right border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition-colors';
+            ? 'px-1.5 py-1.5 rounded-lg text-right leading-tight font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
+            : 'px-1.5 py-1.5 rounded-lg text-right leading-tight border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors';
+          btn.style.fontSize = '11px';
         });
         renderSmartCircuitPreview();
       }
 
+      function addSmartCircuitFromSidebar() {
+        const spec = renderSmartCircuitPreview();
+        if (!spec) return;
+        const newCirc = {
+          id: uid('c'),
+          name: spec.name,
+          icon: spec.icon,
+          device: spec.device,
+          poles: spec.poles,
+          amps: spec.amps,
+          curve: spec.curve,
+          ka: 6,
+          rcdGroupId: spec.rcdGroupId,
+          hasSeriesRcd: spec.hasSeriesRcd,
+          seriesRcd: spec.seriesRcd || undefined,
+          phase: spec.phase,
+          kw: spec.kw,
+          lengthM: spec.lengthM,
+          conductor: spec.conductor,
+          cableType: spec.cableType,
+          cores: spec.cores,
+          crossSection: spec.crossSection,
+          install: spec.install
+        };
+        commitChange(() => {
+          state.circuits.push(newCirc);
+        });
+        if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+        else if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+        showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
+      }
+
       function openSmartCircuitModal() {
-        const grid = document.getElementById('sc-presets-grid');
-        if (grid && !grid.children.length) {
-          grid.innerHTML = SMART_CIRCUIT_PRESETS.map(p => `<button type="button" data-sc-preset="${esc(p.id)}" class="px-2 py-2 rounded-lg text-right border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] transition-colors">${esc(p.label)}</button>`).join('');
-          grid.querySelectorAll('[data-sc-preset]').forEach(btn => {
-            btn.addEventListener('click', () => selectSmartPreset(btn.getAttribute('data-sc-preset')));
-          });
+        if (!isDockedDesktopLayout()) {
+          const sb = getActiveToolsSidebar();
+          if (sb && !sb.classList.contains('is-collapsed')) {
+            sb.classList.add('is-collapsed');
+            syncToolsToggleBtn();
+          }
         }
-        selectSmartPreset(activeSmartPresetId || 'sockets');
-        document.getElementById('smart-circuit-modal').classList.remove('hidden');
+        ui.selection = { kind: 'smart-circuit', id: null };
+        openInspector();
+        renderInspector(analyzePanel());
       }
 
       function renderChecksAndBOM(analysis) {
@@ -11526,6 +11584,9 @@
         const p = document.getElementById('inspector-panel');
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
+        if (ui.selection && ui.selection.kind === 'smart-circuit') {
+          ui.selection = { kind: 'none', id: null };
+        }
         syncInspectorToggleBtn();
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
@@ -11917,51 +11978,7 @@
         closePbModal();
       });
 
-      // Stage 1: Smart Auto Circuit & EV Wizard Modal Wiring
-      const closeScModal = () => document.getElementById('smart-circuit-modal').classList.add('hidden');
-      document.getElementById('btn-sc-close').addEventListener('click', closeScModal);
-      document.getElementById('btn-sc-cancel').addEventListener('click', closeScModal);
-      document.getElementById('smart-circuit-modal').addEventListener('click', (e) => {
-        if (e.target.id === 'smart-circuit-modal') closeScModal();
-      });
-      ['inp-sc-name', 'inp-sc-kw', 'inp-sc-len', 'inp-sc-cond'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.addEventListener('input', renderSmartCircuitPreview);
-          el.addEventListener('change', renderSmartCircuitPreview);
-        }
-      });
-      document.getElementById('btn-sc-add').addEventListener('click', () => {
-        const spec = renderSmartCircuitPreview();
-        if (!spec) return;
-        const newCirc = {
-          id: uid('c'),
-          name: spec.name,
-          icon: spec.icon,
-          device: spec.device,
-          poles: spec.poles,
-          amps: spec.amps,
-          curve: spec.curve,
-          ka: 6,
-          rcdGroupId: spec.rcdGroupId,
-          hasSeriesRcd: spec.hasSeriesRcd,
-          seriesRcd: spec.seriesRcd || undefined,
-          phase: spec.phase,
-          kw: spec.kw,
-          lengthM: spec.lengthM,
-          conductor: spec.conductor,
-          cableType: spec.cableType,
-          cores: spec.cores,
-          crossSection: spec.crossSection,
-          install: spec.install
-        };
-        commitChange(() => {
-          state.circuits.push(newCirc);
-        });
-        closeScModal();
-        setTimeout(fitToViewport, 30);
-        showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
-      });
+      // Smart Circuit & EV Wizard is docked in the left-side #inspector-panel (wired inside renderInspector)
 
       // Stage 3: Priced BOQ & Customer Quote PDF Modal Controller & Wiring
       function renderQuoteModalSummary() {
@@ -12469,14 +12486,18 @@
 
       // Keyboard shortcuts (Undo/Redo + Pro-CAD Floor Plan Controls)
       window.addEventListener('keydown', (e) => {
-        // Close active modals on Escape even while focused inside modal inputs
+        // Close active modals or Smart Circuit sidebar on Escape even while focused inside inputs
         if (e.key === 'Escape') {
-          for (const mid of ['quote-modal', 'wall-elev-modal', 'phase-balance-modal', 'smart-circuit-modal']) {
+          for (const mid of ['quote-modal', 'wall-elev-modal', 'phase-balance-modal']) {
             const m = document.getElementById(mid);
             if (m && !m.classList.contains('hidden')) {
               m.classList.add('hidden');
               return;
             }
+          }
+          if (ui.selection && ui.selection.kind === 'smart-circuit') {
+            closeInspector();
+            return;
           }
         }
 
