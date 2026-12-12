@@ -229,7 +229,7 @@
       right: 0;
       bottom: 0;
       width: 248px;
-      max-width: 80vw;
+      max-width: 80%;
       padding: 14px 12px 28px;
       box-shadow: -8px 0 28px rgba(15, 23, 42, 0.34);
       z-index: 45;
@@ -403,27 +403,40 @@
     @media (min-width: 640px) and (max-width: 960px) and (max-height: 539px) {
       .header-brand h1 { display: none; }
     }
-    /* Native full-screen inspector sheet on mobile (< 1024px or short landscape phone) */
-    @keyframes inspectorSlideIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
+    /* Left-side CAD sidebar (exact mirror of right .sld-sidebar: sleek docked on desktop, slide-in drawer on mobile) */
+    @keyframes inspectorSlideInLeft {
+      from { opacity: 0; transform: translateX(-18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @media (min-width: 1024px) and (min-height: 540px) {
+      #inspector-panel {
+        position: static !important;
+        width: 288px !important;
+        max-width: none !important;
+        box-shadow: none !important;
+        z-index: auto;
+        animation: none;
+      }
+      #inspector-body {
+        padding: 12px 12px 24px 12px;
+      }
     }
     @media (max-width: 1023px), (max-height: 539px) {
       #inspector-panel {
-        width: 100% !important;
-        max-width: 100vw !important;
+        width: 280px !important;
+        max-width: 82% !important;
         position: fixed !important;
         top: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
         left: 0 !important;
-        border-right: none !important;
-        box-shadow: none !important;
+        right: auto !important;
+        bottom: 0 !important;
+        border-right: 1px solid var(--border) !important;
+        box-shadow: 8px 0 28px rgba(15, 23, 42, 0.34) !important;
         z-index: 45;
-        animation: inspectorSlideIn 160ms ease-out;
+        animation: inspectorSlideInLeft 160ms ease-out;
       }
       #inspector-body {
-        padding: 16px 16px 40px 16px;
+        padding: 12px 12px 32px 12px;
       }
     }
     .floating-zoom {
@@ -1534,19 +1547,19 @@
       </section>
     </main>
 
-    <!-- Right-side (in LTR) / Left-side (in RTL) Context Inspector -->
-    <aside id="inspector-panel" class="hidden flex-col w-80 xl:w-96 shrink-0 bg-[var(--card)] border-r border-[var(--border)] overflow-hidden z-30 fixed lg:static inset-y-0 left-0 shadow-xl lg:shadow-none">
-      <div class="px-4 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--card)]" style="height:50px;">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="inspector-badge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-semibold shrink-0">לוח</span>
-          <h2 id="inspector-title" class="text-sm font-bold truncate">מאפייני הלוח</h2>
+    <!-- Left-side (in RTL) Context Inspector Sidebar (exact mirror of right-side .sld-sidebar) -->
+    <aside id="inspector-panel" class="hidden flex-col shrink-0 bg-[var(--card)] border-r border-[var(--border)] overflow-hidden z-30">
+      <div class="px-3 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--card)]" style="height:44px;">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="inspector-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-semibold shrink-0">לוח</span>
+          <h2 id="inspector-title" class="text-xs font-bold truncate">מאפייני הלוח</h2>
         </div>
-        <button id="btn-close-inspector" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:32px; padding:0 12px;">
+        <button id="btn-close-inspector" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:28px; padding:0 10px;">
           <span class="mob-only">✓ סיום</span>
-          <span class="desk-only">✕ סגור</span>
+          <span class="desk-only">✕</span>
         </button>
       </div>
-      <div id="inspector-body" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs"></div>
+      <div id="inspector-body" class="flex-1 overflow-y-auto no-scrollbar space-y-3.5 text-xs"></div>
     </aside>
   </div>
 
@@ -11553,11 +11566,32 @@
         btn.style.color = isOpen ? 'var(--primary)' : '';
       }
 
+      function syncInspectorToggleBtn() {
+        const btn = document.getElementById('btn-toggle-inspector');
+        const p = document.getElementById('inspector-panel');
+        if (!btn || !p) return;
+        const isOpen = !p.classList.contains('hidden');
+        btn.style.borderColor = isOpen ? 'var(--primary)' : '';
+        btn.style.color = isOpen ? 'var(--primary)' : '';
+      }
+
+      function syncMobileDrawerBackdrop() {
+        const bd = document.getElementById('tools-drawer-backdrop');
+        if (!bd) return;
+        if (isDockedDesktopLayout()) {
+          bd.classList.add('hidden');
+          return;
+        }
+        const rightOpen = Boolean(document.querySelector('.sld-sidebar.is-open-mobile'));
+        const p = document.getElementById('inspector-panel');
+        const leftOpen = Boolean(p && !p.classList.contains('hidden'));
+        bd.classList.toggle('hidden', !(rightOpen || leftOpen));
+      }
+
       function closeMobileToolsDrawer() {
         document.querySelectorAll('.sld-sidebar.is-open-mobile').forEach(el => el.classList.remove('is-open-mobile'));
-        const bd = document.getElementById('tools-drawer-backdrop');
-        if (bd) bd.classList.add('hidden');
         syncToolsToggleBtn();
+        syncMobileDrawerBackdrop();
       }
 
       function toggleToolsSidebar() {
@@ -11575,10 +11609,9 @@
           if (willOpen) {
             closeInspector();
             sb.classList.add('is-open-mobile');
-            const bd = document.getElementById('tools-drawer-backdrop');
-            if (bd) bd.classList.remove('hidden');
           }
           syncToolsToggleBtn();
+          syncMobileDrawerBackdrop();
         }
       }
 
@@ -11587,6 +11620,8 @@
         const p = document.getElementById('inspector-panel');
         p.classList.remove('hidden');
         p.classList.add('flex');
+        syncInspectorToggleBtn();
+        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
@@ -11596,6 +11631,8 @@
         const p = document.getElementById('inspector-panel');
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
+        syncInspectorToggleBtn();
+        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
@@ -11612,6 +11649,12 @@
       function setView(viewName) {
         ui.view = viewName;
         closeMobileToolsDrawer();
+        if (!isDockedDesktopLayout()) {
+          const p = document.getElementById('inspector-panel');
+          if (p) { p.classList.add('hidden'); p.classList.remove('flex', 'lg:flex'); }
+          syncInspectorToggleBtn();
+          syncMobileDrawerBackdrop();
+        }
         ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (el) {
@@ -11690,9 +11733,8 @@
           state.rcdGroups.push(newG);
           ui.selection = { kind: 'rcd', id: newG.id };
         });
-        if (window.innerWidth < 1024) {
-          document.getElementById('inspector-panel').classList.remove('hidden');
-          document.getElementById('inspector-panel').classList.add('flex');
+        if (!isDockedDesktopLayout()) {
+          openInspector();
         }
         showToast(`נוספה קבוצת ${newG.name}`);
       }
@@ -12544,7 +12586,10 @@
 
       // Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer)
       document.getElementById('btn-toggle-tools').addEventListener('click', toggleToolsSidebar);
-      document.getElementById('tools-drawer-backdrop').addEventListener('click', closeMobileToolsDrawer);
+      document.getElementById('tools-drawer-backdrop').addEventListener('click', () => {
+        closeMobileToolsDrawer();
+        if (!isDockedDesktopLayout()) closeInspector();
+      });
       document.querySelectorAll('.btn-close-tools-drawer').forEach(btn => btn.addEventListener('click', closeMobileToolsDrawer));
       document.querySelectorAll('.sld-sidebar .sld-tool-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -12684,6 +12729,8 @@
         syncForceLandscapeMode();
         if (isDockedDesktopLayout()) closeMobileToolsDrawer();
         syncToolsToggleBtn();
+        syncInspectorToggleBtn();
+        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') refreshSldForViewport();
         else if (ui.view === 'panel') fitPanelToViewport();
         else if (ui.view === 'floorplan') refreshFpForViewport();
@@ -12694,6 +12741,7 @@
       updateUndoRedoButtons();
       setView('canvas');
       if (isDockedDesktopLayout()) openInspector();
+      else syncInspectorToggleBtn();
       renderAll();
       setTimeout(refreshSldForViewport, 60);
 
@@ -12712,6 +12760,8 @@
         setTimeout(() => {
           syncForceLandscapeMode();
           syncToolsToggleBtn();
+          syncInspectorToggleBtn();
+          syncMobileDrawerBackdrop();
           if (ui.view === 'canvas') refreshSldForViewport();
           else if (ui.view === 'panel') fitPanelToViewport();
           else if (ui.view === 'floorplan') refreshFpForViewport();
