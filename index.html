@@ -864,6 +864,10 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>תצוגת שרטוט</span>
             </button>
+            <div class="fp-tool-grid" role="group" aria-label="מצב תצוגת SLD">
+              <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה (כבלים, Icu, טבלה)" class="fp-grid-btn is-active">מלא</button>
+              <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה לקריאה מהירה" class="fp-grid-btn">קומפקטי</button>
+            </div>
             <div class="sld-sidebar-sep"></div>
             <div class="fp-tool-grid">
               <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
@@ -3128,6 +3132,7 @@
         selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
         paperMode: true,
         showTable: true,
+        sldCompact: false,
         panelCols: 18,
         panelRows: 0,
         panelShowLabels: true,
@@ -4861,7 +4866,8 @@
       }
 
       function generateSLDSVG(analysis, forExport) {
-        const showTable = ui.showTable && state.circuits.length > 0;
+        const isCompact = Boolean(ui.sldCompact);
+        const showTable = !isCompact && ui.showTable && state.circuits.length > 0;
         const flowRtl = state.meta.flowDir !== 'ltr';
 
         // Group circuits visually by rcdGroupId so sub-busbars are clean & non-overlapping
@@ -4883,7 +4889,7 @@
         }
 
         // Order groups visually left-to-right on canvas (in RTL: F1 rightmost, F2 to its left, etc.)
-        const colW = 122;
+        const colW = isCompact ? 118 : 128;
         const minRcdGroupW = 228;
         const visualGroups = (flowRtl ? [...groupOrder].reverse() : [...groupOrder]).map(entry => {
           const slotCount = Math.max(1, entry.items.length);
@@ -4909,7 +4915,7 @@
         const isShortLandscape = !forExport && vpEl && vpEl.clientHeight > 0 && vpEl.clientHeight < 500 && vpEl.clientWidth > vpEl.clientHeight;
         const baseYTableTop = (state.circuits.length === 0 && isShortLandscape)
           ? (368 + topOff + mainRcdOff)
-          : (516 + topOff + mainRcdOff + circRcdOff);
+          : ((showTable ? 516 : 538) + topOff + mainRcdOff + circRcdOff);
         const frameBottomPad = 14;
 
         // Base content height before adapting sheet aspect ratio to viewport
@@ -5098,7 +5104,9 @@
         // Incoming supply labels (placed cleanly to the right of trunk)
         svg += svgTextHe(centerX + 18, yFeedTop + 10, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', `הזנה ראשית (${esc(state.meta.earthing)})`);
         svg += svgTextLtr(centerX + 18, yFeedTop + 26, 'right-of', 'font-size="12" fill="var(--cad-muted)"', esc(sysVoltage));
-        svg += svgTextLtr(centerX + 18, yFeedTop + 42, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', esc(state.meta.incomingCable));
+        if (!isCompact) {
+          svg += svgTextLtr(centerX + 18, yFeedTop + 42, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', esc(state.meta.incomingCable));
+        }
 
         // Main Breaker / Isolator Symbol
         svg += renderBreakerSymbol(centerX, yMainBrkTop, mb.type, mb.poles);
@@ -5106,10 +5114,10 @@
         svg += svgTextHe(centerX + 18, yMainBrkTop + 18, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', q0Title);
         if (mb.type === 'Isolator') {
           svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `Isolator ${esc(mb.poles)} ${mb.amps}A`);
-          svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
+          if (!isCompact) svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
         } else {
           svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(mb.type)} ${esc(mb.poles)} ${mb.amps}A ${esc(mb.curve)}`);
-          svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Icu = ${mb.ka}kA`);
+          if (!isCompact) svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Icu = ${mb.ka}kA`);
         }
 
         // Trunk from main breaker bottom down to optional Main Selective RCD and main distribution bus
@@ -5121,7 +5129,7 @@
           const f0Title = mr.type === 'S' ? 'F0 — פחת ראשי סלקטיבי' : 'F0 — פחת ראשי';
           svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
           svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
-          svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
+          if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
         } else {
           svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
         }
@@ -5178,6 +5186,7 @@
         // =====================================================================
         // 3. UPPER DISTRIBUTION BUSBAR & RCD GROUPS
         // =====================================================================
+        const busPhaseTag = state.meta.systemType === '3P' ? 'L1 • L2 • L3 • N • PE' : 'L1 • N • PE';
         if (hasMultipleFeeds) {
           const dropXs = [centerX];
           groupGeo.forEach(g => {
@@ -5191,7 +5200,14 @@
           const busMaxX = Math.max(...dropXs) + 18;
           svg += `<line x1="${busMinX}" y1="${yMainBus}" x2="${busMaxX}" y2="${yMainBus}" stroke="var(--cad-bus)" stroke-width="4" stroke-linecap="round"/>`;
           svg += `<circle cx="${centerX}" cy="${yMainBus}" r="3.8" fill="var(--cad-bus)"/>`;
-          svg += svgTextHe(busMinX + 4, yMainBus - 10, 'right-of', 'font-size="12" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
+          svg += svgTextHe(busMinX + 4, yMainBus - 10, 'right-of', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
+          if (!isCompact) {
+            if ((busMaxX - centerX) >= 150) {
+              svg += svgTextLtr(busMaxX - 4, yMainBus - 10, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', busPhaseTag);
+            } else if ((centerX - busMinX) >= 245) {
+              svg += svgTextLtr(centerX - 18, yMainBus - 10, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', busPhaseTag);
+            }
+          }
         } else if (groupGeo.length === 1 && groupGeo[0].kind === 'rcd') {
           svg += `<line x1="${centerX}" y1="${yMainBus}" x2="${groupGeo[0].rcdX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
         } else if (groupGeo.length === 0) {
@@ -5200,7 +5216,8 @@
           const busR = centerX + 240;
           svg += `<line x1="${busL}" y1="${yMainBus}" x2="${busR}" y2="${yMainBus}" stroke="var(--cad-bus)" stroke-width="4" stroke-linecap="round"/>`;
           svg += `<circle cx="${centerX}" cy="${yMainBus}" r="3.8" fill="var(--cad-bus)"/>`;
-          svg += svgTextHe(busL + 4, yMainBus - 10, 'right-of', 'font-size="12" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
+          svg += svgTextHe(busL + 4, yMainBus - 10, 'right-of', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
+          svg += svgTextLtr(busR - 4, yMainBus - 10, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', busPhaseTag);
           if (!forExport) {
             const emptyBoxY = Math.max(yMainBus + 48, Math.round(yMainBus + (yTitleTop - yMainBus - 84) / 2));
             svg += `<rect x="${centerX - 210}" y="${emptyBoxY}" width="420" height="84" rx="10" fill="none" stroke="var(--cad-grid)" stroke-width="1.5" stroke-dasharray="6,4"/>`;
@@ -5209,7 +5226,7 @@
           }
         }
 
-        // Draw each RCD Group & its sub-busbar (strictly bounded within [g.leftX, g.rightX])
+        // Draw each Group RCD Protection Zone & its sub-busbar (unmistakable grouping for F1 / F2 / ...)
         groupGeo.forEach(g => {
           if (g.kind === 'rcd') {
             const isSel = !forExport && ui.selection.kind === 'rcd' && ui.selection.id === g.group.id;
@@ -5220,6 +5237,11 @@
             const ringW = Math.max(170, ringR - ringL);
             const rawName = String(g.group.name || `פחת ${g.rcdIndex}`);
             const dispName = rawName.length > 20 ? (rawName.slice(0, 19) + '…') : rawName;
+
+            // Subtle tinted Group RCD protection zone framing the RCD + its sub-busbar
+            const zoneL = g.leftX + 8;
+            const zoneW = Math.max(180, (g.rightX - g.leftX) - 16);
+            svg += `<rect x="${zoneL}" y="${yRcdTop - 10}" width="${zoneW}" height="${(ySubBus + 10) - (yRcdTop - 10)}" rx="8" fill="var(--cad-rcd-bg)" fill-opacity="0.46" stroke="var(--cad-rcd-stroke)" stroke-opacity="0.38" stroke-width="1.1" stroke-dasharray="4,3"/>`;
 
             svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="rcd" data-id="${esc(g.group.id)}">`;
             svg += `<rect class="selected-ring" x="${ringL}" y="${yRcdTop - 8}" width="${ringW}" height="72" rx="7" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
@@ -5233,15 +5255,17 @@
             svg += renderRcdSymbol(rcdX, yRcdTop);
 
             // Drop from RCD bottom to sub-busbar
-            svg += `<line x1="${rcdX}" y1="${yRcdTop + 54}" x2="${rcdX}" y2="${ySubBus}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
+            svg += `<line x1="${rcdX}" y1="${yRcdTop + 54}" x2="${rcdX}" y2="${ySubBus}" stroke="var(--cad-rcd-stroke)" stroke-width="2.3"/>`;
 
             // RCD Labels cleanly to the right of RCD symbol, strictly inside group bounds
             svg += svgTextHe(lx, yRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', `F${g.rcdIndex} — ${esc(dispName)}`);
-            svg += svgTextLtr(lx, yRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(g.group.poles)} ${g.group.amps}A / ${g.group.ma}mA`);
-            svg += svgTextLtr(lx, yRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(g.group.type)}`);
+            svg += svgTextLtr(lx, yRcdTop + 34, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(g.group.poles)} ${g.group.amps}A / ${g.group.ma}mA`);
+            if (!isCompact) {
+              svg += svgTextLtr(lx, yRcdTop + 49, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `RCD Type ${esc(g.group.type)}`);
+            }
             svg += `</g>`;
 
-            // Sub-busbar strictly bounded inside [g.leftX + 14, g.rightX - 14] for guaranteed inter-group clearance
+            // Bold blue sub-busbar strictly bounded inside [g.leftX + 14, g.rightX - 14]
             let subL, subR;
             if (g.itemXs.length > 0) {
               subL = Math.max(g.leftX + 14, Math.min(Math.min(...g.itemXs) - 28, rcdX - 20));
@@ -5250,13 +5274,13 @@
               subL = g.leftX + 18;
               subR = g.rightX - 18;
             }
-            svg += `<line x1="${subL}" y1="${ySubBus}" x2="${subR}" y2="${ySubBus}" stroke="var(--cad-rcd-stroke)" stroke-width="3.6" stroke-linecap="round"/>`;
-            svg += `<circle cx="${rcdX}" cy="${ySubBus}" r="3.6" fill="var(--cad-rcd-stroke)"/>`;
+            svg += `<line x1="${subL}" y1="${ySubBus}" x2="${subR}" y2="${ySubBus}" stroke="var(--cad-rcd-stroke)" stroke-width="3.8" stroke-linecap="round"/>`;
+            svg += `<circle cx="${rcdX}" cy="${ySubBus}" r="3.8" fill="var(--cad-rcd-stroke)"/>`;
           }
         });
 
         // =====================================================================
-        // 4. OUTGOING CIRCUITS
+        // 4. OUTGOING CIRCUITS (BALANCED LEFT/RIGHT CALLOUTS, ZERO COLLISIONS)
         // =====================================================================
         visualSlots.forEach((slot) => {
           const cx = slot.cx;
@@ -5269,6 +5293,7 @@
           const c = slot.c;
           const cNum = slot.origIdx + 1;
           const isDirect = !validRcdIds.has(c.rcdGroupId);
+          const isRcbo = c.device === 'RCBO';
           const tapY = isDirect ? yMainBus : ySubBus;
           const tapColor = isDirect ? 'var(--cad-bus)' : 'var(--cad-rcd-stroke)';
           const isSel = !forExport && ui.selection.kind === 'circuit' && ui.selection.id === c.id;
@@ -5280,8 +5305,8 @@
           const phColor = phaseColorVar(phLabel, cIs3P);
 
           svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
-          const selH = showTable ? (yTableTop + tableH - yCircBrkTop + 14) : (yLoadTop + 44 - yCircBrkTop + 12);
-          const selBoxW = Math.min(slot.colWidth - 8, colW + 24);
+          const selH = showTable ? (yTableTop + tableH - yCircBrkTop + 14) : (yLoadTop + 68 - yCircBrkTop + 12);
+          const selBoxW = Math.min(slot.colWidth - 6, colW + 16);
           svg += `<rect class="selected-ring" x="${cx - selBoxW / 2}" y="${yCircBrkTop - 14}" width="${selBoxW}" height="${selH}" rx="6" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
           svg += `<rect class="hover-ring" x="${cx - selBoxW / 2}" y="${yCircBrkTop - 14}" width="${selBoxW}" height="${selH}" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
 
@@ -5290,26 +5315,44 @@
           svg += `<line x1="${cx}" y1="${tapY}" x2="${cx}" y2="${yCircBrkTop}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
 
           if (isDirect) {
-            svg += `<rect x="${cx - 20}" y="${ySubBus - 10}" width="40" height="18" rx="4" fill="var(--cad-bg)" stroke="var(--cad-grid)" stroke-width="1"/>`;
-            svg += svgTextHe(cx, ySubBus + 3, 'center', 'font-size="11" fill="var(--cad-muted)"', 'ישיר');
+            if (isRcbo) {
+              // Distinct combined RCBO feeder pill on direct tap (EV, wet room, dedicated appliance)
+              svg += `<rect x="${cx - 22}" y="${ySubBus - 10}" width="44" height="18" rx="4" fill="var(--cad-rcd-bg)" stroke="var(--cad-rcd-stroke)" stroke-width="1.1"/>`;
+              svg += svgTextLtr(cx, ySubBus + 3, 'center', 'font-size="10" font-family="monospace" font-weight="800" fill="var(--cad-rcd-stroke)"', 'RCBO');
+            } else {
+              svg += `<rect x="${cx - 20}" y="${ySubBus - 10}" width="40" height="18" rx="4" fill="var(--cad-bg)" stroke="var(--cad-grid)" stroke-width="1"/>`;
+              svg += svgTextHe(cx, ySubBus + 3, 'center', 'font-size="10.5" fill="var(--cad-muted)"', 'ישיר');
+            }
           }
 
           // Breaker Symbol
           svg += renderBreakerSymbol(cx, yCircBrkTop, c.device, c.poles);
 
-          // Breaker right-side compact callouts
-          svg += svgTextLtr(cx + 14, yCircBrkTop + 16, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', `Q${cNum}`);
-          svg += svgTextLtr(cx + 14, yCircBrkTop + 32, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(c.curve)}${c.amps}A`);
+          // LEFT of breaker: crisp Phase badge (balanced symmetry — zero right-side text crowding!)
+          if (c.device !== 'Reserve') {
+            svg += `<rect x="${cx - 46}" y="${yCircBrkTop + 17}" width="26" height="16" rx="4" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.3"/>`;
+            svg += svgTextLtr(cx - 33, yCircBrkTop + 29, 'center', `font-size="10.5" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
+          }
 
-          // Phase pill badge
-          svg += `<rect x="${cx + 14}" y="${yCircBrkTop + 39}" width="28" height="16" rx="4" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.3"/>`;
-          svg += svgTextLtr(cx + 28, yCircBrkTop + 51, 'center', `font-size="11" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
+          // RIGHT of breaker: Circuit ID + Rating (+ distinct RCBO sensitivity badge)
+          svg += svgTextLtr(cx + 13, yCircBrkTop + 15, 'right-of', 'font-size="11.5" font-weight="800" fill="var(--cad-ink)"', `Q${cNum}`);
+          if (c.device !== 'Reserve') {
+            svg += svgTextLtr(cx + 13, yCircBrkTop + 31, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${c.amps}A ${esc(c.curve)}`);
+            if (isRcbo) {
+              const rcboMa = c.rcdMa || 30;
+              const rcboType = c.rcdType || 'A';
+              const rcboTxt = isCompact ? `${rcboMa}mA` : `${rcboMa}mA ${esc(rcboType)}`;
+              svg += svgTextLtr(cx + 13, yCircBrkTop + 45, 'right-of', 'font-size="10" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
+            } else if (!isCompact && cIs3P) {
+              svg += svgTextLtr(cx + 13, yCircBrkTop + 45, 'right-of', 'font-size="10" font-family="monospace" fill="var(--cad-muted)"', esc(c.poles));
+            }
+          }
 
           // Outgoing cable line (with optional per-circuit Series RCD, or spare dashed stub for Reserve)
           if (c.device === 'Reserve') {
             svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCircBrkTop + 102}" stroke="var(--cad-muted)" stroke-width="1.6" stroke-dasharray="4,3"/>`;
             svg += `<circle cx="${cx}" cy="${yCircBrkTop + 106}" r="4.5" fill="var(--cad-bg)" stroke="var(--cad-muted)" stroke-width="1.6"/>`;
-            svg += svgTextHe(cx, yCircBrkTop + 126, 'center', 'font-size="12" font-weight="600" fill="var(--cad-muted)"', 'עתודה (ספייר)');
+            svg += svgTextHe(cx, yCircBrkTop + 126, 'center', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'עתודה (ספייר)');
           } else {
             const hasSeriesRcd = Boolean(c.hasSeriesRcd && c.device !== 'RCBO');
             if (hasSeriesRcd) {
@@ -5317,9 +5360,9 @@
               const yCircRcdTop = yCircBrkTop + 68;
               svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCircRcdTop}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
               svg += renderRcdSymbol(cx, yCircRcdTop);
-              svg += svgTextLtr(cx + 14, yCircRcdTop + 18, 'right-of', 'font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', 'RCD');
-              svg += svgTextLtr(cx + 14, yCircRcdTop + 33, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-ink)"', `${sr.ma}mA ${esc(sr.type)}`);
-              svg += svgTextLtr(cx + 14, yCircRcdTop + 47, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `${sr.amps}A`);
+              svg += svgTextLtr(cx + 14, yCircRcdTop + 18, 'right-of', 'font-size="10.5" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', 'RCD');
+              svg += svgTextLtr(cx + 14, yCircRcdTop + 32, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-ink)"', `${sr.ma}mA ${esc(sr.type)}`);
+              if (!isCompact) svg += svgTextLtr(cx + 14, yCircRcdTop + 46, 'right-of', 'font-size="10" font-family="monospace" fill="var(--cad-muted)"', `${sr.amps}A`);
               svg += `<line x1="${cx}" y1="${yCircRcdTop + 54}" x2="${cx}" y2="${yCableEnd}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
             } else {
               svg += `<line x1="${cx}" y1="${yCircBrkTop + 58}" x2="${cx}" y2="${yCableEnd}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
@@ -5327,8 +5370,12 @@
 
             const yCab = yCircBrkTop + 84 + circRcdOff;
             svg += `<line x1="${cx - 6}" y1="${yCab + 4}" x2="${cx + 6}" y2="${yCab - 4}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
-            svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
-            svg += svgTextLtr(cx + 10, yCab + 15, 'right-of', 'font-size="11" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
+            svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
+            if (isCompact) {
+              svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `${Number(c.kw || 0).toFixed(1)}kW`);
+            } else {
+              svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10.5" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
+            }
 
             if (hasErr || hasWarn) {
               const bCol = hasErr ? 'var(--cad-err)' : 'var(--cad-warn)';
@@ -5341,10 +5388,13 @@
           }
 
           if (!showTable && c.device !== 'Reserve') {
-            const lines = wrapHebrew(c.name, 14);
+            const lines = wrapHebrew(c.name, isCompact ? 13 : 15);
             lines.forEach((ln, li) => {
-              svg += svgTextHe(cx, yLoadTop + 44 + li * 15, 'center', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', esc(ln));
+              svg += svgTextHe(cx, yLoadTop + 44 + li * 15, 'center', 'font-size="11.5" font-weight="700" fill="var(--cad-ink)"', esc(ln));
             });
+            if (!isCompact) {
+              svg += svgTextLtr(cx, yLoadTop + 44 + lines.length * 15 + 2, 'center', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `${Number(c.kw || 0).toFixed(1)} kW`);
+            }
           }
           svg += `</g>`;
         });
@@ -6581,26 +6631,39 @@
         if (subId === 'sld-view') {
           badge.textContent = 'תצוגה';
           title.textContent = 'תצוגת שרטוט';
+          const tblEffective = !ui.sldCompact && Boolean(ui.showTable);
           body.innerHTML = `
             <div class="space-y-2">
+              <button type="button" id="sub-sld-compact" class="${rowBtnCls(Boolean(ui.sldCompact))}" style="font-size:11.5px;">
+                <span>מצב תצוגה קומפקטי (נקי)</span>
+                <span class="font-mono">${ui.sldCompact ? 'קומפקטי ✓' : 'מלא'}</span>
+              </button>
               <button type="button" id="sub-sld-paper" class="${rowBtnCls(Boolean(ui.paperMode))}" style="font-size:11.5px;">
                 <span>נייר לבן (הדפסה)</span>
                 <span class="font-mono">${ui.paperMode ? 'פעיל ✓' : 'כבוי'}</span>
               </button>
-              <button type="button" id="sub-sld-table" class="${rowBtnCls(Boolean(ui.showTable))}" style="font-size:11.5px;">
+              <button type="button" id="sub-sld-table" class="${rowBtnCls(tblEffective)}" style="font-size:11.5px;${ui.sldCompact ? ' opacity:0.55;' : ''}">
                 <span>טבלת נתונים מתחת לשרטוט</span>
-                <span class="font-mono">${ui.showTable ? 'מוצג ✓' : 'מוסתר'}</span>
+                <span class="font-mono">${tblEffective ? 'מוצג ✓' : 'מוסתר'}</span>
               </button>
             </div>
           `;
+          document.getElementById('sub-sld-compact').addEventListener('click', () => {
+            setSldCompactMode(!ui.sldCompact);
+          });
           document.getElementById('sub-sld-paper').addEventListener('click', () => {
             ui.paperMode = !ui.paperMode;
             renderAll();
           });
           document.getElementById('sub-sld-table').addEventListener('click', () => {
-            ui.showTable = !ui.showTable;
-            renderAll();
-            setTimeout(fitToViewport, 20);
+            if (ui.sldCompact) {
+              ui.showTable = true;
+              setSldCompactMode(false);
+            } else {
+              ui.showTable = !ui.showTable;
+              renderAll();
+              setTimeout(refreshSldForViewport, 20);
+            }
           });
           return;
         }
@@ -11747,6 +11810,15 @@
         const svgHost = document.getElementById('svg-host');
         if (svgHost) {
           svgHost.innerHTML = generateSLDSVG(analyzePanel(), false);
+          svgHost.querySelectorAll('.svg-clickable').forEach(el => {
+            el.addEventListener('click', (e) => {
+              if (isDraggingMoved) return;
+              e.stopPropagation();
+              const kind = el.getAttribute('data-kind');
+              const id = el.getAttribute('data-id') || null;
+              selectEntity(kind, id, true);
+            });
+          });
         }
         fitToViewport();
       }
@@ -12286,6 +12358,20 @@
       document.getElementById('btn-auto-balance').addEventListener('click', () => autoBalancePhases(false));
       document.getElementById('btn-checks-autobalance').addEventListener('click', () => autoBalancePhases(false));
       document.getElementById('stat-issues-btn').addEventListener('click', () => setView('checks'));
+
+      function setSldCompactMode(compact) {
+        ui.sldCompact = Boolean(compact);
+        const btnFull = document.getElementById('btn-sld-mode-full');
+        const btnComp = document.getElementById('btn-sld-mode-compact');
+        if (btnFull) btnFull.classList.toggle('is-active', !ui.sldCompact);
+        if (btnComp) btnComp.classList.toggle('is-active', ui.sldCompact);
+        renderAll();
+        setTimeout(refreshSldForViewport, 20);
+      }
+      const btnSldFull = document.getElementById('btn-sld-mode-full');
+      const btnSldComp = document.getElementById('btn-sld-mode-compact');
+      if (btnSldFull) btnSldFull.addEventListener('click', () => setSldCompactMode(false));
+      if (btnSldComp) btnSldComp.addEventListener('click', () => setSldCompactMode(true));
 
       // Stage 1: Quick Voltage Drop Calculator Wiring
       ['vdc-sys', 'vdc-type', 'vdc-kw', 'vdc-len', 'vdc-cond', 'vdc-sec'].forEach(id => {
