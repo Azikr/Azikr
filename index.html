@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -344,24 +344,24 @@
       .header-brand, .header-actions { height: 40px; }
       .header-nav .view-tab { padding: 5px 8px; font-size: 11px; gap: 4px; }
       #view-canvas > footer, #view-panel > footer, #view-floorplan > footer { height: 26px !important; }
-      .floating-zoom { bottom: 6px; left: 8px; font-size: 11px; border-radius: 8px; }
-      .floating-zoom button { padding-top: 3px !important; padding-bottom: 3px !important; }
       .cad-hint-chip { display: none !important; }
     }
     @media (min-width: 640px) and (max-height: 539px) {
       .header-shell {
         flex-wrap: nowrap;
-        height: 44px;
-        padding: 0 8px;
-        gap: 6px;
+        height: 40px;
+        padding: 0 6px;
+        gap: 4px;
       }
       .header-brand {
         order: 1;
         flex: 0 0 auto;
         height: auto;
         padding: 0;
-        gap: 6px;
+        gap: 4px;
       }
+      .header-brand #btn-toggle-tools { height: 28px; padding: 0 6px !important; }
+      .header-brand > div.rounded-lg { width: 26px !important; height: 26px !important; }
       #header-subtitle { display: none; }
       .header-nav {
         order: 2;
@@ -370,28 +370,30 @@
         min-width: 0;
         height: 100%;
         border-top: none;
-        padding: 0 2px;
+        padding: 0;
+        gap: 0;
         justify-content: safe center;
       }
       .header-nav .view-tab {
         height: 100%;
-        padding: 0 6px;
-        font-size: 11px;
-        gap: 4px;
+        padding: 0 5px;
+        font-size: 10.5px;
+        gap: 3px;
       }
       .header-actions {
         order: 3;
         height: auto;
         padding: 0;
-        gap: 4px;
+        gap: 3px;
       }
-      .header-actions .icon-btn { height: 30px; padding: 0 7px; font-size: 11px; }
+      .header-actions .icon-btn { height: 28px; padding: 0 6px !important; font-size: 11px; }
       .header-actions .desk-only { display: none !important; }
       .header-actions .mob-only { display: inline !important; }
       .header-undo-group { display: none !important; }
     }
     @media (min-width: 640px) and (max-width: 960px) and (max-height: 539px) {
       .header-brand h1 { display: none; }
+      .header-nav .view-tab .tab-icon { display: none; }
     }
     /* Left-side CAD sidebar (ALWAYS docked beside canvas on both desktop and mobile!) */
     #inspector-panel {
@@ -414,25 +416,6 @@
       #inspector-body {
         padding: 12px 12px 24px 12px;
       }
-    }
-    .floating-zoom {
-      position: absolute;
-      bottom: 12px;
-      left: 12px;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
-      overflow: hidden;
-      font-size: 12px;
-    }
-    .floating-zoom button:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-      pointer-events: none;
     }
     /* Crisp underline navigation tab style */
     .view-tab {
@@ -543,30 +526,39 @@
       padding: 0;
       overflow: hidden;
     }
+    html.force-landscape-rot {
+      width: 100%;
+      height: 100%;
+    }
     html.force-landscape-rot body {
       position: fixed;
-      top: 0;
-      left: 100vw;
-      left: 100dvw;
-      width: 100vh;
-      width: 100dvh;
-      height: 100vw;
-      height: 100dvw;
+      top: env(safe-area-inset-top, 0px);
+      left: calc(var(--fl-vw, 100%) - env(safe-area-inset-right, 0px));
+      width: calc(var(--fl-vh, 100%) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      height: calc(var(--fl-vw, 100%) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
       transform-origin: 0 0;
       transform: rotate(90deg);
     }
     html.force-landscape-rot .header-shell {
       flex-wrap: nowrap;
-      height: 44px;
-      padding: 0 8px;
-      gap: 6px;
+      height: 40px;
+      padding: 0 6px;
+      gap: 4px;
     }
     html.force-landscape-rot .header-brand {
       order: 1;
       flex: 0 0 auto;
       height: auto;
       padding: 0;
-      gap: 6px;
+      gap: 4px;
+    }
+    html.force-landscape-rot .header-brand #btn-toggle-tools {
+      height: 28px;
+      padding: 0 6px !important;
+    }
+    html.force-landscape-rot .header-brand > div.rounded-lg {
+      width: 26px !important;
+      height: 26px !important;
     }
     html.force-landscape-rot .header-brand h1,
     html.force-landscape-rot #header-subtitle {
@@ -579,24 +571,28 @@
       min-width: 0;
       height: 100%;
       border-top: none;
-      padding: 0 2px;
+      padding: 0;
+      gap: 0;
       justify-content: safe center;
     }
     html.force-landscape-rot .header-nav .view-tab {
       height: 100%;
-      padding: 0 6px;
-      font-size: 11px;
-      gap: 4px;
+      padding: 0 5px;
+      font-size: 10.5px;
+      gap: 3px;
+    }
+    html.force-landscape-rot .header-nav .view-tab .tab-icon {
+      display: none;
     }
     html.force-landscape-rot .header-actions {
       order: 3;
       height: auto;
       padding: 0;
-      gap: 4px;
+      gap: 3px;
     }
     html.force-landscape-rot .header-actions .icon-btn {
-      height: 30px;
-      padding: 0 7px;
+      height: 28px;
+      padding: 0 6px !important;
       font-size: 11px;
     }
     html.force-landscape-rot .header-actions .desk-only,
@@ -611,16 +607,6 @@
     html.force-landscape-rot #view-panel > footer,
     html.force-landscape-rot #view-floorplan > footer {
       height: 26px !important;
-    }
-    html.force-landscape-rot .floating-zoom {
-      bottom: 6px;
-      left: 8px;
-      font-size: 11px;
-      border-radius: 8px;
-    }
-    html.force-landscape-rot .floating-zoom button {
-      padding-top: 3px !important;
-      padding-bottom: 3px !important;
     }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
@@ -843,12 +829,6 @@
           <div id="cad-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
             <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
-            </div>
-            <!-- Floating CAD Zoom Pill (AutoCAD / Figma style) -->
-            <div class="floating-zoom">
-              <button id="btn-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-              <button id="btn-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-              <button id="btn-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
             </div>
             <!-- Quick hint floating chip (Desktop) -->
             <div class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
@@ -1276,13 +1256,6 @@
               <div id="fp-svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
             </div>
 
-            <!-- Floating CAD Zoom Pill -->
-            <div class="floating-zoom">
-              <button id="btn-fp-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-              <button id="btn-fp-zoom-fit" title="התאם למסך (F)" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-              <button id="btn-fp-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
-            </div>
-
             <!-- 60fps Lightweight CAD Crosshair Overlay -->
             <div id="fp-crosshair-h" class="hidden pointer-events-none absolute" style="left:0; right:0; top:0; height:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
             <div id="fp-crosshair-v" class="hidden pointer-events-none absolute" style="top:0; bottom:0; left:0; width:1px; background:rgba(37,99,235,0.32); z-index:15;"></div>
@@ -1495,12 +1468,6 @@
           <div id="panel-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
             <div id="panel-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
-            </div>
-            <!-- Floating CAD Zoom Pill -->
-            <div class="floating-zoom">
-              <button id="btn-panel-zoom-out" title="הקטן" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">−</button>
-              <button id="btn-panel-zoom-fit" title="התאם למסך" class="px-2 py-1.5 border-x border-[var(--border)] font-mono ltr-num hover:bg-[var(--secondary)]" style="min-width:48px;">100%</button>
-              <button id="btn-panel-zoom-in" title="הגדל" class="px-2.5 py-1.5 hover:bg-[var(--secondary)] font-bold">+</button>
             </div>
             <!-- Quick hint floating chip (Desktop) -->
             <div class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
@@ -5042,16 +5009,7 @@
         const baseYTableTop = (state.circuits.length === 0 && isShortLandscape)
           ? (368 + topOff + mainRcdOff)
           : (516 + topOff + mainRcdOff + circRcdOff);
-        let screenBottomClear = 0;
-        if (!forExport) {
-          const pillPx = isShortLandscape ? 36 : 52;
-          const refH = (state.circuits.length === 0 && isShortLandscape) ? 500 : 680;
-          const approxScale = (vpEl && vpEl.clientWidth > 0 && vpEl.clientHeight > 0)
-            ? Math.min(vpEl.clientWidth / baseW, vpEl.clientHeight / refH, 1.4)
-            : 1;
-          screenBottomClear = Math.max(44, Math.min(120, Math.ceil(pillPx / Math.max(0.35, approxScale))));
-        }
-        const frameBottomPad = 14 + screenBottomClear;
+        const frameBottomPad = 14;
 
         // Base content height before adapting sheet aspect ratio to viewport
         const baseH = baseYTableTop + tableH + 16 + titleBlockH + 14 + frameBottomPad;
@@ -5917,18 +5875,9 @@
         const pxM = fpPxPerM(fp);
         const fpCheckFlags = !forExport ? analyzeFloorPlanChecks().flaggedPointIds : new Map();
         const vpEl = !forExport ? document.getElementById('fp-viewport') : null;
-        const isShortLandscape = !forExport && vpEl && vpEl.clientHeight > 0 && vpEl.clientHeight < 500 && vpEl.clientWidth > vpEl.clientHeight;
-        let screenBottomClear = 0;
-        if (!forExport) {
-          const pillPx = isShortLandscape ? 44 : 52;
-          const approxScale = (vpEl && vpEl.clientWidth > 0 && vpEl.clientHeight > 0)
-            ? Math.min(vpEl.clientWidth / FP_W, vpEl.clientHeight / FP_H, 1.4)
-            : 1;
-          screenBottomClear = Math.max(46, Math.min(175, Math.ceil(pillPx / Math.max(0.24, approxScale))));
-        }
-        const frameBottomPad = 14 + screenBottomClear;
+        const frameBottomPad = 14;
         let W = FP_W;
-        let H = FP_H + screenBottomClear;
+        let H = FP_H;
         if (!forExport) {
           if (vpEl && vpEl.clientWidth > 120 && vpEl.clientHeight > 120) {
             const vpAspect = vpEl.clientWidth / vpEl.clientHeight;
@@ -8986,16 +8935,6 @@
         return Math.max(0.1, Math.min((vw - pad * 2) / contentW, (vh - pad * 2) / contentH));
       }
 
-      function updateZoomPillUI(fitId, outId, inId, zoom, baseZoom) {
-        const pct = Math.max(100, Math.min(300, Math.round((zoom / (baseZoom || 1)) * 100)));
-        const fitBtn = document.getElementById(fitId);
-        const outBtn = document.getElementById(outId);
-        const inBtn = document.getElementById(inId);
-        if (fitBtn) fitBtn.textContent = `${pct}%`;
-        if (outBtn) outBtn.disabled = pct <= 100;
-        if (inBtn) inBtn.disabled = pct >= 300;
-      }
-
       function clampViewportPan(vpEl, contentW, contentH, zoom, panX, panY) {
         if (!vpEl) return { x: panX, y: panY, canPan: true };
         const vw = vpEl.clientWidth;
@@ -9037,7 +8976,6 @@
           svg.style.height = `${Math.round(lastPanelSvgH * panelZoom)}px`;
         }
         if (stage) stage.style.transform = `translate(${Math.round(panelPanX)}px, ${Math.round(panelPanY)}px)`;
-        updateZoomPillUI('btn-panel-zoom-fit', 'btn-panel-zoom-out', 'btn-panel-zoom-in', panelZoom, panelBaseZoom);
       }
 
       function isForceLandscapeRotated() {
@@ -9045,8 +8983,30 @@
       }
 
       function syncForceLandscapeMode() {
-        const shouldRotate = window.innerWidth <= 640 && window.innerHeight > window.innerWidth;
-        document.documentElement.classList.toggle('force-landscape-rot', shouldRotate);
+        const vv = window.visualViewport;
+        const vw = Math.round(Math.min(
+          window.innerWidth || Infinity,
+          document.documentElement.clientWidth || Infinity,
+          (vv && vv.width > 0 && (vv.scale || 1) <= 1.05) ? vv.width : Infinity
+        ));
+        const vh = Math.round(Math.min(
+          window.innerHeight || Infinity,
+          document.documentElement.clientHeight || Infinity,
+          (vv && vv.height > 0 && (vv.scale || 1) <= 1.05) ? vv.height : Infinity
+        ));
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+        const root = document.documentElement;
+        const wasRotated = root.classList.contains('force-landscape-rot');
+        const shouldRotate = (isTyping && wasRotated && vw <= 640) ? true : (vw <= 640 && vh > vw);
+        root.classList.toggle('force-landscape-rot', shouldRotate);
+        if (shouldRotate && Number.isFinite(vw) && Number.isFinite(vh) && vw > 0 && vh > 0) {
+          root.style.setProperty('--fl-vw', `${vw}px`);
+          if (!isTyping) root.style.setProperty('--fl-vh', `${vh}px`);
+        } else if (!shouldRotate) {
+          root.style.removeProperty('--fl-vw');
+          root.style.removeProperty('--fl-vh');
+        }
         return shouldRotate;
       }
 
@@ -9866,7 +9826,6 @@
           svg.style.height = `${sh}px`;
         }
         fpStage.style.transform = `translate(${Math.round(ui.fpPanX)}px, ${Math.round(ui.fpPanY)}px)`;
-        updateZoomPillUI('btn-fp-zoom-fit', 'btn-fp-zoom-out', 'btn-fp-zoom-in', ui.fpZoom, fpBaseZoom);
       }
 
       function fitFpToViewport() {
@@ -11356,21 +11315,6 @@
           showToast(`אוכלסו ${res.roomsPopulated} חדרים (${res.pointsAdded} נקודות ו-${res.wiresAdded} קווי פיקוד)!`);
         }
       });
-      document.getElementById('btn-fp-zoom-in').addEventListener('click', () => {
-        const prev = ui.fpZoom;
-        ui.fpZoom = Math.min(fpBaseZoom * 3, prev * 1.15);
-        const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
-        ui.fpPanX = z.x; ui.fpPanY = z.y;
-        applyFpTransform();
-      });
-      document.getElementById('btn-fp-zoom-out').addEventListener('click', () => {
-        const prev = ui.fpZoom;
-        ui.fpZoom = Math.max(fpBaseZoom, prev / 1.15);
-        const z = zoomAroundCenter(fpViewport, prev, ui.fpZoom, ui.fpPanX, ui.fpPanY);
-        ui.fpPanX = z.x; ui.fpPanY = z.y;
-        applyFpTransform();
-      });
-      document.getElementById('btn-fp-zoom-fit').addEventListener('click', fitFpToViewport);
 
       // =========================================================================
       // PAN & ZOOM ENGINE (MOUSE + TOUCH PINCH-TO-ZOOM)
@@ -11406,7 +11350,6 @@
           svg.style.height = `${sh}px`;
         }
         stage.style.transform = `translate(${Math.round(ui.panX)}px, ${Math.round(ui.panY)}px)`;
-        updateZoomPillUI('btn-zoom-fit', 'btn-zoom-out', 'btn-zoom-in', ui.zoom, sldBaseZoom);
       }
 
       function fitToViewport() {
@@ -12309,28 +12252,12 @@
       let panelDragStart = null;
       let panelPinchStart = null;
 
-      document.getElementById('btn-panel-zoom-in').addEventListener('click', () => {
-        const prev = panelZoom;
-        panelZoom = Math.min(panelBaseZoom * 3, prev * 1.15);
-        const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
-        panelPanX = z.x; panelPanY = z.y;
-        applyPanelTransform();
-      });
-      document.getElementById('btn-panel-zoom-out').addEventListener('click', () => {
-        const prev = panelZoom;
-        panelZoom = Math.max(panelBaseZoom, prev / 1.15);
-        const z = zoomAroundCenter(panelVp, prev, panelZoom, panelPanX, panelPanY);
-        panelPanX = z.x; panelPanY = z.y;
-        applyPanelTransform();
-      });
-      document.getElementById('btn-panel-zoom-fit').addEventListener('click', fitPanelToViewport);
       window.addEventListener('resize', () => {
         if (ui.view === 'panel') fitPanelToViewport();
       });
 
       if (panelVp) {
         panelVp.addEventListener('pointerdown', (e) => {
-          if (e.target.closest('.floating-zoom')) return;
           if (e.pointerType === 'mouse' && e.button !== 0) return;
           panelPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (panelPointers.size === 1) {
@@ -12408,22 +12335,6 @@
         renderAll();
         setTimeout(fitToViewport, 20);
       });
-
-      document.getElementById('btn-zoom-in').addEventListener('click', () => {
-        const prev = ui.zoom;
-        ui.zoom = Math.min(sldBaseZoom * 3, prev * 1.15);
-        const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
-        ui.panX = z.x; ui.panY = z.y;
-        applyTransform();
-      });
-      document.getElementById('btn-zoom-out').addEventListener('click', () => {
-        const prev = ui.zoom;
-        ui.zoom = Math.max(sldBaseZoom, prev / 1.15);
-        const z = zoomAroundCenter(viewport, prev, ui.zoom, ui.panX, ui.panY);
-        ui.panX = z.x; ui.panY = z.y;
-        applyTransform();
-      });
-      document.getElementById('btn-zoom-fit').addEventListener('click', fitToViewport);
 
       // Export dropdown
       const exportBtn = document.getElementById('btn-export-menu');
@@ -12669,14 +12580,18 @@
         }
       });
 
-      window.addEventListener('resize', () => {
+      function handleViewportResize() {
         syncForceLandscapeMode();
         syncToolsToggleBtn();
         syncInspectorToggleBtn();
         if (ui.view === 'canvas') refreshSldForViewport();
         else if (ui.view === 'panel') fitPanelToViewport();
         else if (ui.view === 'floorplan') refreshFpForViewport();
-      });
+      }
+      window.addEventListener('resize', handleViewportResize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleViewportResize);
+      }
 
       // Initial boot — automatically enter landscape mode on portrait phones without asking
       syncForceLandscapeMode();
@@ -12688,7 +12603,8 @@
       if (isDockedDesktopLayout()) openInspector();
       else syncInspectorToggleBtn();
       renderAll();
-      setTimeout(refreshSldForViewport, 60);
+      setTimeout(handleViewportResize, 60);
+      setTimeout(handleViewportResize, 250);
 
       // Try native OS landscape lock (succeeds in installed PWA/fullscreen); CSS 90deg rotation covers regular portrait tabs automatically
       function tryNativeLandscapeLock() {
@@ -12703,13 +12619,8 @@
       window.addEventListener('pointerdown', tryNativeLandscapeLock, { once: true, passive: true });
       window.addEventListener('orientationchange', () => {
         setTimeout(() => {
-          syncForceLandscapeMode();
-          syncToolsToggleBtn();
-          syncInspectorToggleBtn();
+          handleViewportResize();
           syncMobileDrawerBackdrop();
-          if (ui.view === 'canvas') refreshSldForViewport();
-          else if (ui.view === 'panel') fitPanelToViewport();
-          else if (ui.view === 'floorplan') refreshFpForViewport();
         }, 140);
       });
 
