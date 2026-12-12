@@ -214,104 +214,91 @@
       position: relative;
     }
     .sld-sidebar {
-      display: none;
+      display: flex;
+      position: static;
       flex-direction: column;
       align-items: stretch;
-      gap: 8px;
+      width: 146px;
+      padding: 8px 7px;
+      gap: 5px;
       border-left: 1px solid var(--border);
       overflow-x: hidden;
       overflow-y: auto;
+      box-shadow: none;
     }
-    .sld-sidebar.is-open-mobile {
-      display: flex;
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 248px;
-      max-width: 80%;
-      padding: 14px 12px 28px;
-      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.34);
-      z-index: 45;
-      animation: toolsSlideIn 160ms ease-out;
+    .sld-sidebar.is-collapsed {
+      display: none !important;
     }
     .sld-mobile-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 10px;
-      margin-bottom: 2px;
-      border-bottom: 1px solid var(--border);
+      display: none !important;
     }
     .sld-sidebar-title {
       display: block;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       color: var(--muted-foreground);
-      padding: 2px 4px 2px;
+      padding: 2px 3px 1px;
     }
     .sld-sidebar-sep {
       display: block;
       height: 1px;
       background: var(--border);
-      margin: 6px 2px;
+      margin: 4px 2px;
     }
     .sld-sidebar-spacer { display: none; }
     .sld-sidebar .sld-tool-btn {
       width: 100%;
-      height: 38px;
+      height: 30px;
       justify-content: flex-start;
-      padding: 0 11px;
-      gap: 8px;
+      padding: 0 8px;
+      gap: 6px;
+      font-size: 11px;
     }
     .sld-sidebar .sld-tool-chk {
       display: inline-flex;
       width: 100%;
-      height: 36px;
+      height: 28px;
       justify-content: flex-start;
-      padding: 0 11px;
-      gap: 8px;
+      padding: 0 8px;
+      gap: 6px;
+      font-size: 11px;
     }
     .sld-sidebar .sld-tool-sel {
       width: 100%;
-      height: 36px;
-      padding: 0 10px;
-      font-size: 12px;
+      height: 28px;
+      padding: 0 6px;
+      font-size: 11px;
+    }
+    #fp-tools-sidebar {
+      width: 158px;
     }
     #tools-drawer-backdrop {
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      background: rgba(15, 23, 42, 0.42);
-      z-index: 44;
+      display: none !important;
     }
     @media (min-width: 1024px) and (min-height: 540px) {
       .sld-sidebar {
-        display: flex;
-        position: static;
         width: 156px;
-        max-width: none;
         padding: 12px 10px;
         gap: 6px;
-        box-shadow: none;
-        z-index: auto;
-        animation: none;
       }
-      .sld-sidebar.is-collapsed {
-        display: none !important;
+      .sld-sidebar-title {
+        font-size: 10.5px;
+        padding: 2px 4px 2px;
       }
-      .sld-mobile-header { display: none; }
+      .sld-sidebar-sep {
+        margin: 6px 2px;
+      }
       .sld-sidebar .sld-tool-btn {
         height: 34px;
         padding: 0 10px;
         gap: 7px;
+        font-size: 12px;
       }
       .sld-sidebar .sld-tool-chk {
         height: 32px;
         padding: 0 10px;
         gap: 8px;
+        font-size: 12px;
       }
       .sld-sidebar .sld-tool-sel {
         height: 32px;
@@ -321,26 +308,29 @@
       #fp-tools-sidebar {
         width: 174px;
       }
-      #tools-drawer-backdrop { display: none !important; }
     }
     .fp-tool-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 5px;
+      gap: 4px;
     }
     .fp-grid-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 30px;
-      padding: 0 6px;
-      border-radius: 7px;
+      height: 27px;
+      padding: 0 5px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--background);
       color: var(--foreground);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+    }
+    @media (min-width: 1024px) and (min-height: 540px) {
+      .fp-tool-grid { gap: 5px; }
+      .fp-grid-btn { height: 30px; padding: 0 6px; border-radius: 7px; font-size: 11.5px; }
     }
     .fp-grid-btn:hover { background: var(--secondary); }
     .fp-grid-btn.is-active {
@@ -403,40 +393,26 @@
     @media (min-width: 640px) and (max-width: 960px) and (max-height: 539px) {
       .header-brand h1 { display: none; }
     }
-    /* Left-side CAD sidebar (exact mirror of right .sld-sidebar: sleek docked on desktop, slide-in drawer on mobile) */
-    @keyframes inspectorSlideInLeft {
-      from { opacity: 0; transform: translateX(-18px); }
-      to { opacity: 1; transform: translateX(0); }
+    /* Left-side CAD sidebar (ALWAYS docked beside canvas on both desktop and mobile!) */
+    #inspector-panel {
+      position: static !important;
+      width: 228px !important;
+      max-width: 44% !important;
+      border-right: 1px solid var(--border) !important;
+      box-shadow: none !important;
+      z-index: auto;
+      animation: none;
+    }
+    #inspector-body {
+      padding: 8px 9px 18px 9px;
     }
     @media (min-width: 1024px) and (min-height: 540px) {
       #inspector-panel {
-        position: static !important;
         width: 288px !important;
         max-width: none !important;
-        box-shadow: none !important;
-        z-index: auto;
-        animation: none;
       }
       #inspector-body {
         padding: 12px 12px 24px 12px;
-      }
-    }
-    @media (max-width: 1023px), (max-height: 539px) {
-      #inspector-panel {
-        width: 280px !important;
-        max-width: 82% !important;
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: auto !important;
-        bottom: 0 !important;
-        border-right: 1px solid var(--border) !important;
-        box-shadow: 8px 0 28px rgba(15, 23, 42, 0.34) !important;
-        z-index: 45;
-        animation: inspectorSlideInLeft 160ms ease-out;
-      }
-      #inspector-body {
-        padding: 12px 12px 32px 12px;
       }
     }
     .floating-zoom {
@@ -11560,8 +11536,7 @@
         const sb = getActiveToolsSidebar();
         btn.classList.toggle('hidden', !sb);
         if (!sb) return;
-        const isDesktop = isDockedDesktopLayout();
-        const isOpen = isDesktop ? !sb.classList.contains('is-collapsed') : sb.classList.contains('is-open-mobile');
+        const isOpen = !sb.classList.contains('is-collapsed');
         btn.style.borderColor = isOpen ? 'var(--primary)' : '';
         btn.style.color = isOpen ? 'var(--primary)' : '';
       }
@@ -11577,51 +11552,28 @@
 
       function syncMobileDrawerBackdrop() {
         const bd = document.getElementById('tools-drawer-backdrop');
-        if (!bd) return;
-        if (isDockedDesktopLayout()) {
-          bd.classList.add('hidden');
-          return;
-        }
-        const rightOpen = Boolean(document.querySelector('.sld-sidebar.is-open-mobile'));
-        const p = document.getElementById('inspector-panel');
-        const leftOpen = Boolean(p && !p.classList.contains('hidden'));
-        bd.classList.toggle('hidden', !(rightOpen || leftOpen));
+        if (bd) bd.classList.add('hidden');
       }
 
       function closeMobileToolsDrawer() {
-        document.querySelectorAll('.sld-sidebar.is-open-mobile').forEach(el => el.classList.remove('is-open-mobile'));
         syncToolsToggleBtn();
-        syncMobileDrawerBackdrop();
       }
 
       function toggleToolsSidebar() {
         const sb = getActiveToolsSidebar();
         if (!sb) return;
-        if (isDockedDesktopLayout()) {
-          sb.classList.toggle('is-collapsed');
-          syncToolsToggleBtn();
-          if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
-          else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
-          else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
-        } else {
-          const willOpen = !sb.classList.contains('is-open-mobile');
-          closeMobileToolsDrawer();
-          if (willOpen) {
-            closeInspector();
-            sb.classList.add('is-open-mobile');
-          }
-          syncToolsToggleBtn();
-          syncMobileDrawerBackdrop();
-        }
+        sb.classList.toggle('is-collapsed');
+        syncToolsToggleBtn();
+        if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
+        else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+        else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
       }
 
       function openInspector() {
-        if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
         const p = document.getElementById('inspector-panel');
         p.classList.remove('hidden');
         p.classList.add('flex');
         syncInspectorToggleBtn();
-        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
@@ -11632,7 +11584,6 @@
         p.classList.add('hidden');
         p.classList.remove('flex', 'lg:flex');
         syncInspectorToggleBtn();
-        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
         else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
         else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
@@ -11648,13 +11599,6 @@
 
       function setView(viewName) {
         ui.view = viewName;
-        closeMobileToolsDrawer();
-        if (!isDockedDesktopLayout()) {
-          const p = document.getElementById('inspector-panel');
-          if (p) { p.classList.add('hidden'); p.classList.remove('flex', 'lg:flex'); }
-          syncInspectorToggleBtn();
-          syncMobileDrawerBackdrop();
-        }
         ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev'].forEach(v => {
           const el = document.getElementById('view-' + v);
           if (el) {
@@ -12727,10 +12671,8 @@
 
       window.addEventListener('resize', () => {
         syncForceLandscapeMode();
-        if (isDockedDesktopLayout()) closeMobileToolsDrawer();
         syncToolsToggleBtn();
         syncInspectorToggleBtn();
-        syncMobileDrawerBackdrop();
         if (ui.view === 'canvas') refreshSldForViewport();
         else if (ui.view === 'panel') fitPanelToViewport();
         else if (ui.view === 'floorplan') refreshFpForViewport();
@@ -12739,6 +12681,9 @@
       // Initial boot — automatically enter landscape mode on portrait phones without asking
       syncForceLandscapeMode();
       updateUndoRedoButtons();
+      if (!isDockedDesktopLayout()) {
+        document.querySelectorAll('.sld-sidebar').forEach(el => el.classList.add('is-collapsed'));
+      }
       setView('canvas');
       if (isDockedDesktopLayout()) openInspector();
       else syncInspectorToggleBtn();
