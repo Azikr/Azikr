@@ -1593,6 +1593,10 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Wire Mission 4: Mobile Field Work Mode button
+const fieldModeBtn = document.getElementById('btn-field-mode');
+if (fieldModeBtn) fieldModeBtn.addEventListener('click', () => toggleFieldMode());
+
 // Wire right-sidebar category buttons whose sub-buttons open in the left sidebar
 document.querySelectorAll('[data-sub-panel]').forEach(btn => {
   btn.addEventListener('click', () => {

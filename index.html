@@ -700,6 +700,38 @@
       .print-tbl th, .print-tbl td { border: 1px solid #9ca3af; padding: 4px 6px; text-align: right; }
       .print-tbl th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
+    /* Mission 4: Electrician Mobile Field Work Mode (Larger Touch Targets & High-Contrast Progress) */
+    #btn-field-mode {
+      height: 30px;
+      padding: 0 8px;
+      gap: 4px;
+      font-size: 11.5px;
+      flex-shrink: 0;
+    }
+    #btn-field-mode.is-active {
+      background: #16a34a !important;
+      border-color: #15803d !important;
+      color: #ffffff !important;
+      box-shadow: 0 1px 6px rgba(22, 163, 74, 0.34);
+    }
+    html.field-mode .header-shell {
+      border-bottom: 2px solid #16a34a;
+    }
+    html.field-mode main .icon-btn,
+    html.field-mode .fp-grid-btn {
+      min-height: 38px !important;
+      font-size: 12.5px !important;
+    }
+    html.field-mode .field-chk-btn {
+      width: 34px;
+      height: 34px;
+      font-size: 16px;
+    }
+    html.field-mode .field-quick-inp {
+      min-height: 36px;
+      font-size: 13px !important;
+      padding: 4px 8px !important;
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
@@ -764,6 +796,11 @@
 
     <!-- Compact Single-Line Actions (Never Wraps!) -->
     <div class="header-actions">
+      <button id="btn-field-mode" type="button" title="מצב עבודה בשטח — כפתורי מגע גדולים, צ׳קליסט ביצוע ומילוי מדידות מהיר" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold">
+        <span>🛠️</span>
+        <span>שטח</span>
+        <span id="field-progress-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]">0%</span>
+      </button>
       <button id="btn-quote-header" type="button" title="הצעת מחיר PDF ללקוח" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
         <span class="desk-only">הצעת מחיר</span>
@@ -964,11 +1001,13 @@
             <button id="btn-table-add" class="icon-btn font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90" style="height:30px;">+ הוסף</button>
           </div>
         </div>
-        <div class="flex-1 overflow-auto p-3 sm:p-4">
+        <div class="flex-1 overflow-auto p-3 sm:p-4 space-y-3">
+          <div id="table-field-banner"></div>
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-x-auto">
             <table class="w-full text-xs text-right border-collapse min-w-[780px]">
               <thead>
                 <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                  <th class="py-2.5 px-2 font-semibold text-center" style="width:44px;" title="סטטוס ביצוע בשטח">✓</th>
                   <th class="py-2.5 px-3 font-semibold">#</th>
                   <th class="py-2.5 px-3 font-semibold">תיאור מעגל</th>
                   <th class="py-2.5 px-3 font-semibold">קבוצת פחת</th>
@@ -977,6 +1016,7 @@
                   <th class="py-2.5 px-3 font-semibold">כבל / חתך</th>
                   <th class="py-2.5 px-3 font-semibold">הספק (kW)</th>
                   <th class="py-2.5 px-3 font-semibold">אורך / מפל מתח</th>
+                  <th class="py-2.5 px-3 font-semibold">מדידות שטח (Zs / בידוד)</th>
                   <th class="py-2.5 px-3 font-semibold">תקינות</th>
                   <th class="py-2.5 px-3 font-semibold text-left">פעולות</th>
                 </tr>
@@ -990,6 +1030,8 @@
       <!-- VIEW 3: ENGINEERING CHECKS, PHASE BALANCE & VOLTAGE DROP -->
       <section id="view-checks" class="hidden flex-1 overflow-y-auto p-4 bg-[var(--background)]">
         <div class="space-y-4" style="max-width:1280px; margin:0 auto;">
+          <!-- Mission 4: Field Installation & Commissioning Progress Summary Card -->
+          <div id="checks-field-progress-card"></div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <!-- Phase Balance Card -->
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">

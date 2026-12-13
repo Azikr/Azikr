@@ -93,7 +93,8 @@ function buildPanelDinLayout(analysis) {
       items.push({
         itemKey: `sr:${c.id}`, kind: 'circuit', id: c.id, role: 'rcd', width: srW,
         code: `-FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
-        label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7'
+        label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7',
+        fieldDone: Boolean(c.fieldDone)
       });
     }
     const cw = getDinPolesWidth(c.poles);
@@ -110,7 +111,8 @@ function buildPanelDinLayout(analysis) {
       sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
       label: c.name || `מעגל ${num}`,
       phase: c.phase || 'L1',
-      accent: isRcbo ? '#2563eb' : phaseAccent(c.phase)
+      accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
+      fieldDone: Boolean(c.fieldDone)
     });
   };
 
@@ -839,6 +841,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#6b7280" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
       }
 
+      // Subtle non-intrusive green checkmark indicator on breaker body top-left in active Field Mode
+      if (item.fieldDone && !forExport && ui.fieldMode) {
+        const bcx = bx + 7.5;
+        const bcy = ry + 9.5;
+        parts.push(`<g class="field-done-badge" pointer-events="none">`);
+        parts.push(`<circle cx="${bcx}" cy="${bcy}" r="5.2" fill="#16a34a" fill-opacity="0.92" stroke="#ffffff" stroke-width="1"/>`);
+        parts.push(`<path d="M ${bcx - 2.3} ${bcy + 0.1} L ${bcx - 0.6} ${bcy + 1.9} L ${bcx + 2.5} ${bcy - 1.8}" fill="none" stroke="#ffffff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(`</g>`);
+      }
+
       // Selection / hover overlay ring
       parts.push(`<rect class="hover-ring" x="${bx + 0.6}" y="${ry + 2.5}" width="${bw - 1.2}" height="${BREAKER_H - 6}" rx="2.2" fill="#3b82f6" opacity="0"/>`);
       parts.push(`</g>`);
@@ -856,8 +868,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (!line1) line1 = trunc(item.label, maxChars);
         if (line2) line2 = trunc(line2, maxChars);
 
-        parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" style="cursor:pointer;">`);
-        parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 5}" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.95"/>`);
+        parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" data-field-sticker-cid="${esc(item.kind === 'circuit' ? (item.id || '') : '')}" style="cursor:pointer;">`);
+        parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 5}" rx="3" fill="${item.fieldDone ? '#f0fdf4' : '#ffffff'}" stroke="${item.fieldDone ? '#16a34a' : '#cbd5e1'}" stroke-width="${item.fieldDone ? '1.15' : '0.95'}"/>`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="3.5" rx="1.2" fill="${item.accent}"/>`);
         parts.push(`<text x="${midX}" y="${ly + 13.5}" text-anchor="middle" fill="#0f172a" font-size="8.2" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
         if (line2) {
@@ -865,6 +877,12 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           parts.push(`<text x="${midX}" y="${ly + 36}" text-anchor="middle" fill="#475569" font-size="7.8" direction="rtl">${esc(line2)}</text>`);
         } else {
           parts.push(`<text x="${midX}" y="${ly + 30}" text-anchor="middle" fill="#334155" font-size="8.2" font-weight="600" direction="rtl">${esc(line1)}</text>`);
+        }
+        if (item.fieldDone) {
+          const scx = bx + 5.5;
+          const scy = ly + 4.5;
+          parts.push(`<circle cx="${scx}" cy="${scy}" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1"/>`);
+          parts.push(`<text x="${scx}" y="${scy + 2.8}" text-anchor="middle" fill="#ffffff" font-size="8" font-weight="800">✓</text>`);
         }
         parts.push(`</g>`);
       }
@@ -1020,11 +1038,16 @@ function renderPanelView(analysis) {
   const th = an.thermal || calculatePanelThermal(an.maxPhaseDemand, an.totalKw);
   const thColor = th.severity === 'error' ? 'var(--error)' : (th.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
   const termSpec = buildPanelTerminalBarsSpec();
+  const prog = typeof computeFieldProgress === 'function' ? computeFieldProgress() : { circDone: 0, circTotal: 0 };
+  const fieldStatHtml = (ui.fieldMode || prog.circDone > 0)
+    ? `<span>בוצעו בשטח: <strong class="font-mono ltr-num" style="color:var(--success);">${prog.circDone}/${prog.circTotal} ✓</strong></span>`
+    : '';
 
   if (statsEl) {
     statsEl.innerHTML = `
       <span>מודולים: <strong class="font-mono ltr-num">${layout.usedModules}/${layout.totalSlots}M (${layout.fillPct}%)</strong></span>
       <span>רזרבה: <strong class="font-mono ltr-num" style="color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules}M (${layout.sparePct}%) ${spareOk ? '✓' : '⚠'}</strong></span>
+      ${fieldStatHtml}
       <span class="desk-only">פסי אפס: <strong class="font-mono ltr-num text-[var(--primary)]">${termSpec.neutralBars.length}</strong></span>
       <span class="desk-only">פיזור חום (61439): <strong class="font-mono ltr-num" style="color:${thColor};">${th.totalWatts.toFixed(1)}W/${th.maxWatts}W ${th.ok ? '✓' : '✕'}</strong></span>
       <span class="desk-only">הזנה: <strong class="font-mono ltr-num">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</strong></span>
@@ -1038,6 +1061,20 @@ function renderPanelView(analysis) {
     el.addEventListener('click', (e) => {
       if (panelDragMoved) return;
       e.stopPropagation();
+      const fieldStickerCid = el.getAttribute('data-field-sticker-cid') || '';
+      if (ui.fieldMode && fieldStickerCid) {
+        const target = state.circuits.find(c => c.id === fieldStickerCid);
+        if (target) {
+          const nextDone = !target.fieldDone;
+          const circName = target.name || 'מעגל';
+          commitChange(() => {
+            const c = state.circuits.find(x => x.id === fieldStickerCid);
+            if (c) c.fieldDone = nextDone;
+          });
+          showToast(nextDone ? `✓ ${circName} סומן כבוצע בשטח` : `בוטל סימון ביצוע`);
+          return;
+        }
+      }
       ui.selectedDinKey = el.getAttribute('data-din-key') || '';
       selectEntity(el.getAttribute('data-kind'), el.getAttribute('data-id') || null, true);
     });

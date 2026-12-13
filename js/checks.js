@@ -1598,6 +1598,70 @@ function openSmartCircuitModal() {
 }
 
 function renderChecksAndBOM(analysis) {
+  // Mission 4: Field Installation & Commissioning Progress Summary Card
+  const fieldCard = document.getElementById('checks-field-progress-card');
+  if (fieldCard) {
+    const prog = typeof computeFieldProgress === 'function'
+      ? computeFieldProgress()
+      : { circDone: 0, circTotal: 0, ptDone: 0, ptTotal: 0, zsDone: 0, insulDone: 0, totalDone: 0, totalItems: 0, pct: 0 };
+    const kpiColor = (done, total) => (total > 0 && done >= total ? '#16a34a' : 'var(--foreground)');
+    const pillStyle = prog.pct > 0
+      ? 'background:rgba(22,163,74,0.14); color:#16a34a;'
+      : 'background:var(--secondary); color:var(--muted-foreground);';
+
+    fieldCard.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3';
+    fieldCard.style.borderColor = ui.fieldMode ? '#16a34a' : '';
+    fieldCard.innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-sm font-bold">🛠️ התקדמות ביצוע ומדידות שטח</h2>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full" style="${pillStyle}"><span class="font-mono ltr-num">${prog.pct}%</span> הושלם</span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-checks-goto-field-table" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg hover:opacity-90" style="background:#16a34a; color:#ffffff;">⚡ מילוי מדידות וצ׳קליסט מהיר</button>
+          <button id="btn-checks-field-protocol" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 פרוטוקול בדיקה (PDF)</button>
+        </div>
+      </div>
+      <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
+        <div class="h-full rounded-full transition-all duration-300" style="width:${prog.pct}%; background:#16a34a;"></div>
+      </div>
+      <div class="grid gap-2 text-xs" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));">
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מעגלים שבוצעו</div>
+          <div class="text-sm font-mono font-bold ltr-num" style="color:${kpiColor(prog.circDone, prog.circTotal)};">${prog.circDone} / ${prog.circTotal}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">נקודות בתכנית שבוצעו</div>
+          <div class="text-sm font-mono font-bold ltr-num" style="color:${kpiColor(prog.ptDone, prog.ptTotal)};">${prog.ptDone} / ${prog.ptTotal}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מדידות Zs שהוזנו</div>
+          <div class="text-sm font-mono font-bold ltr-num" style="color:${kpiColor(prog.zsDone, prog.circTotal)};">${prog.zsDone} / ${prog.circTotal}</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מדידות בידוד (MΩ)</div>
+          <div class="text-sm font-mono font-bold ltr-num" style="color:${kpiColor(prog.insulDone, prog.circTotal)};">${prog.insulDone} / ${prog.circTotal}</div>
+        </div>
+      </div>
+    `;
+
+    const gotoTableBtn = fieldCard.querySelector('#btn-checks-goto-field-table');
+    if (gotoTableBtn) {
+      gotoTableBtn.addEventListener('click', () => {
+        ui.fieldMode = true;
+        if (typeof syncFieldModeUi === 'function') syncFieldModeUi();
+        if (typeof setView === 'function') setView('table');
+        if (typeof renderAll === 'function') renderAll();
+      });
+    }
+    const protocolBtn = fieldCard.querySelector('#btn-checks-field-protocol');
+    if (protocolBtn) {
+      protocolBtn.addEventListener('click', () => {
+        if (typeof openInspectionModal === 'function') openInspectionModal();
+      });
+    }
+  }
+
   const is3P = state.meta.systemType === '3P';
   const mainIn = Number(state.meta.mainBreaker.amps) || 40;
   const barsEl = document.getElementById('phase-bars-container');

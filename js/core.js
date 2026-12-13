@@ -356,7 +356,9 @@ let ui = {
   fpPanX: 20,
   fpPanY: 16,
   search: '',
-  filterPhase: 'all'
+  filterPhase: 'all',
+  fieldMode: false,
+  fieldOnlyPending: false
 };
 
 const historyStack = [];
@@ -863,12 +865,75 @@ function renderProjectBoardsBar() {
   });
 }
 
+// Mission 4: Electrician Mobile Field Mode & Installation Progress Helpers
+function computeFieldProgress() {
+  const activeCircs = (state && Array.isArray(state.circuits))
+    ? state.circuits.filter(c => c.device !== 'Reserve')
+    : [];
+  const circTotal = activeCircs.length;
+  const circDone = activeCircs.filter(c => Boolean(c.fieldDone)).length;
+  const zsDone = activeCircs.filter(c => c.zsOhm !== undefined && c.zsOhm !== '' && !isNaN(Number(c.zsOhm))).length;
+  const insulDone = activeCircs.filter(c => String(c.insulMohm || '').trim() !== '').length;
+
+  let ptTotal = 0;
+  let ptDone = 0;
+  try {
+    const floors = typeof ensureFloorPlans === 'function' ? ensureFloorPlans() : [];
+    floors.forEach(fl => {
+      (fl.points || []).forEach(pt => {
+        ptTotal += 1;
+        if (pt.fieldDone) ptDone += 1;
+      });
+    });
+  } catch {
+    // Floor plan optional
+  }
+
+  const totalItems = circTotal + ptTotal;
+  const totalDone = circDone + ptDone;
+  const pct = totalItems > 0 ? Math.round((totalDone / totalItems) * 100) : 0;
+  return { circDone, circTotal, ptDone, ptTotal, zsDone, insulDone, totalDone, totalItems, pct };
+}
+
+function syncFieldModeUi() {
+  document.documentElement.classList.toggle('field-mode', Boolean(ui.fieldMode));
+  const btn = document.getElementById('btn-field-mode');
+  const badge = document.getElementById('field-progress-badge');
+  if (btn) btn.classList.toggle('is-active', Boolean(ui.fieldMode));
+  if (badge) {
+    const prog = computeFieldProgress();
+    if (prog.totalItems > 0 && (ui.fieldMode || prog.totalDone > 0)) {
+      badge.textContent = `${prog.pct}%`;
+      badge.classList.remove('hidden');
+      if (ui.fieldMode) {
+        badge.style.background = 'rgba(255,255,255,0.22)';
+        badge.style.color = '#ffffff';
+      } else {
+        badge.style.background = 'var(--secondary)';
+        badge.style.color = prog.pct === 100 ? 'var(--success)' : 'var(--foreground)';
+      }
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+}
+
+function toggleFieldMode(forceVal) {
+  ui.fieldMode = typeof forceVal === 'boolean' ? forceVal : !ui.fieldMode;
+  syncFieldModeUi();
+  renderAll();
+  showToast(ui.fieldMode
+    ? '🛠️ מצב עבודה בשטח פעיל — לחץ על ✓ לסימון ביצוע או הזן Zs ובידוד במהירות'
+    : 'מצב עבודה בשטח כובה');
+}
+
 function renderAll() {
   ensureFloorPlans();
   ensureProjectBoards();
   syncActiveBoardIntoList();
   syncSubPanelFeederLoads();
   renderProjectBoardsBar();
+  syncFieldModeUi();
   const analysis = analyzePanel();
   const fpChecks = analyzeFloorPlanChecks();
 

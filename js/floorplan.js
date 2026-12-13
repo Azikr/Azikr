@@ -2499,12 +2499,21 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     const dimOut = spotId && pt.circuitId !== spotId;
     const col = fpPointColor(pt.symbol, cm);
 
-    svg += `<g data-fp-kind="point" data-fp-id="${esc(pt.id)}" opacity="${dimOut ? '0.16' : '1'}" style="cursor:${(ui.fpTool === 'select' && !elecLocked) ? 'move' : (ui.fpTool === 'wire' ? 'crosshair' : 'inherit')};">`;
+    const ptCursor = (ui.fpTool === 'select')
+      ? (ui.fieldMode ? 'pointer' : (!elecLocked ? 'move' : 'inherit'))
+      : (ui.fpTool === 'wire' ? 'crosshair' : 'inherit');
+    svg += `<g data-fp-kind="point" data-fp-id="${esc(pt.id)}" opacity="${dimOut ? '0.16' : '1'}" style="cursor:${ptCursor};">`;
+    const hlx = isWall ? pt.x + (ang === 270 ? 6 : (ang === 90 ? -6 : 0)) : pt.x;
+    const hly = isWall ? pt.y + (ang === 0 ? 6 : (ang === 180 ? -6 : 0)) : pt.y;
     if (isSel || isWireSrc || isSpotMatch) {
-      const hlx = isWall ? pt.x + (ang === 270 ? 6 : (ang === 90 ? -6 : 0)) : pt.x;
-      const hly = isWall ? pt.y + (ang === 0 ? 6 : (ang === 180 ? -6 : 0)) : pt.y;
       const ringCol = isSpotMatch && !isSel && !isWireSrc ? col : 'var(--cad-sel)';
       svg += `<circle cx="${hlx}" cy="${hly}" r="16" fill="${(isWireSrc || isSpotMatch) ? ringCol : 'none'}" fill-opacity="${isWireSrc ? '0.16' : (isSpotMatch ? '0.12' : '0')}" stroke="${ringCol}" stroke-width="${isSpotMatch ? '1.8' : '2'}" stroke-dasharray="${(isWireSrc || isSpotMatch) ? '' : '3.5,2.5'}"/>`;
+    }
+    if (ui.fieldMode && !forExport) {
+      svg += `<circle class="fp-field-hit" cx="${hlx}" cy="${hly}" r="15" fill="transparent" stroke="none"/>`;
+      if (!pt.fieldDone) {
+        svg += `<circle cx="${hlx}" cy="${hly}" r="13" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="3,2" opacity="0.55" style="pointer-events:none;"/>`;
+      }
     }
     svg += renderFpSymbol(pt.symbol, pt.x, pt.y, col, ang, false);
 
@@ -2527,8 +2536,17 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     const flagSev = fpCheckFlags.get(pt.id);
     if (flagSev && !dimOut) {
       const fCol = flagSev === 'error' ? 'var(--cad-err)' : 'var(--cad-warn)';
-      svg += `<circle cx="${pt.x + 11}" cy="${pt.y - 11}" r="5.5" fill="${fCol}" stroke="var(--cad-bg)" stroke-width="1" style="pointer-events:none;"/>`;
-      svg += `<text x="${pt.x + 11}" y="${pt.y - 8}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff" style="pointer-events:none;">!</text>`;
+      const fx = pt.fieldDone === true ? pt.x - 11 : pt.x + 11;
+      const fy = pt.y - 11;
+      svg += `<circle cx="${fx}" cy="${fy}" r="5.5" fill="${fCol}" stroke="var(--cad-bg)" stroke-width="1" style="pointer-events:none;"/>`;
+      svg += `<text x="${fx}" y="${fy + 3}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff" style="pointer-events:none;">!</text>`;
+    }
+    // Field Work Mode installed checkmark badge
+    if (pt.fieldDone === true) {
+      svg += `<g class="fp-field-done-badge" transform="translate(${pt.x + 11},${pt.y - 11})" style="pointer-events:none;">`;
+      svg += `<circle cx="0" cy="0" r="6" fill="#16a34a" stroke="#ffffff" stroke-width="1.3"/>`;
+      svg += `<path d="M-2.8,0.2 L-0.8,2.2 L3.0,-2.1" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svg += `</g>`;
     }
     svg += `</g>`;
   });
@@ -3400,6 +3418,12 @@ fpViewport.addEventListener('pointerdown', (e) => {
         fpAction = { type: 'drag-point', id, startSvgX: svgPt.x, startSvgY: svgPt.y, origX: pt.x, origY: pt.y, origAngle: pt.angle || 0, moved: false, snapshot: JSON.stringify(state) };
         return;
       }
+    } else if (kind === 'point' && locks.electrical && ui.fieldMode === true && ui.fpTool === 'select') {
+      const pt = fp.points.find(p => p.id === id);
+      if (pt) {
+        fpAction = { type: 'field-tap-point', id, startSvgX: svgPt.x, startSvgY: svgPt.y, moved: false };
+        return;
+      }
     } else if (kind === 'opening' && !locks.structure) {
       const op = fp.openings.find(o => o.id === id);
       if (op) {
@@ -3770,6 +3794,21 @@ function onFpPointerEnd(e) {
       return;
     }
 
+    if (act.type === 'field-tap-point') {
+      if (!act.moved && ui.fieldMode === true && ui.fpTool === 'select') {
+        const curPt = ensureFloorPlan().points.find(p => p.id === act.id);
+        if (curPt) {
+          const nextDone = !curPt.fieldDone;
+          commitChange(() => {
+            const p = ensureFloorPlan().points.find(x => x.id === act.id);
+            if (p) p.fieldDone = nextDone;
+          });
+          showToast(nextDone ? '✓ נקודה סומנה כבוצעה בשטח' : 'בוטל סימון נקודה');
+        }
+      }
+      return;
+    }
+
     if (act.type === 'drag-point' || act.type === 'drag-opening' || act.type === 'drag-furn' || act.type === 'drag-note' || act.type === 'drag-room' || act.type === 'resize-room' || act.type === 'drag-panel' || act.type === 'drag-multi' || act.type === 'drag-wire-handle') {
       if (act.moved && act.snapshot) {
         historyStack.push(act.snapshot);
@@ -3778,7 +3817,21 @@ function onFpPointerEnd(e) {
         updateUndoRedoButtons();
         renderAll();
       } else if (!act.moved) {
-        if (act.type === 'drag-point') selectEntity('fp-point', act.id, true);
+        if (act.type === 'drag-point') {
+          if (ui.fieldMode === true && ui.fpTool === 'select') {
+            const curPt = ensureFloorPlan().points.find(p => p.id === act.id);
+            if (curPt) {
+              const nextDone = !curPt.fieldDone;
+              commitChange(() => {
+                const p = ensureFloorPlan().points.find(x => x.id === act.id);
+                if (p) p.fieldDone = nextDone;
+              });
+              showToast(nextDone ? '✓ נקודה סומנה כבוצעה בשטח' : 'בוטל סימון נקודה');
+            }
+          } else {
+            selectEntity('fp-point', act.id, true);
+          }
+        }
         else if (act.type === 'drag-opening') selectEntity('fp-opening', act.id, true);
         else if (act.type === 'drag-furn') selectEntity('fp-furn', act.id, true);
         else if (act.type === 'drag-note') selectEntity('fp-note', act.id, true);

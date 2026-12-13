@@ -786,11 +786,15 @@ function generateSLDSVG(analysis, forExport) {
       const cardH = 68;
       const cardX = cx - cardW / 2;
       const cardY = yLoadTop + 44;
-      const cardBorder = isRcbo ? 'var(--cad-rcd-stroke)' : (rcboHint.suggest ? 'var(--cad-warn)' : 'var(--cad-border)');
+      const isFieldDone = c.fieldDone === true;
+      const isFieldHighlight = !forExport && Boolean(ui.fieldMode) && isFieldDone;
+      const cardBorder = isFieldHighlight
+        ? '#16a34a'
+        : (isRcbo ? 'var(--cad-rcd-stroke)' : (rcboHint.suggest ? 'var(--cad-warn)' : 'var(--cad-border)'));
       const cardHdrFill = isRcbo ? 'var(--cad-rcd-bg)' : 'var(--cad-table-head)';
 
       // Card container
-      svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="6" fill="var(--cad-bg)" stroke="${cardBorder}" stroke-width="${isRcbo || rcboHint.suggest ? 1.4 : 1.1}"/>`;
+      svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="6" fill="var(--cad-bg)" stroke="${cardBorder}" stroke-width="${isFieldHighlight || isRcbo || rcboHint.suggest ? 1.4 : 1.1}"/>`;
       // Row 1 shaded header strip (rounded top corners)
       svg += `<path d="M ${cardX + 6} ${cardY + 0.6} H ${cardX + cardW - 6} Q ${cardX + cardW - 0.6} ${cardY + 0.6} ${cardX + cardW - 0.6} ${cardY + 6} V ${cardY + 23} H ${cardX + 0.6} V ${cardY + 6} Q ${cardX + 0.6} ${cardY + 0.6} ${cardX + 6} ${cardY + 0.6} Z" fill="${cardHdrFill}"/>`;
       svg += `<line x1="${cardX}" y1="${cardY + 23}" x2="${cardX + cardW}" y2="${cardY + 23}" stroke="var(--cad-grid)" stroke-width="0.9"/>`;
@@ -800,19 +804,33 @@ function generateSLDSVG(analysis, forExport) {
       if (rcboHint.suggest) {
         const bW = 58;
         const bH = 13.5;
+        const rcboBadgeX = isFieldDone ? (cardX + 16) : (cardX + 4);
         svg += `<g><title>${esc(rcboHint.reason)}</title>`;
-        svg += `<rect x="${cardX + 4}" y="${cardY - 10}" width="${bW}" height="${bH}" rx="3.5" fill="#fef3c7" stroke="var(--cad-warn)" stroke-width="1"/>`;
-        svg += svgTextLtr(cardX + 4 + bW / 2, cardY - 0.5, 'center', 'font-size="8.2" font-family="monospace" font-weight="800" fill="#b45309"', '⚡ RCBO?');
+        svg += `<rect x="${rcboBadgeX}" y="${cardY - 10}" width="${bW}" height="${bH}" rx="3.5" fill="#fef3c7" stroke="var(--cad-warn)" stroke-width="1"/>`;
+        svg += svgTextLtr(rcboBadgeX + bW / 2, cardY - 0.5, 'center', 'font-size="8.2" font-family="monospace" font-weight="800" fill="#b45309"', '⚡ RCBO?');
+        svg += `</g>`;
+      }
+
+      // Field Verified Badge (top-left corner of circuit card when c.fieldDone === true)
+      if (isFieldDone) {
+        const badgeCx = cardX + 7;
+        const badgeCy = cardY + 7;
+        svg += `<g><title>בוצע ואומת בשטח</title>`;
+        svg += `<circle cx="${badgeCx}" cy="${badgeCy}" r="6" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>`;
+        svg += `<text x="${badgeCx}" y="${badgeCy + 3.1}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff">✓</text>`;
         svg += `</g>`;
       }
 
       // ROW 1 — Identity (Code • Short Name) + Phase pill (L1 / L2 / L3 / 3P)
       if (c.device !== 'Reserve') {
-        svg += `<rect x="${cardX + 5}" y="${cardY + 4}" width="24" height="15" rx="3.5" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.2"/>`;
-        svg += svgTextLtr(cardX + 17, cardY + 14.8, 'center', `font-size="9" font-family="monospace" font-weight="800" fill="${phColor}"`, esc(phLabel));
+        const phPillX = isFieldDone ? (cardX + 16) : (cardX + 5);
+        svg += `<rect x="${phPillX}" y="${cardY + 4}" width="24" height="15" rx="3.5" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.2"/>`;
+        svg += svgTextLtr(phPillX + 12, cardY + 14.8, 'center', `font-size="9" font-family="monospace" font-weight="800" fill="${phColor}"`, esc(phLabel));
       }
       const rawTitle = String(c.name || '').trim() || (c.device === 'Reserve' ? 'עתודה' : `מעגל ${cNum}`);
-      const maxTitleChars = Math.max(8, (isCompact ? 13 : 15) - circCode.length);
+      const maxTitleChars = isFieldDone && c.device !== 'Reserve'
+        ? Math.max(6, (isCompact ? 11 : 13) - circCode.length)
+        : Math.max(8, (isCompact ? 13 : 15) - circCode.length);
       const shortTitle = rawTitle.length > maxTitleChars ? (rawTitle.slice(0, maxTitleChars - 1) + '…') : rawTitle;
       svg += svgTextHe(cardX + cardW - 6, cardY + 15.2, 'left-of', 'font-size="9.6" font-weight="700" fill="var(--cad-ink)"', `${esc(circCode)} • ${esc(shortTitle)}`);
 
