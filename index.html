@@ -10392,15 +10392,35 @@
           const rowTopY = HEADER_H + rIdx * ROW_TOTAL_H;
           const ry = rowTopY + WIRE_TOP_H;
 
-          // Horizontal rear wire harnesses running behind top & bottom wire troughs
-          if (showWires) {
-            const topTroughY = rowTopY + 8;
-            parts.push(renderWire(`M ${railX0 - 4} ${topTroughY} L ${railX0 + railW + 4} ${topTroughY}`, '#2563eb', '#93c5fd', 4.8));
-            parts.push(renderWire(`M ${railX0 - 4} ${topTroughY + 5} L ${railX0 + railW + 4} ${topTroughY + 5}`, '#1e293b', '#64748b', 4.2));
-            parts.push(renderPeWire(`M ${railX0 - 4} ${topTroughY + 10} L ${railX0 + railW + 4} ${topTroughY + 10}`, 3.8));
-            const botTroughY = ry + BREAKER_H + 8;
-            parts.push(renderWire(`M ${railX0 - 4} ${botTroughY} L ${railX0 + railW + 4} ${botTroughY}`, '#2563eb', '#93c5fd', 4.6));
-            parts.push(renderWire(`M ${railX0 - 4} ${botTroughY + 4.5} L ${railX0 + railW + 4} ${botTroughY + 4.5}`, '#9ca3af', '#f3f4f6', 3.4));
+          // Horizontal rear phase wire harnesses (Israeli standard: L1 brown, L2 brown-orange, L3 brown-black) spanning only active devices
+          if (showWires && row.items.length > 0) {
+            const xs = row.items.map(it => {
+              const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+              return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
+            });
+            const hx1 = Math.max(railX0 - 2, Math.min(...xs.map(a => a[0])) + 4);
+            const hx2 = Math.min(railX0 + railW + 2, Math.max(...xs.map(a => a[1])) - 4);
+            const topTroughY = rowTopY + 7;
+            const botTroughY = ry + BREAKER_H + 6;
+            const is3PBoard = m.systemType === '3P';
+            if (is3PBoard) {
+              // Top feeder harness: L1 (חום), L2 (חום-כתום), L3 (חום-שחור)
+              parts.push(renderWire(`M ${hx1} ${topTroughY} L ${hx2} ${topTroughY}`, '#854d0e', '#d97706', 4.4));
+              parts.push(renderWire(`M ${hx1} ${topTroughY + 5} L ${hx2} ${topTroughY + 5}`, '#c2410c', '#fb923c', 4.2));
+              parts.push(renderWire(`M ${hx1} ${topTroughY + 10} L ${hx2} ${topTroughY + 10}`, '#1c1917', '#78350f', 4.0));
+              // Bottom outgoing phase harness: L1 / L2 / L3
+              parts.push(renderWire(`M ${hx1} ${botTroughY} L ${hx2} ${botTroughY}`, '#854d0e', '#d97706', 3.4));
+              parts.push(renderWire(`M ${hx1} ${botTroughY + 3.4} L ${hx2} ${botTroughY + 3.4}`, '#c2410c', '#fb923c', 3.4));
+              parts.push(renderWire(`M ${hx1} ${botTroughY + 6.8} L ${hx2} ${botTroughY + 6.8}`, '#1c1917', '#78350f', 3.4));
+            } else {
+              // Single-phase board: L1 (חום) + N (כחול) only on rows feeding main/RCD/RCBO
+              const hasNeutralDev = row.items.some(it => it.role === 'main' || it.role === 'rcd' || it.role === 'rcbo' || it.role === 'spd' || it.role === 'meter');
+              parts.push(renderWire(`M ${hx1} ${topTroughY + 3} L ${hx2} ${topTroughY + 3}`, '#854d0e', '#d97706', 4.6));
+              if (hasNeutralDev) {
+                parts.push(renderWire(`M ${hx1} ${topTroughY + 8.5} L ${hx2} ${topTroughY + 8.5}`, '#2563eb', '#93c5fd', 4.0));
+              }
+              parts.push(renderWire(`M ${hx1} ${botTroughY + 3} L ${hx2} ${botTroughY + 3}`, '#854d0e', '#d97706', 4.0));
+            }
           }
 
           // Deep Recessed DIN Bay + Brushed Steel 35mm DIN Rail Bar
