@@ -828,6 +828,15 @@
             <span class="font-mono">PDF</span>
           </button>
           <div class="my-1 border-t border-[var(--border)]"></div>
+          <button id="act-export-boq-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>📊 ייצוא כתב כמויות</span>
+            <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
+          </button>
+          <button id="act-export-sched-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>📋 ייצוא טבלת מעגלים</span>
+            <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
+          </button>
+          <div class="my-1 border-t border-[var(--border)]"></div>
           <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
           <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
         </div>
@@ -847,6 +856,14 @@
 
     <!-- Main Left/Center Area -->
     <main class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+      <!-- Priority 3: Compact Multi-Board Switcher Bar (auto-shown when Sub-Panels exist) -->
+      <div id="project-boards-bar" class="hidden no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto whitespace-nowrap" style="height:34px;">
+        <div id="project-boards-tabs" class="flex items-center gap-1.5"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="project-boards-cascade-note" class="hidden sm:inline text-[11px] text-[var(--muted-foreground)]"></span>
+          <button id="btn-boards-bar-add" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">+ לוח משנה</button>
+        </div>
+      </div>
 
       <!-- VIEW 1: INTERACTIVE CAD CANVAS -->
       <section id="view-canvas" class="flex-1 flex flex-col min-h-0">
@@ -873,6 +890,10 @@
             <button id="btn-auto-balance" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
               <span>איזון פאזות</span>
+            </button>
+            <button id="btn-sld-add-subpanel" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <span>+ לוח משנה</span>
             </button>
             <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -934,6 +955,7 @@
             </select>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-table-export-csv" type="button" title="ייצוא טבלת מעגלים ל-Excel / CSV" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:30px;">📊 CSV</button>
             <button id="btn-smart-circuit-table" class="icon-btn font-semibold border text-[var(--primary)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="height:30px; border-color:var(--primary);">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>מעגל חכם</span>
@@ -1127,6 +1149,7 @@
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button id="btn-reset-prices" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">↺ מחירון ברירת מחדל</button>
+                <button id="btn-boq-export-csv" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📊 ייצוא Excel / CSV</button>
                 <button id="btn-copy-whatsapp-quote" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 העתק לוואטסאפ</button>
                 <button id="btn-open-quote-modal" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">💰 צור הצעת מחיר (PDF)</button>
               </div>
@@ -1436,6 +1459,19 @@
             <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
               <span>+ פחת</span>
+            </button>
+            <button id="btn-panel-add-subpanel" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <span>+ לוח משנה</span>
+            </button>
+            <div class="sld-sidebar-sep"></div>
+            <div class="sld-sidebar-title">סידור מודולים (DIN)</div>
+            <div class="fp-tool-grid" role="group" aria-label="הזזת רכיב נבחר על פס DIN">
+              <button id="btn-panel-move-right" type="button" title="הזז רכיב נבחר ימינה על פס ה-DIN" class="fp-grid-btn" style="white-space:nowrap; font-size:10.5px;">→ ימינה</button>
+              <button id="btn-panel-move-left" type="button" title="הזז רכיב נבחר שמאלה על פס ה-DIN" class="fp-grid-btn" style="white-space:nowrap; font-size:10.5px;">← שמאלה</button>
+            </div>
+            <button id="btn-panel-reset-order" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="font-size:11px;">
+              <span>↺ איפוס סדר אוטומטי</span>
             </button>
             <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">אפשרויות</div>
@@ -11117,8 +11153,260 @@
       // =========================================================================
       // MASTER RENDER
       // =========================================================================
+      // PRIORITY 3: MULTI-BOARD / SUB-PANELS ENGINE (MAIN + SUB-PANELS WITH LOAD CASCADE)
+      // =========================================================================
+      function snapshotActiveBoardFields() {
+        return {
+          meta: JSON.parse(JSON.stringify(state.meta || {})),
+          rcdGroups: JSON.parse(JSON.stringify(state.rcdGroups || [])),
+          circuits: JSON.parse(JSON.stringify(state.circuits || [])),
+          dinOrder: Array.isArray(state.dinOrder) ? [...state.dinOrder] : [],
+          inspection: state.inspection ? JSON.parse(JSON.stringify(state.inspection)) : undefined
+        };
+      }
+
+      function ensureProjectBoards() {
+        if (!Array.isArray(state.boards) || state.boards.length === 0) {
+          const mainId = state.activeBoardId || 'board_main';
+          state.boards = [{
+            id: mainId,
+            isMain: true,
+            linkedCircuitId: null,
+            ...snapshotActiveBoardFields()
+          }];
+          state.activeBoardId = mainId;
+        }
+        if (!state.activeBoardId || !state.boards.some(b => b.id === state.activeBoardId)) {
+          state.activeBoardId = state.boards[0].id;
+        }
+        return state.boards;
+      }
+
+      function syncActiveBoardIntoList() {
+        const boards = ensureProjectBoards();
+        const cur = boards.find(b => b.id === state.activeBoardId);
+        if (cur) {
+          const snap = snapshotActiveBoardFields();
+          cur.meta = snap.meta;
+          cur.rcdGroups = snap.rcdGroups;
+          cur.circuits = snap.circuits;
+          cur.dinOrder = snap.dinOrder;
+          cur.inspection = snap.inspection;
+        }
+      }
+
+      function syncSubPanelFeederLoads() {
+        const boards = ensureProjectBoards();
+        const mainBoard = boards.find(b => b.isMain) || boards[0];
+        if (!mainBoard) return;
+        const mainCircs = (state.activeBoardId === mainBoard.id) ? state.circuits : mainBoard.circuits;
+        if (!Array.isArray(mainCircs)) return;
+        boards.forEach(b => {
+          if (b.isMain || !b.linkedCircuitId) return;
+          const feeder = mainCircs.find(c => c.id === b.linkedCircuitId);
+          if (!feeder) return;
+          const subCircs = (state.activeBoardId === b.id) ? state.circuits : (b.circuits || []);
+          const subMeta = (state.activeBoardId === b.id) ? state.meta : (b.meta || {});
+          const subKw = subCircs.filter(c => c.device !== 'Reserve').reduce((s, c) => s + Math.max(0, Number(c.kw) || 0), 0);
+          const subDf = Number(subMeta.diversityFactor) || 0.7;
+          const effKw = Math.max(0.5, Number((subKw * subDf).toFixed(1)));
+          feeder.kw = effKw;
+          if (subMeta.panelName) feeder.name = `הזנה — ${subMeta.panelName}`;
+        });
+      }
+
+      function switchActiveBoard(boardId) {
+        const boards = ensureProjectBoards();
+        if (boardId === state.activeBoardId) return;
+        const target = boards.find(b => b.id === boardId);
+        if (!target) return;
+        commitChange(() => {
+          syncActiveBoardIntoList();
+          syncSubPanelFeederLoads();
+          // Re-sync mainBoard if we just updated feeder loads
+          const tgt = state.boards.find(b => b.id === boardId);
+          state.activeBoardId = tgt.id;
+          state.meta = JSON.parse(JSON.stringify(tgt.meta));
+          state.rcdGroups = JSON.parse(JSON.stringify(tgt.rcdGroups || []));
+          state.circuits = JSON.parse(JSON.stringify(tgt.circuits || []));
+          state.dinOrder = Array.isArray(tgt.dinOrder) ? [...tgt.dinOrder] : [];
+          state.inspection = tgt.inspection ? JSON.parse(JSON.stringify(tgt.inspection)) : undefined;
+          ui.selection = { kind: 'panel', id: null };
+          ui.selectedDinKey = '';
+          syncSubPanelFeederLoads();
+        });
+        setTimeout(() => {
+          if (ui.view === 'panel') fitPanelToViewport();
+          else if (ui.view === 'canvas') refreshSldForViewport();
+        }, 35);
+        showToast(`עברת ל-${state.meta.panelName || 'לוח'}`);
+      }
+
+      function addSubPanel() {
+        commitChange(() => {
+          const boards = ensureProjectBoards();
+          syncActiveBoardIntoList();
+          const mainBoard = boards.find(b => b.isMain) || boards[0];
+          const subIdx = boards.filter(b => !b.isMain).length + 1;
+          const is3P = (mainBoard.meta && mainBoard.meta.systemType) === '3P';
+          const subName = `לוח משנה ${subIdx}`;
+          const subId = uid('board');
+          const feederId = uid('c');
+
+          // Create linked feeder circuit on Main Panel (icon: 'subpanel', no group RCD needed!)
+          const feederCirc = {
+            id: feederId,
+            name: `הזנה — ${subName}`,
+            rcdGroupId: 'none',
+            device: 'MCB',
+            poles: is3P ? '3P' : '1P',
+            amps: 25,
+            curve: 'C',
+            phase: is3P ? '3~' : 'L1',
+            cableType: 'NYY',
+            cores: is3P ? 5 : 3,
+            crossSection: 6,
+            install: 'צינור סמוי',
+            kw: 3.5,
+            lengthM: 20,
+            icon: 'subpanel',
+            hasSeriesRcd: false,
+            linkedSubPanelId: subId
+          };
+          if (state.activeBoardId === mainBoard.id) {
+            state.circuits.push(feederCirc);
+            mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+          } else {
+            mainBoard.circuits = [...(mainBoard.circuits || []), feederCirc];
+          }
+
+          // Create starter Sub-Panel board with 1 RCD + 2 starter circuits
+          const subRcdId = uid('rcd');
+          const today = (mainBoard.meta && mainBoard.meta.date) || new Date().toISOString().slice(0, 10);
+          const subBoard = {
+            id: subId,
+            isMain: false,
+            linkedCircuitId: feederId,
+            meta: {
+              ...JSON.parse(JSON.stringify(mainBoard.meta)),
+              panelName: subName,
+              date: today,
+              incomingCable: is3P ? 'NYY 5x6mm²' : 'NYY 3x6mm²',
+              mainBreaker: { type: 'MCB', poles: is3P ? '3P' : '1P', amps: 25, curve: 'C', ka: 10 },
+              hasMainRcd: false,
+              hasTransferSwitch: false,
+              hasSpd: false,
+              hasPhaseRelay: false,
+              hasMeter: false
+            },
+            rcdGroups: [{ id: subRcdId, name: 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
+            circuits: [
+              { id: uid('c'), name: 'תאורה אזורית', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 10, curve: 'C', phase: 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 1.5, install: 'צינור סמוי', kw: 1.0, lengthM: 12, icon: 'lighting', hasSeriesRcd: false },
+              { id: uid('c'), name: 'שקעי שירות', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 16, curve: 'C', phase: is3P ? 'L2' : 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 2.5, install: 'צינור סמוי', kw: 2.2, lengthM: 14, icon: 'socket', hasSeriesRcd: false }
+            ],
+            dinOrder: []
+          };
+          boards.push(subBoard);
+
+          // Switch immediately into the newly created Sub-Panel
+          state.activeBoardId = subId;
+          state.meta = JSON.parse(JSON.stringify(subBoard.meta));
+          state.rcdGroups = JSON.parse(JSON.stringify(subBoard.rcdGroups));
+          state.circuits = JSON.parse(JSON.stringify(subBoard.circuits));
+          state.dinOrder = [];
+          state.inspection = undefined;
+          ui.selection = { kind: 'panel', id: null };
+          ui.selectedDinKey = '';
+          syncSubPanelFeederLoads();
+        });
+        setTimeout(() => {
+          if (ui.view === 'panel') fitPanelToViewport();
+          else if (ui.view === 'canvas') refreshSldForViewport();
+        }, 35);
+        showToast(`נוסף ${state.meta.panelName} וחובר אוטומטית למעגל הזנה בלוח הראשי!`);
+      }
+
+      function deleteSubPanel(boardId) {
+        const boards = ensureProjectBoards();
+        const target = boards.find(b => b.id === boardId);
+        if (!target || target.isMain) return;
+        commitChange(() => {
+          syncActiveBoardIntoList();
+          const mainBoard = boards.find(b => b.isMain) || boards[0];
+          // Remove linked feeder circuit from Main Panel
+          if (target.linkedCircuitId) {
+            if (state.activeBoardId === mainBoard.id) {
+              state.circuits = state.circuits.filter(c => c.id !== target.linkedCircuitId);
+              mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+            } else {
+              mainBoard.circuits = (mainBoard.circuits || []).filter(c => c.id !== target.linkedCircuitId);
+            }
+          }
+          state.boards = boards.filter(b => b.id !== boardId);
+          if (state.activeBoardId === boardId) {
+            state.activeBoardId = mainBoard.id;
+            state.meta = JSON.parse(JSON.stringify(mainBoard.meta));
+            state.rcdGroups = JSON.parse(JSON.stringify(mainBoard.rcdGroups || []));
+            state.circuits = JSON.parse(JSON.stringify(mainBoard.circuits || []));
+            state.dinOrder = Array.isArray(mainBoard.dinOrder) ? [...mainBoard.dinOrder] : [];
+            state.inspection = mainBoard.inspection ? JSON.parse(JSON.stringify(mainBoard.inspection)) : undefined;
+            ui.selection = { kind: 'panel', id: null };
+            ui.selectedDinKey = '';
+          }
+        });
+        showToast('לוח המשנה ומעגל ההזנה המקושר הוסרו');
+      }
+
+      function renderProjectBoardsBar() {
+        const bar = document.getElementById('project-boards-bar');
+        const tabsEl = document.getElementById('project-boards-tabs');
+        const noteEl = document.getElementById('project-boards-cascade-note');
+        if (!bar || !tabsEl) return;
+        const boards = ensureProjectBoards();
+        syncActiveBoardIntoList();
+        if (boards.length <= 1) {
+          bar.classList.add('hidden');
+          return;
+        }
+        bar.classList.remove('hidden');
+        tabsEl.innerHTML = boards.map(b => {
+          const isCur = b.id === state.activeBoardId;
+          const bm = isCur ? state.meta : (b.meta || {});
+          const mb = bm.mainBreaker || { amps: 40 };
+          const sys = bm.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
+          const cCnt = (isCur ? state.circuits : (b.circuits || [])).length;
+          return `
+            <div class="inline-flex flex-nowrap items-center shrink-0 rounded-lg border ${isCur ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'} overflow-hidden" style="height:24px;">
+              <button type="button" data-switch-board="${esc(b.id)}" class="px-2.5 h-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:opacity-90">
+                <span>${b.isMain ? '⚡' : '🔌'} ${esc(bm.panelName || (b.isMain ? 'לוח ראשי' : 'לוח משנה'))}</span>
+                <span class="font-mono text-[10px] opacity-85 ltr-num">${esc(sys)} • ${cCnt}</span>
+              </button>
+              ${!b.isMain ? `<button type="button" data-del-board="${esc(b.id)}" title="מחק לוח משנה" class="px-1.5 h-full inline-flex items-center justify-center text-[10px] border-r border-black/15 hover:bg-black/15 shrink-0">✕</button>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        if (noteEl) {
+          noteEl.textContent = `${boards.length} לוחות בפרויקט (סנכרון עומס אוטומטי לראשי ✓)`;
+        }
+
+        tabsEl.querySelectorAll('[data-switch-board]').forEach(btn => {
+          btn.addEventListener('click', () => switchActiveBoard(btn.getAttribute('data-switch-board')));
+        });
+        tabsEl.querySelectorAll('[data-del-board]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteSubPanel(btn.getAttribute('data-del-board'));
+          });
+        });
+      }
+
       function renderAll() {
         ensureFloorPlans();
+        ensureProjectBoards();
+        syncActiveBoardIntoList();
+        syncSubPanelFeederLoads();
+        renderProjectBoardsBar();
         const analysis = analyzePanel();
         const fpChecks = analyzeFloorPlanChecks();
 
@@ -11209,6 +11497,7 @@
         const mbBaseW = getDinPolesWidth(mb.poles);
         const mbW = mb.type === 'MCCB' ? Math.max(4, mbBaseW) : mbBaseW;
         items.push({
+          itemKey: 'main',
           kind: 'panel',
           id: null,
           role: 'main',
@@ -11224,7 +11513,7 @@
         // 2. Special DIN devices on main supply (IEC 81346-2)
         if (m.hasTransferSwitch) {
           items.push({
-            kind: 'panel', id: null, role: 'transfer', width: 4,
+            itemKey: 'transfer', kind: 'panel', id: null, role: 'transfer', width: 4,
             code: '-QS1', rating: '1-0-2', sub: m.transferSwitchSpec || '4P 40A',
             label: 'מחליף רשת/גנר׳', phase: '3~', accent: '#7c3aed'
           });
@@ -11232,28 +11521,28 @@
         if (m.hasMainRcd) {
           const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
           items.push({
-            kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
+            itemKey: 'main-rcd', kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
             code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA S`,
             label: 'פחת ראשי S', phase: '3~', accent: '#0369a1'
           });
         }
         if (m.hasSpd) {
           items.push({
-            kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
+            itemKey: 'spd', kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
             code: '-FA1', rating: 'T2 40kA', sub: m.spdSpec || 'T2 4P',
             label: 'מגן ברקים SPD', phase: 'SPD', accent: '#dc2626'
           });
         }
         if (m.hasPhaseRelay) {
           items.push({
-            kind: 'panel', id: null, role: 'relay', width: 2,
+            itemKey: 'relay', kind: 'panel', id: null, role: 'relay', width: 2,
             code: '-KF1', rating: 'U</U>', sub: 'הגנת מתח',
             label: 'ממסר פאזות', phase: '3~', accent: '#d97706'
           });
         }
         if (m.hasMeter) {
           items.push({
-            kind: 'panel', id: null, role: 'meter', width: 4,
+            itemKey: 'meter', kind: 'panel', id: null, role: 'meter', width: 4,
             code: '-P1', rating: 'MID', sub: 'מונה אנרגיה',
             label: 'מונה kWh', phase: '3~', accent: '#0f766e'
           });
@@ -11276,7 +11565,7 @@
           if (c.hasSeriesRcd && c.device !== 'RCBO') {
             const srW = (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') ? 4 : 2;
             items.push({
-              kind: 'circuit', id: c.id, role: 'rcd', width: srW,
+              itemKey: `sr:${c.id}`, kind: 'circuit', id: c.id, role: 'rcd', width: srW,
               code: `-FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
               label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7'
             });
@@ -11285,6 +11574,7 @@
           const isRcbo = c.device === 'RCBO';
           const effectiveW = isRcbo ? Math.max(2, cw) : cw;
           items.push({
+            itemKey: `c:${c.id}`,
             kind: 'circuit',
             id: c.id,
             role: isRcbo ? 'rcbo' : 'mcb',
@@ -11302,6 +11592,7 @@
         state.rcdGroups.forEach((rcd, rIdx) => {
           const rcdW = getDinPolesWidth(rcd.poles || (m.systemType === '3P' ? '4P' : '2P'));
           items.push({
+            itemKey: `rcd:${rcd.id}`,
             kind: 'rcd',
             id: rcd.id,
             role: 'rcd',
@@ -11319,6 +11610,16 @@
         // 4. Direct circuits (RCBOs & non-grouped feeders)
         const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
         state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
+
+        // Priority 3: Apply custom manual DIN rail order if configured by electrician
+        if (Array.isArray(state.dinOrder) && state.dinOrder.length > 0) {
+          const ordMap = new Map();
+          state.dinOrder.forEach((k, i) => ordMap.set(k, i));
+          const withOrig = items.map((it, orig) => ({ it, orig, rank: ordMap.has(it.itemKey) ? ordMap.get(it.itemKey) : (10000 + orig) }));
+          withOrig.sort((a, b) => a.rank - b.rank || a.orig - b.orig);
+          items.length = 0;
+          withOrig.forEach(x => items.push(x.it));
+        }
 
         // Pack into DIN rows without splitting any multi-module device across rows
         const rows = [];
@@ -11807,7 +12108,10 @@
             const bx = railX0 + visualCol * MOD_W;
             const bw = item.width * MOD_W;
             const midX = bx + bw / 2;
-            const isSel = !forExport && ui.selection && ui.selection.kind === item.kind && (item.id === null ? ui.selection.id === null : ui.selection.id === item.id);
+            const isSel = !forExport && (
+              (ui.selectedDinKey && item.itemKey && ui.selectedDinKey === item.itemKey) ||
+              (!ui.selectedDinKey && ui.selection && ui.selection.kind === item.kind && (item.id === null ? ui.selection.id === null : ui.selection.id === item.id))
+            );
             const isNeutralLast = (item.width === 4) || (item.width === 2 && (item.role === 'rcd' || item.role === 'rcbo' || item.role === 'spd' || item.role === 'main' || item.role === 'mcb' || item.role === 'relay'));
 
             // Insulated colored top & bottom wires seated EXACTLY on their matching color rail (behind breaker body!)
@@ -11838,7 +12142,7 @@
               }
             }
 
-            parts.push(`<g class="svg-clickable${isSel ? ' is-selected' : ''}" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" style="cursor:pointer;">`);
+            parts.push(`<g class="svg-clickable${isSel ? ' is-selected' : ''}" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" data-din-key="${esc(item.itemKey || '')}" style="cursor:pointer;">`);
 
             // Bottom DIN rail latch tab
             parts.push(`<rect x="${midX - 6}" y="${ry + BREAKER_H - 4}" width="12" height="4" rx="1" fill="#8b929b" stroke="#4b5563" stroke-width="0.6"/>`);
@@ -12208,6 +12512,7 @@
           el.addEventListener('click', (e) => {
             if (panelDragMoved) return;
             e.stopPropagation();
+            ui.selectedDinKey = el.getAttribute('data-din-key') || '';
             selectEntity(el.getAttribute('data-kind'), el.getAttribute('data-id') || null, true);
           });
         });
@@ -12236,6 +12541,54 @@
         } else {
           applyPanelTransform();
         }
+      }
+
+      // Priority 3: Manual DIN Module Reordering (visually aware of RTL / LTR flow direction)
+      function resolveSelectedDinKey(layout) {
+        if (ui.selectedDinKey && layout.items.some(i => i.itemKey === ui.selectedDinKey)) return ui.selectedDinKey;
+        if (!ui.selection) return '';
+        if (ui.selection.kind === 'circuit' && ui.selection.id) return `c:${ui.selection.id}`;
+        if (ui.selection.kind === 'rcd' && ui.selection.id) return `rcd:${ui.selection.id}`;
+        if (ui.selection.kind === 'panel') return 'main';
+        return '';
+      }
+
+      function moveSelectedDinItem(visualDelta) {
+        const an = analyzePanel();
+        const layout = buildPanelDinLayout(an);
+        const key = resolveSelectedDinKey(layout);
+        if (!key) {
+          showToast('בחר קודם רכיב בלוח ה-DIN כדי להזיז אותו');
+          return;
+        }
+        const keys = layout.items.map(i => i.itemKey);
+        const idx = keys.indexOf(key);
+        if (idx < 0) return;
+        // In RTL flow, slot 0 is on the right -> moving visually RIGHT (+1) means decreasing index (-1)
+        const idxDelta = layout.rtl ? -visualDelta : visualDelta;
+        const targetIdx = idx + idxDelta;
+        if (targetIdx < 0 || targetIdx >= keys.length) {
+          showToast(visualDelta > 0 ? 'הרכיב כבר בקצה הימני של הלוח' : 'הרכיב כבר בקצה השמאלי של הלוח');
+          return;
+        }
+        ui.selectedDinKey = key;
+        commitChange(() => {
+          const next = [...keys];
+          const [moved] = next.splice(idx, 1);
+          next.splice(targetIdx, 0, moved);
+          state.dinOrder = next;
+        });
+      }
+
+      function resetDinOrder() {
+        if (!Array.isArray(state.dinOrder) || state.dinOrder.length === 0) {
+          showToast('הלוח כבר מסודר בסדר האוטומטי התקני');
+          return;
+        }
+        commitChange(() => {
+          state.dinOrder = [];
+        });
+        showToast('סדר המודולים בלוח אופס לסידור אוטומטי לפי קבוצות פחת');
       }
 
       function printPanelLabels() {
@@ -14119,6 +14472,86 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
+      // Priority 3: Excel-compatible UTF-8 BOM CSV Exporters (BOQ & Circuit Schedule)
+      function csvCell(val) {
+        const s = String(val ?? '');
+        if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+      }
+
+      function exportBoqCSV() {
+        const boq = buildPricedBOQ();
+        const m = state.meta || {};
+        const lines = [
+          ['פרויקט', m.projectName || '', 'לוח', m.panelName || '', 'תאריך', m.date || ''],
+          [],
+          ['תחום', 'רכיב / תיאור', 'כמות', 'יחידה', 'חומר ליח׳ (₪)', 'עבודה ליח׳ (₪)', 'סה״כ חומר (₪)', 'סה״כ עבודה (₪)', 'סה״כ שורה (₪)'],
+          ...boq.items.map(it => [
+            it.groupLabel || '',
+            it.name || '',
+            it.qty,
+            it.unit || 'יח׳',
+            it.matUnit.toFixed(2),
+            it.labUnit.toFixed(2),
+            it.matTotal.toFixed(2),
+            it.labTotal.toFixed(2),
+            it.rowTotal.toFixed(2)
+          ]),
+          [],
+          ['סיכום חומר', '', '', '', '', '', boq.materialSum.toFixed(2), '', ''],
+          ['סיכום עבודה', '', '', '', '', '', '', boq.laborSum.toFixed(2), ''],
+          ['סיכום ביניים', '', '', '', '', '', '', '', boq.subtotalBeforeDiscount.toFixed(2)],
+          ...(boq.discountPct > 0 ? [[`הנחה (${boq.discountPct}%)`, '', '', '', '', '', '', '', (-boq.discountAmount).toFixed(2)]] : []),
+          [`מע״מ (${boq.vatPct}%)`, '', '', '', '', '', '', '', boq.vatAmount.toFixed(2)],
+          ['סה״כ לתשלום כולל מע״מ (₪)', '', '', '', '', '', '', '', boq.grandTotal.toFixed(2)]
+        ];
+        const csv = '\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n');
+        const safeName = String(m.panelName || 'boq').replace(/[^\w\u0590-\u05FF-]+/g, '_');
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `azikr_boq_${safeName}.csv`);
+        showToast('כתב הכמויות יוצא לקובץ Excel / CSV בהצלחה!');
+      }
+
+      function exportScheduleCSV() {
+        const an = analyzePanel();
+        const m = state.meta || {};
+        const rcdNameMap = new Map(state.rcdGroups.map((g, i) => [g.id, `-F${i + 1} (${g.name})`]));
+        const lines = [
+          ['פרויקט', m.projectName || '', 'לוח', m.panelName || '', 'הזנה', m.systemType === '3P' ? `3x${m.mainBreaker.amps}A` : `1x${m.mainBreaker.amps}A`, 'תאריך', m.date || ''],
+          [],
+          ['קוד IEC', 'תיאור מעגל', 'קבוצת פחת', 'מבטח', 'קטבים', 'זרם (A)', 'אופיין', 'פאזה', 'סוג כבל', 'גידים×חתך', 'הספק (kW)', 'אורך (מ׳)', 'מפל מתח ΔU%', 'Iz מתוקן (A)', 'Zs נמדד (Ω)', 'Zs מותר (Ω)', 'בידוד (MΩ)', 'הערות'],
+          ...state.circuits.map((c, idx) => {
+            const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-Q${idx + 1}`;
+            const vd = an.vdMap.get(c.id);
+            const iz = an.izMap.get(c.id);
+            const zs = an.zsMap.get(c.id);
+            return [
+              tag,
+              c.name || '',
+              c.device === 'RCBO' ? 'משולב פחת (ישיר)' : (rcdNameMap.get(c.rcdGroupId) || 'ישיר'),
+              c.device || 'MCB',
+              c.poles || '1P',
+              c.amps || 16,
+              c.curve || 'C',
+              c.phase || 'L1',
+              c.cableType || '',
+              `${c.cores || 3}x${c.crossSection || 2.5}mm²`,
+              Number(c.kw || 0).toFixed(2),
+              vd ? (vd.lengthM || 15) : (c.lengthM || 15),
+              vd ? vd.duPct.toFixed(2) : '',
+              iz ? iz.iz.toFixed(1) : '',
+              zs && zs.measured !== null ? zs.measured.toFixed(2) : '',
+              zs ? zs.zsMax.toFixed(2) : '',
+              c.insulMohm || '',
+              c.testNotes || ''
+            ];
+          })
+        ];
+        const csv = '\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n');
+        const safeName = String(m.panelName || 'schedule').replace(/[^\w\u0590-\u05FF-]+/g, '_');
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `azikr_circuits_${safeName}.csv`);
+        showToast('טבלת המעגלים יוצאה לקובץ Excel / CSV בהצלחה!');
+      }
+
       function exportSVG() {
         const isFp = ui.view === 'floorplan';
         const isEv = ui.view === 'ev';
@@ -14860,6 +15293,17 @@
       document.getElementById('inp-cable-group').addEventListener('change', (e) => {
         commitChange(() => { state.meta.cableGrouping = Number(e.target.value) || 1; });
       });
+      // Priority 3: Excel / CSV Exporters, Sub-Panels & Manual DIN Reorder
+      document.getElementById('act-export-boq-csv').addEventListener('click', exportBoqCSV);
+      document.getElementById('act-export-sched-csv').addEventListener('click', exportScheduleCSV);
+      document.getElementById('btn-boq-export-csv').addEventListener('click', exportBoqCSV);
+      document.getElementById('btn-table-export-csv').addEventListener('click', exportScheduleCSV);
+      document.getElementById('btn-sld-add-subpanel').addEventListener('click', addSubPanel);
+      document.getElementById('btn-panel-add-subpanel').addEventListener('click', addSubPanel);
+      document.getElementById('btn-boards-bar-add').addEventListener('click', addSubPanel);
+      document.getElementById('btn-panel-move-right').addEventListener('click', () => moveSelectedDinItem(1));
+      document.getElementById('btn-panel-move-left').addEventListener('click', () => moveSelectedDinItem(-1));
+      document.getElementById('btn-panel-reset-order').addEventListener('click', resetDinOrder);
       document.getElementById('act-save-json').addEventListener('click', () => {
         downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');
         showToast('קובץ פרויקט JSON נשמר');
