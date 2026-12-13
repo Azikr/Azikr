@@ -781,7 +781,15 @@
           <span class="desk-only">קובץ / ייצוא</span>
           <span class="text-[10px]">▾</span>
         </button>
-        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:224px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
+        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:236px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
+          <button id="act-open-projects" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+            <span>📂 פרויקטים ותבניות לוח</span>
+            <span id="export-saved-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] font-mono ltr-num">0</span>
+          </button>
+          <button id="act-save-to-library" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+            <span>💾 שמור לספריית הפרויקטים</span>
+            <span class="text-[var(--muted-foreground)]" style="font-size:10px;">במכשיר</span>
+          </button>
           <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
           <div class="my-1 border-t border-[var(--border)]"></div>
           <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
@@ -858,6 +866,10 @@
             <button id="btn-auto-balance" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
               <span>איזון פאזות</span>
+            </button>
+            <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>תבניות / פרויקטים</span>
             </button>
             <div class="sld-sidebar-sep"></div>
             <button type="button" data-sub-panel="sld-view" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
@@ -1632,6 +1644,48 @@
     </div>
   </div>
 
+  <!-- Priority 1: Saved Projects Library & Ready-Made Israeli Panel Templates Modal -->
+  <div id="projects-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(820px, 95%); max-height:92%;">
+      <div class="px-3.5 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold shrink-0">📂 פרויקטים ותבניות</span>
+          <strong class="text-xs sm:text-sm truncate">ספריית פרויקטים שמורים ותבניות לוח ישראליות</strong>
+        </div>
+        <button id="btn-projects-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0">✕ סגור</button>
+      </div>
+      <div class="flex-1 overflow-auto p-3.5 space-y-4 text-xs bg-[var(--background)]">
+        <!-- Ready-Made Israeli Panel Templates -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <strong class="text-xs">⚡ תבניות לוח ישראליות מוכנות בקליק (פחתים, מעגלים מאוזנים ותקן)</strong>
+            <span class="text-[11px] text-[var(--muted-foreground)]">פותח פרויקט מוכן שניתן לערוך חופשי</span>
+          </div>
+          <div id="projects-templates-grid" class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));"></div>
+        </div>
+
+        <!-- Saved Projects on Device -->
+        <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <strong class="text-xs">💾 הפרויקטים השמורים שלי (במכשיר)</strong>
+              <span id="projects-autosave-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--secondary)] text-[var(--success)]">✓ שמירה אוטומטית פעילה</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inp-projects-search" type="text" placeholder="חיפוש פרויקט..." class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" style="width:140px;" />
+              <button id="btn-projects-save-cur" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">+ שמור פרויקט נוכחי</button>
+            </div>
+          </div>
+          <div id="projects-saved-list" class="space-y-2"></div>
+        </div>
+      </div>
+      <div class="px-3.5 py-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px] bg-[var(--card)] shrink-0 flex-wrap">
+        <span class="text-[var(--muted-foreground)]">העבודה נשמרת אוטומטית בדפדפן בכל שינוי • ניתן גם לגבות ל-JSON מתפריט קובץ</span>
+        <button id="btn-projects-new-empty" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">📄 קובץ חדש (ריק)</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -1640,6 +1694,7 @@
       // CONSTANTS & ISRAELI ELECTRICAL STANDARDS
       // =========================================================================
       const STORAGE_KEY = 'antigravity_sld_cad_v1';
+      const PROJECTS_STORAGE_KEY = 'antigravity_sld_projects_v1';
 
       const LOAD_ICONS = [
         { id: 'lighting', label: 'תאורה (מאור)' },
@@ -3136,9 +3191,234 @@
       }
 
       // =========================================================================
-      // STATE MANAGEMENT + UNDO/REDO
+      // STATE MANAGEMENT, AUTO-SAVE, SAVED PROJECTS & ISRAELI BOARD TEMPLATES
       // =========================================================================
-      let state = createEmptyBoard();
+      const PANEL_PRESET_TEMPLATES = [
+        {
+          id: 'studio_1p',
+          badge: '1×40A',
+          title: 'יחידת דיור (חד-פאזי)',
+          desc: 'פחת 2P 40A + 6 מעגלים: תאורה, שקעים, מזגן, דוד, מקרר וכביסה'
+        },
+        {
+          id: 'apt_3r_3p',
+          badge: '3×25A',
+          title: 'דירת 3 חדרים (תלת-פאזי)',
+          desc: '2 פחתים 4P 40A + 10 מעגלים מאוזנים לתאורה, שקעים, מזגנים, דוד ומטבח'
+        },
+        {
+          id: 'apt_5r_3p',
+          badge: '3×40A',
+          title: 'דירת 5 חדרים מלאה + SPD',
+          desc: '3 פחתים 4P + מגן ברקים SPD + 15 מעגלים כולל כיריים 3P, תנור, מדיח, 3 מזגנים ודוד'
+        },
+        {
+          id: 'villa_ev_3p',
+          badge: '3×63A + EV',
+          title: 'בית פרטי + עמדת EV + פחת S',
+          desc: 'פחת ראשי סלקטיבי 300mA S + SPD + 3 פחתים 63A + RCBO Type B לעמדת טעינה 11kW'
+        },
+        {
+          id: 'office_3p',
+          badge: '3×40A מסחרי',
+          title: 'משרד / חנות (תלת-פאזי)',
+          desc: 'SPD + 2 פחתים + RCBO ייעודי לתקשורת/שרתים, מיזוג 3P, תאורת חירום ועמדות עבודה'
+        }
+      ];
+
+      function createPresetBoard(templateId) {
+        const b = createEmptyBoard();
+        const mkC = (opts) => ({
+          id: uid('c'),
+          name: opts.name,
+          rcdGroupId: opts.rcd || 'none',
+          device: opts.device || 'MCB',
+          poles: opts.poles || '1P',
+          amps: opts.amps || 16,
+          curve: opts.curve || 'C',
+          phase: opts.phase || 'L1',
+          cableType: opts.cableType || 'H07V-U (בצינור)',
+          cores: opts.cores || 3,
+          crossSection: opts.sec || 2.5,
+          install: opts.install || 'צינור סמוי',
+          kw: opts.kw ?? 2.0,
+          lengthM: opts.len || 15,
+          icon: opts.icon || 'socket',
+          hasSeriesRcd: false,
+          ...(opts.rcdMa ? { rcdMa: opts.rcdMa } : {}),
+          ...(opts.rcdType ? { rcdType: opts.rcdType } : {})
+        });
+
+        if (templateId === 'studio_1p') {
+          b.meta.projectName = 'יחידת דיור — תבנית';
+          b.meta.panelName = 'לוח דירתי חד-פאזי';
+          b.meta.systemType = '1P';
+          b.meta.incomingCable = 'NYY 3x10mm²';
+          b.meta.mainBreaker = { type: 'MCB', poles: '1P+N', amps: 40, curve: 'C', ka: 10 };
+          const r1 = { id: uid('rcd'), name: 'פחת ראשי', poles: '2P', amps: 40, ma: 30, type: 'A' };
+          b.rcdGroups = [r1];
+          b.circuits = [
+            mkC({ name: 'תאורה כללית', rcd: r1.id, amps: 10, sec: 1.5, kw: 0.8, icon: 'lighting', len: 14 }),
+            mkC({ name: 'שקעי חדר וסלון', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.0, icon: 'socket', len: 16 }),
+            mkC({ name: 'שקעי מטבחון ומקרר', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.4, icon: 'socket', len: 14 }),
+            mkC({ name: 'מזגן 1.5 כ״ס', rcd: r1.id, amps: 16, sec: 2.5, kw: 1.8, icon: 'ac', len: 18 }),
+            mkC({ name: 'דוד שמש', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.5, icon: 'boiler', len: 20 }),
+            mkC({ name: 'מכונת כביסה', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.2, icon: 'socket', len: 15 })
+          ];
+          return b;
+        }
+
+        if (templateId === 'apt_3r_3p') {
+          b.meta.projectName = 'דירת 3 חדרים — תבנית';
+          b.meta.panelName = 'לוח ראשי דירתי';
+          b.meta.systemType = '3P';
+          b.meta.incomingCable = 'NYY 5x10mm²';
+          b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 25, curve: 'C', ka: 10 };
+          const r1 = { id: uid('rcd'), name: 'פחת תאורה ושקעים', poles: '4P', amps: 40, ma: 30, type: 'A' };
+          const r2 = { id: uid('rcd'), name: 'פחת מטבח וכוח', poles: '4P', amps: 40, ma: 30, type: 'A' };
+          b.rcdGroups = [r1, r2];
+          b.circuits = [
+            mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 0.9, icon: 'lighting', len: 16 }),
+            mkC({ name: 'תאורה חדרים ורחצה', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.8, icon: 'lighting', len: 18 }),
+            mkC({ name: 'שקעי סלון ותקשורת', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.0, icon: 'socket', len: 15 }),
+            mkC({ name: 'שקעי חדרי שינה', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 1.8, icon: 'socket', len: 20 }),
+            mkC({ name: 'מזגן סלון', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.4, icon: 'ac', len: 18 }),
+            mkC({ name: 'מזגן חדר שינה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 1.6, icon: 'ac', len: 22 }),
+            mkC({ name: 'שקעי שירות מטבח', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 14 }),
+            mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 3.0, icon: 'stove', len: 14 }),
+            mkC({ name: 'דוד שמש', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.5, icon: 'boiler', len: 22 }),
+            mkC({ name: 'מכונת כביסה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 })
+          ];
+          return b;
+        }
+
+        if (templateId === 'villa_ev_3p') {
+          b.meta.projectName = 'בית פרטי + EV — תבנית';
+          b.meta.panelName = 'לוח ראשי בית פרטי';
+          b.meta.systemType = '3P';
+          b.meta.incomingCable = 'NYY 5x16mm²';
+          b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 63, curve: 'C', ka: 10 };
+          b.meta.hasMainRcd = true;
+          b.meta.mainRcd = { poles: '4P', amps: 63, ma: 300, type: 'S' };
+          b.meta.hasSpd = true;
+          b.meta.spdSpec = 'T2 4P 40kA';
+          const r1 = { id: uid('rcd'), name: 'פחת קומת קרקע', poles: '4P', amps: 63, ma: 30, type: 'A' };
+          const r2 = { id: uid('rcd'), name: 'פחת מטבח ומיזוג', poles: '4P', amps: 63, ma: 30, type: 'A' };
+          const r3 = { id: uid('rcd'), name: 'פחת חוץ וחדרים', poles: '4P', amps: 63, ma: 30, type: 'A' };
+          b.rcdGroups = [r1, r2, r3];
+          b.circuits = [
+            mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.1, icon: 'lighting', len: 18 }),
+            mkC({ name: 'שקעי סלון ופינת אוכל', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.2, icon: 'socket', len: 18 }),
+            mkC({ name: 'תריסים חשמליים', rcd: r1.id, amps: 10, phase: 'L3', sec: 1.5, kw: 1.0, icon: 'shutter', len: 22 }),
+            mkC({ name: 'כיריים אינדוקציה (3P)', rcd: r2.id, poles: '3P', amps: 16, phase: '3~', cores: 5, sec: 2.5, kw: 7.2, icon: 'stove', len: 16 }),
+            mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 3.2, icon: 'stove', len: 16 }),
+            mkC({ name: 'מדיח כלים', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+            mkC({ name: 'מיזוג מרכזי (3P)', rcd: r2.id, poles: '3P', amps: 20, phase: '3~', cores: 5, sec: 4, kw: 6.5, icon: 'ac', len: 24 }),
+            mkC({ name: 'דוד שמש', rcd: r3.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.5, icon: 'boiler', len: 26 }),
+            mkC({ name: 'תאורת גינה ושער', rcd: r3.id, amps: 10, phase: 'L1', cableType: 'NYY', sec: 2.5, kw: 1.2, icon: 'lighting', len: 30 }),
+            mkC({ name: 'כביסה ומייבש', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.8, icon: 'socket', len: 18 }),
+            mkC({ name: 'עמדת טעינה EV 11kW', rcd: 'none', device: 'RCBO', poles: '3P+N', amps: 20, phase: '3~', cableType: 'XLPE (N2XY)', cores: 5, sec: 6, kw: 11.0, icon: 'ev', len: 28, rcdMa: 30, rcdType: 'B' })
+          ];
+          return b;
+        }
+
+        if (templateId === 'office_3p') {
+          b.meta.projectName = 'משרד / חנות — תבנית';
+          b.meta.panelName = 'לוח חשמל מסחרי';
+          b.meta.systemType = '3P';
+          b.meta.incomingCable = 'NYY 5x16mm²';
+          b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+          b.meta.hasSpd = true;
+          b.meta.spdSpec = 'T2 4P 40kA';
+          const r1 = { id: uid('rcd'), name: 'פחת תאורה ועמדות', poles: '4P', amps: 40, ma: 30, type: 'A' };
+          const r2 = { id: uid('rcd'), name: 'פחת מיזוג ומטבחון', poles: '4P', amps: 40, ma: 30, type: 'A' };
+          b.rcdGroups = [r1, r2];
+          b.circuits = [
+            mkC({ name: 'תאורה ראשית LED', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.2, icon: 'lighting', len: 20 }),
+            mkC({ name: 'תאורת חירום ושילוט', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.4, icon: 'lighting', len: 22 }),
+            mkC({ name: 'שקעי עמדות א׳', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.4, icon: 'socket', len: 18 }),
+            mkC({ name: 'שקעי עמדות ב׳', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 22 }),
+            mkC({ name: 'מיזוג VRF תלת-פאזי', rcd: r2.id, poles: '3P', amps: 25, phase: '3~', cores: 5, sec: 6, kw: 9.0, icon: 'ac', len: 25 }),
+            mkC({ name: 'מטבחון ובר מים', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.8, icon: 'socket', len: 16 }),
+            mkC({ name: 'מקרר ומיקרוגל', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+            mkC({ name: 'ארון תקשורת ושרתים', rcd: 'none', device: 'RCBO', poles: '1P+N', amps: 16, phase: 'L1', sec: 2.5, kw: 1.8, icon: 'comm', len: 15, rcdMa: 30, rcdType: 'A' })
+          ];
+          return b;
+        }
+
+        // Default: apt_5r_3p (5-room Israeli apartment)
+        b.meta.projectName = 'דירת 5 חדרים — תבנית';
+        b.meta.panelName = 'לוח ראשי דירתי';
+        b.meta.systemType = '3P';
+        b.meta.incomingCable = 'NYY 5x10mm²';
+        b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+        b.meta.hasSpd = true;
+        b.meta.spdSpec = 'T2 4P 40kA';
+        const r1 = { id: uid('rcd'), name: 'פחת תאורה ושקעים', poles: '4P', amps: 40, ma: 30, type: 'A' };
+        const r2 = { id: uid('rcd'), name: 'פחת מטבח וכוח', poles: '4P', amps: 40, ma: 30, type: 'A' };
+        const r3 = { id: uid('rcd'), name: 'פחת מיזוג ודוד', poles: '4P', amps: 40, ma: 30, type: 'A' };
+        b.rcdGroups = [r1, r2, r3];
+        b.circuits = [
+          mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.0, icon: 'lighting', len: 16 }),
+          mkC({ name: 'תאורה חדרי שינה', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.9, icon: 'lighting', len: 22 }),
+          mkC({ name: 'שקעי סלון ותקשורת', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+          mkC({ name: 'שקעי חדרים א׳-ב׳', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.0, icon: 'socket', len: 22 }),
+          mkC({ name: 'שקעי הורים ורחצה', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.0, icon: 'socket', len: 24 }),
+          mkC({ name: 'כיריים אינדוקציה 3P', rcd: r2.id, poles: '3P', amps: 16, phase: '3~', cores: 5, sec: 2.5, kw: 7.2, icon: 'stove', len: 15 }),
+          mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 3.2, icon: 'stove', len: 15 }),
+          mkC({ name: 'מדיח כלים', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.2, icon: 'socket', len: 15 }),
+          mkC({ name: 'שקעי שירות מטבח', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.5, icon: 'socket', len: 14 }),
+          mkC({ name: 'מכונת כביסה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 18 }),
+          mkC({ name: 'מייבש כביסה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 18 }),
+          mkC({ name: 'מזגן סלון', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.6, icon: 'ac', len: 18 }),
+          mkC({ name: 'מזגן חדר הורים', rcd: r3.id, amps: 16, phase: 'L3', sec: 2.5, kw: 1.8, icon: 'ac', len: 24 }),
+          mkC({ name: 'מזגני חדרים', rcd: r3.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.0, icon: 'ac', len: 24 }),
+          mkC({ name: 'דוד שמש', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.5, icon: 'boiler', len: 22 })
+        ];
+        return b;
+      }
+
+      function loadSavedProjectsList() {
+        try {
+          const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveSavedProjectsList(list) {
+        try {
+          localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(list));
+        } catch {
+          // Ignore storage quota errors
+        }
+        updateSavedProjectsBadge(list.length);
+      }
+
+      function updateSavedProjectsBadge(count) {
+        const el = document.getElementById('export-saved-count');
+        if (el) el.textContent = String(typeof count === 'number' ? count : loadSavedProjectsList().length);
+      }
+
+      function loadAutosavedState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createEmptyBoard();
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.meta && Array.isArray(parsed.circuits)) {
+            if (!Array.isArray(parsed.rcdGroups)) parsed.rcdGroups = [];
+            return parsed;
+          }
+        } catch {
+          // Ignore malformed localStorage
+        }
+        return createEmptyBoard();
+      }
+
+      let state = loadAutosavedState();
       let ui = {
         view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
         selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
@@ -3180,7 +3460,206 @@
       let lastSvgHeight = 790;
 
       function persistState() {
-        // Intentionally no auto-restore on reload: app always starts with an empty file.
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          // Also keep matching Saved Project library entry in sync automatically
+          if (state && state.projectId) {
+            const list = loadSavedProjectsList();
+            const idx = list.findIndex(p => p.id === state.projectId);
+            if (idx >= 0) {
+              const m = state.meta || {};
+              const mb = m.mainBreaker || { amps: 40 };
+              list[idx] = {
+                ...list[idx],
+                name: m.projectName || 'פרויקט ללא שם',
+                panelName: m.panelName || 'לוח חשמל',
+                systemLabel: m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`,
+                circuitsCount: Array.isArray(state.circuits) ? state.circuits.length : 0,
+                updatedAt: new Date().toISOString(),
+                data: JSON.parse(JSON.stringify(state))
+              };
+              saveSavedProjectsList(list);
+            }
+          }
+        } catch {
+          // Ignore storage quota errors gracefully
+        }
+      }
+
+      function saveCurrentProjectToLibrary(asCopy) {
+        const list = loadSavedProjectsList();
+        const m = state.meta || {};
+        const mb = m.mainBreaker || { amps: 40 };
+        const now = new Date().toISOString();
+        let pid = (!asCopy && state.projectId) ? state.projectId : uid('proj');
+        state.projectId = pid;
+        const entry = {
+          id: pid,
+          name: m.projectName || 'פרויקט ללא שם',
+          panelName: m.panelName || 'לוח חשמל',
+          systemLabel: m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`,
+          circuitsCount: Array.isArray(state.circuits) ? state.circuits.length : 0,
+          updatedAt: now,
+          data: JSON.parse(JSON.stringify(state))
+        };
+        const existingIdx = list.findIndex(p => p.id === pid);
+        if (existingIdx >= 0) {
+          list[existingIdx] = entry;
+        } else {
+          list.unshift(entry);
+        }
+        saveSavedProjectsList(list);
+        persistState();
+        renderProjectsModal();
+        showToast(existingIdx >= 0 ? `הפרויקט "${entry.name}" עודכן בספרייה` : `הפרויקט "${entry.name}" נשמר בספריית הפרויקטים`);
+      }
+
+      function openSavedProject(projId) {
+        const list = loadSavedProjectsList();
+        const found = list.find(p => p.id === projId);
+        if (!found || !found.data) return;
+        commitChange(() => {
+          state = JSON.parse(JSON.stringify(found.data));
+          state.projectId = found.id;
+          ensureFloorPlans();
+          ui.selection = { kind: 'panel', id: null };
+        });
+        const modal = document.getElementById('projects-modal');
+        if (modal) modal.classList.add('hidden');
+        setTimeout(() => {
+          if (ui.view === 'panel') fitPanelToViewport();
+          else if (ui.view === 'floorplan') refreshFpForViewport();
+          else refreshSldForViewport();
+        }, 40);
+        showToast(`נפתח הפרויקט "${found.name}"`);
+      }
+
+      function duplicateSavedProject(projId) {
+        const list = loadSavedProjectsList();
+        const found = list.find(p => p.id === projId);
+        if (!found || !found.data) return;
+        const copyData = JSON.parse(JSON.stringify(found.data));
+        const newId = uid('proj');
+        copyData.projectId = newId;
+        if (copyData.meta) copyData.meta.projectName = `${found.name} (עותק)`;
+        const copyEntry = {
+          ...found,
+          id: newId,
+          name: `${found.name} (עותק)`,
+          updatedAt: new Date().toISOString(),
+          data: copyData
+        };
+        list.unshift(copyEntry);
+        saveSavedProjectsList(list);
+        renderProjectsModal();
+        showToast(`נוצר עותק "${copyEntry.name}"`);
+      }
+
+      function deleteSavedProject(projId) {
+        const list = loadSavedProjectsList();
+        const next = list.filter(p => p.id !== projId);
+        if (state.projectId === projId) delete state.projectId;
+        saveSavedProjectsList(next);
+        persistState();
+        renderProjectsModal();
+        showToast('הפרויקט נמחק מהספרייה');
+      }
+
+      function loadPresetBoardTemplate(templateId) {
+        const tpl = PANEL_PRESET_TEMPLATES.find(t => t.id === templateId);
+        commitChange(() => {
+          state = createPresetBoard(templateId);
+          ensureFloorPlans();
+          ui.selection = { kind: 'panel', id: null };
+        });
+        const modal = document.getElementById('projects-modal');
+        if (modal) modal.classList.add('hidden');
+        setTimeout(() => {
+          if (ui.view === 'panel') fitPanelToViewport();
+          else if (ui.view === 'floorplan') refreshFpForViewport();
+          else refreshSldForViewport();
+        }, 40);
+        showToast(`נטענה תבנית: ${tpl ? tpl.title : templateId}`);
+      }
+
+      function renderProjectsModal() {
+        const tplGrid = document.getElementById('projects-templates-grid');
+        const listEl = document.getElementById('projects-saved-list');
+        if (!tplGrid || !listEl) return;
+
+        tplGrid.innerHTML = PANEL_PRESET_TEMPLATES.map(t => `
+          <button type="button" data-load-preset="${esc(t.id)}" class="text-right p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--secondary)] transition-colors flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1.5 w-full">
+              <strong class="text-xs text-[var(--foreground)]">${esc(t.title)}</strong>
+              <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-mono font-bold text-[10px] ltr-num shrink-0">${esc(t.badge)}</span>
+            </div>
+            <span class="text-[11px] text-[var(--muted-foreground)] leading-snug">${esc(t.desc)}</span>
+          </button>
+        `).join('');
+
+        tplGrid.querySelectorAll('[data-load-preset]').forEach(btn => {
+          btn.addEventListener('click', () => loadPresetBoardTemplate(btn.getAttribute('data-load-preset')));
+        });
+
+        const searchQ = (document.getElementById('inp-projects-search')?.value || '').trim().toLowerCase();
+        const list = loadSavedProjectsList();
+        updateSavedProjectsBadge(list.length);
+        const filtered = searchQ
+          ? list.filter(p => (p.name || '').toLowerCase().includes(searchQ) || (p.panelName || '').toLowerCase().includes(searchQ))
+          : list;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-[var(--card)] border border-dashed border-[var(--border)] text-center text-[var(--muted-foreground)]">
+            ${list.length ? 'לא נמצאו פרויקטים התואמים לחיפוש.' : 'טרם נשמרו פרויקטים בספרייה — לחץ על "+ שמור פרויקט נוכחי" כדי לשמור לקוח/פרויקט למעבר מהיר.'}
+          </div>`;
+          return;
+        }
+
+        const fmtDate = (iso) => {
+          try {
+            const d = new Date(iso);
+            return d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+          } catch { return ''; }
+        };
+
+        listEl.innerHTML = filtered.map(p => {
+          const isCur = state && state.projectId === p.id;
+          return `
+            <div class="p-2.5 rounded-xl bg-[var(--card)] border ${isCur ? 'border-[var(--primary)]' : 'border-[var(--border)]'} flex items-center justify-between gap-2 flex-wrap">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <strong class="text-xs truncate">${esc(p.name)}</strong>
+                  ${isCur ? '<span class="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold">פתוח כעת</span>' : ''}
+                  <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono text-[10px] ltr-num">${esc(p.systemLabel || '3×40A')}</span>
+                </div>
+                <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                  ${esc(p.panelName)} • ${Number(p.circuitsCount || 0)} מעגלים • עודכן: <span class="ltr-num">${esc(fmtDate(p.updatedAt))}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-proj-open="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">פתח</button>
+                <button type="button" data-proj-dup="${esc(p.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל</button>
+                <button type="button" data-proj-del="${esc(p.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-proj-open]').forEach(btn => {
+          btn.addEventListener('click', () => openSavedProject(btn.getAttribute('data-proj-open')));
+        });
+        listEl.querySelectorAll('[data-proj-dup]').forEach(btn => {
+          btn.addEventListener('click', () => duplicateSavedProject(btn.getAttribute('data-proj-dup')));
+        });
+        listEl.querySelectorAll('[data-proj-del]').forEach(btn => {
+          btn.addEventListener('click', () => deleteSavedProject(btn.getAttribute('data-proj-del')));
+        });
+      }
+
+      function openProjectsModal() {
+        renderProjectsModal();
+        const modal = document.getElementById('projects-modal');
+        if (modal) modal.classList.remove('hidden');
       }
 
       function pushHistory() {
@@ -10910,40 +11389,91 @@
         const layout = buildPanelDinLayout(an);
         const m = state.meta;
         const sysTxt = m.systemType === '3P' ? `3×${m.mainBreaker.amps}A` : `1×${m.mainBreaker.amps}A`;
-        const modMm = layout.cols > 15 ? 14.5 : 17.5; // Fits up to 18-24M cleanly on A4 landscape width (277mm usable), 1:1 17.5mm for 12M!
+        const MOD_MM = 17.5; // True physical 1:1 DIN module width (IEC 60715 / ABB / Hager / Schneider)
+        const MAX_STRIP_MODS = 15; // 15 × 17.5mm = 262.5mm — fits cleanly on A4 landscape (277mm usable width)
 
-        const rowsHtml = layout.rows.map((row, rIdx) => {
-          const ordered = layout.rtl ? [...row.items].reverse() : [...row.items];
-          const usedW = row.items.reduce((s, i) => s + i.width, 0);
-          const spareCnt = Math.max(0, layout.cols - usedW);
-          const cells = ordered.map(item => `
-            <div style="width:${(item.width * modMm).toFixed(1)}mm; min-height:22mm; border:0.4mm solid #334155; border-top:2.2mm solid ${item.accent}; box-sizing:border-box; padding:1.2mm 0.8mm; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; background:#fff; overflow:hidden;">
+        const renderCellHtml = (cell) => {
+          if (cell.type === 'spare') {
+            return `<div style="width:${MOD_MM.toFixed(1)}mm; min-height:22mm; border:0.3mm dashed #cbd5e1; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-size:6.5pt; color:#94a3b8;">פנוי</div>`;
+          }
+          const item = cell.item;
+          return `
+            <div style="width:${(item.width * MOD_MM).toFixed(1)}mm; min-height:22mm; border:0.4mm solid #334155; border-top:2.2mm solid ${item.accent}; box-sizing:border-box; padding:1.2mm 0.8mm; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; background:#fff; overflow:hidden;">
               <div style="font-family:monospace; font-size:8pt; font-weight:800; color:#0f172a; line-height:1.1;">${esc(item.code)}</div>
               <div style="font-size:7.5pt; font-weight:700; color:#1e293b; line-height:1.15; word-break:break-word;">${esc(item.label)}</div>
               <div style="font-family:monospace; font-size:6.8pt; color:#475569;">${esc(item.rating)} ${item.phase !== 'SPD' ? esc(item.phase) : ''}</div>
             </div>
-          `).join('');
-          const spares = Array.from({ length: spareCnt }).map(() => `
-            <div style="width:${modMm.toFixed(1)}mm; min-height:22mm; border:0.3mm dashed #cbd5e1; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-size:6.5pt; color:#94a3b8;">פנוי</div>
-          `).join('');
-          const rowInner = layout.rtl ? (spares + cells) : (cells + spares);
-          return `
-            <div style="margin-bottom:8mm; page-break-inside:avoid;">
-              <div style="font-size:9pt; font-weight:700; margin-bottom:2mm; color:#334155;">✂ שורה ${rIdx + 1} (${layout.cols} מודולים • רוחב מודול ${modMm} מ"מ)</div>
-              <div style="display:flex; flex-direction:row; direction:ltr; border:0.5mm dashed #64748b; padding:1mm; width:fit-content; background:#fff;">${rowInner}</div>
-            </div>
           `;
+        };
+
+        const rowsHtml = layout.rows.map((row, rIdx) => {
+          const orderedItems = (layout.rtl ? [...row.items].reverse() : [...row.items]).map(item => ({ type: 'item', width: item.width, item }));
+          const usedW = row.items.reduce((s, i) => s + i.width, 0);
+          const spareCells = Array.from({ length: Math.max(0, layout.cols - usedW) }).map(() => ({ type: 'spare', width: 1 }));
+          const visualCells = layout.rtl ? [...spareCells, ...orderedItems] : [...orderedItems, ...spareCells];
+
+          // Split wide rows (>15M such as 18M/24M) cleanly into balanced 1:1 strips without ever cutting a breaker in half
+          const strips = [];
+          if (layout.cols <= MAX_STRIP_MODS) {
+            strips.push({ cells: visualCells, mods: layout.cols, startM: 1, endM: layout.cols });
+          } else {
+            const targetMax = Math.min(MAX_STRIP_MODS, Math.ceil(layout.cols / Math.ceil(layout.cols / MAX_STRIP_MODS)));
+            let cur = [];
+            let curMods = 0;
+            let cursorM = 1;
+            visualCells.forEach((cell) => {
+              if (cur.length > 0 && (curMods + cell.width > MAX_STRIP_MODS || (curMods >= targetMax && curMods + cell.width > targetMax))) {
+                strips.push({ cells: cur, mods: curMods, startM: cursorM, endM: cursorM + curMods - 1 });
+                cursorM += curMods;
+                cur = [];
+                curMods = 0;
+              }
+              cur.push(cell);
+              curMods += cell.width;
+            });
+            if (cur.length > 0) {
+              strips.push({ cells: cur, mods: curMods, startM: cursorM, endM: cursorM + curMods - 1 });
+            }
+          }
+
+          return strips.map((st, sIdx) => {
+            const partLbl = strips.length > 1 ? ` — חלק ${sIdx + 1}/${strips.length} (מודולים ${st.startM}–${st.endM} משמאל לימין)` : '';
+            const joinHint = strips.length > 1 ? ' • ✂ הדבקה צמודה 1:1' : '';
+            return `
+              <div style="margin-bottom:6mm; page-break-inside:avoid;">
+                <div style="font-size:8.8pt; font-weight:700; margin-bottom:1.6mm; color:#334155;">✂ שורה ${rIdx + 1}${partLbl} (${st.mods} מודולים × ${MOD_MM} מ״מ = ${(st.mods * MOD_MM).toFixed(1)} מ״מ${joinHint})</div>
+                <div style="display:flex; flex-direction:row; direction:ltr; border:0.5mm dashed #64748b; padding:0.8mm; width:fit-content; background:#fff;">${st.cells.map(renderCellHtml).join('')}</div>
+              </div>
+            `;
+          }).join('');
         }).join('');
+
+        // Physical 50mm calibration ruler so the electrician verifies 100% (unscaled) print output
+        const rulerHtml = `
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:1mm;">
+            <div style="font-size:7pt; color:#475569; font-weight:700;">סרגל כיול 1:1 — מדוד 50 מ״מ (הדפס ב-100% ללא הקטנה)</div>
+            <div style="width:50mm; height:4.5mm; border:0.35mm solid #0f172a; box-sizing:border-box; display:flex; direction:ltr; background:#fff;">
+              <div style="width:10mm; height:100%; background:#0f172a;"></div>
+              <div style="width:10mm; height:100%; background:#fff;"></div>
+              <div style="width:10mm; height:100%; background:#0f172a;"></div>
+              <div style="width:10mm; height:100%; background:#fff;"></div>
+              <div style="width:10mm; height:100%; background:#0f172a;"></div>
+            </div>
+            <div style="width:50mm; display:flex; justify-content:space-between; font-family:monospace; font-size:6pt; color:#334155; direction:ltr;">
+              <span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50mm</span>
+            </div>
+          </div>
+        `;
 
         const host = document.getElementById('print-sheet-host');
         host.innerHTML = `
           <div class="print-page" style="direction:rtl; padding:4mm;">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:3mm; margin-bottom:6mm;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:3mm; margin-bottom:5mm; gap:6mm;">
               <div>
-                <div style="font-size:14pt; font-weight:800;">מדבקות סימון לוח חשמל — ${esc(m.panelName)}</div>
-                <div style="font-size:9.5pt; color:#475569;">פרויקט: ${esc(m.projectName)} • הזנה: ${esc(sysTxt)} (${esc(m.earthing)}) • ${esc(m.date)}</div>
+                <div style="font-size:13.5pt; font-weight:800;">מדבקות סימון לוח חשמל 1:1 (17.5 מ״מ למודול) — ${esc(m.panelName)}</div>
+                <div style="font-size:9pt; color:#475569;">פרויקט: ${esc(m.projectName)} • הזנה: ${esc(sysTxt)} (${esc(m.earthing)}) • ${esc(m.date)} • ${layout.usedModules}/${layout.totalSlots} מודולים</div>
               </div>
-              <div style="font-family:monospace; font-size:9pt; text-align:left;">Azikr CAD • ת"י 61439<br/>${layout.usedModules}/${layout.totalSlots} Modules</div>
+              ${rulerHtml}
             </div>
             ${rowsHtml}
           </div>
@@ -12841,68 +13371,116 @@
       function printFullDossier() {
         setPrintPageOrientation('landscape');
         const analysis = analyzePanel();
+        const layout = buildPanelDinLayout(analysis);
+        const termSpec = buildPanelTerminalBarsSpec();
+        const th = analysis.thermal || calculatePanelThermal(analysis.maxPhaseDemand, analysis.totalKw);
         const fpChecks = analyzeFloorPlanChecks();
         const bom = buildBOM();
         const fpBoq = computeFloorPlanBOQ();
         const floors = ensureFloorPlans();
+        const hasEvCirc = state.circuits.some(c => typeof isEvCircuit === 'function' ? isEvCircuit(c) : c.icon === 'ev');
         const sysTxt = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
 
+        let pageNum = 0;
         let pages = '';
 
         // Page 1: Single-Line Diagram (SLD)
+        pageNum += 1;
         pages += `<div class="print-page">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
-            <strong>עמוד 1 — סכמה חד-קווית: ${esc(state.meta.panelName)} (${esc(state.meta.projectName)})</strong>
-            <span style="font-family:monospace;">${esc(sysTxt)} • ${esc(state.meta.earthing)} • ${esc(state.meta.date)}</span>
+            <strong>עמוד ${pageNum} — סכמה חד-קווית (SLD): ${esc(state.meta.panelName)} (${esc(state.meta.projectName)})</strong>
+            <span style="font-family:monospace;">${esc(sysTxt)} • ${esc(state.meta.earthing)} • מהדורה ${esc(state.meta.rev)} • ${esc(state.meta.date)}</span>
           </div>
           ${generateSLDSVG(analysis, true)}
         </div>`;
 
-        // Page 2: Circuit Schedule + Engineering Checks (Panel + Floor Plan)
+        // Page 2: Physical DIN Panel Front-View (SI 61439)
+        pageNum += 1;
+        pages += `<div class="print-page">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+            <strong>עמוד ${pageNum} — חזית לוח חשמל פיזית (DIN — ת״י 61439): ${esc(state.meta.panelName)}</strong>
+            <span style="font-family:monospace;">${layout.usedModules}/${layout.totalSlots}M (רזרבה ${layout.sparePct}%) • פסי אפס: ${termSpec.neutralBars.length} • ΔP=${th.totalWatts.toFixed(1)}W/${th.maxWatts}W</span>
+          </div>
+          ${generatePanelDinSVG(layout, analysis, true)}
+        </div>`;
+
+        // Page 3: Circuit Schedule (IEC 81346-2 + ΔU% + Zs) + Engineering Checks & SI 61439 Thermal Summary
+        pageNum += 1;
         const allChecks = [
           ...analysis.issues.map(i => ({ sev: i.severity, src: 'לוח', msg: i.msg })),
           ...fpChecks.issues.map(i => ({ sev: i.severity, src: 'תכנית בית', msg: i.msg }))
         ];
+        const phaseStrip = state.meta.systemType === '3P'
+          ? `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A | L2: ${analysis.phaseAmpsDemand.L2.toFixed(1)}A | L3: ${analysis.phaseAmpsDemand.L3.toFixed(1)}A (חוסר איזון ${analysis.imbalancePct.toFixed(0)}%)`
+          : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A`;
         pages += `<div class="print-page" style="direction:rtl;">
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:8px;font-size:13px;">
-            <strong>עמוד 2 — טבלת מעגלים ובדיקות תקינות לפי חוק החשמל</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;font-size:13px;">
+            <strong>עמוד ${pageNum} — טבלת מעגלים (IEC 81346-2), תרמיקה ובדיקות חוק החשמל</strong>
             <span style="font-family:monospace;font-size:11px;">${esc(state.meta.panelName)} • ${state.circuits.length} מעגלים • ${analysis.totalKw.toFixed(1)} kW</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:5px 8px;margin-bottom:7px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;font-size:10.5px;">
+            <span><strong>איזון פאזות (RDF ${state.meta.diversityFactor}):</strong> <span style="font-family:monospace;">${esc(phaseStrip)}</span></span>
+            <span><strong>פיזור חום (ת״י 61439):</strong> <span style="font-family:monospace;color:${th.ok ? '#15803d' : '#b91c1c'};">${th.totalWatts.toFixed(1)}W / ${th.maxWatts}W (${th.ok ? 'תקין ✓' : 'חריגה ✕'})</span></span>
+            <span><strong>פסי אפס מבודדים:</strong> <span style="font-family:monospace;">${termSpec.neutralBars.length}</span></span>
           </div>
           <table class="print-tbl">
             <thead>
               <tr>
-                <th>#</th><th>תיאור מעגל</th><th>מבטח</th><th>זרם</th><th>פאזה</th><th>כבל / חתך</th><th>הספק (kW)</th>
+                <th>קוד IEC</th><th>תיאור מעגל</th><th>מבטח</th><th>זרם</th><th>פאזה</th><th>כבל / חתך</th><th>הספק (kW)</th><th>מפל מתח ΔU%</th><th>Zs (Ω)</th>
               </tr>
             </thead>
             <tbody>
-              ${state.circuits.length ? state.circuits.map((c, idx) => `
-                <tr>
-                  <td style="font-family:monospace;font-weight:700;">Q${idx + 1}</td>
-                  <td>${esc(c.name)}</td>
-                  <td style="font-family:monospace;">${esc(c.device)} ${esc(c.poles)}</td>
-                  <td style="font-family:monospace;">${c.amps}A (${esc(c.curve || 'C')})</td>
-                  <td style="font-family:monospace;">${esc(c.phase)}</td>
-                  <td style="font-family:monospace;">${esc(c.cableType)} ${c.cores}×${c.crossSection}mm²</td>
-                  <td style="font-family:monospace;">${Number(c.kw || 0).toFixed(1)}</td>
-                </tr>
-              `).join('') : '<tr><td colspan="7">אין מעגלים בלוח</td></tr>'}
+              ${state.circuits.length ? state.circuits.map((c, idx) => {
+                const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-Q${idx + 1}`;
+                const vd = analysis.vdMap && analysis.vdMap.get(c.id);
+                const zs = analysis.zsMap && analysis.zsMap.get(c.id);
+                const vdTxt = vd ? `${vd.duPct.toFixed(1)}% (${vd.lengthM || 15}m)` : '—';
+                const zsTxt = zs ? (zs.measured > 0 ? `${zs.measured.toFixed(2)} / ≤${zs.zsMax.toFixed(2)}` : `≤${zs.zsMax.toFixed(2)}`) : '—';
+                return `
+                  <tr>
+                    <td style="font-family:monospace;font-weight:700;direction:ltr;">${esc(tag)}</td>
+                    <td>${esc(c.name)}</td>
+                    <td style="font-family:monospace;">${esc(c.device)} ${esc(c.poles)}</td>
+                    <td style="font-family:monospace;">${c.amps}A (${esc(c.curve || 'C')})</td>
+                    <td style="font-family:monospace;">${esc(c.phase)}</td>
+                    <td style="font-family:monospace;">${esc(c.cableType)} ${c.cores}×${c.crossSection}mm²</td>
+                    <td style="font-family:monospace;">${Number(c.kw || 0).toFixed(1)}</td>
+                    <td style="font-family:monospace;color:${vd && !vd.ok ? '#b91c1c' : '#0f172a'};">${esc(vdTxt)}</td>
+                    <td style="font-family:monospace;color:${zs && zs.status === 'error' ? '#b91c1c' : '#0f172a'};">${esc(zsTxt)}</td>
+                  </tr>
+                `;
+              }).join('') : '<tr><td colspan="9">אין מעגלים בלוח</td></tr>'}
             </tbody>
           </table>
-          <div style="margin-top:12px;">
+          <div style="margin-top:10px;">
             <strong style="font-size:12px;">דוח בדיקות תקינות (לוח חשמל + תכנית בית):</strong>
             ${allChecks.length === 0
               ? '<div style="margin-top:4px;padding:6px;border:1px solid #16a34a;color:#15803d;font-size:11px;">✓ כל הבדיקות עברו בהצלחה — לא נמצאו ליקויים.</div>'
-              : `<ul style="margin-top:4px;padding-right:18px;font-size:11px;line-height:1.5;">
+              : `<ul style="margin-top:4px;padding-right:18px;font-size:10.5px;line-height:1.45;">
                   ${allChecks.map(ch => `<li><strong>[${ch.src}] ${ch.sev === 'error' ? '⛔ שגיאה:' : '⚠ אזהרה:'}</strong> ${esc(ch.msg)}</li>`).join('')}
                 </ul>`}
           </div>
         </div>`;
 
-        // Pages 3..N: One page per Floor Plan (with IEC legend & title block)
-        floors.forEach((fl, idx) => {
+        // Optional EV Charging SLD Page (when an EV circuit exists in panel)
+        if (hasEvCirc) {
+          pageNum += 1;
+          const evCalc = calculateEvPlan();
           pages += `<div class="print-page">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
-              <strong>עמוד ${3 + idx} — תכנית חשמל אדריכלית: ${esc(fl.name)}</strong>
+              <strong>עמוד ${pageNum} — סכמה ותכנון עמדת טעינה לרכב חשמלי (EV)</strong>
+              <span style="font-family:monospace;">${evCalc.kw}kW • ${evCalc.breakerSpec} • ${evCalc.cableSpec}</span>
+            </div>
+            ${generateEvSLDSVG(evCalc, true)}
+          </div>`;
+        }
+
+        // Floor Plan Pages: One page per Floor Plan (with IEC legend & title block)
+        floors.forEach((fl, idx) => {
+          pageNum += 1;
+          pages += `<div class="print-page">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+              <strong>עמוד ${pageNum} — תכנית חשמל אדריכלית: ${esc(fl.name)}</strong>
               <span style="font-family:monospace;">PLAN-0${idx + 1} • 1m=${Math.round(fpPxPerM(fl))}px</span>
             </div>
             ${generateFloorPlanSVG(true, null, fl, idx)}
@@ -12910,9 +13488,10 @@
         });
 
         // Final Page: Complete BOQ (Switchgear + Room-by-Room Points + Cable Length Totals)
+        pageNum += 1;
         pages += `<div class="print-page" style="direction:rtl;">
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:8px;font-size:13px;">
-            <strong>עמוד ${3 + floors.length} — כתב כמויות מלא (ציוד לוח, נקודות לפי חדרים וכבלים)</strong>
+            <strong>עמוד ${pageNum} — כתב כמויות מלא (ציוד לוח, נקודות לפי חדרים וכבלים)</strong>
             <span style="font-family:monospace;font-size:11px;">~${bom.totalDin} מודולי DIN • ${fpBoq.totalPoints} נקודות • ~${fpBoq.totalCableMeters} מ׳ כבל</span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -13366,9 +13945,30 @@
       const exportMenu = document.getElementById('export-dropdown');
       exportBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        updateSavedProjectsBadge();
         exportMenu.classList.toggle('hidden');
       });
       document.addEventListener('click', () => exportMenu.classList.add('hidden'));
+
+      document.getElementById('act-open-projects').addEventListener('click', openProjectsModal);
+      const sldProjBtn = document.getElementById('btn-sld-projects');
+      if (sldProjBtn) sldProjBtn.addEventListener('click', openProjectsModal);
+      document.getElementById('act-save-to-library').addEventListener('click', () => saveCurrentProjectToLibrary(false));
+      const projectsModalEl = document.getElementById('projects-modal');
+      document.getElementById('btn-projects-close').addEventListener('click', () => projectsModalEl.classList.add('hidden'));
+      projectsModalEl.addEventListener('click', (e) => { if (e.target === projectsModalEl) projectsModalEl.classList.add('hidden'); });
+      document.getElementById('btn-projects-save-cur').addEventListener('click', () => saveCurrentProjectToLibrary(false));
+      document.getElementById('inp-projects-search').addEventListener('input', renderProjectsModal);
+      document.getElementById('btn-projects-new-empty').addEventListener('click', () => {
+        commitChange(() => {
+          state = createEmptyBoard();
+          ui.selection = { kind: 'panel', id: null };
+        });
+        projectsModalEl.classList.add('hidden');
+        setTimeout(fitToViewport, 40);
+        showToast('נפתח קובץ שרטוט ריק');
+      });
+      updateSavedProjectsBadge();
 
       document.getElementById('act-new-empty').addEventListener('click', () => {
         commitChange(() => {
