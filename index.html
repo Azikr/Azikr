@@ -4257,6 +4257,7 @@
           if (/RCBO/i.test(s)) return { mat: 145, lab: 65 };
           if (/Contactor|מגען/i.test(s)) return { mat: 135, lab: 75 };
           if (/שעון שבת|טיימר/i.test(s)) return { mat: 125, lab: 65 };
+          if (/פס אפס|פס הארקה|מהדק/i.test(s)) return { mat: 22, lab: 25 };
           if (/עתודה|ספייר/i.test(s)) return { mat: 18, lab: 15 };
           if (/ראשי|Switch-Disconnector/i.test(key + ' ' + s)) return /3P|4P/.test(s) ? { mat: 145, lab: 95 } : { mat: 65, lab: 60 };
           if (/3P|4P/.test(s)) return { mat: 82, lab: 55 };
@@ -4293,6 +4294,57 @@
           return table[key] || { mat: 55, lab: 165 };
         }
         return { mat: 0, lab: 0 };
+      }
+
+      // Shared helper: compute exact per-RCD isolated Neutral bars (-XN0, -XN1, -XN2...) + 1 shared Earth bar (-XPE)
+      function buildPanelTerminalBarsSpec(targetBoard) {
+        const b = targetBoard || state;
+        const m = b.meta || {};
+        const rcdGroups = b.rcdGroups || [];
+        const circuits = b.circuits || [];
+        const validRcdIds = new Set(rcdGroups.map(g => g.id));
+        const activeCircs = circuits.filter(c => c.device !== 'Reserve');
+        const directCircs = activeCircs.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId));
+        const neutralBars = [];
+
+        const needMainN0 = rcdGroups.length === 0
+          || rcdGroups.length >= 2
+          || directCircs.length > 0
+          || Boolean(m.hasSpd)
+          || Boolean(m.hasMeter);
+
+        if (needMainN0) {
+          const feeders = rcdGroups.length + directCircs.length + (m.hasSpd ? 1 : 0) + (m.hasMeter ? 1 : 0) + 1;
+          neutralBars.push({
+            code: '-XN0',
+            rcdCode: 'ראשי',
+            label: '-XN0 • ראשי',
+            role: 'main-n',
+            circuits: feeders,
+            terminals: Math.max(4, Math.min(14, feeders + 2))
+          });
+        }
+
+        rcdGroups.forEach((g, idx) => {
+          const grpCircs = activeCircs.filter(c => c.rcdGroupId === g.id && c.device !== 'RCBO').length;
+          neutralBars.push({
+            code: `-XN${idx + 1}`,
+            rcdCode: `-F${idx + 1}`,
+            label: `-XN${idx + 1} • F${idx + 1}`,
+            role: 'rcd-n',
+            rcdId: g.id,
+            circuits: grpCircs,
+            terminals: Math.max(4, Math.min(16, grpCircs + 2))
+          });
+        });
+
+        const earthBar = {
+          code: '-XPE',
+          label: '-XPE • הארקה',
+          terminals: Math.max(8, Math.min(20, activeCircs.length + 3))
+        };
+
+        return { neutralBars, earthBar };
       }
 
       function buildPricedBOQ(targetBoard) {
@@ -4339,10 +4391,14 @@
           });
         };
 
-        // 1. Panel Enclosure + DIN Switchgear
+        // 1. Panel Enclosure + DIN Switchgear + Per-RCD Isolated Neutral Bars (-XN#) & Shared Earth Bar (-XPE)
         if (bom.rows.length > 0 && (b.circuits.length > 0 || b.rcdGroups.length > 0)) {
           const slots = Math.max(24, Math.ceil((bom.totalDin * 1.25) / 12) * 12);
           addRow('panel||enclosure', 'panel', 'ציוד לוח', `ארון לוח חשמל תקני ${slots} מקום + פסי צבירה וחיווט פנימי`, 'יח׳', 1);
+          const termSpec = buildPanelTerminalBarsSpec(b);
+          const nCodes = termSpec.neutralBars.map(nb => nb.code).join(', ');
+          addRow('panel||neutral_bars', 'panel', 'ציוד לוח', `פס אפסים מבודד DIN — נפרד לכל פחת (${nCodes})`, 'יח׳', termSpec.neutralBars.length);
+          addRow('panel||earth_bar', 'panel', 'ציוד לוח', 'פס הארקה ראשי משותף DIN (-XPE)', 'יח׳', 1);
         }
         bom.rows.forEach(r => {
           const key = `panel||${r.category}||${r.spec}`;
@@ -10100,6 +10156,8 @@
       function generatePanelDinSVG(layout, analysis, forExport) {
         const m = state.meta;
         const showWires = ui.panelShowWires !== false;
+        const termSpec = buildPanelTerminalBarsSpec();
+        const multiNeutralRow = termSpec.neutralBars.length >= 3;
         const MOD_W = 42;
         const PAD_X = 44;
         const HEADER_H = 62;
@@ -10109,7 +10167,7 @@
         const LABEL_H = ui.panelShowLabels ? 48 : 0;
         const ROW_GAP = showWires ? 16 : 20;
         const ROW_TOTAL_H = WIRE_TOP_H + BREAKER_H + WIRE_BOT_H + LABEL_H + ROW_GAP;
-        const TERM_BAR_H = showWires ? 58 : 0;
+        const TERM_BAR_H = showWires ? (multiNeutralRow ? 104 : 58) : 0;
         const FOOTER_H = 26;
 
         const railW = layout.cols * MOD_W;
@@ -10610,55 +10668,106 @@
           }
         });
 
-        // 3. Authentic Bottom DIN Neutral (N) & Earth (PE) Modular Screw Terminal Blocks (like bottom of reference photo!)
+        // 3. Authentic Bottom DIN Isolated Neutral Bars per RCD (-XN0, -XN1, -XN2...) + Shared Earth Bar (-XPE)
         if (showWires) {
           const tbTop = HEADER_H + layout.rows.length * ROW_TOTAL_H + 4;
-          const halfW = Math.floor((railW - 22) / 2);
-          const nCount = Math.min(16, Math.max(8, Math.floor((halfW - 76) / 17)));
-          const peCount = nCount;
+          const nBars = termSpec.neutralBars;
+          const peBar = termSpec.earthBar;
 
-          // Rear horizontal blue & yellow-green bus looms feeding the bottom terminal blocks
-          parts.push(renderWire(`M ${railX0} ${tbTop + 4} L ${railX0 + halfW} ${tbTop + 4}`, '#2563eb', '#93c5fd', 5));
-          parts.push(renderPeWire(`M ${railX0 + halfW + 22} ${tbTop + 4} L ${railX0 + railW} ${tbTop + 4}`, 5));
-
-          const renderBottomTermBar = (x0, wBar, labelText, labelColor, isPe, count) => {
-            const barY = tbTop + 17;
+          const renderBottomTermBar = (x0, rowTopY, wBar, labelText, labelColor, isPe, reqCount, tipText) => {
+            const barY = rowTopY + 17;
             const barH = 26;
+            const clipW = 10;
+            const pillW = Math.min(isPe ? 78 : 66, Math.max(48, Math.floor(wBar * 0.42)));
+            const pillX = x0 + wBar - clipW - 4 - pillW;
+            const screwsStart = x0 + clipW + 6;
+            const screwsEnd = pillX - 6;
+            const availW = Math.max(16, screwsEnd - screwsStart);
+            const drawCount = Math.max(2, Math.min(reqCount, Math.floor(availW / 12)));
+            const stepX = drawCount > 1 ? Math.min(18, (availW - 8) / (drawCount - 1)) : 0;
+
+            parts.push(`<g><title>${esc(tipText || labelText)}</title>`);
+            // Separate rear horizontal loom directly above THIS isolated block only (no bridge across RCD groups!)
+            const loomX1 = x0 + 4;
+            const loomX2 = x0 + wBar - 4;
+            parts.push(isPe
+              ? renderPeWire(`M ${loomX1} ${rowTopY + 4} L ${loomX2} ${rowTopY + 4}`, 4.8)
+              : renderWire(`M ${loomX1} ${rowTopY + 4} L ${loomX2} ${rowTopY + 4}`, '#2563eb', '#93c5fd', 4.8));
+
             // Incoming curved wires landing into each screw well
-            const startX = x0 + 22;
-            const stepX = Math.min(18, (wBar - 86) / Math.max(1, count));
-            for (let i = 0; i < count; i++) {
-              const sx = startX + i * stepX + 8;
-              const wd = `M ${sx + (i % 2 ? 5 : -5)} ${tbTop + 4} C ${sx + (i % 2 ? 4 : -4)} ${tbTop + 11}, ${sx} ${tbTop + 12}, ${sx} ${barY + 3}`;
-              parts.push(isPe ? renderPeWire(wd, 3.3) : renderWire(wd, '#2563eb', '#93c5fd', 3.3));
+            for (let i = 0; i < drawCount; i++) {
+              const sx = screwsStart + 4 + i * stepX;
+              const wd = `M ${sx + (i % 2 ? 4 : -4)} ${rowTopY + 4} C ${sx + (i % 2 ? 3 : -3)} ${rowTopY + 11}, ${sx} ${rowTopY + 12}, ${sx} ${barY + 3}`;
+              parts.push(isPe ? renderPeWire(wd, 3.1) : renderWire(wd, '#2563eb', '#93c5fd', 3.1));
             }
-            // Green DIN mounting end-clips on both sides (signature detail from photo!)
-            parts.push(`<rect x="${x0}" y="${barY - 2}" width="12" height="${barH + 4}" rx="2.5" fill="#1f8f55" stroke="#14532d" stroke-width="0.9"/>`);
-            parts.push(`<rect x="${x0 + wBar - 12}" y="${barY - 2}" width="12" height="${barH + 4}" rx="2.5" fill="#1f8f55" stroke="#14532d" stroke-width="0.9"/>`);
-            // Light-gray modular polyamid terminal block body
-            parts.push(`<rect x="${x0 + 10}" y="${barY}" width="${wBar - 20}" height="${barH}" rx="2.5" fill="url(#termBlockBody)" stroke="#7b828a" stroke-width="0.9"/>`);
-            parts.push(`<line x1="${x0 + 12}" y1="${barY + 13}" x2="${x0 + wBar - 12}" y2="${barY + 13}" stroke="#a3a9a0" stroke-width="0.7"/>`);
+
+            // Insulated DIN mounting end-clips (Blue for isolated Neutral bars, Green for shared PE Earth bar)
+            const clipFill = isPe ? '#1f8f55' : '#2563eb';
+            const clipStroke = isPe ? '#14532d' : '#1e40af';
+            parts.push(`<rect x="${x0}" y="${barY - 2}" width="${clipW}" height="${barH + 4}" rx="2.5" fill="${clipFill}" stroke="${clipStroke}" stroke-width="0.9"/>`);
+            parts.push(`<rect x="${x0 + wBar - clipW}" y="${barY - 2}" width="${clipW}" height="${barH + 4}" rx="2.5" fill="${clipFill}" stroke="${clipStroke}" stroke-width="0.9"/>`);
+
+            // Light-gray modular polyamide terminal block body
+            parts.push(`<rect x="${x0 + clipW - 1}" y="${barY}" width="${wBar - (clipW - 1) * 2}" height="${barH}" rx="2.5" fill="url(#termBlockBody)" stroke="#7b828a" stroke-width="0.9"/>`);
+            parts.push(`<line x1="${x0 + clipW}" y1="${barY + 13}" x2="${x0 + wBar - clipW}" y2="${barY + 13}" stroke="#a3a9a0" stroke-width="0.7"/>`);
+
             // Individual recessed steel screw wells
-            for (let i = 0; i < count; i++) {
-              const sx = startX + i * stepX + 8;
-              parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="3.6" fill="url(#screwWell)"/>`);
-              parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="2.2" fill="url(#screwHead)"/>`);
-              parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="3.6" fill="url(#screwWell)"/>`);
-              parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="2.2" fill="url(#screwHead)"/>`);
+            for (let i = 0; i < drawCount; i++) {
+              const sx = screwsStart + 4 + i * stepX;
+              parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="3.4" fill="url(#screwWell)"/>`);
+              parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="2.0" fill="url(#screwHead)"/>`);
+              parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="3.4" fill="url(#screwWell)"/>`);
+              parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="2.0" fill="url(#screwHead)"/>`);
             }
+
             // Crisp bar label pill on right edge
-            parts.push(`<rect x="${x0 + wBar - 74}" y="${barY + 5}" width="58" height="16" rx="3" fill="#ffffff" stroke="${labelColor}" stroke-width="0.9"/>`);
-            parts.push(`<text x="${x0 + wBar - 45}" y="${barY + 16}" direction="ltr" unicode-bidi="embed" text-anchor="middle" fill="${labelColor}" font-size="8" font-weight="800">${labelText}</text>`);
+            const hasHeb = /[\u0590-\u05FF]/.test(labelText);
+            const partsLbl = String(labelText).split('•').map(s => s.trim());
+            const pillContent = (hasHeb && partsLbl.length === 2)
+              ? `<tspan direction="ltr" unicode-bidi="isolate">${esc(partsLbl[0])}</tspan> • ${esc(partsLbl[1])}`
+              : esc(labelText);
+            parts.push(`<rect x="${pillX}" y="${barY + 5}" width="${pillW}" height="16" rx="3" fill="#ffffff" stroke="${labelColor}" stroke-width="0.9"/>`);
+            parts.push(`<text x="${pillX + pillW / 2}" y="${barY + 15.8}" direction="${hasHeb ? 'rtl' : 'ltr'}" unicode-bidi="embed" text-anchor="middle" fill="${labelColor}" font-size="${pillW < 56 ? 7.2 : 7.8}" font-weight="800">${pillContent}</text>`);
+            parts.push(`</g>`);
           };
 
-          renderBottomTermBar(railX0, halfW, '-XN • אפס', '#1d4ed8', false, nCount);
-          renderBottomTermBar(railX0 + halfW + 22, halfW, '-XPE • הארקה', '#15803d', true, peCount);
+          const distributeNeutralBars = (startX, totalW, rowTopY) => {
+            const gap = 12;
+            const usableW = totalW - gap * Math.max(0, nBars.length - 1);
+            const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
+            let curX = startX;
+            nBars.forEach((nb, idx) => {
+              const weight = Math.max(4, nb.terminals);
+              const wBar = idx === nBars.length - 1
+                ? Math.max(92, (startX + totalW) - curX)
+                : Math.max(92, Math.floor((usableW * weight) / totalWeight));
+              const tip = nb.role === 'main-n'
+                ? `פס אפס ראשי (${nb.code}) — חלוקת אפס לפני הפחתים ולמעגלים ישירים/RCBO`
+                : `פס אפסים מבודד (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים) — מופרד משאר הפחתים`;
+              renderBottomTermBar(curX, rowTopY, wBar, nb.label, '#1d4ed8', false, nb.terminals, tip);
+              curX += wBar + gap;
+            });
+          };
+
+          if (multiNeutralRow) {
+            // Row A: All isolated per-RCD Neutral blocks (-XN0, -XN1, -XN2...) across full width
+            distributeNeutralBars(railX0, railW, tbTop);
+            // Row B: Single shared Earth bar (-XPE) across full width
+            renderBottomTermBar(railX0, tbTop + 48, railW, '-XPE • הארקה', '#15803d', true, peBar.terminals, 'פס הארקה ראשי משותף לכל הלוח (-XPE)');
+          } else {
+            // Compact 1-row layout: 1-2 isolated Neutral blocks on left, shared Earth bar on right
+            const peGap = 18;
+            const nZoneW = nBars.length === 2 ? Math.floor((railW - peGap) * 0.58) : Math.floor((railW - peGap) * 0.5);
+            const peZoneW = railW - peGap - nZoneW;
+            distributeNeutralBars(railX0, nZoneW, tbTop);
+            renderBottomTermBar(railX0 + nZoneW + peGap, tbTop, peZoneW, '-XPE • הארקה', '#15803d', true, peBar.terminals, 'פס הארקה ראשי משותף לכל הלוח (-XPE)');
+          }
         }
 
         // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal)
         const thP = (analysis && analysis.thermal) || calculatePanelThermal(analysis ? analysis.maxPhaseDemand : 0, analysis ? analysis.totalKw : 0);
         const fy = svgH - 11;
-        parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • פיזור חום ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W • מומלץ: ${layout.recSize}M</text>`);
+        parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • פיזור חום ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W • פסי אפס: ${termSpec.neutralBars.length} • מומלץ: ${layout.recSize}M</text>`);
         parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">Azikr CAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
         parts.push(`</svg>`);
         return parts.join('');
@@ -10689,11 +10798,13 @@
         const spareOk = layout.sparePct >= 20;
         const th = an.thermal || calculatePanelThermal(an.maxPhaseDemand, an.totalKw);
         const thColor = th.severity === 'error' ? 'var(--error)' : (th.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+        const termSpec = buildPanelTerminalBarsSpec();
 
         if (statsEl) {
           statsEl.innerHTML = `
             <span>מודולים: <strong class="font-mono ltr-num">${layout.usedModules}/${layout.totalSlots}M (${layout.fillPct}%)</strong></span>
             <span>רזרבה: <strong class="font-mono ltr-num" style="color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules}M (${layout.sparePct}%) ${spareOk ? '✓' : '⚠'}</strong></span>
+            <span class="desk-only">פסי אפס: <strong class="font-mono ltr-num text-[var(--primary)]">${termSpec.neutralBars.length}</strong></span>
             <span class="desk-only">פיזור חום (61439): <strong class="font-mono ltr-num" style="color:${thColor};">${th.totalWatts.toFixed(1)}W/${th.maxWatts}W ${th.ok ? '✓' : '✕'}</strong></span>
             <span class="desk-only">הזנה: <strong class="font-mono ltr-num">${esc(sysTxt)} • ${an.maxPhaseDemand.toFixed(1)}A</strong></span>
           `;
