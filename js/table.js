@@ -107,12 +107,14 @@ function renderScheduleTable(analysis) {
 
   const inpWidth = ui.fieldMode ? 76 : 66;
   const chkSizeStyle = ui.fieldMode ? 'width:34px; height:34px; font-size:16px;' : 'width:26px; height:26px; font-size:13px;';
+  const sc = (analysis && analysis.shortCircuit) || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
 
   tbody.innerHTML = rows.map(({ c, origIdx }) => {
     const cIs3P = isThreePhasePoles(c.poles);
     const ph = cIs3P ? '3~' : (state.meta.systemType === '3P' ? c.phase : 'L1');
     const isReserve = c.device === 'Reserve';
     const isDone = Boolean(c.fieldDone);
+    const scC = (!isReserve && sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
     const iecTag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, origIdx) : `Q${origIdx + 1}`;
 
     const zsVal = (c.zsOhm !== undefined && c.zsOhm !== '')
@@ -125,13 +127,20 @@ function renderScheduleTable(analysis) {
     }
 
     const iss = (analysis && analysis.circuitIssues && analysis.circuitIssues.get(c.id)) || [];
-    const hasErr = iss.some(i => i.severity === 'error') || (!isReserve && zs && zs.status === 'error');
-    const hasWarn = iss.some(i => i.severity === 'warning') || (!isReserve && zs && zs.status === 'warning');
-    const statusHtml = hasErr
-      ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--error)] border border-[var(--error)]">שגיאה</span>`
+    const hasErr = iss.some(i => i.severity === 'error') || (!isReserve && zs && zs.status === 'error') || Boolean(scC && !scC.icuOk);
+    const hasWarn = iss.some(i => i.severity === 'warning') || (!isReserve && zs && zs.status === 'warning') || Boolean(scC && scC.selectivity && scC.selectivity.status === 'none');
+    let statusSubHtml = '';
+    if (scC && !scC.icuOk) {
+      statusSubHtml = `<div class="text-[10px] whitespace-nowrap mt-0.5" style="color:#dc2626;">Icu נמוך</div>`;
+    } else if (scC && scC.selectivity && scC.selectivity.status === 'none') {
+      statusSubHtml = `<div class="text-[10px] whitespace-nowrap mt-0.5" style="color:#d97706;" title="${esc(scC.selectivity.detail || '')}">סלקטיביות!</div>`;
+    }
+    const statusBadgeHtml = hasErr
+      ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--error)] border border-[var(--error)] whitespace-nowrap">שגיאה</span>`
       : hasWarn
-        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--warning)] border border-[var(--warning)]">אזהרה</span>`
-        : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--success)]">תקין ✓</span>`;
+        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--warning)] border border-[var(--warning)] whitespace-nowrap">אזהרה</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold text-[var(--success)] whitespace-nowrap">תקין ✓</span>`;
+    const statusHtml = `${statusBadgeHtml}${statusSubHtml}`;
 
     const selectedCls = (ui.selection.kind === 'circuit' && ui.selection.id === c.id) ? 'bg-[var(--secondary)]' : '';
     const rowStyle = isDone ? 'style="background:rgba(22,163,74,0.06);"' : '';
@@ -151,6 +160,11 @@ function renderScheduleTable(analysis) {
     const devText = isReserve
       ? `עתודה (${c.poles} ${c.amps}A)`
       : `${c.device === 'Timer' ? 'Timer+MCB' : c.device === 'TimerContactor' ? 'Timer+KM+MCB' : c.device} ${c.poles} ${c.amps}A ${c.curve}`;
+    const icuBadgeHtml = !scC
+      ? ''
+      : (scC.icuOk
+        ? `<span class="inline-flex items-center whitespace-nowrap px-1.5 py-0.5 rounded bg-[var(--secondary)] ltr-num text-[10px] text-[var(--muted-foreground)]" title="כושר ניתוק ${scC.breakerKa}kA (Ik=${scC.ikBreakerKa.toFixed(2)}kA)">${scC.breakerKa}kA</span>`
+        : `<button type="button" data-quick-ka="${esc(c.id)}" data-rec-ka="${scC.recommendedKa}" class="inline-flex items-center whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-bold ltr-num" style="background:rgba(220,38,38,0.12); color:#dc2626; border:1px solid #dc2626; cursor:pointer;" title="זרם קצר בלוח ${scC.ikBreakerKa.toFixed(2)}kA גבוה מכושר הניתוק — לחץ לשדרוג מהיר">⚠ ${scC.breakerKa}kA → ${scC.recommendedKa}kA</button>`);
     const cableText = isReserve ? '—' : `${c.cableType.split(' ')[0]} ${c.cores}×${c.crossSection}mm²${c.conductor === 'Al' ? ' Al' : ''}`;
     const kwText = isReserve ? '—' : Number(c.kw || 0).toFixed(1);
     const vd = analysis && analysis.vdMap && analysis.vdMap.get(c.id);
@@ -193,7 +207,12 @@ function renderScheduleTable(analysis) {
         <td class="py-2.5 px-3 font-mono font-bold"><span class="ltr-num">${esc(iecTag)}</span></td>
         <td class="py-2.5 px-3 font-medium">${esc(c.name)}${doneBadge}${fpBadge}</td>
         <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${esc(rcdLabel)}</td>
-        <td class="py-2.5 px-3 font-mono ltr-num">${esc(devText)}</td>
+        <td class="py-2.5 px-3 font-mono">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="ltr-num">${esc(devText)}</span>
+            ${icuBadgeHtml}
+          </div>
+        </td>
         <td class="py-2.5 px-3 font-mono font-bold ltr-num">${esc(ph)}</td>
         <td class="py-2.5 px-3 font-mono ltr-num">${esc(cableText)}</td>
         <td class="py-2.5 px-3 font-mono ltr-num">${esc(kwText)}</td>
@@ -217,6 +236,23 @@ function renderScheduleTable(analysis) {
       commitChange(() => {
         circ.fieldDone = !circ.fieldDone;
       });
+    });
+  });
+
+  // Quick-upgrade breaker breaking capacity (Icu kA) without selecting row
+  tbody.querySelectorAll('button[data-quick-ka]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const cid = btn.getAttribute('data-quick-ka');
+      const recKa = Number(btn.getAttribute('data-rec-ka'));
+      const circ = state.circuits.find(x => x.id === cid);
+      if (!circ || !Number.isFinite(recKa) || recKa <= 0) return;
+      commitChange(() => {
+        circ.ka = recKa;
+      });
+      if (typeof showToast === 'function') {
+        showToast(`⚡ כושר הניתוק של "${circ.name || 'המעגל'}" שודרג ל-${recKa}kA`);
+      }
     });
   });
 
@@ -306,7 +342,7 @@ function renderScheduleTable(analysis) {
   // Row click selects circuit (ignoring clicks on inline controls)
   tbody.querySelectorAll('tr[data-cid]').forEach(tr => {
     tr.addEventListener('click', (e) => {
-      if (e.target && e.target.closest && e.target.closest('.field-chk-btn, .field-quick-inp')) return;
+      if (e.target && e.target.closest && e.target.closest('.field-chk-btn, .field-quick-inp, [data-quick-ka]')) return;
       selectEntity('circuit', tr.getAttribute('data-cid'), true);
     });
   });

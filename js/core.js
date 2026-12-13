@@ -74,6 +74,8 @@ function createEmptyBoard() {
       systemType: '3P',
       earthing: 'TN-C-S',
       incomingCable: 'NYY 5x10mm²',
+      supplyIkKa: 6.5,
+      feederLengthM: 12,
       diversityFactor: 0.7,
       flowDir: 'rtl',
       mainBreaker: { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 },
@@ -863,6 +865,149 @@ function renderProjectBoardsBar() {
       deleteSubPanel(btn.getAttribute('data-del-board'));
     });
   });
+}
+
+// =========================================================================
+// MISSION 3 & 4 SHARED CORE: SHORT-CIRCUIT (IEC 60909) & EQUIPMENT BRAND TIERS
+// =========================================================================
+const BRAND_TIERS = {
+  chint: { id: 'chint', label: 'Chint / כלכלי', shortName: 'Chint', mult: 0.78, badge: '×0.78' },
+  hager: { id: 'hager', label: 'Hager / תקני', shortName: 'Hager', mult: 1.00, badge: '×1.00' },
+  abb:   { id: 'abb',   label: 'ABB / Schneider פרמיום', shortName: 'ABB/Schneider', mult: 1.28, badge: '×1.28' }
+};
+
+function parseCableCrossSectionMm2(cableStr, fallbackMm2) {
+  const s = String(cableStr || '');
+  const m = s.match(/[x×]\s*(\d+(?:\.\d+)?)/i) || s.match(/(\d+(?:\.\d+)?)\s*mm/i);
+  const v = m ? Number(m[1]) : Number(fallbackMm2 || 10);
+  return (isFinite(v) && v >= 1.5 && v <= 400) ? v : (Number(fallbackMm2) || 10);
+}
+
+function nextStandardBreakingCapacityKa(ikKa) {
+  const stds = [6, 10, 15, 25, 36, 50];
+  return stds.find(k => k >= ikKa - 0.02) || 50;
+}
+
+function calculateBoardShortCircuit(targetBoard) {
+  const b = targetBoard || state;
+  const m = (b && b.meta) ? b.meta : {};
+  const mb = m.mainBreaker || { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+  const is3P = m.systemType === '3P';
+  const u0 = 230;
+  const cMax = 1.05;
+  const cMin = 0.95;
+
+  const supplyIkKa = Math.max(1.0, Math.min(50, Number(m.supplyIkKa) || 6.5));
+  const feederLengthM = Math.max(1, Math.min(250, Number(m.feederLengthM) || 12));
+  const feederIsAl = /\bAl\b|אלומיניום/i.test(String(m.incomingCable || ''));
+  const feederSec = parseCableCrossSectionMm2(m.incomingCable, mb.amps >= 63 ? 16 : 10);
+
+  const zSrc = (cMax * u0) / (supplyIkKa * 1000);
+  const rSrc = zSrc * 0.287;
+  const xSrc = zSrc * 0.958;
+
+  const rhoFeeder = feederIsAl ? 0.036 : 0.0225;
+  const rFeeder = (rhoFeeder * feederLengthM) / feederSec;
+  const xFeeder = 0.00008 * feederLengthM;
+
+  const rBus = rSrc + rFeeder;
+  const xBus = xSrc + xFeeder;
+  const zBus = Math.hypot(rBus, xBus);
+  const ik3BusKa = Math.max(0.2, (cMax * u0) / (zBus * 1000));
+
+  const rBus1 = rSrc + (is3P ? rFeeder * 1.65 : rFeeder * 2.0);
+  const xBus1 = xSrc + (is3P ? xFeeder * 1.65 : xFeeder * 2.0);
+  const zBus1 = Math.hypot(rBus1, xBus1);
+  const ik1BusKa = Math.max(0.15, (cMax * u0) / (zBus1 * 1000));
+
+  const busMaxIkKa = is3P ? ik3BusKa : ik1BusKa;
+  const requiredMainKa = nextStandardBreakingCapacityKa(busMaxIkKa);
+  const mainKa = Number(mb.ka) || 10;
+  const mainIcuOk = mb.type === 'Isolator' ? true : (mainKa >= busMaxIkKa - 0.05);
+
+  const circuitMap = new Map();
+  let icuFailCount = mainIcuOk ? 0 : 1;
+  let magWarnCount = 0;
+  let selWarnCount = 0;
+
+  (b.circuits || []).forEach(c => {
+    if (c.device === 'Reserve') return;
+    const cIs3P = isThreePhasePoles(c.poles);
+    const ikBreakerKa = cIs3P ? ik3BusKa : ik1BusKa;
+    const breakerKa = Number(c.ka) || 6;
+    const recommendedKa = nextStandardBreakingCapacityKa(ikBreakerKa);
+    const icuOk = breakerKa >= ikBreakerKa - 0.05;
+    if (!icuOk) icuFailCount++;
+
+    const lenM = Math.max(3, Number(c.lengthM) || 16);
+    const sec = Math.max(1.5, Number(c.crossSection) || 2.5);
+    const rhoC = c.conductor === 'Al' ? 0.036 : 0.0225;
+    const rLoop = rBus1 + (2 * rhoC * lenM) / sec;
+    const xLoop = xBus1 + (2 * 0.00008 * lenM);
+    const zLoop = Math.hypot(rLoop, xLoop);
+    const ikEndA = (cMin * u0) / Math.max(0.01, zLoop);
+    const ikEndKa = ikEndA / 1000;
+
+    const amps = Math.max(1, Number(c.amps) || 16);
+    const curve = String(c.curve || 'C');
+    const mult = curve === 'B' ? 5 : (curve === 'D' ? 20 : 10);
+    const iaTripA = amps * mult;
+    const magTripOk = ikEndA >= iaTripA;
+    if (!magTripOk) magWarnCount++;
+
+    const mainAmps = Math.max(1, Number(mb.amps) || 40);
+    const ratio = mainAmps / amps;
+    let selectivity;
+    if (mb.type === 'Isolator') {
+      selectivity = { status: 'full', shortLabel: 'מנתק (תקין)', detail: 'Q0 מנתק — סלקטיביות מול נתיך חח"י' };
+    } else if (mb.type === 'MCCB') {
+      if (ratio >= 1.6) {
+        selectivity = { status: 'full', shortLabel: 'סלקטיבי מלא ✓', detail: `MCCB ${mainAmps}A מול ${amps}A (יחס ×${ratio.toFixed(1)})` };
+      } else {
+        selectivity = { status: 'none', shortLabel: 'חוסר סלקטיביות!', detail: `יחס זרמים נמוך (×${ratio.toFixed(2)}) בין ראשי ${mainAmps}A למא"ז ${amps}A` };
+      }
+    } else {
+      if (ratio < 1.6) {
+        selectivity = { status: 'none', shortLabel: 'סיכון קפיצת ראשי!', detail: `יחס ×${ratio.toFixed(2)} (<1.6) — קצר או עומס עלולים להקפיץ ראשי Q0 (${mainAmps}A)` };
+      } else if (ratio >= 2.5 && (mb.curve === 'D' || (mb.curve === 'C' && curve === 'B'))) {
+        selectivity = { status: 'full', shortLabel: 'סלקטיבי גבוה ✓', detail: `יחס ×${ratio.toFixed(1)} ואופיין מדרג (Q0 ${mb.curve || 'C'} מול ${curve})` };
+      } else {
+        selectivity = { status: 'partial', shortLabel: 'חלקית (תקני)', detail: `סלקטיביות עומס-יתר (×${ratio.toFixed(1)}), חלקית בקצר גבוה` };
+      }
+    }
+    if (selectivity.status === 'none') selWarnCount++;
+
+    circuitMap.set(c.id, {
+      circuitId: c.id,
+      ikBreakerKa,
+      breakerKa,
+      recommendedKa,
+      icuOk,
+      ikEndA,
+      ikEndKa,
+      iaTripA,
+      magTripOk,
+      selectivity
+    });
+  });
+
+  return {
+    supplyIkKa,
+    feederLengthM,
+    feederSec,
+    feederIsAl,
+    ik3BusKa,
+    ik1BusKa,
+    busMaxIkKa,
+    requiredMainKa,
+    mainKa,
+    mainIcuOk,
+    circuitMap,
+    icuFailCount,
+    magWarnCount,
+    selWarnCount,
+    allOk: icuFailCount === 0 && magWarnCount === 0 && selWarnCount === 0
+  };
 }
 
 // Mission 4: Electrician Mobile Field Mode & Installation Progress Helpers

@@ -7,6 +7,15 @@
 // =========================================================================
 const PRICING_STORAGE_KEY = 'antigravity_sld_pricing_v1';
 
+function getBrandTierMeta(tierId) {
+  const tiers = (typeof BRAND_TIERS !== 'undefined' && BRAND_TIERS) ? BRAND_TIERS : {
+    chint: { id: 'chint', label: 'Chint / כלכלי', shortName: 'Chint', mult: 0.78, badge: '×0.78' },
+    hager: { id: 'hager', label: 'Hager / תקני', shortName: 'Hager', mult: 1.00, badge: '×1.00' },
+    abb:   { id: 'abb',   label: 'ABB / Schneider פרמיום', shortName: 'ABB/Schneider', mult: 1.28, badge: '×1.28' }
+  };
+  return (tierId && tiers[tierId]) ? tiers[tierId] : tiers.hager;
+}
+
 function loadContractorProfile() {
   const def = {
     businessName: '',
@@ -14,6 +23,8 @@ function loadContractorProfile() {
     phone: '',
     email: '',
     logoDataUrl: '',
+    brandTier: 'hager',
+    signatureDataUrl: '',
     defaultVat: 18,
     priceOverrides: {}
   };
@@ -21,11 +32,14 @@ function loadContractorProfile() {
     const raw = localStorage.getItem(PRICING_STORAGE_KEY);
     if (!raw) return def;
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...def,
       ...(parsed && typeof parsed === 'object' ? parsed : {}),
       priceOverrides: (parsed && parsed.priceOverrides && typeof parsed.priceOverrides === 'object') ? parsed.priceOverrides : {}
     };
+    merged.brandTier = getBrandTierMeta(merged.brandTier).id;
+    merged.signatureDataUrl = typeof merged.signatureDataUrl === 'string' ? merged.signatureDataUrl : '';
+    return merged;
   } catch {
     return def;
   }
@@ -53,6 +67,7 @@ function defaultWorkDescription(board) {
 function ensureProjectQuote(board) {
   const b = board || state;
   const prof = loadContractorProfile();
+  const defTier = getBrandTierMeta(prof.brandTier).id;
   if (!b.quote || typeof b.quote !== 'object') {
     const yr = new Date().getFullYear();
     const randNum = 100 + Math.floor((Date.now() / 1000) % 899);
@@ -62,6 +77,8 @@ function ensureProjectQuote(board) {
       clientPhone: '',
       siteAddress: '',
       validDays: 30,
+      brandTier: defTier,
+      markupPct: 0,
       discountPct: 0,
       vatPct: typeof prof.defaultVat === 'number' ? prof.defaultVat : 18,
       showSplitToClient: false,
@@ -72,8 +89,12 @@ function ensureProjectQuote(board) {
   }
   if (!Array.isArray(b.quote.customItems)) b.quote.customItems = [];
   if (typeof b.quote.vatPct !== 'number' || !isFinite(b.quote.vatPct)) b.quote.vatPct = 18;
+  if (typeof b.quote.markupPct !== 'number' || !isFinite(b.quote.markupPct)) b.quote.markupPct = 0;
+  else b.quote.markupPct = Math.max(0, Math.min(100, b.quote.markupPct));
   if (typeof b.quote.discountPct !== 'number' || !isFinite(b.quote.discountPct)) b.quote.discountPct = 0;
   if (typeof b.quote.validDays !== 'number' || !isFinite(b.quote.validDays)) b.quote.validDays = 30;
+  const knownTiers = (typeof BRAND_TIERS !== 'undefined' && BRAND_TIERS) ? BRAND_TIERS : { chint: 1, hager: 1, abb: 1 };
+  if (!b.quote.brandTier || !knownTiers[b.quote.brandTier]) b.quote.brandTier = defTier;
   return b.quote;
 }
 
@@ -194,11 +215,14 @@ function buildPanelTerminalBarsSpec(targetBoard) {
   return { neutralBars, earthBar };
 }
 
-function buildPricedBOQ(targetBoard) {
+function buildPricedBOQ(targetBoard, overrideBrandTier) {
   const b = targetBoard || state;
   const quote = ensureProjectQuote(b);
   const prof = loadContractorProfile();
   const overrides = prof.priceOverrides || {};
+  const brandMeta = getBrandTierMeta(overrideBrandTier || quote.brandTier || prof.brandTier || 'hager');
+  const brandTier = brandMeta.id;
+  const brandMult = Number(brandMeta.mult) || 1;
 
   const prevState = state;
   const swapped = targetBoard && targetBoard !== state;
@@ -217,8 +241,11 @@ function buildPricedBOQ(targetBoard) {
     if (!qty || qty <= 0) return;
     const defP = getDefaultUnitPrices(key, group, name);
     const ov = overrides[key];
-    const matUnit = (ov && typeof ov.mat === 'number') ? ov.mat : defP.mat;
-    const labUnit = (ov && typeof ov.lab === 'number') ? ov.lab : defP.lab;
+    const hasMatOverride = Boolean(ov && typeof ov.mat === 'number' && isFinite(ov.mat));
+    const hasLabOverride = Boolean(ov && typeof ov.lab === 'number' && isFinite(ov.lab));
+    const defaultMat = (group === 'panel') ? Math.round(defP.mat * brandMult) : defP.mat;
+    const matUnit = hasMatOverride ? ov.mat : defaultMat;
+    const labUnit = hasLabOverride ? ov.lab : defP.lab;
     const matTotal = qty * matUnit;
     const labTotal = qty * labUnit;
     items.push({
@@ -321,7 +348,10 @@ function buildPricedBOQ(targetBoard) {
 
   const materialSum = items.reduce((s, it) => s + it.matTotal, 0);
   const laborSum = items.reduce((s, it) => s + it.labTotal, 0);
-  const subtotalBeforeDiscount = materialSum + laborSum;
+  const baseSubtotal = materialSum + laborSum;
+  const markupPct = Math.max(0, Math.min(100, Number(quote.markupPct) || 0));
+  const markupAmount = baseSubtotal * (markupPct / 100);
+  const subtotalBeforeDiscount = baseSubtotal + markupAmount;
   const discountPct = Math.max(0, Math.min(50, Number(quote.discountPct) || 0));
   const discountAmount = subtotalBeforeDiscount * (discountPct / 100);
   const netBeforeVat = Math.max(0, subtotalBeforeDiscount - discountAmount);
@@ -331,8 +361,13 @@ function buildPricedBOQ(targetBoard) {
 
   return {
     items,
+    brandTier,
+    brandMeta,
     materialSum,
     laborSum,
+    baseSubtotal,
+    markupPct,
+    markupAmount,
     subtotalBeforeDiscount,
     discountPct,
     discountAmount,
@@ -350,14 +385,16 @@ function buildWhatsAppQuoteText(targetBoard) {
   const boq = buildPricedBOQ(b);
   const q = boq.quote;
   const p = boq.profile;
+  const mf = 1 + (boq.markupPct / 100);
   const lines = [];
   lines.push(`⚡ *הצעת מחיר לעבודות חשמל — ${q.quoteNumber}*`);
   if (p.businessName) lines.push(`*${p.businessName}*${p.licenseNo ? ' (' + p.licenseNo + ')' : ''}`);
   if (q.clientName) lines.push(`לכבוד: ${q.clientName}`);
   lines.push(`פרויקט: ${b.meta.projectName || 'עבודות חשמל'}${q.siteAddress ? ' • ' + q.siteAddress : ''}`);
+  lines.push(`ציוד לוח: ${boq.brandMeta.label}`);
   lines.push('━━━━━━━━━━━━━━━━━━');
   boq.items.forEach((it, idx) => {
-    lines.push(`${idx + 1}. ${it.name} (${it.qty} ${it.unit}) — ${formatILS(it.rowTotal)}`);
+    lines.push(`${idx + 1}. ${it.name} (${it.qty} ${it.unit}) — ${formatILS(it.rowTotal * mf)}`);
   });
   lines.push('━━━━━━━━━━━━━━━━━━');
   if (boq.discountPct > 0) {
@@ -380,19 +417,26 @@ function generateQuotePrintHTML(targetBoard) {
   const today = new Date().toLocaleDateString('he-IL');
   const workDesc = (q.workDescription && q.workDescription.trim()) ? q.workDescription.trim() : defaultWorkDescription(b);
   const splitCols = Boolean(q.showSplitToClient);
+  const mf = 1 + (boq.markupPct / 100);
+  const hasSig = Boolean(p.signatureDataUrl);
 
   const rowsHtml = boq.items.length
-    ? boq.items.map((it, idx) => `
+    ? boq.items.map((it, idx) => {
+        const dispMat = it.matUnit * mf;
+        const dispLab = it.labUnit * mf;
+        const dispRow = it.rowTotal * mf;
+        return `
         <tr>
           <td style="text-align:center;font-family:monospace;color:#4b5563;">${idx + 1}</td>
           <td><span style="font-size:10px;color:#6b7280;">[${esc(it.groupLabel)}]</span> ${esc(it.name)}</td>
           <td style="text-align:center;font-family:monospace;font-weight:600;">${it.qty} ${esc(it.unit)}</td>
           ${splitCols
-            ? `<td style="text-align:left;font-family:monospace;">${formatILS(it.matUnit)}</td><td style="text-align:left;font-family:monospace;">${formatILS(it.labUnit)}</td>`
-            : `<td style="text-align:left;font-family:monospace;">${formatILS(it.matUnit + it.labUnit)}</td>`}
-          <td style="text-align:left;font-family:monospace;font-weight:700;">${formatILS(it.rowTotal)}</td>
+            ? `<td style="text-align:left;font-family:monospace;">${formatILS(dispMat)}</td><td style="text-align:left;font-family:monospace;">${formatILS(dispLab)}</td>`
+            : `<td style="text-align:left;font-family:monospace;">${formatILS(dispMat + dispLab)}</td>`}
+          <td style="text-align:left;font-family:monospace;font-weight:700;">${formatILS(dispRow)}</td>
         </tr>
-      `).join('')
+      `;
+      }).join('')
     : `<tr><td colspan="${splitCols ? 6 : 5}" style="text-align:center;padding:12px;color:#6b7280;">אין סעיפים לתמחור בפרויקט זה</td></tr>`;
 
   return `
@@ -429,6 +473,7 @@ function generateQuotePrintHTML(targetBoard) {
           <div style="font-size:10px;color:#64748b;font-weight:700;margin-bottom:3px;">פרטי הפרויקט</div>
           <div><strong>פרויקט:</strong> ${esc(b.meta.projectName || '—')}</div>
           <div><strong>לוח:</strong> ${esc(b.meta.panelName || '—')} (<span style="font-family:monospace;">${b.meta.systemType === '3P' ? '3×' : '1×'}${b.meta.mainBreaker.amps}A</span>)</div>
+          <div><strong>ציוד לוח:</strong> ${esc(boq.brandMeta.label)}</div>
         </div>
       </div>
 
@@ -486,9 +531,10 @@ function generateQuotePrintHTML(targetBoard) {
       </div>
 
       <!-- Dual Signature Block (Contractor + Client Approval) -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:26px;padding-top:12px;border-top:1px dashed #94a3b8;font-size:11px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:26px;padding-top:12px;border-top:1px dashed #94a3b8;font-size:11px;align-items:end;">
         <div>
-          <div style="font-weight:700;margin-bottom:26px;">חתימת קבלן החשמל / מגיש ההצעה:</div>
+          <div style="font-weight:700;margin-bottom:${hasSig ? '6px' : '26px'};">חתימת קבלן החשמל / מגיש ההצעה:</div>
+          ${hasSig ? `<img src="${p.signatureDataUrl}" alt="חתימת קבלן" style="max-height:48px;max-width:200px;object-fit:contain;display:block;margin-bottom:4px;" />` : ''}
           <div style="border-bottom:1px solid #475569;margin-bottom:4px;"></div>
           <div style="color:#475569;">${esc(p.businessName || 'שם החשמלאי')} • תאריך: ${esc(today)}</div>
         </div>
@@ -585,10 +631,306 @@ function buildBOM() {
 }
 
 
+function selectBoqBrandTier(tierId) {
+  const meta = getBrandTierMeta(tierId);
+  ensureProjectQuote().brandTier = meta.id;
+  const prof = loadContractorProfile();
+  prof.brandTier = meta.id;
+  saveContractorProfile(prof);
+  if (typeof persistState === 'function') persistState();
+  renderPricedBOQ();
+  const qModal = document.getElementById('quote-modal');
+  if (qModal && !qModal.classList.contains('hidden') && typeof renderQuoteModalSummary === 'function') {
+    renderQuoteModalSummary();
+  }
+  if (typeof renderEvView === 'function') renderEvView();
+}
+
+function wireBoqProControls() {
+  const tierBar = document.getElementById('boq-brand-tier-bar');
+  if (tierBar && !tierBar.dataset.boqProBound) {
+    tierBar.dataset.boqProBound = '1';
+    tierBar.querySelectorAll('button[data-brand-tier]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tier = btn.getAttribute('data-brand-tier');
+        if (!tier) return;
+        selectBoqBrandTier(tier);
+        const meta = getBrandTierMeta(tier);
+        if (typeof showToast === 'function') showToast(`רמת ציוד לוח עודכנה ל-${meta.label}`);
+      });
+    });
+  }
+
+  const exportBtn = document.getElementById('btn-export-pricelist');
+  if (exportBtn && !exportBtn.dataset.boqProBound) {
+    exportBtn.dataset.boqProBound = '1';
+    exportBtn.addEventListener('click', () => {
+      const prof = loadContractorProfile();
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        businessName: prof.businessName || '',
+        licenseNo: prof.licenseNo || '',
+        phone: prof.phone || '',
+        email: prof.email || '',
+        brandTier: getBrandTierMeta(prof.brandTier).id,
+        defaultVat: typeof prof.defaultVat === 'number' && isFinite(prof.defaultVat) ? prof.defaultVat : 18,
+        priceOverrides: prof.priceOverrides || {}
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      if (typeof downloadBlob === 'function') {
+        downloadBlob(blob, 'azikr-pricelist.json');
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'azikr-pricelist.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      if (typeof showToast === 'function') showToast('המחירון האישי יוצא לקובץ azikr-pricelist.json');
+    });
+  }
+
+  const importBtn = document.getElementById('btn-import-pricelist');
+  const importInp = document.getElementById('input-import-pricelist');
+  if (importBtn && importInp && !importBtn.dataset.boqProBound) {
+    importBtn.dataset.boqProBound = '1';
+    importBtn.addEventListener('click', () => importInp.click());
+  }
+  if (importInp && !importInp.dataset.boqProBound) {
+    importInp.dataset.boqProBound = '1';
+    importInp.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('Invalid JSON');
+          }
+          const hasKnownKey = ['priceOverrides', 'brandTier', 'defaultVat', 'businessName', 'licenseNo', 'phone', 'email'].some(k => k in parsed);
+          if (!hasKnownKey) throw new Error('Unrecognized pricelist format');
+
+          const prof = loadContractorProfile();
+          if (typeof parsed.businessName === 'string') prof.businessName = parsed.businessName.trim();
+          if (typeof parsed.licenseNo === 'string') prof.licenseNo = parsed.licenseNo.trim();
+          if (typeof parsed.phone === 'string') prof.phone = parsed.phone.trim();
+          if (typeof parsed.email === 'string') prof.email = parsed.email.trim();
+          if (typeof parsed.defaultVat === 'number' && isFinite(parsed.defaultVat)) {
+            prof.defaultVat = Math.max(0, Math.min(30, parsed.defaultVat));
+          }
+          if (typeof parsed.brandTier === 'string') {
+            const validTier = getBrandTierMeta(parsed.brandTier).id;
+            prof.brandTier = validTier;
+            ensureProjectQuote().brandTier = validTier;
+          }
+
+          let mergedCount = 0;
+          if (parsed.priceOverrides && typeof parsed.priceOverrides === 'object' && !Array.isArray(parsed.priceOverrides)) {
+            const nextOverrides = { ...(prof.priceOverrides || {}) };
+            Object.entries(parsed.priceOverrides).forEach(([k, v]) => {
+              if (!v || typeof v !== 'object') return;
+              const entry = { ...(nextOverrides[k] || {}) };
+              let updated = false;
+              if (typeof v.mat === 'number' && isFinite(v.mat) && v.mat >= 0) {
+                entry.mat = v.mat;
+                updated = true;
+              }
+              if (typeof v.lab === 'number' && isFinite(v.lab) && v.lab >= 0) {
+                entry.lab = v.lab;
+                updated = true;
+              }
+              if (updated) {
+                nextOverrides[k] = entry;
+                mergedCount += 1;
+              }
+            });
+            prof.priceOverrides = nextOverrides;
+          }
+
+          saveContractorProfile(prof);
+          if (typeof persistState === 'function') persistState();
+          renderPricedBOQ();
+          const qModal = document.getElementById('quote-modal');
+          if (qModal && !qModal.classList.contains('hidden') && typeof renderQuoteModalSummary === 'function') {
+            renderQuoteModalSummary();
+          }
+          if (typeof renderEvView === 'function') renderEvView();
+          if (typeof showToast === 'function') {
+            showToast(mergedCount > 0
+              ? `המחירון האישי נטען בהצלחה (${mergedCount} מחירים מותאמים)`
+              : 'הגדרות המחירון האישי נטענו בהצלחה');
+          }
+        } catch {
+          if (typeof showToast === 'function') showToast('שגיאה בקריאת קובץ המחירון — ודא שזהו קובץ JSON תקין');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
+    });
+  }
+}
+
+function setQuoteSigStatus(hasSig) {
+  const statusEl = document.getElementById('quote-sig-status');
+  if (!statusEl) return;
+  if (hasSig) {
+    statusEl.textContent = '✓ חתימה שמורה';
+    statusEl.style.color = '#15803d';
+    statusEl.style.background = 'rgba(22, 163, 74, 0.14)';
+    statusEl.style.fontWeight = '600';
+  } else {
+    statusEl.textContent = 'ללא חתימה';
+    statusEl.style.color = '';
+    statusEl.style.background = '';
+    statusEl.style.fontWeight = '';
+  }
+}
+
+function initQuoteSignaturePad() {
+  const canvas = document.getElementById('quote-sig-canvas');
+  if (!canvas || canvas.dataset.sigBound) return;
+  canvas.dataset.sigBound = '1';
+
+  let drawing = false;
+  let hasMoved = false;
+  let activePointerId = null;
+
+  const getCanvasPt = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const rotated = document.documentElement.classList.contains('force-landscape-rot');
+    if (rotated) {
+      const localX = e.clientY - r.top;
+      const localY = r.right - e.clientX;
+      const dispW = r.height || canvas.width;
+      const dispH = r.width || canvas.height;
+      return {
+        x: (localX / dispW) * canvas.width,
+        y: (localY / dispH) * canvas.height
+      };
+    }
+    const dispW = r.width || canvas.width;
+    const dispH = r.height || canvas.height;
+    return {
+      x: ((e.clientX - r.left) / dispW) * canvas.width,
+      y: ((e.clientY - r.top) / dispH) * canvas.height
+    };
+  };
+
+  const applyInkStyle = (ctx) => {
+    ctx.strokeStyle = '#0f172a';
+    ctx.fillStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  };
+
+  // Prevent rotated modal touch-scroll from hijacking finger strokes on mobile portrait
+  canvas.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  canvas.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drawing = true;
+    hasMoved = false;
+    activePointerId = e.pointerId;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    applyInkStyle(ctx);
+    const pt = getCanvasPt(e);
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    applyInkStyle(ctx);
+    const pt = getCanvasPt(e);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    hasMoved = true;
+  });
+
+  const endStroke = (e, isCancel) => {
+    if (!drawing || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+    const ctx = canvas.getContext('2d');
+    if (ctx && !hasMoved && !isCancel) {
+      applyInkStyle(ctx);
+      const pt = getCanvasPt(e);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawing = false;
+    activePointerId = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch {}
+    if (!isCancel || hasMoved) {
+      const prof = loadContractorProfile();
+      prof.signatureDataUrl = canvas.toDataURL('image/png');
+      saveContractorProfile(prof);
+      setQuoteSigStatus(true);
+    }
+  };
+
+  canvas.addEventListener('pointerup', (e) => endStroke(e, false));
+  canvas.addEventListener('pointercancel', (e) => endStroke(e, true));
+
+  const clearBtn = document.getElementById('btn-quote-sig-clear');
+  if (clearBtn && !clearBtn.dataset.sigBound) {
+    clearBtn.dataset.sigBound = '1';
+    clearBtn.addEventListener('click', () => {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const prof = loadContractorProfile();
+      prof.signatureDataUrl = '';
+      saveContractorProfile(prof);
+      setQuoteSigStatus(false);
+      if (typeof showToast === 'function') showToast('החתימה הדיגיטלית נוקתה');
+    });
+  }
+}
+
+function syncQuoteSignaturePad() {
+  initQuoteSignaturePad();
+  const canvas = document.getElementById('quote-sig-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const prof = loadContractorProfile();
+  if (prof.signatureDataUrl) {
+    setQuoteSigStatus(true);
+    const img = new Image();
+    img.onload = () => {
+      const c2 = canvas.getContext('2d');
+      if (!c2) return;
+      c2.clearRect(0, 0, canvas.width, canvas.height);
+      c2.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = prof.signatureDataUrl;
+  } else {
+    setQuoteSigStatus(false);
+  }
+}
+
 function renderPricedBOQ() {
   const summaryEl = document.getElementById('priced-boq-summary');
   const tbodyEl = document.getElementById('priced-boq-tbody');
   if (!summaryEl || !tbodyEl) return;
+
+  wireBoqProControls();
 
   const boq = buildPricedBOQ();
   const q = boq.quote;
@@ -603,10 +945,47 @@ function renderPricedBOQ() {
     }
   }
 
+  const markupInp = document.getElementById('inp-boq-markup');
   const discInp = document.getElementById('inp-boq-discount');
   const vatInp = document.getElementById('inp-boq-vat');
+  if (markupInp && document.activeElement !== markupInp) markupInp.value = String(boq.markupPct);
   if (discInp && document.activeElement !== discInp) discInp.value = String(boq.discountPct);
   if (vatInp && document.activeElement !== vatInp) vatInp.value = String(boq.vatPct);
+
+  // Highlight active Equipment Brand Tier button
+  const tierBar = document.getElementById('boq-brand-tier-bar');
+  if (tierBar) {
+    tierBar.querySelectorAll('button[data-brand-tier]').forEach(btn => {
+      const isActive = btn.getAttribute('data-brand-tier') === boq.brandTier;
+      btn.style.background = isActive ? 'var(--primary)' : 'var(--card)';
+      btn.style.color = isActive ? 'var(--primary-foreground)' : 'var(--foreground)';
+      btn.style.borderColor = isActive ? 'var(--primary)' : 'var(--border)';
+      btn.style.fontWeight = isActive ? '700' : '500';
+    });
+  }
+
+  // Live 3-brand total comparison strip (clickable pills)
+  const compareEl = document.getElementById('boq-brand-compare');
+  if (compareEl) {
+    const compareTiers = [
+      { id: 'chint', label: 'Chint', total: buildPricedBOQ(state, 'chint').grandTotal },
+      { id: 'hager', label: 'Hager', total: buildPricedBOQ(state, 'hager').grandTotal },
+      { id: 'abb',   label: 'ABB',   total: buildPricedBOQ(state, 'abb').grandTotal }
+    ];
+    compareEl.innerHTML = compareTiers.map(ct => {
+      const isActive = ct.id === boq.brandTier;
+      return `<button type="button" data-compare-tier="${ct.id}" class="px-2 py-0.5 rounded-md border transition-colors" style="background:${isActive ? 'var(--primary)' : 'var(--card)'};color:${isActive ? 'var(--primary-foreground)' : 'var(--foreground)'};border-color:${isActive ? 'var(--primary)' : 'var(--border)'};font-weight:${isActive ? '700' : '500'};cursor:pointer;">${ct.label}: ${formatILS(ct.total)}</button>`;
+    }).join('<span style="color:var(--muted-foreground);">|</span>');
+    compareEl.querySelectorAll('button[data-compare-tier]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tier = btn.getAttribute('data-compare-tier');
+        if (!tier || tier === boq.brandTier) return;
+        selectBoqBrandTier(tier);
+        const meta = getBrandTierMeta(tier);
+        if (typeof showToast === 'function') showToast(`רמת ציוד לוח עודכנה ל-${meta.label}`);
+      });
+    });
+  }
 
   summaryEl.innerHTML = `
     <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
@@ -617,6 +996,11 @@ function renderPricedBOQ() {
       <div class="text-[10px] text-[var(--muted-foreground)]">סה"כ עבודה</div>
       <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.laborSum)}</div>
     </div>
+    ${boq.markupPct > 0 ? `
+    <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">רווח קבלני (${boq.markupPct}%)</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:16px;color:var(--success);">+${formatILS(boq.markupAmount)}</div>
+    </div>` : ''}
     <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
       <div class="text-[10px] text-[var(--muted-foreground)]">לפני מע"מ${boq.discountPct > 0 ? ` (אחרי ${boq.discountPct}% הנחה)` : ''}</div>
       <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.netBeforeVat)}</div>

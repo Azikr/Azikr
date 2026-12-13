@@ -17,6 +17,7 @@ function buildPanelDinLayout(analysis) {
   const m = state.meta;
   const mb = m.mainBreaker;
   const cols = Number(ui.panelCols) || 18;
+  const sc = typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null;
   const items = [];
 
   // 1. Main Breaker -Q0 (IEC 81346-2)
@@ -33,7 +34,10 @@ function buildPanelDinLayout(analysis) {
     sub: mb.type === 'Isolator' ? 'מנתק ראשי' : `${mb.type} ${mb.ka}kA`,
     label: 'מפסק ראשי',
     phase: m.systemType === '3P' ? '3~' : 'L1',
-    accent: '#1e3a8a'
+    accent: '#1e3a8a',
+    ka: Number(mb.ka) || 10,
+    icuOk: sc ? sc.mainIcuOk : true,
+    recommendedKa: sc ? sc.requiredMainKa : 10
   });
 
   // 2. Special DIN devices on main supply (IEC 81346-2)
@@ -100,6 +104,7 @@ function buildPanelDinLayout(analysis) {
     const cw = getDinPolesWidth(c.poles);
     const isRcbo = c.device === 'RCBO';
     const effectiveW = isRcbo ? Math.max(2, cw) : cw;
+    const scC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
     items.push({
       itemKey: `c:${c.id}`,
       kind: 'circuit',
@@ -112,7 +117,10 @@ function buildPanelDinLayout(analysis) {
       label: c.name || `מעגל ${num}`,
       phase: c.phase || 'L1',
       accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
-      fieldDone: Boolean(c.fieldDone)
+      fieldDone: Boolean(c.fieldDone),
+      ka: Number(c.ka) || 6,
+      icuOk: scC ? scC.icuOk : true,
+      recommendedKa: scC ? scC.recommendedKa : 6
     });
   };
 
@@ -196,6 +204,7 @@ function buildPanelDinLayout(analysis) {
     fillPct,
     recSize,
     recRows,
+    sc,
     rtl: (m.flowDir || 'rtl') === 'rtl'
   };
 }
@@ -760,8 +769,12 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<path d="M${icoX + 2.5} ${icoY + 5.5} Q${icoX + 5.5} ${icoY + 1.5} ${icoX + 8.5} ${icoY + 5.5} T${icoX + 14.5} ${icoY + 5.5}" fill="none" stroke="#1f2937" stroke-width="0.9"/>`);
         parts.push(`<path d="M${icoX + 14.5} ${icoY + 8.5} Q${icoX + 16.5} ${icoY + 4.5} ${icoX + 18.5} ${icoY + 8.5}" fill="none" stroke="#4b5563" stroke-width="0.8"/>`);
 
-        // Right pole: ABB charcoal-black toggle lever + red I-ON window
+        // Right pole: Real IEC breaking capacity stamp + ABB charcoal-black toggle lever + red I-ON window
         const rightPoleX = bx + bw - MOD_W;
+        const rcboKaNum = Math.round((Number(item.ka) || 6) * 1000);
+        const rcboIcuFail = item.icuOk === false;
+        parts.push(`<rect x="${rightPoleX + 8.5}" y="${ry + 55}" width="25" height="9.5" fill="${rcboIcuFail ? '#fee2e2' : '#ffffff'}" stroke="${rcboIcuFail ? '#dc2626' : '#6b7280'}" stroke-width="${rcboIcuFail ? '1.1' : '0.65'}"/>`);
+        parts.push(`<text x="${rightPoleX + 21}" y="${ry + 62.2}" text-anchor="middle" fill="${rcboIcuFail ? '#b91c1c' : '#1f2937'}" font-size="6.4" font-weight="700" font-family="monospace">${rcboKaNum}</text>`);
         parts.push(renderAbbToggle(rightPoleX, ry + 75, MOD_W, 1, true));
       } else if (item.role === 'rcd') {
         // Authentic ABB 2M / 4M RCD (like the wide unit on bottom-right of reference photo!)
@@ -804,7 +817,13 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const isMain = item.role === 'main';
         const isMulti = item.width >= 2;
         const hasRedStripe = isMain || isMulti;
-        const kaNum = isMain ? ((m.mainBreaker.ka || 10) * 1000) : 6000;
+        const defaultKa = isMain ? (Number(m.mainBreaker.ka) || 10) : 6;
+        const kaNum = Math.round((Number(item.ka) || defaultKa) * 1000);
+        const icuFail = item.icuOk === false;
+        const kaBoxFill = icuFail ? '#fee2e2' : '#ffffff';
+        const kaBoxStroke = icuFail ? '#dc2626' : '#6b7280';
+        const kaBoxSw = icuFail ? '1.1' : '0.65';
+        const kaTxtFill = icuFail ? '#b91c1c' : '#1f2937';
 
         if (hasRedStripe) {
           // Iconic ABB horizontal red accent stripe on Main & Multi-pole breakers (Row 2 left of photo!)
@@ -815,8 +834,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#6b7280" font-size="6.4" font-family="monospace">${esc(shortSub)}</text>`);
           }
           // Crisp subtle IEC [10000] / [6000] rating below red stripe
-          parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="25" height="9.5" fill="#ffffff" stroke="#6b7280" stroke-width="0.65"/>`);
-          parts.push(`<text x="${bx + 18.5}" y="${ry + 60.2}" text-anchor="middle" fill="#1f2937" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
+          parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+          parts.push(`<text x="${bx + 19}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
           parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#6b7280" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
         } else {
           // Clean Classic Matte-White ABB 1P MCB (Row 1 of reference photo!)
@@ -825,10 +844,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           parts.push(`<text x="${bx + 4.5}" y="${ry + 38}" fill="#6b7280" font-size="6.5" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
           parts.push(`<text x="${bx + 4.5}" y="${ry + 50}" fill="#111827" font-size="10.2" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
           // Authentic micro IEC [6000] + Class [3] print with clean spacing
-          parts.push(`<rect x="${bx + 4.5}" y="${ry + 53.5}" width="20.5" height="8.5" fill="#ffffff" stroke="#6b7280" stroke-width="0.65"/>`);
-          parts.push(`<text x="${bx + 14.75}" y="${ry + 60}" text-anchor="middle" fill="#1f2937" font-size="6.1" font-weight="700" font-family="monospace">${kaNum}</text>`);
-          parts.push(`<rect x="${bx + 27.5}" y="${ry + 53.5}" width="8.5" height="8.5" fill="#ffffff" stroke="#6b7280" stroke-width="0.65"/>`);
-          parts.push(`<text x="${bx + 31.75}" y="${ry + 60}" text-anchor="middle" fill="#1f2937" font-size="6.1" font-weight="700" font-family="monospace">3</text>`);
+          parts.push(`<rect x="${bx + 4}" y="${ry + 53.5}" width="22" height="8.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+          parts.push(`<text x="${bx + 15}" y="${ry + 60}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.0" font-weight="700" font-family="monospace">${kaNum}</text>`);
+          parts.push(`<rect x="${bx + 28}" y="${ry + 53.5}" width="8.5" height="8.5" fill="#ffffff" stroke="#6b7280" stroke-width="0.65"/>`);
+          parts.push(`<text x="${bx + 32.25}" y="${ry + 60}" text-anchor="middle" fill="#1f2937" font-size="6.1" font-weight="700" font-family="monospace">3</text>`);
         }
 
         // Molded horizontal ridge line right above toggle pocket
@@ -839,6 +858,18 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
         // Micro phase code on bottom edge of faceplate
         parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#6b7280" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
+      }
+
+      // Short-Circuit Icu Violation Badge on upper-left corner of breaker face (clear of Field Done checkmark)
+      if (item.icuOk === false) {
+        const recKaTxt = `⚠${item.recommendedKa || 10}kA`;
+        const badgeW = Math.min(bw - 4, Math.max(28, Math.round(recKaTxt.length * 5.8 + 4)));
+        const badgeX = bx + 2;
+        const badgeY = ry + 20.5;
+        parts.push(`<g class="icu-warn-badge" pointer-events="none">`);
+        parts.push(`<rect x="${badgeX}" y="${badgeY}" width="${badgeW}" height="10.5" rx="2.5" fill="#dc2626" stroke="#ffffff" stroke-width="0.8"/>`);
+        parts.push(`<text x="${badgeX + badgeW / 2}" y="${badgeY + 7.6}" text-anchor="middle" fill="#ffffff" font-size="6.3" font-weight="800" font-family="monospace">${esc(recKaTxt)}</text>`);
+        parts.push(`</g>`);
       }
 
       // Subtle non-intrusive green checkmark indicator on breaker body top-left in active Field Mode
@@ -1042,11 +1073,18 @@ function renderPanelView(analysis) {
   const fieldStatHtml = (ui.fieldMode || prog.circDone > 0)
     ? `<span>בוצעו בשטח: <strong class="font-mono ltr-num" style="color:var(--success);">${prog.circDone}/${prog.circTotal} ✓</strong></span>`
     : '';
+  const sc = layout.sc || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
+  const scStatHtml = sc
+    ? (sc.icuFailCount > 0
+      ? `<span style="color:#dc2626; font-weight:700;">Ik בלוח: <strong class="font-mono ltr-num" style="color:#dc2626;">${sc.busMaxIkKa.toFixed(1)}kA</strong> • ⚠ ${sc.icuFailCount} חריגות Icu</span>`
+      : `<span>Ik בלוח: <strong class="font-mono ltr-num" style="color:var(--success);">${sc.busMaxIkKa.toFixed(1)}kA ✓</strong></span>`)
+    : '';
 
   if (statsEl) {
     statsEl.innerHTML = `
       <span>מודולים: <strong class="font-mono ltr-num">${layout.usedModules}/${layout.totalSlots}M (${layout.fillPct}%)</strong></span>
       <span>רזרבה: <strong class="font-mono ltr-num" style="color:${spareOk ? 'var(--success)' : 'var(--warning)'};">${layout.spareModules}M (${layout.sparePct}%) ${spareOk ? '✓' : '⚠'}</strong></span>
+      ${scStatHtml}
       ${fieldStatHtml}
       <span class="desk-only">פסי אפס: <strong class="font-mono ltr-num text-[var(--primary)]">${termSpec.neutralBars.length}</strong></span>
       <span class="desk-only">פיזור חום (61439): <strong class="font-mono ltr-num" style="color:${thColor};">${th.totalWatts.toFixed(1)}W/${th.maxWatts}W ${th.ok ? '✓' : '✕'}</strong></span>

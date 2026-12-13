@@ -220,6 +220,7 @@ function generateSLDSVG(analysis, forExport) {
   const isCompact = Boolean(ui.sldCompact);
   const showTable = !isCompact && ui.showTable && state.circuits.length > 0;
   const flowRtl = state.meta.flowDir !== 'ltr';
+  const sc = (analysis && analysis.shortCircuit) || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
 
   // Group circuits visually by rcdGroupId so sub-busbars are clean & non-overlapping
   const groupOrder = [];
@@ -493,13 +494,31 @@ function generateSLDSVG(analysis, forExport) {
   // Main Breaker / Isolator Symbol (IEC 81346-2: -Q0)
   svg += renderBreakerSymbol(centerX, yMainBrkTop, mb.type, mb.poles);
   const q0Title = mb.type === 'Isolator' ? '-Q0 — מפסק מנתק ראשי' : '-Q0 — מפסק ראשי';
+  const mainKa = Number(mb.ka) || 10;
+  const mainIcuFail = Boolean(sc && !sc.mainIcuOk && mb.type !== 'Isolator');
   svg += svgTextHe(centerX + 18, yMainBrkTop + 18, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', q0Title);
   if (mb.type === 'Isolator') {
     svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `Isolator ${esc(mb.poles)} ${mb.amps}A`);
-    if (!isCompact) svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
+    if (!isCompact) {
+      svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
+      if (sc) svg += svgTextLtr(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
+    } else if (sc) {
+      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
+    }
   } else {
     svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(mb.type)} ${esc(mb.poles)} ${mb.amps}A ${esc(mb.curve)}`);
-    if (!isCompact) svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Icu = ${mb.ka}kA`);
+    const ikTxt = sc ? ` • Ik=${sc.busMaxIkKa.toFixed(1)}kA` : '';
+    if (!isCompact || mainIcuFail) {
+      const icuAttrs = mainIcuFail
+        ? 'font-size="11.5" font-family="monospace" font-weight="700" fill="#dc2626"'
+        : 'font-size="11.5" font-family="monospace" fill="var(--cad-muted)"';
+      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', icuAttrs, `Icu = ${mainKa}kA${ikTxt}`);
+    } else if (sc) {
+      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.8" font-family="monospace" fill="var(--cad-muted)"', `Icu=${mainKa}kA${ikTxt}`);
+    }
+    if (mainIcuFail) {
+      svg += svgTextHe(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="10.8" font-weight="700" fill="#dc2626"', `⚠ נדרש ${sc.requiredMainKa}kA`);
+    }
   }
 
   // Trunk from main breaker bottom down to optional Main Selective RCD and main distribution bus
@@ -689,9 +708,19 @@ function generateSLDSVG(analysis, forExport) {
     const phColor = phaseColorVar(cIs3P ? '3~' : phLabel, cIs3P);
     const rcboMa = c.rcdMa || 30;
     const rcboType = c.rcdType || 'A';
+    const cKa = Number(c.ka) || 6;
+    const scC = (sc && sc.circuitMap && c.device !== 'Reserve') ? sc.circuitMap.get(c.id) : null;
+    const icuFail = Boolean(scC && !scC.icuOk);
+    const selNone = Boolean(scC && scC.selectivity && scC.selectivity.status === 'none');
+    const titleExtras = [];
+    if (rcboHint.suggest) titleExtras.push(rcboHint.reason);
+    if (scC) {
+      titleExtras.push(`Ik=${scC.ikBreakerKa.toFixed(1)}kA / Icu=${scC.breakerKa}kA${icuFail ? ` (נדרש ${scC.recommendedKa}kA)` : ''}`);
+      if (selNone && scC.selectivity.detail) titleExtras.push(scC.selectivity.detail);
+    }
 
     svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
-    svg += `<title>${esc(circCode)} — ${esc(c.name)}${rcboHint.suggest ? ' | ' + esc(rcboHint.reason) : ''}</title>`;
+    svg += `<title>${esc(circCode)} — ${esc(c.name)}${titleExtras.length ? ' | ' + esc(titleExtras.join(' | ')) : ''}</title>`;
     const selTopY = isRcbo ? (yCircBrkTop - 22) : (yCircBrkTop - 14);
     const selBotY = showTable ? (yTableTop + tableH + 6) : (yLoadTop + 116);
     const selH = selBotY - selTopY;
@@ -736,6 +765,13 @@ function generateSLDSVG(analysis, forExport) {
         svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
       } else if (!isCompact && cIs3P) {
         svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" fill="var(--cad-muted)"', esc(c.poles));
+      }
+      if (selNone) {
+        const selNoteY = (isRcbo || (!isCompact && cIs3P)) ? (yCircBrkTop + 58) : (yCircBrkTop + 46);
+        const selNoteFs = isRcbo ? '7.8' : '8.4';
+        svg += `<g><title>${esc(scC.selectivity.detail || scC.selectivity.shortLabel || 'חוסר סלקטיביות')}</title>`;
+        svg += svgTextHe(rLblX, selNoteY, 'right-of', `font-size="${selNoteFs}" font-weight="700" fill="var(--cad-warn)"`, '⚠ סלקטיביות');
+        svg += `</g>`;
       }
     }
 
@@ -790,11 +826,12 @@ function generateSLDSVG(analysis, forExport) {
       const isFieldHighlight = !forExport && Boolean(ui.fieldMode) && isFieldDone;
       const cardBorder = isFieldHighlight
         ? '#16a34a'
-        : (isRcbo ? 'var(--cad-rcd-stroke)' : (rcboHint.suggest ? 'var(--cad-warn)' : 'var(--cad-border)'));
+        : (icuFail ? '#dc2626' : (isRcbo ? 'var(--cad-rcd-stroke)' : (rcboHint.suggest ? 'var(--cad-warn)' : 'var(--cad-border)')));
+      const cardStrokeW = isFieldHighlight || icuFail || isRcbo || rcboHint.suggest ? (icuFail && !isFieldHighlight ? 1.6 : 1.4) : 1.1;
       const cardHdrFill = isRcbo ? 'var(--cad-rcd-bg)' : 'var(--cad-table-head)';
 
       // Card container
-      svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="6" fill="var(--cad-bg)" stroke="${cardBorder}" stroke-width="${isFieldHighlight || isRcbo || rcboHint.suggest ? 1.4 : 1.1}"/>`;
+      svg += `<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="6" fill="var(--cad-bg)" stroke="${cardBorder}" stroke-width="${cardStrokeW}"/>`;
       // Row 1 shaded header strip (rounded top corners)
       svg += `<path d="M ${cardX + 6} ${cardY + 0.6} H ${cardX + cardW - 6} Q ${cardX + cardW - 0.6} ${cardY + 0.6} ${cardX + cardW - 0.6} ${cardY + 6} V ${cardY + 23} H ${cardX + 0.6} V ${cardY + 6} Q ${cardX + 0.6} ${cardY + 0.6} ${cardX + 6} ${cardY + 0.6} Z" fill="${cardHdrFill}"/>`;
       svg += `<line x1="${cardX}" y1="${cardY + 23}" x2="${cardX + cardW}" y2="${cardY + 23}" stroke="var(--cad-grid)" stroke-width="0.9"/>`;
@@ -808,6 +845,17 @@ function generateSLDSVG(analysis, forExport) {
         svg += `<g><title>${esc(rcboHint.reason)}</title>`;
         svg += `<rect x="${rcboBadgeX}" y="${cardY - 10}" width="${bW}" height="${bH}" rx="3.5" fill="#fef3c7" stroke="var(--cad-warn)" stroke-width="1"/>`;
         svg += svgTextLtr(rcboBadgeX + bW / 2, cardY - 0.5, 'center', 'font-size="8.2" font-family="monospace" font-weight="800" fill="#b45309"', '⚡ RCBO?');
+        svg += `</g>`;
+      }
+
+      // Short-Circuit Breaking Capacity Warning Pill Badge (top-right edge of circuit card, clear of top-left Field Done & RCBO? badges)
+      if (icuFail) {
+        const icuBadgeW = 44;
+        const icuBadgeH = 13.5;
+        const icuBadgeX = cardX + cardW - 46;
+        svg += `<g><title>כושר ניתוק נמוך (${scC.breakerKa}kA &lt; Ik ${scC.ikBreakerKa.toFixed(1)}kA) — נדרש ${scC.recommendedKa}kA</title>`;
+        svg += `<rect x="${icuBadgeX}" y="${cardY - 10}" width="${icuBadgeW}" height="${icuBadgeH}" rx="3.5" fill="#dc2626" stroke="#ffffff" stroke-width="0.9"/>`;
+        svg += svgTextLtr(icuBadgeX + icuBadgeW / 2, cardY - 0.5, 'center', 'font-size="8.0" font-family="monospace" font-weight="800" fill="#ffffff"', `⚠ ${scC.recommendedKa}kA!`);
         svg += `</g>`;
       }
 
@@ -834,19 +882,29 @@ function generateSLDSVG(analysis, forExport) {
       const shortTitle = rawTitle.length > maxTitleChars ? (rawTitle.slice(0, maxTitleChars - 1) + '…') : rawTitle;
       svg += svgTextHe(cardX + cardW - 6, cardY + 15.2, 'left-of', 'font-size="9.6" font-weight="700" fill="var(--cad-ink)"', `${esc(circCode)} • ${esc(shortTitle)}`);
 
-      // ROW 2 — Protection (MCB-only under Group RCD; combined RCBO rating + 30mA on RCBO)
+      // ROW 2 — Protection (MCB-only under Group RCD; combined RCBO rating + 30mA on RCBO; includes Icu kA rating)
+      const kaMarkup = icuFail ? `<tspan fill="#dc2626" font-weight="800">${cKa}kA</tspan>` : `${cKa}kA`;
       if (c.device === 'Reserve') {
         svg += svgTextHe(cx, cardY + 38.5, 'center', 'font-size="10" font-weight="600" fill="var(--cad-muted)"', `עתודה ${esc(c.poles)}`);
       } else if (isRcbo) {
-        const rcboCardTxt = `RCBO ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}/${rcboMa}mA`;
-        svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="8.8" font-family="monospace" font-weight="800" fill="var(--cad-rcd-stroke)"', rcboCardTxt);
+        const rcboBase = `RCBO ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}/${rcboMa}mA`;
+        const rcboSep = isCompact ? ' ' : ' • ';
+        const rcboLen = rcboBase.length + rcboSep.length + String(cKa).length + 2;
+        const rcboFs = isCompact ? (rcboLen > 23 ? 7.3 : 7.8) : (rcboLen > 25 ? 7.5 : 8.1);
+        svg += svgTextLtr(cx, cardY + 38.5, 'center', `font-size="${rcboFs}" font-family="monospace" font-weight="800" fill="var(--cad-rcd-stroke)"`, `${rcboBase}${rcboSep}${kaMarkup}`);
       } else if (hasSeriesRcd) {
-        const srCardTxt = `${esc(c.poles)} ${c.amps}A ${esc(c.curve)} + ${sr.ma}mA`;
-        svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="9.2" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', srCardTxt);
+        const srBase = isCompact
+          ? `${esc(c.poles)} ${c.amps}A ${esc(c.curve)}+${sr.ma}mA`
+          : `${esc(c.poles)} ${c.amps}A ${esc(c.curve)} + ${sr.ma}mA`;
+        const srLen = srBase.length + 3 + String(cKa).length + 2;
+        const srFs = isCompact ? (srLen > 21 ? 7.6 : 8.2) : (srLen > 22 ? 7.8 : 8.4);
+        svg += svgTextLtr(cx, cardY + 38.5, 'center', `font-size="${srFs}" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"`, `${srBase} • ${kaMarkup}`);
       } else {
         const devTag = { MCB: 'MCB', MCCB: 'MCCB', Contactor: 'KM', Timer: 'T', TimerContactor: 'T+KM' }[c.device] || 'MCB';
-        const mcbCardTxt = `${devTag} ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}`;
-        svg += svgTextLtr(cx, cardY + 38.5, 'center', 'font-size="9.6" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', mcbCardTxt);
+        const mcbBase = `${devTag} ${esc(c.poles)} ${c.amps}A ${esc(c.curve)}`;
+        const mcbLen = mcbBase.length + 3 + String(cKa).length + 2;
+        const mcbFs = mcbLen > 20 ? 8.2 : (mcbLen > 17 ? 8.8 : 9.2);
+        svg += svgTextLtr(cx, cardY + 38.5, 'center', `font-size="${mcbFs}" font-family="monospace" font-weight="700" fill="var(--cad-ink)"`, `${mcbBase} • ${kaMarkup}`);
       }
 
       // ROW 3 — Cable Cross-Section & Primary Load Power
@@ -932,7 +990,15 @@ function generateSLDSVG(analysis, forExport) {
       } else {
         const devMap = { MCB: '', RCBO: 'RCBO ', MCCB: 'MCCB ', Contactor: 'KM ', Timer: 'T ', TimerContactor: 'T+KM ' };
         const devPrefix = devMap[c.device] ?? '';
-        svg += svgTextLtr(cx, cy + 17, 'center', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(devPrefix)}${esc(c.poles)} ${c.amps}A`);
+        const tScC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
+        const tIcuFail = Boolean(tScC && !tScC.icuOk);
+        const tKa = Number(c.ka) || 6;
+        const tSpec = `${esc(devPrefix)}${esc(c.poles)} ${c.amps}A ${tKa}kA`;
+        const tFs = tSpec.length > 16 ? '10.5' : '11.5';
+        const tStyle = tIcuFail
+          ? `font-size="${tFs}" font-family="monospace" font-weight="700" fill="#dc2626"`
+          : `font-size="${tFs}" font-family="monospace" fill="var(--cad-ink)"`;
+        svg += svgTextLtr(cx, cy + 17, 'center', tStyle, tSpec);
       }
       cy += rowsDef[2].h;
 

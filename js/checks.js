@@ -316,6 +316,17 @@ function analyzePanel() {
   const mainIn = Number(state.meta.mainBreaker.amps) || 40;
   const mainRcd = state.meta.hasMainRcd ? getMainRcd() : null;
 
+  // Mission 3: IEC 60909 Short-Circuit Current (Ik3/Ik1), Breaking Capacity (Icu) & Selectivity
+  const shortCircuit = typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null;
+  if (shortCircuit && !shortCircuit.mainIcuOk) {
+    issues.push({
+      severity: 'error',
+      target: { kind: 'panel', id: null },
+      msg: `כושר ניתוק מפסק ראשי Q0 (${shortCircuit.mainKa}kA) נמוך מזרם הקצר בלוח (${shortCircuit.busMaxIkKa.toFixed(2)}kA) — חובה לשדרג ל-${shortCircuit.requiredMainKa}kA!`,
+      fix: { kind: 'upgrade_main_ka', ka: shortCircuit.requiredMainKa, label: `שדרג Q0 ל-${shortCircuit.requiredMainKa}kA` }
+    });
+  }
+
   // Validate optional Main Selective RCD + Selectivity vs Downstream RCDs
   if (mainRcd) {
     if (mainRcd.amps < mainIn) {
@@ -418,7 +429,7 @@ function analyzePanel() {
       const msg = `מעגל ${cNum} (${c.name}): זרם ${devHe} (${c.amps}A) גדול מהמפסק הראשי (${mainIn}A).`;
       cList.push({ severity: 'error', msg });
       issues.push({ severity: 'error', target: { kind: 'circuit', id: c.id }, msg });
-    } else if (Number(c.amps) >= mainIn * 0.8 && mainIn >= 25 && c.icon !== 'subpanel') {
+    } else if (!shortCircuit && Number(c.amps) >= mainIn * 0.8 && mainIn >= 25 && c.icon !== 'subpanel') {
       const msg = `סלקטיביות עומס: מעגל ${cNum} (${c.name}) עם מבטח ${c.amps}A קרוב מאוד למפסק הראשי (${mainIn}A) — קצר עלול להקפיץ גם את הראשי.`;
       cList.push({ severity: 'warning', msg });
       issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
@@ -571,6 +582,41 @@ function analyzePanel() {
       });
     }
 
+    // Mission 3: Per-circuit Short-Circuit Icu, Far-End Magnetic Trip (Ia) & Selectivity vs Q0
+    const scC = shortCircuit && shortCircuit.circuitMap ? shortCircuit.circuitMap.get(c.id) : null;
+    if (scC) {
+      if (!scC.icuOk) {
+        const msg = `מעגל ${cNum} (${c.name}): כושר ניתוק מבטח (${scC.breakerKa}kA) נמוך מזרם הקצר בלוח (${scC.ikBreakerKa.toFixed(2)}kA) — חובה לשדרג ל-${scC.recommendedKa}kA!`;
+        cList.push({ severity: 'error', msg });
+        issues.push({
+          severity: 'error',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'upgrade_circuit_ka', circuitId: c.id, ka: scC.recommendedKa, label: `שדרג ל-${scC.recommendedKa}kA` }
+        });
+      }
+      if (!scC.magTripOk) {
+        const canCurveB = (c.curve || 'C') !== 'B';
+        const msg = `מעגל ${cNum} (${c.name}): זרם קצר בקצה כבל Ik_min (${Math.round(scC.ikEndA)}A) < זרם ניתוק מגנטי Ia (${scC.iaTripA}A) — מומלץ לעבור לאופיין B או להגדיל חתך כבל.`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          ...(canCurveB ? { fix: { kind: 'upgrade_curve_b', circuitId: c.id, label: 'שנה לאופיין B' } } : {})
+        });
+      }
+      if (scC.selectivity && scC.selectivity.status === 'none') {
+        const msg = `מעגל ${cNum} (${c.name}): סלקטיביות: ${scC.selectivity.detail}`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg
+        });
+      }
+    }
+
     // Phase accumulation
     if (cIs3P) {
       const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
@@ -657,6 +703,7 @@ function analyzePanel() {
     zsMap,
     izMap,
     thermal,
+    shortCircuit,
     errorCount,
     warnCount
   };
@@ -746,6 +793,17 @@ function mutateIssueFix(fix) {
     const c = state.circuits.find(x => x.id === fix.circuitId);
     if (!c) return false;
     c.curve = 'B';
+    return true;
+  }
+  if (fix.kind === 'upgrade_main_ka') {
+    if (!state.meta.mainBreaker) state.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+    state.meta.mainBreaker.ka = Number(fix.ka) || 10;
+    return true;
+  }
+  if (fix.kind === 'upgrade_circuit_ka') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.ka = Number(fix.ka) || 10;
     return true;
   }
   if (fix.kind === 'auto_balance') {
@@ -1903,6 +1961,166 @@ function renderChecksAndBOM(analysis) {
           });
         });
       });
+    }
+  }
+
+  // Mission 3: IEC 60909 Short-Circuit Current (Ik3 / Ik1), Breaking Capacity (Icu 6kA/10kA) & Selectivity Card
+  const scCard = document.getElementById('short-circuit-card');
+  const sc = analysis.shortCircuit || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
+  if (scCard && sc) {
+    const scSupplySel = document.getElementById('inp-sc-supply-ik');
+    if (scSupplySel) {
+      const matchOpt = Array.from(scSupplySel.options).find(o => Math.abs(Number(o.value) - sc.supplyIkKa) < 0.01);
+      scSupplySel.value = matchOpt ? matchOpt.value : String(sc.supplyIkKa);
+      if (!scSupplySel.dataset.scBound) {
+        scSupplySel.dataset.scBound = '1';
+        scSupplySel.addEventListener('change', () => {
+          const val = Math.max(1.0, Math.min(50, Number(scSupplySel.value) || 6.5));
+          commitChange(() => { state.meta.supplyIkKa = val; });
+        });
+      }
+    }
+
+    const scFeederInp = document.getElementById('inp-sc-feeder-len');
+    if (scFeederInp) {
+      scFeederInp.value = String(sc.feederLengthM);
+      if (!scFeederInp.dataset.scBound) {
+        scFeederInp.dataset.scBound = '1';
+        scFeederInp.addEventListener('change', () => {
+          const val = Math.max(1, Math.min(250, Math.round(Number(scFeederInp.value) || 12)));
+          commitChange(() => { state.meta.feederLengthM = val; });
+        });
+      }
+    }
+
+    const scBadge = document.getElementById('sc-status-badge');
+    if (scBadge) {
+      if (sc.icuFailCount > 0) {
+        scBadge.textContent = `⚠ ${sc.icuFailCount} חריגות Icu`;
+        scBadge.style.background = 'rgba(220,38,38,0.14)';
+        scBadge.style.color = 'var(--error)';
+      } else if (sc.selWarnCount > 0) {
+        scBadge.textContent = `⚠ ${sc.selWarnCount} התראות סלקטיביות`;
+        scBadge.style.background = 'rgba(217,119,6,0.15)';
+        scBadge.style.color = 'var(--warning)';
+      } else {
+        scBadge.innerHTML = `✓ תקין (<span class="font-mono ltr-num">${sc.busMaxIkKa.toFixed(2)}kA</span>)`;
+        scBadge.style.background = 'rgba(22,163,74,0.14)';
+        scBadge.style.color = 'var(--success)';
+      }
+    }
+
+    const scUpgradeBtn = document.getElementById('btn-sc-upgrade-icu');
+    if (scUpgradeBtn) {
+      scUpgradeBtn.classList.toggle('hidden', sc.icuFailCount === 0);
+      if (!scUpgradeBtn.dataset.scBound) {
+        scUpgradeBtn.dataset.scBound = '1';
+        scUpgradeBtn.addEventListener('click', () => {
+          const curSc = calculateBoardShortCircuit();
+          let upgraded = 0;
+          commitChange(() => {
+            if (!curSc.mainIcuOk) {
+              if (!state.meta.mainBreaker) state.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+              state.meta.mainBreaker.ka = curSc.requiredMainKa;
+              upgraded++;
+            }
+            state.circuits.forEach(c => {
+              const entry = curSc.circuitMap.get(c.id);
+              if (entry && !entry.icuOk) {
+                c.ka = entry.recommendedKa;
+                upgraded++;
+              }
+            });
+          });
+          if (upgraded > 0) {
+            showToast(`⚡ שודרגו ${upgraded} מבטחים לכושר ניתוק Icu מתאים!`);
+          } else {
+            showToast('✓ כל המבטחים כבר עומדים בכושר הניתוק הנדרש');
+          }
+        });
+      }
+    }
+
+    const scKpisEl = document.getElementById('sc-summary-kpis');
+    if (scKpisEl) {
+      const mb = state.meta.mainBreaker || { type: 'MCB', amps: 40 };
+      scKpisEl.innerHTML = `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">Ik3 מקסימלי בלוח</div>
+          <div class="text-sm font-mono font-bold ltr-num">${sc.ik3BusKa.toFixed(2)} kA</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">מזין <span class="font-mono ltr-num">${sc.feederLengthM}m · ${sc.feederSec}mm² ${sc.feederIsAl ? 'Al' : 'Cu'}</span></div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">Ik1 חד-פאזי בלוח</div>
+          <div class="text-sm font-mono font-bold ltr-num">${sc.ik1BusKa.toFixed(2)} kA</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">הזנה <span class="font-mono ltr-num">${sc.supplyIkKa} kA</span></div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">כושר ניתוק מינימלי נדרש</div>
+          <div class="text-sm font-mono font-bold ltr-num" style="color:${sc.requiredMainKa >= 10 ? 'var(--warning)' : 'var(--foreground)'};">≥ ${sc.requiredMainKa} kA</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">IEC 60909</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border" style="border-color:${sc.mainIcuOk ? 'var(--border)' : 'var(--error)'};">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מפסק ראשי Q0</div>
+          <div class="text-sm font-bold" style="color:${sc.mainIcuOk ? 'var(--success)' : 'var(--error)'};"><span class="font-mono ltr-num">${sc.mainKa}kA</span> ${sc.mainIcuOk ? '✓ תקין' : '✕ נמוך מדי!'}</div>
+          <div class="text-[10px] text-[var(--muted-foreground)]">${esc(mb.type || 'MCB')} <span class="font-mono ltr-num">${Number(mb.amps) || 40}A</span></div>
+        </div>
+      `;
+    }
+
+    const scTbody = document.getElementById('sc-tbody');
+    if (scTbody) {
+      const activeScCircs = state.circuits
+        .map((c, origIdx) => ({ c, origIdx }))
+        .filter(({ c }) => c.device !== 'Reserve');
+      if (!activeScCircs.length) {
+        scTbody.innerHTML = `<tr><td colspan="8" class="py-3 text-center text-[var(--muted-foreground)]">הוסף מעגלים לחישוב זרם קצר (Ik), כושר ניתוק (Icu) וסלקטיביות.</td></tr>`;
+      } else {
+        scTbody.innerHTML = activeScCircs.map(({ c, origIdx }) => {
+          const scC = sc.circuitMap.get(c.id);
+          if (!scC) return '';
+          const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, origIdx) : `-Q${origIdx + 1}`;
+          const selColor = scC.selectivity.status === 'full'
+            ? 'var(--success)'
+            : (scC.selectivity.status === 'none' ? 'var(--warning)' : 'var(--muted-foreground)');
+          const selWeight = scC.selectivity.status === 'partial' ? '500' : '700';
+          return `
+            <tr class="hover:bg-[var(--secondary)]/40">
+              <td class="py-2 px-2.5 font-mono font-bold ltr-num">${esc(tag)}</td>
+              <td class="py-2 px-2.5 font-medium">${esc(c.name)}</td>
+              <td class="py-2 px-2 font-mono ltr-num">${esc(c.poles || '1P')} ${Number(c.amps) || 16}A ${esc(c.curve || 'C')} / <strong>${scC.breakerKa}kA</strong></td>
+              <td class="py-2 px-2 font-mono font-semibold ltr-num">${scC.ikBreakerKa.toFixed(2)} kA</td>
+              <td class="py-2 px-2 font-mono ltr-num" style="color:${scC.magTripOk ? 'var(--foreground)' : 'var(--warning)'};">${Math.round(scC.ikEndA)} A</td>
+              <td class="py-2 px-2">
+                <span class="font-mono ltr-num">${scC.iaTripA} A</span>
+                ${scC.magTripOk
+                  ? '<span class="mr-1 font-bold" style="color:var(--success);">✓</span>'
+                  : '<span class="mr-1 font-bold" style="color:var(--warning);" title="זרם קצר בקצה נמוך מזרם הניתוק המגנטי Ia">⚠ נמוך</span>'}
+              </td>
+              <td class="py-2 px-2" title="${esc(scC.selectivity.detail)}">
+                <span style="color:${selColor}; font-weight:${selWeight};">${esc(scC.selectivity.shortLabel)}</span>
+              </td>
+              <td class="py-2 px-2.5">
+                ${scC.icuOk
+                  ? '<span style="color:var(--success); font-weight:700;">✓ תקין</span>'
+                  : `<button type="button" data-sc-fix-cid="${esc(c.id)}" data-sc-fix-ka="${scC.recommendedKa}" class="px-2 py-0.5 rounded text-white font-semibold text-[10.5px] hover:opacity-90" style="background:#dc2626;">⚡ שדרג ל-${scC.recommendedKa}kA</button>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        scTbody.querySelectorAll('[data-sc-fix-cid]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ka = Number(btn.getAttribute('data-sc-fix-ka'));
+            applyIssueFix({
+              kind: 'upgrade_circuit_ka',
+              circuitId: btn.getAttribute('data-sc-fix-cid'),
+              ka,
+              label: `שדרג ל-${ka}kA`
+            });
+          });
+        });
+      }
     }
   }
 

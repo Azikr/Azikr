@@ -1119,6 +1119,51 @@
             <div id="fp-checks-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
           </div>
 
+          <!-- Mission 3: IEC 60909 Short-Circuit Current (Ik3 / Ik1), Breaking Capacity (Icu 6kA/10kA) & Selectivity -->
+          <div id="short-circuit-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🛡️ חישוב זרם קצר (Ik), כושר ניתוק (Icu 6kA / 10kA) וסלקטיביות הגנות</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">בדיקת זרם קצר מקסימלי בלוח (IEC 60909), מינימלי בקצה כבל, התאמת Icu למא"זים וסלקטיביות מול מפסק ראשי Q0</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <label class="flex items-center gap-1 text-xs">
+                  <span class="text-[var(--muted-foreground)]">Ik בהזנה:</span>
+                  <select id="inp-sc-supply-ik" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-xs">
+                    <option value="3.5">3.5 kA (כפרי / רחוק משנאי)</option>
+                    <option value="6.5">6.5 kA (עירוני דירתי רגיל)</option>
+                    <option value="10">10.0 kA (קרוב לשנאי / מסחרי)</option>
+                    <option value="15">15.0 kA (חדר שנאים / תעשייה)</option>
+                  </select>
+                </label>
+                <label class="flex items-center gap-1 text-xs">
+                  <span class="text-[var(--muted-foreground)]">אורך מזין (מ׳):</span>
+                  <input id="inp-sc-feeder-len" type="number" min="1" max="200" step="1" value="12" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-xs" style="width:62px;" />
+                </label>
+                <button id="btn-sc-upgrade-icu" type="button" class="hidden text-xs font-semibold px-2.5 py-1 rounded-lg text-white hover:opacity-90" style="background:#dc2626;">⚡ שדרג מא"זים ל-Icu מתאים</button>
+                <span id="sc-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[var(--secondary)]"></span>
+              </div>
+            </div>
+            <div id="sc-summary-kpis" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));"></div>
+            <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                    <th class="py-2 px-2.5 font-semibold">קוד</th>
+                    <th class="py-2 px-2.5 font-semibold">מעגל</th>
+                    <th class="py-2 px-2 font-semibold">מבטח / Icu</th>
+                    <th class="py-2 px-2 font-semibold">Ik בלוח (kA)</th>
+                    <th class="py-2 px-2 font-semibold">Ik בקצה (A)</th>
+                    <th class="py-2 px-2 font-semibold">ניתוק מגנטי (Ia)</th>
+                    <th class="py-2 px-2 font-semibold">סלקטיביות מול Q0</th>
+                    <th class="py-2 px-2.5 font-semibold">סטטוס Icu</th>
+                  </tr>
+                </thead>
+                <tbody id="sc-tbody" class="divide-y divide-[var(--border)]"></tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Quick Interactive Voltage Drop Calculator (Israeli Standard) -->
           <div id="vd-calc-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1190,11 +1235,27 @@
                 <p class="text-xs text-[var(--muted-foreground)]">מחירון ישראלי אוטומטי לציוד לוח, כבלים ונקודות — כל מחיר ניתן לעריכה ונשמר כמחירון האישי שלך</p>
               </div>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button id="btn-reset-prices" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">↺ מחירון ברירת מחדל</button>
-                <button id="btn-boq-export-csv" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📊 ייצוא Excel / CSV</button>
-                <button id="btn-copy-whatsapp-quote" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 העתק לוואטסאפ</button>
+                <button id="btn-export-pricelist" type="button" title="שמור קובץ גיבוי של המחירון האישי שלך" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">💾 שמור מחירון</button>
+                <button id="btn-import-pricelist" type="button" title="טען מחירון אישי מקובץ JSON" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📂 טען מחירון</button>
+                <input id="input-import-pricelist" type="file" accept=".json,application/json" class="hidden" />
+                <button id="btn-reset-prices" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">↺ ברירת מחדל</button>
+                <button id="btn-boq-export-csv" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📊 Excel / CSV</button>
+                <button id="btn-copy-whatsapp-quote" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">📋 וואטסאפ</button>
                 <button id="btn-open-quote-modal" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">💰 צור הצעת מחיר (PDF)</button>
               </div>
+            </div>
+
+            <!-- BOQ Pro: Equipment Brand Tier Switcher (Chint / Hager / ABB) + Live 3-Brand Comparison -->
+            <div id="boq-pro-toolbar" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-semibold text-[var(--muted-foreground)]">🏷️ רמת ציוד לוח:</span>
+                <div id="boq-brand-tier-bar" class="inline-flex items-center gap-1 flex-wrap">
+                  <button type="button" data-brand-tier="chint" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">Chint / כלכלי</button>
+                  <button type="button" data-brand-tier="hager" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">Hager / תקני</button>
+                  <button type="button" data-brand-tier="abb" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-medium">ABB / Schneider</button>
+                </div>
+              </div>
+              <div id="boq-brand-compare" class="flex items-center gap-2 flex-wrap text-[11px] font-mono ltr-num"></div>
             </div>
 
             <div id="priced-boq-summary" class="grid gap-2.5" style="grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));"></div>
@@ -1225,7 +1286,11 @@
                 <button type="button" data-add-qitem="בדיקה וחיזוק הארקה (לולאת תקלה LT)|קומפלט|1|180|420" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">+ הארקה / LT</button>
                 <button id="btn-add-custom-qitem" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold hover:opacity-85">+ סעיף מותאם</button>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <label class="flex items-center gap-1" title="תוספת רווח / הוצאות כלליות קבלניות">
+                  <span class="text-[var(--muted-foreground)]">רווח קבלני %</span>
+                  <input id="inp-boq-markup" type="number" min="0" max="100" step="1" value="0" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
+                </label>
                 <label class="flex items-center gap-1">
                   <span class="text-[var(--muted-foreground)]">הנחה %</span>
                   <input id="inp-boq-discount" type="number" min="0" max="50" step="1" value="0" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
@@ -1481,6 +1546,9 @@
               <div id="ev-sld-host" class="cad-paper-mode" style="min-width:760px;"></div>
             </div>
           </div>
+
+          <!-- BOQ Pro: Live EV Installation Cost Estimate (Brand-Synced + 1-Click Quote PDF) -->
+          <div id="ev-boq-estimate-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 text-xs"></div>
         </div>
       </section>
 
@@ -1739,17 +1807,36 @@
               <input id="chk-q-show-split" type="checkbox" class="accent-[var(--primary)]" />
               <span>הצג ללקוח עמודות נפרדות ל<strong>חומר</strong> ו<strong>עבודה</strong> (כבוי = מחיר מאוחד ליחידה)</span>
             </label>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="flex items-center gap-1">
+                <span class="text-[var(--muted-foreground)]">רווח %</span>
+                <input id="inp-q-markup" type="number" min="0" max="100" step="1" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:54px;" />
+              </label>
               <label class="flex items-center gap-1">
                 <span class="text-[var(--muted-foreground)]">הנחה %</span>
-                <input id="inp-q-discount" type="number" min="0" max="50" step="1" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
+                <input id="inp-q-discount" type="number" min="0" max="50" step="1" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:54px;" />
               </label>
               <label class="flex items-center gap-1">
                 <span class="text-[var(--muted-foreground)]">מע"מ %</span>
-                <input id="inp-q-vat" type="number" min="0" max="30" step="1" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:58px;" />
+                <input id="inp-q-vat" type="number" min="0" max="30" step="1" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] ltr-num" style="width:54px;" />
               </label>
             </div>
           </div>
+        </div>
+
+        <!-- BOQ Pro: Interactive Touch / Mouse Digital Contractor Signature Pad -->
+        <div id="quote-sig-section" class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <strong class="text-xs">✍️ חתימה דיגיטלית של קבלן החשמל (נשמרת אוטומטית ומוטמעת ב-PDF)</strong>
+              <span id="quote-sig-status" class="text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">ללא חתימה</span>
+            </div>
+            <button id="btn-quote-sig-clear" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] text-[11px] font-medium">↺ נקה חתימה</button>
+          </div>
+          <div class="rounded-lg border border-dashed border-[var(--border)] bg-white overflow-hidden flex items-center justify-center" style="max-width:420px;">
+            <canvas id="quote-sig-canvas" width="400" height="96" style="width:100%; height:96px; display:block; cursor:crosshair; touch-action:none;"></canvas>
+          </div>
+          <div class="text-[10.5px] text-[var(--muted-foreground)]">חתום בעכבר או באצבע ישירות על המשטח הלבן — החתימה תופיע אוטומטית מעל שורת החתימה בהצעת המחיר PDF.</div>
         </div>
 
         <!-- Live Quote Totals Preview -->

@@ -639,11 +639,13 @@ function renderQuoteModalSummary() {
   const host = document.getElementById('quote-modal-summary');
   if (!host) return;
   const boq = buildPricedBOQ();
+  const brandMeta = (typeof BRAND_TIERS !== 'undefined' && BRAND_TIERS[boq.brandTier]) ? BRAND_TIERS[boq.brandTier] : { shortName: 'Hager' };
+  const markupTxt = boq.markupPct > 0 ? ` • רווח (${boq.markupPct}%): <strong class="font-mono ltr-num">+${formatILS(boq.markupAmount)}</strong>` : '';
   host.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <div class="text-[10px] text-[var(--muted-foreground)]">סיכום הצעת מחיר (${boq.items.length} סעיפים)</div>
-        <div class="text-xs font-medium">חומרים: <strong class="font-mono ltr-num">${formatILS(boq.materialSum)}</strong> • עבודה: <strong class="font-mono ltr-num">${formatILS(boq.laborSum)}</strong> • לפני מע"מ: <strong class="font-mono ltr-num">${formatILS(boq.netBeforeVat)}</strong></div>
+        <div class="text-[10px] text-[var(--muted-foreground)]">סיכום הצעת מחיר (${boq.items.length} סעיפים • ציוד ${esc(brandMeta.shortName)})</div>
+        <div class="text-xs font-medium">חומרים: <strong class="font-mono ltr-num">${formatILS(boq.materialSum)}</strong> • עבודה: <strong class="font-mono ltr-num">${formatILS(boq.laborSum)}</strong>${markupTxt} • לפני מע"מ: <strong class="font-mono ltr-num">${formatILS(boq.netBeforeVat)}</strong></div>
       </div>
       <div class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold font-mono text-sm ltr-num">
         סה"כ כולל מע"מ (${boq.vatPct}%): ${formatILS(boq.grandTotal)}
@@ -687,10 +689,13 @@ function openQuoteModal() {
   document.getElementById('inp-q-work-desc').value = (q.workDescription && q.workDescription.trim()) ? q.workDescription : defaultWorkDescription();
   document.getElementById('inp-q-terms').value = q.terms || '';
   document.getElementById('chk-q-show-split').checked = Boolean(q.showSplitToClient);
+  const qMarkupEl = document.getElementById('inp-q-markup');
+  if (qMarkupEl) qMarkupEl.value = String(q.markupPct || 0);
   document.getElementById('inp-q-discount').value = String(q.discountPct || 0);
   document.getElementById('inp-q-vat').value = String(q.vatPct != null ? q.vatPct : 18);
   renderQuoteModalSummary();
   modal.classList.remove('hidden');
+  if (typeof syncQuoteSignaturePad === 'function') syncQuoteSignaturePad();
 }
 
 const closeQuoteModal = () => {
@@ -717,6 +722,8 @@ const saveQuoteModalInputs = () => {
   q.workDescription = document.getElementById('inp-q-work-desc').value;
   q.terms = document.getElementById('inp-q-terms').value;
   q.showSplitToClient = document.getElementById('chk-q-show-split').checked;
+  const qMarkupEl = document.getElementById('inp-q-markup');
+  if (qMarkupEl) q.markupPct = Math.max(0, Math.min(100, Number(qMarkupEl.value) || 0));
   q.discountPct = Math.max(0, Math.min(50, Number(document.getElementById('inp-q-discount').value) || 0));
   q.vatPct = vatVal;
   renderQuoteModalSummary();
@@ -731,7 +738,7 @@ document.getElementById('quote-modal').addEventListener('click', (e) => {
   if (e.target.id === 'quote-modal') closeQuoteModal();
 });
 
-['inp-q-biz-name', 'inp-q-biz-lic', 'inp-q-biz-phone', 'inp-q-biz-email', 'inp-q-client-name', 'inp-q-client-phone', 'inp-q-site-addr', 'inp-q-number', 'inp-q-valid-days', 'inp-q-work-desc', 'inp-q-terms', 'chk-q-show-split', 'inp-q-discount', 'inp-q-vat'].forEach(id => {
+['inp-q-biz-name', 'inp-q-biz-lic', 'inp-q-biz-phone', 'inp-q-biz-email', 'inp-q-client-name', 'inp-q-client-phone', 'inp-q-site-addr', 'inp-q-number', 'inp-q-valid-days', 'inp-q-work-desc', 'inp-q-terms', 'chk-q-show-split', 'inp-q-markup', 'inp-q-discount', 'inp-q-vat'].forEach(id => {
   const el = document.getElementById(id);
   if (el) {
     el.addEventListener('input', saveQuoteModalInputs);
@@ -801,6 +808,13 @@ document.getElementById('btn-reset-prices').addEventListener('click', () => {
   renderPricedBOQ();
   showToast('המחירון אופס למחירי ברירת המחדל בישראל');
 });
+const boqMarkupInp = document.getElementById('inp-boq-markup');
+if (boqMarkupInp) {
+  boqMarkupInp.addEventListener('input', (e) => {
+    ensureProjectQuote().markupPct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+    renderPricedBOQ();
+  });
+}
 document.getElementById('inp-boq-discount').addEventListener('input', (e) => {
   ensureProjectQuote().discountPct = Math.max(0, Math.min(50, Number(e.target.value) || 0));
   renderPricedBOQ();

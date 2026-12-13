@@ -1597,6 +1597,31 @@ function renderInspector(analysis) {
                 ${['B', 'C', 'D', 'TM'].map(cv => `<option value="${cv}" ${c.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
               </select>
             </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">כושר ניתוק (Icu kA)</label>
+              <select id="inp-c-ka" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                ${[4.5, 6, 10, 15, 25].map(k => `<option value="${k}" ${(Number(c.ka) || 6) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+              </select>
+            </div>
+            ${(() => {
+              const sc = typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null;
+              const scC = sc && sc.circuitMap ? sc.circuitMap.get(c.id) : null;
+              if (!scC) return '';
+              const icuCol = scC.icuOk ? 'var(--success)' : 'var(--error)';
+              const selCol = scC.selectivity.status === 'none' ? 'var(--warn)' : 'var(--success)';
+              return `
+                <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[10.5px] space-y-0.5">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[var(--muted-foreground)]">זרם קצר בלוח / קצה:</span>
+                    <span class="font-mono ltr-num font-bold">${scC.ikBreakerKa.toFixed(2)}kA • ${Math.round(scC.ikEndA)}A</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-1">
+                    <span style="color:${icuCol}; font-weight:700;">${scC.icuOk ? `✓ Icu ${scC.breakerKa}kA תקין` : `⚠ נדרש ${scC.recommendedKa}kA!`}</span>
+                    <span style="color:${selCol}; font-weight:600;">${esc(scC.selectivity.shortLabel)}</span>
+                  </div>
+                </div>
+              `;
+            })()}
             ${c.device === 'RCBO' ? `
               <div>
                 <label class="block text-[var(--muted-foreground)] mb-1">רגישות פחת RCBO (IΔn)</label>
@@ -1845,6 +1870,8 @@ function renderInspector(analysis) {
       x.amps = Number(e.target.value);
     }));
     document.getElementById('inp-c-curve').addEventListener('change', e => updateField(x => x.curve = e.target.value));
+    const cKaEl = document.getElementById('inp-c-ka');
+    if (cKaEl) cKaEl.addEventListener('change', e => updateField(x => x.ka = Number(e.target.value)));
     document.getElementById('inp-c-phase').addEventListener('change', e => updateField(x => x.phase = e.target.value));
     document.getElementById('inp-c-kw').addEventListener('change', e => updateField(x => x.kw = Math.max(0, Number(e.target.value) || 0)));
     document.getElementById('inp-c-cable').addEventListener('change', e => updateField(x => x.cableType = e.target.value));
@@ -2089,6 +2116,18 @@ function renderInspector(analysis) {
               ${[6, 10, 15, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
             </select>
           </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">זרם קצר הזנה (Ik)</label>
+              <select id="inp-m-supply-ik" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
+                ${[3.5, 6.5, 10, 15].map(k => `<option value="${k}" ${(Number(m.supplyIkKa) || 6.5) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">אורך מזין (מ׳)</label>
+              <input id="inp-m-feeder-len" type="number" min="1" max="200" step="1" value="${Number(m.feederLengthM) || 12}" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2193,6 +2232,10 @@ function renderInspector(analysis) {
   document.getElementById('inp-mb-poles').addEventListener('change', e => updM(x => x.mainBreaker.poles = e.target.value));
   document.getElementById('inp-mb-amps').addEventListener('change', e => updM(x => x.mainBreaker.amps = Number(e.target.value)));
   document.getElementById('inp-mb-ka').addEventListener('change', e => updM(x => x.mainBreaker.ka = Number(e.target.value)));
+  const supIkEl = document.getElementById('inp-m-supply-ik');
+  if (supIkEl) supIkEl.addEventListener('change', e => updM(x => x.supplyIkKa = Number(e.target.value) || 6.5));
+  const fdrLenEl = document.getElementById('inp-m-feeder-len');
+  if (fdrLenEl) fdrLenEl.addEventListener('change', e => updM(x => x.feederLengthM = Math.max(1, Math.min(250, Number(e.target.value) || 12))));
   document.getElementById('inp-m-mainrcd').addEventListener('change', e => {
     updM(x => {
       x.hasMainRcd = e.target.checked;
