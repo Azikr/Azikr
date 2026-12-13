@@ -10161,11 +10161,11 @@
         const MOD_W = 42;
         const PAD_X = 44;
         const HEADER_H = 62;
-        const WIRE_TOP_H = showWires ? 26 : 6;
+        const WIRE_TOP_H = showWires ? 36 : 6;
         const BREAKER_H = 158;
-        const WIRE_BOT_H = showWires ? 16 : 0;
+        const WIRE_BOT_H = showWires ? 31 : 0;
         const LABEL_H = ui.panelShowLabels ? 48 : 0;
-        const ROW_GAP = showWires ? 16 : 20;
+        const ROW_GAP = showWires ? 14 : 20;
         const ROW_TOTAL_H = WIRE_TOP_H + BREAKER_H + WIRE_BOT_H + LABEL_H + ROW_GAP;
         const TERM_BAR_H = showWires ? (multiNeutralRow ? 104 : 58) : 0;
         const FOOTER_H = 26;
@@ -10284,21 +10284,53 @@
           <path d="${d}" fill="none" stroke="#fef08a" stroke-opacity="0.4" stroke-width="1" stroke-linecap="round"/>
         `;
 
-        // Helper: phase color -> insulated wire palette (Israeli Electricity Regulations / IEC 60445)
-        const wireColorsForPole = (item, poleIdx, isNeutralPole) => {
-          if (isNeutralPole) return ['#2563eb', '#93c5fd']; // N = Blue (כחול)
+        // Helper: photorealistic Israeli insulated 3D wire path (L1 brown, L2 brown-orange, L3 brown-black, N blue)
+        const renderPhaseWire = (d, phKey, w = 4.2, isTap = false) => {
+          const cap = isTap ? 'butt' : 'round';
+          if (phKey === 'N') {
+            return `
+              <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#2563eb" stroke-width="${w}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#93c5fd" stroke-opacity="0.48" stroke-width="1.05" stroke-linecap="${cap}"/>
+            `;
+          }
+          if (phKey === 'L2') {
+            // חום-כתום: Brown outer PVC insulation with vivid orange longitudinal tracer stripe
+            return `
+              <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${w}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#f97316" stroke-width="${(w * 0.48).toFixed(2)}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#fed7aa" stroke-opacity="0.42" stroke-width="0.65" stroke-linecap="${cap}"/>
+            `;
+          }
+          if (phKey === 'L3') {
+            // חום-שחור: Warm brown outer PVC insulation with jet-black longitudinal tracer stripe
+            return `
+              <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#92400e" stroke-width="${w}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#09090b" stroke-width="${(w * 0.52).toFixed(2)}" stroke-linecap="${cap}"/>
+              <path d="${d}" fill="none" stroke="#6b7280" stroke-opacity="0.35" stroke-width="0.6" stroke-linecap="${cap}"/>
+            `;
+          }
+          // L1 = חום (Solid rich brown)
+          return `
+            <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
+            <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${w}" stroke-linecap="${cap}"/>
+            <path d="${d}" fill="none" stroke="#d97706" stroke-opacity="0.44" stroke-width="1.05" stroke-linecap="${cap}"/>
+          `;
+        };
+
+        // Helper: resolve exact Israeli conductor phase key for a device pole ('L1' | 'L2' | 'L3' | 'N')
+        const polePhaseKey = (item, poleIdx, isNeutralPole, is3PBoard) => {
+          if (isNeutralPole) return 'N';
+          if (!is3PBoard) return 'L1';
           if (item.width >= 3) {
-            const p3 = [
-              ['#854d0e', '#d97706'], // L1 = Brown (חום)
-              ['#c2410c', '#fb923c'], // L2 = Brown-Orange (חום-כתום)
-              ['#1c1917', '#78350f']  // L3 = Brown-Black (חום-שחור)
-            ];
-            return p3[poleIdx % 3];
+            return ['L1', 'L2', 'L3'][poleIdx % 3];
           }
           const ph = String(item.phase || 'L1');
-          if (ph === 'L2') return ['#c2410c', '#fb923c'];
-          if (ph === 'L3') return ['#1c1917', '#78350f'];
-          return ['#854d0e', '#d97706'];
+          if (ph === 'L2') return 'L2';
+          if (ph === 'L3') return 'L3';
+          return 'L1';
         };
 
         // Helper: render realistic deep recessed Phillips/Pozidriv terminal screw cavity (ABB style)
@@ -10392,7 +10424,16 @@
           const rowTopY = HEADER_H + rIdx * ROW_TOTAL_H;
           const ry = rowTopY + WIRE_TOP_H;
 
-          // Horizontal rear phase wire harnesses (Israeli standard: L1 brown, L2 brown-orange, L3 brown-black) spanning only active devices
+          const is3PBoard = m.systemType === '3P';
+          const topRailY = is3PBoard
+            ? { L1: rowTopY + 5, L2: rowTopY + 11, L3: rowTopY + 17, N: rowTopY + 23 }
+            : { L1: rowTopY + 11, N: rowTopY + 19 };
+          const botRailY = is3PBoard
+            ? { L1: ry + BREAKER_H + 8, L2: ry + BREAKER_H + 13.5, L3: ry + BREAKER_H + 19, N: ry + BREAKER_H + 24.5 }
+            : { L1: ry + BREAKER_H + 10, N: ry + BREAKER_H + 18 };
+          const railKeys = is3PBoard ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
+
+          // Horizontal rear 4-conductor harnesses (Israeli standard: חום, חום-כתום, חום-שחור, כחול) spanning only active devices
           if (showWires && row.items.length > 0) {
             const xs = row.items.map(it => {
               const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
@@ -10400,27 +10441,10 @@
             });
             const hx1 = Math.max(railX0 - 2, Math.min(...xs.map(a => a[0])) + 4);
             const hx2 = Math.min(railX0 + railW + 2, Math.max(...xs.map(a => a[1])) - 4);
-            const topTroughY = rowTopY + 7;
-            const botTroughY = ry + BREAKER_H + 6;
-            const is3PBoard = m.systemType === '3P';
-            if (is3PBoard) {
-              // Top feeder harness: L1 (חום), L2 (חום-כתום), L3 (חום-שחור)
-              parts.push(renderWire(`M ${hx1} ${topTroughY} L ${hx2} ${topTroughY}`, '#854d0e', '#d97706', 4.4));
-              parts.push(renderWire(`M ${hx1} ${topTroughY + 5} L ${hx2} ${topTroughY + 5}`, '#c2410c', '#fb923c', 4.2));
-              parts.push(renderWire(`M ${hx1} ${topTroughY + 10} L ${hx2} ${topTroughY + 10}`, '#1c1917', '#78350f', 4.0));
-              // Bottom outgoing phase harness: L1 / L2 / L3
-              parts.push(renderWire(`M ${hx1} ${botTroughY} L ${hx2} ${botTroughY}`, '#854d0e', '#d97706', 3.4));
-              parts.push(renderWire(`M ${hx1} ${botTroughY + 3.4} L ${hx2} ${botTroughY + 3.4}`, '#c2410c', '#fb923c', 3.4));
-              parts.push(renderWire(`M ${hx1} ${botTroughY + 6.8} L ${hx2} ${botTroughY + 6.8}`, '#1c1917', '#78350f', 3.4));
-            } else {
-              // Single-phase board: L1 (חום) + N (כחול) only on rows feeding main/RCD/RCBO
-              const hasNeutralDev = row.items.some(it => it.role === 'main' || it.role === 'rcd' || it.role === 'rcbo' || it.role === 'spd' || it.role === 'meter');
-              parts.push(renderWire(`M ${hx1} ${topTroughY + 3} L ${hx2} ${topTroughY + 3}`, '#854d0e', '#d97706', 4.6));
-              if (hasNeutralDev) {
-                parts.push(renderWire(`M ${hx1} ${topTroughY + 8.5} L ${hx2} ${topTroughY + 8.5}`, '#2563eb', '#93c5fd', 4.0));
-              }
-              parts.push(renderWire(`M ${hx1} ${botTroughY + 3} L ${hx2} ${botTroughY + 3}`, '#854d0e', '#d97706', 4.0));
-            }
+            railKeys.forEach((pk) => {
+              parts.push(renderPhaseWire(`M ${hx1} ${topRailY[pk]} L ${hx2} ${topRailY[pk]}`, pk, 4.2, false));
+              parts.push(renderPhaseWire(`M ${hx1} ${botRailY[pk]} L ${hx2} ${botRailY[pk]}`, pk, 3.8, false));
+            });
           }
 
           // Deep Recessed DIN Bay + Brushed Steel 35mm DIN Rail Bar
@@ -10445,24 +10469,32 @@
             const bw = item.width * MOD_W;
             const midX = bx + bw / 2;
             const isSel = !forExport && ui.selection && ui.selection.kind === item.kind && (item.id === null ? ui.selection.id === null : ui.selection.id === item.id);
-            const isNeutralLast = (item.role === 'rcd' || item.role === 'rcbo' || item.role === 'spd') && (item.width === 2 || item.width === 4);
+            const isNeutralLast = (item.width === 4) || (item.width === 2 && (item.role === 'rcd' || item.role === 'rcbo' || item.role === 'spd' || item.role === 'main' || item.role === 'mcb' || item.role === 'relay'));
 
-            // Insulated colored top & bottom wires entering/exiting each pole (rendered behind breaker body!)
+            // Insulated colored top & bottom wires seated EXACTLY on their matching color rail (behind breaker body!)
             if (showWires) {
+              const rTop = 8.5;
+              const rBot = 7.5;
               for (let p = 0; p < item.width; p++) {
                 const pcx = bx + p * MOD_W + MOD_W / 2;
                 const isN = isNeutralLast && p === item.width - 1;
-                const [wCol, wHi] = wireColorsForPole(item, p, isN);
-                const curveDir = (p % 2 === 0 ? -1 : 1) * 7;
-                // Top feeder wire arching smoothly from rear harness into top terminal
-                parts.push(renderWire(`M ${pcx + curveDir} ${rowTopY + 7} C ${pcx + curveDir} ${ry - 7}, ${pcx} ${ry - 5}, ${pcx} ${ry + 5}`, wCol, wHi, 4.5));
-                // Bottom outgoing wire dropping cleanly into lower harness
-                const botCol = isN ? '#2563eb' : (item.role === 'spd' ? '#16a34a' : wCol);
-                const botHi = isN ? '#93c5fd' : (item.role === 'spd' ? '#86efac' : wHi);
-                if (item.role === 'spd' && isN) {
-                  parts.push(renderPeWire(`M ${pcx} ${ry + BREAKER_H - 4} C ${pcx} ${ry + BREAKER_H + 5}, ${pcx + 8} ${ry + BREAKER_H + 8}, ${pcx + 14} ${ry + BREAKER_H + 10}`, 4.2));
+                const phKey = polePhaseKey(item, p, isN, is3PBoard);
+                const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+                const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+
+                // Top feeder wire: branches seamlessly off its exact matching color rail -> crisp 90° bend into top terminal
+                const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
+                parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
+
+                // Bottom outgoing wire: drops vertically out of bottom terminal -> crisp 90° bend flush onto its exact matching color rail
+                if (item.role === 'spd') {
+                  if (isN) {
+                    const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
+                    parts.push(renderPeWire(pePath, 4.0));
+                  }
                 } else {
-                  parts.push(renderWire(`M ${pcx} ${ry + BREAKER_H - 4} C ${pcx} ${ry + BREAKER_H + 5}, ${pcx - curveDir} ${ry + BREAKER_H + 8}, ${pcx - curveDir * 1.4} ${ry + BREAKER_H + 10}`, botCol, botHi, 3.8));
+                  const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+                  parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
                 }
               }
             }
