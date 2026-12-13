@@ -1,0 +1,939 @@
+// Azikr CAD — Core State, Constants, Auto-Save, Saved Projects, Presets & Multi-Board Engine
+'use strict';
+
+// =========================================================================
+// CONSTANTS & ISRAELI ELECTRICAL STANDARDS
+// =========================================================================
+const STORAGE_KEY = 'antigravity_sld_cad_v1';
+const PROJECTS_STORAGE_KEY = 'antigravity_sld_projects_v1';
+
+const LOAD_ICONS = [
+  { id: 'lighting', label: 'תאורה (מאור)' },
+  { id: 'socket', label: 'שקעי כוח / כללי' },
+  { id: 'ac', label: 'מיזוג אוויר (מזגן)' },
+  { id: 'boiler', label: 'דוד שמש / חימום' },
+  { id: 'stove', label: 'כיריים / תנור' },
+  { id: 'ev', label: 'עמדת טעינה (EV)' },
+  { id: 'motor', label: 'מנוע / משאבה' },
+  { id: 'shutter', label: 'תריס / שער חשמלי' },
+  { id: 'comm', label: 'תקשורת / אינטרנט' },
+  { id: 'subpanel', label: 'הזנה ללוח משנה' },
+  { id: 'general', label: 'צרכן כללי' }
+];
+
+const RATINGS = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160];
+const CROSS_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50];
+const CABLE_TYPES = ['NYY', 'XLPE (N2XY)', 'H07V-U (בצינור)', 'FRLS (חסינת אש)'];
+const INSTALL_METHODS = ['צינור סמוי', 'תעלת כבלים', 'התקנה גלויה', 'תת-קרקעי'];
+
+// Minimum copper cross-section (mm²) per MCB rating (Israeli standard conservative conduit rule)
+function minCrossSectionForBreaker(amps) {
+  if (amps <= 10) return 1.5;
+  if (amps <= 16) return 2.5;
+  if (amps <= 25) return 4;
+  if (amps <= 32) return 6;
+  if (amps <= 50) return 10;
+  if (amps <= 63) return 16;
+  if (amps <= 80) return 25;
+  if (amps <= 100) return 35;
+  return 50;
+}
+
+function polesToCount(poles) {
+  if (poles === '1P') return 1;
+  if (poles === '1P+N' || poles === '2P') return 2;
+  if (poles === '3P') return 3;
+  return 4; // 3P+N, 4P
+}
+
+function isThreePhasePoles(poles) {
+  return poles === '3P' || poles === '3P+N' || poles === '4P';
+}
+
+function defaultCoresForPoles(poles) {
+  return isThreePhasePoles(poles) ? 5 : 3;
+}
+
+function uid(prefix) {
+  return prefix + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+// =========================================================================
+// EMPTY BOARD INITIALIZER (ALWAYS STARTS BLANK)
+// =========================================================================
+function createEmptyBoard() {
+  const today = new Date().toISOString().slice(0, 10);
+  const firstFloor = createEmptyFloorPlan('קומת קרקע');
+  return {
+    meta: {
+      projectName: 'פרויקט חדש',
+      panelName: 'לוח חשמל חדש',
+      designer: '',
+      date: today,
+      rev: 'A',
+      systemType: '3P',
+      earthing: 'TN-C-S',
+      incomingCable: 'NYY 5x10mm²',
+      diversityFactor: 0.7,
+      flowDir: 'rtl',
+      mainBreaker: { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 },
+      hasMainRcd: false,
+      mainRcd: { poles: '4P', amps: 40, ma: 300, type: 'S' },
+      hasTransferSwitch: false,
+      transferSwitchSpec: '1-0-2 4P 40A',
+      hasSpd: false,
+      spdSpec: 'T2 4P 40kA',
+      hasPhaseRelay: false,
+      phaseRelaySpec: '3P U</U>',
+      hasMeter: false
+    },
+    rcdGroups: [],
+    circuits: [],
+    floorPlans: [firstFloor],
+    activeFloorIdx: 0,
+    floorPlan: firstFloor
+  };
+}
+
+// =========================================================================
+// STATE MANAGEMENT, AUTO-SAVE, SAVED PROJECTS & ISRAELI BOARD TEMPLATES
+// =========================================================================
+const PANEL_PRESET_TEMPLATES = [
+  {
+    id: 'studio_1p',
+    badge: '1×40A',
+    title: 'יחידת דיור (חד-פאזי)',
+    desc: 'פחת 2P 40A + 6 מעגלים: תאורה, שקעים, מזגן, דוד, מקרר וכביסה'
+  },
+  {
+    id: 'apt_3r_3p',
+    badge: '3×25A',
+    title: 'דירת 3 חדרים (תלת-פאזי)',
+    desc: '2 פחתים 4P 40A + 10 מעגלים מאוזנים לתאורה, שקעים, מזגנים, דוד ומטבח'
+  },
+  {
+    id: 'apt_5r_3p',
+    badge: '3×40A',
+    title: 'דירת 5 חדרים מלאה + SPD',
+    desc: '3 פחתים 4P + מגן ברקים SPD + 15 מעגלים כולל כיריים 3P, תנור, מדיח, 3 מזגנים ודוד'
+  },
+  {
+    id: 'villa_ev_3p',
+    badge: '3×63A + EV',
+    title: 'בית פרטי + עמדת EV + פחת S',
+    desc: 'פחת ראשי סלקטיבי 300mA S + SPD + 3 פחתים 63A + RCBO Type B לעמדת טעינה 11kW'
+  },
+  {
+    id: 'office_3p',
+    badge: '3×40A מסחרי',
+    title: 'משרד / חנות (תלת-פאזי)',
+    desc: 'SPD + 2 פחתים + RCBO ייעודי לתקשורת/שרתים, מיזוג 3P, תאורת חירום ועמדות עבודה'
+  }
+];
+
+function createPresetBoard(templateId) {
+  const b = createEmptyBoard();
+  const mkC = (opts) => ({
+    id: uid('c'),
+    name: opts.name,
+    rcdGroupId: opts.rcd || 'none',
+    device: opts.device || 'MCB',
+    poles: opts.poles || '1P',
+    amps: opts.amps || 16,
+    curve: opts.curve || 'C',
+    phase: opts.phase || 'L1',
+    cableType: opts.cableType || 'H07V-U (בצינור)',
+    cores: opts.cores || 3,
+    crossSection: opts.sec || 2.5,
+    install: opts.install || 'צינור סמוי',
+    kw: opts.kw ?? 2.0,
+    lengthM: opts.len || 15,
+    icon: opts.icon || 'socket',
+    hasSeriesRcd: false,
+    ...(opts.rcdMa ? { rcdMa: opts.rcdMa } : {}),
+    ...(opts.rcdType ? { rcdType: opts.rcdType } : {})
+  });
+
+  if (templateId === 'studio_1p') {
+    b.meta.projectName = 'יחידת דיור — תבנית';
+    b.meta.panelName = 'לוח דירתי חד-פאזי';
+    b.meta.systemType = '1P';
+    b.meta.incomingCable = 'NYY 3x10mm²';
+    b.meta.mainBreaker = { type: 'MCB', poles: '1P+N', amps: 40, curve: 'C', ka: 10 };
+    const r1 = { id: uid('rcd'), name: 'פחת ראשי', poles: '2P', amps: 40, ma: 30, type: 'A' };
+    b.rcdGroups = [r1];
+    b.circuits = [
+      mkC({ name: 'תאורה כללית', rcd: r1.id, amps: 10, sec: 1.5, kw: 0.8, icon: 'lighting', len: 14 }),
+      mkC({ name: 'שקעי חדר וסלון', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.0, icon: 'socket', len: 16 }),
+      mkC({ name: 'שקעי מטבחון ומקרר', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.4, icon: 'socket', len: 14 }),
+      mkC({ name: 'מזגן 1.5 כ״ס', rcd: r1.id, amps: 16, sec: 2.5, kw: 1.8, icon: 'ac', len: 18 }),
+      mkC({ name: 'דוד שמש', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.5, icon: 'boiler', len: 20 }),
+      mkC({ name: 'מכונת כביסה', rcd: r1.id, amps: 16, sec: 2.5, kw: 2.2, icon: 'socket', len: 15 })
+    ];
+    return b;
+  }
+
+  if (templateId === 'apt_3r_3p') {
+    b.meta.projectName = 'דירת 3 חדרים — תבנית';
+    b.meta.panelName = 'לוח ראשי דירתי';
+    b.meta.systemType = '3P';
+    b.meta.incomingCable = 'NYY 5x10mm²';
+    b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 25, curve: 'C', ka: 10 };
+    const r1 = { id: uid('rcd'), name: 'פחת תאורה ושקעים', poles: '4P', amps: 40, ma: 30, type: 'A' };
+    const r2 = { id: uid('rcd'), name: 'פחת מטבח וכוח', poles: '4P', amps: 40, ma: 30, type: 'A' };
+    b.rcdGroups = [r1, r2];
+    b.circuits = [
+      mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 0.9, icon: 'lighting', len: 16 }),
+      mkC({ name: 'תאורה חדרים ורחצה', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.8, icon: 'lighting', len: 18 }),
+      mkC({ name: 'שקעי סלון ותקשורת', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.0, icon: 'socket', len: 15 }),
+      mkC({ name: 'שקעי חדרי שינה', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 1.8, icon: 'socket', len: 20 }),
+      mkC({ name: 'מזגן סלון', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.4, icon: 'ac', len: 18 }),
+      mkC({ name: 'מזגן חדר שינה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 1.6, icon: 'ac', len: 22 }),
+      mkC({ name: 'שקעי שירות מטבח', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 14 }),
+      mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 3.0, icon: 'stove', len: 14 }),
+      mkC({ name: 'דוד שמש', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.5, icon: 'boiler', len: 22 }),
+      mkC({ name: 'מכונת כביסה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 })
+    ];
+    return b;
+  }
+
+  if (templateId === 'villa_ev_3p') {
+    b.meta.projectName = 'בית פרטי + EV — תבנית';
+    b.meta.panelName = 'לוח ראשי בית פרטי';
+    b.meta.systemType = '3P';
+    b.meta.incomingCable = 'NYY 5x16mm²';
+    b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 63, curve: 'C', ka: 10 };
+    b.meta.hasMainRcd = true;
+    b.meta.mainRcd = { poles: '4P', amps: 63, ma: 300, type: 'S' };
+    b.meta.hasSpd = true;
+    b.meta.spdSpec = 'T2 4P 40kA';
+    const r1 = { id: uid('rcd'), name: 'פחת קומת קרקע', poles: '4P', amps: 63, ma: 30, type: 'A' };
+    const r2 = { id: uid('rcd'), name: 'פחת מטבח ומיזוג', poles: '4P', amps: 63, ma: 30, type: 'A' };
+    const r3 = { id: uid('rcd'), name: 'פחת חוץ וחדרים', poles: '4P', amps: 63, ma: 30, type: 'A' };
+    b.rcdGroups = [r1, r2, r3];
+    b.circuits = [
+      mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.1, icon: 'lighting', len: 18 }),
+      mkC({ name: 'שקעי סלון ופינת אוכל', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.2, icon: 'socket', len: 18 }),
+      mkC({ name: 'תריסים חשמליים', rcd: r1.id, amps: 10, phase: 'L3', sec: 1.5, kw: 1.0, icon: 'shutter', len: 22 }),
+      mkC({ name: 'כיריים אינדוקציה (3P)', rcd: r2.id, poles: '3P', amps: 16, phase: '3~', cores: 5, sec: 2.5, kw: 7.2, icon: 'stove', len: 16 }),
+      mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 3.2, icon: 'stove', len: 16 }),
+      mkC({ name: 'מדיח כלים', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+      mkC({ name: 'מיזוג מרכזי (3P)', rcd: r2.id, poles: '3P', amps: 20, phase: '3~', cores: 5, sec: 4, kw: 6.5, icon: 'ac', len: 24 }),
+      mkC({ name: 'דוד שמש', rcd: r3.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.5, icon: 'boiler', len: 26 }),
+      mkC({ name: 'תאורת גינה ושער', rcd: r3.id, amps: 10, phase: 'L1', cableType: 'NYY', sec: 2.5, kw: 1.2, icon: 'lighting', len: 30 }),
+      mkC({ name: 'כביסה ומייבש', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.8, icon: 'socket', len: 18 }),
+      mkC({ name: 'עמדת טעינה EV 11kW', rcd: 'none', device: 'RCBO', poles: '3P+N', amps: 20, phase: '3~', cableType: 'XLPE (N2XY)', cores: 5, sec: 6, kw: 11.0, icon: 'ev', len: 28, rcdMa: 30, rcdType: 'B' })
+    ];
+    return b;
+  }
+
+  if (templateId === 'office_3p') {
+    b.meta.projectName = 'משרד / חנות — תבנית';
+    b.meta.panelName = 'לוח חשמל מסחרי';
+    b.meta.systemType = '3P';
+    b.meta.incomingCable = 'NYY 5x16mm²';
+    b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+    b.meta.hasSpd = true;
+    b.meta.spdSpec = 'T2 4P 40kA';
+    const r1 = { id: uid('rcd'), name: 'פחת תאורה ועמדות', poles: '4P', amps: 40, ma: 30, type: 'A' };
+    const r2 = { id: uid('rcd'), name: 'פחת מיזוג ומטבחון', poles: '4P', amps: 40, ma: 30, type: 'A' };
+    b.rcdGroups = [r1, r2];
+    b.circuits = [
+      mkC({ name: 'תאורה ראשית LED', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.2, icon: 'lighting', len: 20 }),
+      mkC({ name: 'תאורת חירום ושילוט', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.4, icon: 'lighting', len: 22 }),
+      mkC({ name: 'שקעי עמדות א׳', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.4, icon: 'socket', len: 18 }),
+      mkC({ name: 'שקעי עמדות ב׳', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 22 }),
+      mkC({ name: 'מיזוג VRF תלת-פאזי', rcd: r2.id, poles: '3P', amps: 25, phase: '3~', cores: 5, sec: 6, kw: 9.0, icon: 'ac', len: 25 }),
+      mkC({ name: 'מטבחון ובר מים', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.8, icon: 'socket', len: 16 }),
+      mkC({ name: 'מקרר ומיקרוגל', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+      mkC({ name: 'ארון תקשורת ושרתים', rcd: 'none', device: 'RCBO', poles: '1P+N', amps: 16, phase: 'L1', sec: 2.5, kw: 1.8, icon: 'comm', len: 15, rcdMa: 30, rcdType: 'A' })
+    ];
+    return b;
+  }
+
+  // Default: apt_5r_3p (5-room Israeli apartment)
+  b.meta.projectName = 'דירת 5 חדרים — תבנית';
+  b.meta.panelName = 'לוח ראשי דירתי';
+  b.meta.systemType = '3P';
+  b.meta.incomingCable = 'NYY 5x10mm²';
+  b.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+  b.meta.hasSpd = true;
+  b.meta.spdSpec = 'T2 4P 40kA';
+  const r1 = { id: uid('rcd'), name: 'פחת תאורה ושקעים', poles: '4P', amps: 40, ma: 30, type: 'A' };
+  const r2 = { id: uid('rcd'), name: 'פחת מטבח וכוח', poles: '4P', amps: 40, ma: 30, type: 'A' };
+  const r3 = { id: uid('rcd'), name: 'פחת מיזוג ודוד', poles: '4P', amps: 40, ma: 30, type: 'A' };
+  b.rcdGroups = [r1, r2, r3];
+  b.circuits = [
+    mkC({ name: 'תאורה סלון ומטבח', rcd: r1.id, amps: 10, phase: 'L1', sec: 1.5, kw: 1.0, icon: 'lighting', len: 16 }),
+    mkC({ name: 'תאורה חדרי שינה', rcd: r1.id, amps: 10, phase: 'L2', sec: 1.5, kw: 0.9, icon: 'lighting', len: 22 }),
+    mkC({ name: 'שקעי סלון ותקשורת', rcd: r1.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 16 }),
+    mkC({ name: 'שקעי חדרים א׳-ב׳', rcd: r1.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.0, icon: 'socket', len: 22 }),
+    mkC({ name: 'שקעי הורים ורחצה', rcd: r1.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.0, icon: 'socket', len: 24 }),
+    mkC({ name: 'כיריים אינדוקציה 3P', rcd: r2.id, poles: '3P', amps: 16, phase: '3~', cores: 5, sec: 2.5, kw: 7.2, icon: 'stove', len: 15 }),
+    mkC({ name: 'תנור אפייה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 3.2, icon: 'stove', len: 15 }),
+    mkC({ name: 'מדיח כלים', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.2, icon: 'socket', len: 15 }),
+    mkC({ name: 'שקעי שירות מטבח', rcd: r2.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.5, icon: 'socket', len: 14 }),
+    mkC({ name: 'מכונת כביסה', rcd: r2.id, amps: 16, phase: 'L3', sec: 2.5, kw: 2.2, icon: 'socket', len: 18 }),
+    mkC({ name: 'מייבש כביסה', rcd: r2.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.4, icon: 'socket', len: 18 }),
+    mkC({ name: 'מזגן סלון', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.6, icon: 'ac', len: 18 }),
+    mkC({ name: 'מזגן חדר הורים', rcd: r3.id, amps: 16, phase: 'L3', sec: 2.5, kw: 1.8, icon: 'ac', len: 24 }),
+    mkC({ name: 'מזגני חדרים', rcd: r3.id, amps: 16, phase: 'L1', sec: 2.5, kw: 2.0, icon: 'ac', len: 24 }),
+    mkC({ name: 'דוד שמש', rcd: r3.id, amps: 16, phase: 'L2', sec: 2.5, kw: 2.5, icon: 'boiler', len: 22 })
+  ];
+  return b;
+}
+
+function loadSavedProjectsList() {
+  try {
+    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSavedProjectsList(list) {
+  try {
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors
+  }
+  updateSavedProjectsBadge(list.length);
+}
+
+function updateSavedProjectsBadge(count) {
+  const el = document.getElementById('export-saved-count');
+  if (el) el.textContent = String(typeof count === 'number' ? count : loadSavedProjectsList().length);
+}
+
+function loadAutosavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createEmptyBoard();
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.meta && Array.isArray(parsed.circuits)) {
+      if (!Array.isArray(parsed.rcdGroups)) parsed.rcdGroups = [];
+      return parsed;
+    }
+  } catch {
+    // Ignore malformed localStorage
+  }
+  return createEmptyBoard();
+}
+
+let state = null; // Initialized on boot in js/app.js after all tab modules load
+let ui = {
+  view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
+  selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
+  paperMode: true,
+  showTable: false,
+  sldCompact: false,
+  panelCols: 18,
+  panelRows: 0,
+  panelShowLabels: true,
+  panelShowWires: true,
+  zoom: 1,
+  panX: 24,
+  panY: 16,
+  fpTool: 'select', // 'select' | 'box' | 'place' | 'wire' | 'conduit' | 'opening' | 'wall' | 'furn' | 'measure' | 'note' | 'calibrate'
+  fpOpeningType: 'door',
+  fpFurnType: 'kitchen',
+  fpWireFromId: null,
+  fpCircuitId: '__new__',
+  fpSymbol: 'socket',
+  fpColorMode: 'phase', // 'phase' | 'system' | 'mono'
+  fpSpotlightCircId: '',
+  fpLocks: { structure: false, furniture: false, electrical: false, annotations: false },
+  fpVis: { furniture: true, wires: true, annotations: true },
+  fpMultiSel: [],
+  fpGridSnapM: 0,
+  fpOrtho: false,
+  fpSpacePan: false,
+  fpPolyDraft: null,
+  fpZoom: 1,
+  fpPanX: 20,
+  fpPanY: 16,
+  search: '',
+  filterPhase: 'all'
+};
+
+const historyStack = [];
+const redoStack = [];
+let lastSvgWidth = 1100;
+let lastSvgHeight = 790;
+
+function persistState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Also keep matching Saved Project library entry in sync automatically
+    if (state && state.projectId) {
+      const list = loadSavedProjectsList();
+      const idx = list.findIndex(p => p.id === state.projectId);
+      if (idx >= 0) {
+        const m = state.meta || {};
+        const mb = m.mainBreaker || { amps: 40 };
+        list[idx] = {
+          ...list[idx],
+          name: m.projectName || 'פרויקט ללא שם',
+          panelName: m.panelName || 'לוח חשמל',
+          systemLabel: m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`,
+          circuitsCount: Array.isArray(state.circuits) ? state.circuits.length : 0,
+          updatedAt: new Date().toISOString(),
+          data: JSON.parse(JSON.stringify(state))
+        };
+        saveSavedProjectsList(list);
+      }
+    }
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+function saveCurrentProjectToLibrary(asCopy) {
+  const list = loadSavedProjectsList();
+  const m = state.meta || {};
+  const mb = m.mainBreaker || { amps: 40 };
+  const now = new Date().toISOString();
+  let pid = (!asCopy && state.projectId) ? state.projectId : uid('proj');
+  state.projectId = pid;
+  const entry = {
+    id: pid,
+    name: m.projectName || 'פרויקט ללא שם',
+    panelName: m.panelName || 'לוח חשמל',
+    systemLabel: m.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`,
+    circuitsCount: Array.isArray(state.circuits) ? state.circuits.length : 0,
+    updatedAt: now,
+    data: JSON.parse(JSON.stringify(state))
+  };
+  const existingIdx = list.findIndex(p => p.id === pid);
+  if (existingIdx >= 0) {
+    list[existingIdx] = entry;
+  } else {
+    list.unshift(entry);
+  }
+  saveSavedProjectsList(list);
+  persistState();
+  renderProjectsModal();
+  showToast(existingIdx >= 0 ? `הפרויקט "${entry.name}" עודכן בספרייה` : `הפרויקט "${entry.name}" נשמר בספריית הפרויקטים`);
+}
+
+function openSavedProject(projId) {
+  const list = loadSavedProjectsList();
+  const found = list.find(p => p.id === projId);
+  if (!found || !found.data) return;
+  commitChange(() => {
+    state = JSON.parse(JSON.stringify(found.data));
+    state.projectId = found.id;
+    ensureFloorPlans();
+    ui.selection = { kind: 'panel', id: null };
+  });
+  const modal = document.getElementById('projects-modal');
+  if (modal) modal.classList.add('hidden');
+  setTimeout(() => {
+    if (ui.view === 'panel') fitPanelToViewport();
+    else if (ui.view === 'floorplan') refreshFpForViewport();
+    else refreshSldForViewport();
+  }, 40);
+  showToast(`נפתח הפרויקט "${found.name}"`);
+}
+
+function duplicateSavedProject(projId) {
+  const list = loadSavedProjectsList();
+  const found = list.find(p => p.id === projId);
+  if (!found || !found.data) return;
+  const copyData = JSON.parse(JSON.stringify(found.data));
+  const newId = uid('proj');
+  copyData.projectId = newId;
+  if (copyData.meta) copyData.meta.projectName = `${found.name} (עותק)`;
+  const copyEntry = {
+    ...found,
+    id: newId,
+    name: `${found.name} (עותק)`,
+    updatedAt: new Date().toISOString(),
+    data: copyData
+  };
+  list.unshift(copyEntry);
+  saveSavedProjectsList(list);
+  renderProjectsModal();
+  showToast(`נוצר עותק "${copyEntry.name}"`);
+}
+
+function deleteSavedProject(projId) {
+  const list = loadSavedProjectsList();
+  const next = list.filter(p => p.id !== projId);
+  if (state.projectId === projId) delete state.projectId;
+  saveSavedProjectsList(next);
+  persistState();
+  renderProjectsModal();
+  showToast('הפרויקט נמחק מהספרייה');
+}
+
+function loadPresetBoardTemplate(templateId) {
+  const tpl = PANEL_PRESET_TEMPLATES.find(t => t.id === templateId);
+  commitChange(() => {
+    state = createPresetBoard(templateId);
+    ensureFloorPlans();
+    ui.selection = { kind: 'panel', id: null };
+  });
+  const modal = document.getElementById('projects-modal');
+  if (modal) modal.classList.add('hidden');
+  setTimeout(() => {
+    if (ui.view === 'panel') fitPanelToViewport();
+    else if (ui.view === 'floorplan') refreshFpForViewport();
+    else refreshSldForViewport();
+  }, 40);
+  showToast(`נטענה תבנית: ${tpl ? tpl.title : templateId}`);
+}
+
+function renderProjectsModal() {
+  const tplGrid = document.getElementById('projects-templates-grid');
+  const listEl = document.getElementById('projects-saved-list');
+  if (!tplGrid || !listEl) return;
+
+  tplGrid.innerHTML = PANEL_PRESET_TEMPLATES.map(t => `
+    <button type="button" data-load-preset="${esc(t.id)}" class="text-right p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--secondary)] transition-colors flex flex-col gap-1">
+      <div class="flex items-center justify-between gap-1.5 w-full">
+        <strong class="text-xs text-[var(--foreground)]">${esc(t.title)}</strong>
+        <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)] font-mono font-bold text-[10px] ltr-num shrink-0">${esc(t.badge)}</span>
+      </div>
+      <span class="text-[11px] text-[var(--muted-foreground)] leading-snug">${esc(t.desc)}</span>
+    </button>
+  `).join('');
+
+  tplGrid.querySelectorAll('[data-load-preset]').forEach(btn => {
+    btn.addEventListener('click', () => loadPresetBoardTemplate(btn.getAttribute('data-load-preset')));
+  });
+
+  const searchQ = (document.getElementById('inp-projects-search')?.value || '').trim().toLowerCase();
+  const list = loadSavedProjectsList();
+  updateSavedProjectsBadge(list.length);
+  const filtered = searchQ
+    ? list.filter(p => (p.name || '').toLowerCase().includes(searchQ) || (p.panelName || '').toLowerCase().includes(searchQ))
+    : list;
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div class="p-4 rounded-xl bg-[var(--card)] border border-dashed border-[var(--border)] text-center text-[var(--muted-foreground)]">
+      ${list.length ? 'לא נמצאו פרויקטים התואמים לחיפוש.' : 'טרם נשמרו פרויקטים בספרייה — לחץ על "+ שמור פרויקט נוכחי" כדי לשמור לקוח/פרויקט למעבר מהיר.'}
+    </div>`;
+    return;
+  }
+
+  const fmtDate = (iso) => {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    } catch { return ''; }
+  };
+
+  listEl.innerHTML = filtered.map(p => {
+    const isCur = state && state.projectId === p.id;
+    return `
+      <div class="p-2.5 rounded-xl bg-[var(--card)] border ${isCur ? 'border-[var(--primary)]' : 'border-[var(--border)]'} flex items-center justify-between gap-2 flex-wrap">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <strong class="text-xs truncate">${esc(p.name)}</strong>
+            ${isCur ? '<span class="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold">פתוח כעת</span>' : ''}
+            <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] font-mono text-[10px] ltr-num">${esc(p.systemLabel || '3×40A')}</span>
+          </div>
+          <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+            ${esc(p.panelName)} • ${Number(p.circuitsCount || 0)} מעגלים • עודכן: <span class="ltr-num">${esc(fmtDate(p.updatedAt))}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-proj-open="${esc(p.id)}" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">פתח</button>
+          <button type="button" data-proj-dup="${esc(p.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל</button>
+          <button type="button" data-proj-del="${esc(p.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-[var(--error)] hover:bg-[var(--secondary)]">מחק</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-proj-open]').forEach(btn => {
+    btn.addEventListener('click', () => openSavedProject(btn.getAttribute('data-proj-open')));
+  });
+  listEl.querySelectorAll('[data-proj-dup]').forEach(btn => {
+    btn.addEventListener('click', () => duplicateSavedProject(btn.getAttribute('data-proj-dup')));
+  });
+  listEl.querySelectorAll('[data-proj-del]').forEach(btn => {
+    btn.addEventListener('click', () => deleteSavedProject(btn.getAttribute('data-proj-del')));
+  });
+}
+
+function openProjectsModal() {
+  renderProjectsModal();
+  const modal = document.getElementById('projects-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function pushHistory() {
+  historyStack.push(JSON.stringify(state));
+  if (historyStack.length > 40) historyStack.shift();
+  redoStack.length = 0;
+  updateUndoRedoButtons();
+}
+
+function commitChange(mutator, skipHistory) {
+  if (!skipHistory) pushHistory();
+  mutator();
+  persistState();
+  renderAll();
+}
+
+function undo() {
+  if (!historyStack.length) return;
+  redoStack.push(JSON.stringify(state));
+  state = JSON.parse(historyStack.pop());
+  persistState();
+  updateUndoRedoButtons();
+  renderAll();
+  showToast('בוטלה פעולה אחרונה');
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  historyStack.push(JSON.stringify(state));
+  state = JSON.parse(redoStack.pop());
+  persistState();
+  updateUndoRedoButtons();
+  renderAll();
+  showToast('הפעולה שוחזרה');
+}
+
+function updateUndoRedoButtons() {
+  const u = document.getElementById('btn-undo');
+  const r = document.getElementById('btn-redo');
+  const canUndo = historyStack.length > 0;
+  const canRedo = redoStack.length > 0;
+  if (u) u.disabled = !canUndo;
+  if (r) r.disabled = !canRedo;
+  document.querySelectorAll('[data-undo-btn]').forEach(b => { b.disabled = !canUndo; });
+  document.querySelectorAll('[data-redo-btn]').forEach(b => { b.disabled = !canRedo; });
+}
+
+// =========================================================================
+// MASTER RENDER
+// =========================================================================
+// PRIORITY 3: MULTI-BOARD / SUB-PANELS ENGINE (MAIN + SUB-PANELS WITH LOAD CASCADE)
+// =========================================================================
+function snapshotActiveBoardFields() {
+  return {
+    meta: JSON.parse(JSON.stringify(state.meta || {})),
+    rcdGroups: JSON.parse(JSON.stringify(state.rcdGroups || [])),
+    circuits: JSON.parse(JSON.stringify(state.circuits || [])),
+    dinOrder: Array.isArray(state.dinOrder) ? [...state.dinOrder] : [],
+    inspection: state.inspection ? JSON.parse(JSON.stringify(state.inspection)) : undefined
+  };
+}
+
+function ensureProjectBoards() {
+  if (!Array.isArray(state.boards) || state.boards.length === 0) {
+    const mainId = state.activeBoardId || 'board_main';
+    state.boards = [{
+      id: mainId,
+      isMain: true,
+      linkedCircuitId: null,
+      ...snapshotActiveBoardFields()
+    }];
+    state.activeBoardId = mainId;
+  }
+  if (!state.activeBoardId || !state.boards.some(b => b.id === state.activeBoardId)) {
+    state.activeBoardId = state.boards[0].id;
+  }
+  return state.boards;
+}
+
+function syncActiveBoardIntoList() {
+  const boards = ensureProjectBoards();
+  const cur = boards.find(b => b.id === state.activeBoardId);
+  if (cur) {
+    const snap = snapshotActiveBoardFields();
+    cur.meta = snap.meta;
+    cur.rcdGroups = snap.rcdGroups;
+    cur.circuits = snap.circuits;
+    cur.dinOrder = snap.dinOrder;
+    cur.inspection = snap.inspection;
+  }
+}
+
+function syncSubPanelFeederLoads() {
+  const boards = ensureProjectBoards();
+  const mainBoard = boards.find(b => b.isMain) || boards[0];
+  if (!mainBoard) return;
+  const mainCircs = (state.activeBoardId === mainBoard.id) ? state.circuits : mainBoard.circuits;
+  if (!Array.isArray(mainCircs)) return;
+  boards.forEach(b => {
+    if (b.isMain || !b.linkedCircuitId) return;
+    const feeder = mainCircs.find(c => c.id === b.linkedCircuitId);
+    if (!feeder) return;
+    const subCircs = (state.activeBoardId === b.id) ? state.circuits : (b.circuits || []);
+    const subMeta = (state.activeBoardId === b.id) ? state.meta : (b.meta || {});
+    const subKw = subCircs.filter(c => c.device !== 'Reserve').reduce((s, c) => s + Math.max(0, Number(c.kw) || 0), 0);
+    const subDf = Number(subMeta.diversityFactor) || 0.7;
+    const effKw = Math.max(0.5, Number((subKw * subDf).toFixed(1)));
+    feeder.kw = effKw;
+    if (subMeta.panelName) feeder.name = `הזנה — ${subMeta.panelName}`;
+  });
+}
+
+function switchActiveBoard(boardId) {
+  const boards = ensureProjectBoards();
+  if (boardId === state.activeBoardId) return;
+  const target = boards.find(b => b.id === boardId);
+  if (!target) return;
+  commitChange(() => {
+    syncActiveBoardIntoList();
+    syncSubPanelFeederLoads();
+    // Re-sync mainBoard if we just updated feeder loads
+    const tgt = state.boards.find(b => b.id === boardId);
+    state.activeBoardId = tgt.id;
+    state.meta = JSON.parse(JSON.stringify(tgt.meta));
+    state.rcdGroups = JSON.parse(JSON.stringify(tgt.rcdGroups || []));
+    state.circuits = JSON.parse(JSON.stringify(tgt.circuits || []));
+    state.dinOrder = Array.isArray(tgt.dinOrder) ? [...tgt.dinOrder] : [];
+    state.inspection = tgt.inspection ? JSON.parse(JSON.stringify(tgt.inspection)) : undefined;
+    ui.selection = { kind: 'panel', id: null };
+    ui.selectedDinKey = '';
+    syncSubPanelFeederLoads();
+  });
+  setTimeout(() => {
+    if (ui.view === 'panel') fitPanelToViewport();
+    else if (ui.view === 'canvas') refreshSldForViewport();
+  }, 35);
+  showToast(`עברת ל-${state.meta.panelName || 'לוח'}`);
+}
+
+function addSubPanel() {
+  commitChange(() => {
+    const boards = ensureProjectBoards();
+    syncActiveBoardIntoList();
+    const mainBoard = boards.find(b => b.isMain) || boards[0];
+    const subIdx = boards.filter(b => !b.isMain).length + 1;
+    const is3P = (mainBoard.meta && mainBoard.meta.systemType) === '3P';
+    const subName = `לוח משנה ${subIdx}`;
+    const subId = uid('board');
+    const feederId = uid('c');
+
+    // Create linked feeder circuit on Main Panel (icon: 'subpanel', no group RCD needed!)
+    const feederCirc = {
+      id: feederId,
+      name: `הזנה — ${subName}`,
+      rcdGroupId: 'none',
+      device: 'MCB',
+      poles: is3P ? '3P' : '1P',
+      amps: 25,
+      curve: 'C',
+      phase: is3P ? '3~' : 'L1',
+      cableType: 'NYY',
+      cores: is3P ? 5 : 3,
+      crossSection: 6,
+      install: 'צינור סמוי',
+      kw: 3.5,
+      lengthM: 20,
+      icon: 'subpanel',
+      hasSeriesRcd: false,
+      linkedSubPanelId: subId
+    };
+    if (state.activeBoardId === mainBoard.id) {
+      state.circuits.push(feederCirc);
+      mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+    } else {
+      mainBoard.circuits = [...(mainBoard.circuits || []), feederCirc];
+    }
+
+    // Create starter Sub-Panel board with 1 RCD + 2 starter circuits
+    const subRcdId = uid('rcd');
+    const today = (mainBoard.meta && mainBoard.meta.date) || new Date().toISOString().slice(0, 10);
+    const subBoard = {
+      id: subId,
+      isMain: false,
+      linkedCircuitId: feederId,
+      meta: {
+        ...JSON.parse(JSON.stringify(mainBoard.meta)),
+        panelName: subName,
+        date: today,
+        incomingCable: is3P ? 'NYY 5x6mm²' : 'NYY 3x6mm²',
+        mainBreaker: { type: 'MCB', poles: is3P ? '3P' : '1P', amps: 25, curve: 'C', ka: 10 },
+        hasMainRcd: false,
+        hasTransferSwitch: false,
+        hasSpd: false,
+        hasPhaseRelay: false,
+        hasMeter: false
+      },
+      rcdGroups: [{ id: subRcdId, name: 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
+      circuits: [
+        { id: uid('c'), name: 'תאורה אזורית', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 10, curve: 'C', phase: 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 1.5, install: 'צינור סמוי', kw: 1.0, lengthM: 12, icon: 'lighting', hasSeriesRcd: false },
+        { id: uid('c'), name: 'שקעי שירות', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 16, curve: 'C', phase: is3P ? 'L2' : 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 2.5, install: 'צינור סמוי', kw: 2.2, lengthM: 14, icon: 'socket', hasSeriesRcd: false }
+      ],
+      dinOrder: []
+    };
+    boards.push(subBoard);
+
+    // Switch immediately into the newly created Sub-Panel
+    state.activeBoardId = subId;
+    state.meta = JSON.parse(JSON.stringify(subBoard.meta));
+    state.rcdGroups = JSON.parse(JSON.stringify(subBoard.rcdGroups));
+    state.circuits = JSON.parse(JSON.stringify(subBoard.circuits));
+    state.dinOrder = [];
+    state.inspection = undefined;
+    ui.selection = { kind: 'panel', id: null };
+    ui.selectedDinKey = '';
+    syncSubPanelFeederLoads();
+  });
+  setTimeout(() => {
+    if (ui.view === 'panel') fitPanelToViewport();
+    else if (ui.view === 'canvas') refreshSldForViewport();
+  }, 35);
+  showToast(`נוסף ${state.meta.panelName} וחובר אוטומטית למעגל הזנה בלוח הראשי!`);
+}
+
+function deleteSubPanel(boardId) {
+  const boards = ensureProjectBoards();
+  const target = boards.find(b => b.id === boardId);
+  if (!target || target.isMain) return;
+  commitChange(() => {
+    syncActiveBoardIntoList();
+    const mainBoard = boards.find(b => b.isMain) || boards[0];
+    // Remove linked feeder circuit from Main Panel
+    if (target.linkedCircuitId) {
+      if (state.activeBoardId === mainBoard.id) {
+        state.circuits = state.circuits.filter(c => c.id !== target.linkedCircuitId);
+        mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+      } else {
+        mainBoard.circuits = (mainBoard.circuits || []).filter(c => c.id !== target.linkedCircuitId);
+      }
+    }
+    state.boards = boards.filter(b => b.id !== boardId);
+    if (state.activeBoardId === boardId) {
+      state.activeBoardId = mainBoard.id;
+      state.meta = JSON.parse(JSON.stringify(mainBoard.meta));
+      state.rcdGroups = JSON.parse(JSON.stringify(mainBoard.rcdGroups || []));
+      state.circuits = JSON.parse(JSON.stringify(mainBoard.circuits || []));
+      state.dinOrder = Array.isArray(mainBoard.dinOrder) ? [...mainBoard.dinOrder] : [];
+      state.inspection = mainBoard.inspection ? JSON.parse(JSON.stringify(mainBoard.inspection)) : undefined;
+      ui.selection = { kind: 'panel', id: null };
+      ui.selectedDinKey = '';
+    }
+  });
+  showToast('לוח המשנה ומעגל ההזנה המקושר הוסרו');
+}
+
+function renderProjectBoardsBar() {
+  const bar = document.getElementById('project-boards-bar');
+  const tabsEl = document.getElementById('project-boards-tabs');
+  const noteEl = document.getElementById('project-boards-cascade-note');
+  if (!bar || !tabsEl) return;
+  const boards = ensureProjectBoards();
+  syncActiveBoardIntoList();
+  if (boards.length <= 1) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  tabsEl.innerHTML = boards.map(b => {
+    const isCur = b.id === state.activeBoardId;
+    const bm = isCur ? state.meta : (b.meta || {});
+    const mb = bm.mainBreaker || { amps: 40 };
+    const sys = bm.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
+    const cCnt = (isCur ? state.circuits : (b.circuits || [])).length;
+    return `
+      <div class="inline-flex flex-nowrap items-center shrink-0 rounded-lg border ${isCur ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'} overflow-hidden" style="height:24px;">
+        <button type="button" data-switch-board="${esc(b.id)}" class="px-2.5 h-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:opacity-90">
+          <span>${b.isMain ? '⚡' : '🔌'} ${esc(bm.panelName || (b.isMain ? 'לוח ראשי' : 'לוח משנה'))}</span>
+          <span class="font-mono text-[10px] opacity-85 ltr-num">${esc(sys)} • ${cCnt}</span>
+        </button>
+        ${!b.isMain ? `<button type="button" data-del-board="${esc(b.id)}" title="מחק לוח משנה" class="px-1.5 h-full inline-flex items-center justify-center text-[10px] border-r border-black/15 hover:bg-black/15 shrink-0">✕</button>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  if (noteEl) {
+    noteEl.textContent = `${boards.length} לוחות בפרויקט (סנכרון עומס אוטומטי לראשי ✓)`;
+  }
+
+  tabsEl.querySelectorAll('[data-switch-board]').forEach(btn => {
+    btn.addEventListener('click', () => switchActiveBoard(btn.getAttribute('data-switch-board')));
+  });
+  tabsEl.querySelectorAll('[data-del-board]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteSubPanel(btn.getAttribute('data-del-board'));
+    });
+  });
+}
+
+function renderAll() {
+  ensureFloorPlans();
+  ensureProjectBoards();
+  syncActiveBoardIntoList();
+  syncSubPanelFeederLoads();
+  renderProjectBoardsBar();
+  const analysis = analyzePanel();
+  const fpChecks = analyzeFloorPlanChecks();
+
+  // Header subtitle
+  const sysTxt = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
+  document.getElementById('header-subtitle').innerHTML = `${esc(state.meta.panelName)} • <span class="ltr-num">${esc(sysTxt)}</span> • <span class="ltr-num">${esc(state.meta.earthing)}</span>`;
+
+  // Render SVG Canvas
+  const svgHost = document.getElementById('svg-host');
+  svgHost.className = (ui.paperMode ? 'cad-paper-mode' : 'cad-theme-mode') + ' shadow-md rounded-sm overflow-hidden';
+  svgHost.innerHTML = generateSLDSVG(analysis, false);
+
+  // Attach SVG click selection handlers
+  svgHost.querySelectorAll('.svg-clickable').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (isDraggingMoved) return;
+      e.stopPropagation();
+      const kind = el.getAttribute('data-kind');
+      const id = el.getAttribute('data-id') || null;
+      selectEntity(kind, id, true);
+    });
+  });
+
+  // Update bottom status bar
+  document.getElementById('stat-count').textContent = state.circuits.length;
+  document.getElementById('stat-kw').textContent = `${analysis.totalKw.toFixed(1)} kW`;
+  document.getElementById('stat-df').textContent = state.meta.diversityFactor;
+  document.getElementById('stat-demand').textContent = `${analysis.maxPhaseDemand.toFixed(1)} A`;
+
+  const phEl = document.getElementById('stat-phases');
+  if (state.meta.systemType === '3P') {
+    phEl.innerHTML = `
+      <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L1 ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>
+      <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L2 ${analysis.phaseAmpsDemand.L2.toFixed(1)}A</span>
+      <span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L3 ${analysis.phaseAmpsDemand.L3.toFixed(1)}A</span>
+    `;
+  } else {
+    phEl.innerHTML = `<span class="px-1 py-0.5 rounded bg-[var(--secondary)]">L1 ${analysis.phaseAmpsDemand.L1.toFixed(1)}A</span>`;
+  }
+
+  const issBtn = document.getElementById('stat-issues-btn');
+  const navBadge = document.getElementById('nav-alert-badge');
+  const totalIssues = analysis.issues.length + fpChecks.issues.length;
+  const totalErrors = analysis.errorCount + fpChecks.errorCount;
+  if (analysis.issues.length === 0) {
+    issBtn.textContent = '✓ תקין';
+    issBtn.className = 'px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] text-[var(--success)]';
+  } else {
+    issBtn.textContent = `⚠ ${analysis.issues.length} התראות`;
+    issBtn.className = `px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] ${analysis.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
+  }
+  if (totalIssues === 0) {
+    navBadge.classList.add('hidden');
+  } else {
+    navBadge.textContent = totalIssues;
+    navBadge.className = `px-1.5 py-0.2 rounded-full text-xs font-bold ${totalErrors ? 'bg-[var(--error)] text-white' : 'bg-[var(--warning)] text-white'}`;
+    navBadge.classList.remove('hidden');
+  }
+
+  // Update other views & Inspector
+  renderScheduleTable(analysis);
+  renderChecksAndBOM(analysis);
+  renderFloorPlan();
+  renderPanelView(analysis);
+  renderEvView();
+  renderInspector(analysis);
+  applyTransform();
+}

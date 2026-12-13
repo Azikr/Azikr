@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v67';
+const CACHE_NAME = 'sld-cad-pwa-v68';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,17 @@ const ASSETS = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './js/core.js',
+  './js/floorplan.js',
+  './js/checks.js',
+  './js/boq.js',
+  './js/ev.js',
+  './js/sld.js',
+  './js/panel.js',
+  './js/table.js',
+  './js/inspector.js',
+  './js/app.js'
 ];
 
 self.addEventListener('install', (event) => {

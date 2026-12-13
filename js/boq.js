@@ -1,0 +1,722 @@
+// Azikr CAD — Tab: כמויות ומחיר (BOM, Priced BOQ Material+Labor+VAT, WhatsApp & Customer Quote PDF)
+'use strict';
+
+
+// =========================================================================
+// STAGE 3: PRICED BOQ (MATERIAL + LABOR + VAT) & CUSTOMER QUOTE PDF ENGINE
+// =========================================================================
+const PRICING_STORAGE_KEY = 'antigravity_sld_pricing_v1';
+
+function loadContractorProfile() {
+  const def = {
+    businessName: '',
+    licenseNo: '',
+    phone: '',
+    email: '',
+    logoDataUrl: '',
+    defaultVat: 18,
+    priceOverrides: {}
+  };
+  try {
+    const raw = localStorage.getItem(PRICING_STORAGE_KEY);
+    if (!raw) return def;
+    const parsed = JSON.parse(raw);
+    return {
+      ...def,
+      ...(parsed && typeof parsed === 'object' ? parsed : {}),
+      priceOverrides: (parsed && parsed.priceOverrides && typeof parsed.priceOverrides === 'object') ? parsed.priceOverrides : {}
+    };
+  } catch {
+    return def;
+  }
+}
+
+function saveContractorProfile(profile) {
+  try {
+    localStorage.setItem(PRICING_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function defaultWorkDescription(board) {
+  const b = board || state;
+  const sysTxt = b.meta.systemType === '3P'
+    ? `תלת-פאזי 3×${b.meta.mainBreaker.amps}A`
+    : `חד-פאזי 1×${b.meta.mainBreaker.amps}A`;
+  const activeCircs = (b.circuits || []).filter(c => c.device !== 'Reserve').length;
+  const pts = (b.floorPlans || []).reduce((s, fl) => s + (fl.points ? fl.points.length : 0), 0);
+  const ptsTxt = pts > 0 ? `, כולל פריסת תשתיות והתקנת ${pts} נקודות חשמל ואביזרי קצה על פי תכנית החשמל המצורפת` : '';
+  return `ביצוע עבודות חשמל עבור "${b.meta.projectName || 'פרויקט'}" — אספקה, הרכבה וחיווט ${b.meta.panelName || 'לוח חשמל ראשי'} (${sysTxt}, ${activeCircs} מעגלים)${ptsTxt}. כל העבודות והציוד יבוצעו בהתאם לתקנות חוק החשמל הישראלי וציוד בעל תו תקן.`;
+}
+
+function ensureProjectQuote(board) {
+  const b = board || state;
+  const prof = loadContractorProfile();
+  if (!b.quote || typeof b.quote !== 'object') {
+    const yr = new Date().getFullYear();
+    const randNum = 100 + Math.floor((Date.now() / 1000) % 899);
+    b.quote = {
+      quoteNumber: `Q-${yr}-${randNum}`,
+      clientName: '',
+      clientPhone: '',
+      siteAddress: '',
+      validDays: 30,
+      discountPct: 0,
+      vatPct: typeof prof.defaultVat === 'number' ? prof.defaultVat : 18,
+      showSplitToClient: false,
+      workDescription: '',
+      terms: 'תנאי תשלום: 30% מקדמה באישור ההצעה, 40% בגמר תשתיות/צנרת, 30% במסירה ובדיקה.\nאחריות: 12 חודשים על טיב העבודה והחומרים בהתאם לחוק החשמל.\nהערה: ההצעה אינה כוללת אגרות חברת החשמל (חח"י) אלא אם צוין אחרת.',
+      customItems: []
+    };
+  }
+  if (!Array.isArray(b.quote.customItems)) b.quote.customItems = [];
+  if (typeof b.quote.vatPct !== 'number' || !isFinite(b.quote.vatPct)) b.quote.vatPct = 18;
+  if (typeof b.quote.discountPct !== 'number' || !isFinite(b.quote.discountPct)) b.quote.discountPct = 0;
+  if (typeof b.quote.validDays !== 'number' || !isFinite(b.quote.validDays)) b.quote.validDays = 30;
+  return b.quote;
+}
+
+function formatILS(amount) {
+  const n = Math.round((Number(amount) || 0) * 100) / 100;
+  return '₪' + n.toLocaleString('he-IL', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+// Realistic Israeli 2025/2026 market default unit prices (ILS before VAT)
+function getDefaultUnitPrices(key, group, spec) {
+  const s = String(spec || '');
+  if (group === 'panel') {
+    if (key === 'panel||enclosure') {
+      const m = s.match(/(\d+)\s*מקום/);
+      const slots = m ? Number(m[1]) : 36;
+      if (slots <= 24) return { mat: 185, lab: 420 };
+      if (slots <= 36) return { mat: 270, lab: 580 };
+      if (slots <= 48) return { mat: 360, lab: 740 };
+      return { mat: 520, lab: 950 };
+    }
+    if (/Type B/i.test(s)) return { mat: 780, lab: 120 };
+    if (/RCD|פחת/i.test(s)) return /4P/.test(s) ? { mat: 165, lab: 85 } : { mat: 130, lab: 75 };
+    if (/SPD|נחשולים/i.test(s)) return { mat: 320, lab: 110 };
+    if (/MCCB/i.test(s)) return { mat: 540, lab: 180 };
+    if (/מפסק מחליף/i.test(s)) return { mat: 420, lab: 180 };
+    if (/חוסר פאזה/i.test(s)) return { mat: 260, lab: 95 };
+    if (/מונה|רב-מודד/i.test(s)) return { mat: 340, lab: 110 };
+    if (/RCBO/i.test(s)) return { mat: 145, lab: 65 };
+    if (/Contactor|מגען/i.test(s)) return { mat: 135, lab: 75 };
+    if (/שעון שבת|טיימר/i.test(s)) return { mat: 125, lab: 65 };
+    if (/פס אפס|פס הארקה|מהדק/i.test(s)) return { mat: 22, lab: 25 };
+    if (/עתודה|ספייר/i.test(s)) return { mat: 18, lab: 15 };
+    if (/ראשי|Switch-Disconnector/i.test(key + ' ' + s)) return /3P|4P/.test(s) ? { mat: 145, lab: 95 } : { mat: 65, lab: 60 };
+    if (/3P|4P/.test(s)) return { mat: 82, lab: 55 };
+    if (/2P/.test(s)) return { mat: 52, lab: 45 };
+    return { mat: 24, lab: 36 };
+  }
+  if (group === 'cable') {
+    if (/5×16|5x16/.test(s)) return { mat: 46, lab: 16 };
+    if (/5×10|5x10/.test(s)) return { mat: 34, lab: 14 };
+    if (/5×6|5x6/.test(s)) return { mat: 24, lab: 11 };
+    if (/5×4|5x4/.test(s)) return { mat: 17, lab: 9 };
+    if (/5×2\.5|5x2\.5/.test(s)) return { mat: 11, lab: 7 };
+    if (/3×6|3x6/.test(s)) return { mat: 15, lab: 9 };
+    if (/3×4|3x4/.test(s)) return { mat: 10, lab: 7 };
+    if (/3×2\.5|3x2\.5/.test(s)) return { mat: 5.5, lab: 5 };
+    return { mat: 3.5, lab: 4 };
+  }
+  if (group === 'points') {
+    const table = {
+      'pt||light':      { mat: 45,  lab: 165 },
+      'pt||switch':     { mat: 38,  lab: 95  },
+      'pt||socket':     { mat: 42,  lab: 155 },
+      'pt||socket2':    { mat: 58,  lab: 185 },
+      'pt||power':      { mat: 68,  lab: 215 },
+      'pt||ac':         { mat: 85,  lab: 260 },
+      'pt||heavy':      { mat: 120, lab: 290 },
+      'pt||ev':         { mat: 450, lab: 950 },
+      'pt||comm':       { mat: 65,  lab: 165 },
+      'pt||camera':     { mat: 180, lab: 240 },
+      'pt||wifi':       { mat: 95,  lab: 185 },
+      'pt||net_rack':   { mat: 380, lab: 450 },
+      'pt||shutter':    { mat: 55,  lab: 165 }
+    };
+    return table[key] || { mat: 55, lab: 165 };
+  }
+  return { mat: 0, lab: 0 };
+}
+
+// Shared helper: compute exact per-RCD isolated Neutral bars (-XN0, -XN1, -XN2...) + 1 shared Earth bar (-XPE)
+function buildPanelTerminalBarsSpec(targetBoard) {
+  const b = targetBoard || state;
+  const m = b.meta || {};
+  const rcdGroups = b.rcdGroups || [];
+  const circuits = b.circuits || [];
+  const validRcdIds = new Set(rcdGroups.map(g => g.id));
+  const activeCircs = circuits.filter(c => c.device !== 'Reserve');
+  const directCircs = activeCircs.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId));
+  const neutralBars = [];
+
+  const needMainN0 = rcdGroups.length === 0
+    || rcdGroups.length >= 2
+    || directCircs.length > 0
+    || Boolean(m.hasSpd)
+    || Boolean(m.hasMeter);
+
+  if (needMainN0) {
+    const feeders = rcdGroups.length + directCircs.length + (m.hasSpd ? 1 : 0) + (m.hasMeter ? 1 : 0) + 1;
+    neutralBars.push({
+      code: '-XN0',
+      rcdCode: 'ראשי',
+      label: '-XN0 • ראשי',
+      role: 'main-n',
+      circuits: feeders,
+      terminals: Math.max(4, Math.min(14, feeders + 2))
+    });
+  }
+
+  rcdGroups.forEach((g, idx) => {
+    const grpCircs = activeCircs.filter(c => c.rcdGroupId === g.id && c.device !== 'RCBO').length;
+    neutralBars.push({
+      code: `-XN${idx + 1}`,
+      rcdCode: `-F${idx + 1}`,
+      label: `-XN${idx + 1} • F${idx + 1}`,
+      role: 'rcd-n',
+      rcdId: g.id,
+      circuits: grpCircs,
+      terminals: Math.max(4, Math.min(16, grpCircs + 2))
+    });
+  });
+
+  const earthBar = {
+    code: '-XPE',
+    label: '-XPE • הארקה',
+    terminals: Math.max(8, Math.min(20, activeCircs.length + 3))
+  };
+
+  return { neutralBars, earthBar };
+}
+
+function buildPricedBOQ(targetBoard) {
+  const b = targetBoard || state;
+  const quote = ensureProjectQuote(b);
+  const prof = loadContractorProfile();
+  const overrides = prof.priceOverrides || {};
+
+  const prevState = state;
+  const swapped = targetBoard && targetBoard !== state;
+  if (swapped) state = targetBoard;
+  let bom, fpBoq, allPts;
+  try {
+    bom = buildBOM();
+    fpBoq = computeFloorPlanBOQ();
+    allPts = getAllFloorPoints().map(e => e.pt);
+  } finally {
+    if (swapped) state = prevState;
+  }
+
+  const items = [];
+  const addRow = (key, group, groupLabel, name, unit, qty, customId) => {
+    if (!qty || qty <= 0) return;
+    const defP = getDefaultUnitPrices(key, group, name);
+    const ov = overrides[key];
+    const matUnit = (ov && typeof ov.mat === 'number') ? ov.mat : defP.mat;
+    const labUnit = (ov && typeof ov.lab === 'number') ? ov.lab : defP.lab;
+    const matTotal = qty * matUnit;
+    const labTotal = qty * labUnit;
+    items.push({
+      key,
+      group,
+      groupLabel,
+      name,
+      unit,
+      qty,
+      matUnit,
+      labUnit,
+      matTotal,
+      labTotal,
+      rowTotal: matTotal + labTotal,
+      isCustom: Boolean(customId),
+      customId: customId || null
+    });
+  };
+
+  // 1. Panel Enclosure + DIN Switchgear + Per-RCD Isolated Neutral Bars (-XN#) & Shared Earth Bar (-XPE)
+  if (bom.rows.length > 0 && (b.circuits.length > 0 || b.rcdGroups.length > 0)) {
+    const slots = Math.max(24, Math.ceil((bom.totalDin * 1.25) / 12) * 12);
+    addRow('panel||enclosure', 'panel', 'ציוד לוח', `ארון לוח חשמל תקני ${slots} מקום + פסי צבירה וחיווט פנימי`, 'יח׳', 1);
+    const termSpec = buildPanelTerminalBarsSpec(b);
+    const nCodes = termSpec.neutralBars.map(nb => nb.code).join(', ');
+    addRow('panel||neutral_bars', 'panel', 'ציוד לוח', `פס אפסים מבודד DIN — נפרד לכל פחת (${nCodes})`, 'יח׳', termSpec.neutralBars.length);
+    addRow('panel||earth_bar', 'panel', 'ציוד לוח', 'פס הארקה ראשי משותף DIN (-XPE)', 'יח׳', 1);
+  }
+  bom.rows.forEach(r => {
+    const key = `panel||${r.category}||${r.spec}`;
+    addRow(key, 'panel', 'ציוד לוח', `${r.category} — ${r.spec}`, 'יח׳', r.qty);
+  });
+
+  // 2. Cables (from Floor Plan BOQ if placed, else fallback to circuit lengthM!)
+  if (fpBoq.cableRows.length > 0) {
+    fpBoq.cableRows.forEach(c => {
+      const key = `cable||${c.cableType}||${c.spec}`;
+      addRow(key, 'cable', 'כבלים וצנרת', `כבל/מוליך ${c.cableType} ${c.spec}`, 'מ׳', c.meters);
+    });
+  } else {
+    const fallbackCables = new Map();
+    (b.circuits || []).forEach(c => {
+      if (c.device === 'Reserve') return;
+      const len = Math.max(5, Number(c.lengthM) || 16);
+      const spec = `${c.cores || 3}×${c.crossSection || 2.5}mm²`;
+      const cType = c.cableType || 'H07V-U';
+      const k = `${cType}||${spec}`;
+      if (!fallbackCables.has(k)) fallbackCables.set(k, { cType, spec, meters: 0 });
+      fallbackCables.get(k).meters += Math.round(len * 1.1);
+    });
+    fallbackCables.forEach(v => {
+      addRow(`cable||${v.cType}||${v.spec}`, 'cable', 'כבלים וצנרת', `כבל/מוליך ${v.cType} ${v.spec}`, 'מ׳', v.meters);
+    });
+  }
+
+  // 3. Floor Plan Electrical Points (grouped cleanly for contractor quoting)
+  const ptBuckets = [
+    { key: 'pt||light',    label: 'נקודת מאור / ספוט / תאורת קיר',         syms: ['light', 'wall_light', 'spot', 'emergency'] },
+    { key: 'pt||switch',   label: 'אביזר מפסק (יחיד / כפול / מחליף)',       syms: ['switch', 'switch2', 'switch_2way'] },
+    { key: 'pt||socket',   label: 'נקודת שקע שירות רגיל (16A)',              syms: ['socket'] },
+    { key: 'pt||socket2',  label: 'נקודת שקע שירות כפול (×2)',               syms: ['socket2'] },
+    { key: 'pt||power',    label: 'נקודת שקע כוח / מוגן מים IP55',          syms: ['power', 'wp_socket'] },
+    { key: 'pt||ac',       label: 'נקודת מיזוג אוויר (AC) ייעודית',          syms: ['ac'] },
+    { key: 'pt||heavy',    label: 'נקודת כוח כבדה (דוד / כיריים / מנוע)',   syms: ['boiler', 'stove', 'motor', 'subpanel'] },
+    { key: 'pt||ev',       label: 'התקנה וחיבור עמדת טעינה לרכב חשמלי (EV)', syms: ['ev'] },
+    { key: 'pt||shutter',  label: 'נקודת תריס חשמלי + מפסק',                 syms: ['shutter'] },
+    { key: 'pt||comm',     label: 'נקודת תקשורת / אינטרנט / TV / גלאי',      syms: ['comm', 'intercom', 'smoke'] },
+    { key: 'pt||camera',   label: 'תשתית והתקנת מצלמת אבטחה (CCTV)',         syms: ['camera'] },
+    { key: 'pt||wifi',     label: 'נקודת גישה Wi-Fi תקרתית (AP)',           syms: ['wifi'] },
+    { key: 'pt||net_rack', label: 'התקנת ארון תקשורת / נתב מרכזי',          syms: ['net_rack'] }
+  ];
+  ptBuckets.forEach(bk => {
+    const cnt = allPts.filter(p => bk.syms.includes(p.symbol)).length;
+    if (cnt > 0) addRow(bk.key, 'points', 'נקודות ואביזרים', bk.label, 'נק׳', cnt);
+  });
+
+  // 4. Custom Extra Contractor Items
+  quote.customItems.forEach(ci => {
+    const qty = Math.max(1, Number(ci.qty) || 1);
+    const matUnit = Math.max(0, Number(ci.matUnit) || 0);
+    const labUnit = Math.max(0, Number(ci.labUnit) || 0);
+    const matTotal = qty * matUnit;
+    const labTotal = qty * labUnit;
+    items.push({
+      key: `custom||${ci.id}`,
+      group: 'custom',
+      groupLabel: 'עבודות נוספות',
+      name: ci.name || 'סעיף מותאם',
+      unit: ci.unit || 'קומפלט',
+      qty,
+      matUnit,
+      labUnit,
+      matTotal,
+      labTotal,
+      rowTotal: matTotal + labTotal,
+      isCustom: true,
+      customId: ci.id
+    });
+  });
+
+  const materialSum = items.reduce((s, it) => s + it.matTotal, 0);
+  const laborSum = items.reduce((s, it) => s + it.labTotal, 0);
+  const subtotalBeforeDiscount = materialSum + laborSum;
+  const discountPct = Math.max(0, Math.min(50, Number(quote.discountPct) || 0));
+  const discountAmount = subtotalBeforeDiscount * (discountPct / 100);
+  const netBeforeVat = Math.max(0, subtotalBeforeDiscount - discountAmount);
+  const vatPct = Math.max(0, Math.min(30, Number(quote.vatPct) || 0));
+  const vatAmount = netBeforeVat * (vatPct / 100);
+  const grandTotal = netBeforeVat + vatAmount;
+
+  return {
+    items,
+    materialSum,
+    laborSum,
+    subtotalBeforeDiscount,
+    discountPct,
+    discountAmount,
+    netBeforeVat,
+    vatPct,
+    vatAmount,
+    grandTotal,
+    quote,
+    profile: prof
+  };
+}
+
+function buildWhatsAppQuoteText(targetBoard) {
+  const b = targetBoard || state;
+  const boq = buildPricedBOQ(b);
+  const q = boq.quote;
+  const p = boq.profile;
+  const lines = [];
+  lines.push(`⚡ *הצעת מחיר לעבודות חשמל — ${q.quoteNumber}*`);
+  if (p.businessName) lines.push(`*${p.businessName}*${p.licenseNo ? ' (' + p.licenseNo + ')' : ''}`);
+  if (q.clientName) lines.push(`לכבוד: ${q.clientName}`);
+  lines.push(`פרויקט: ${b.meta.projectName || 'עבודות חשמל'}${q.siteAddress ? ' • ' + q.siteAddress : ''}`);
+  lines.push('━━━━━━━━━━━━━━━━━━');
+  boq.items.forEach((it, idx) => {
+    lines.push(`${idx + 1}. ${it.name} (${it.qty} ${it.unit}) — ${formatILS(it.rowTotal)}`);
+  });
+  lines.push('━━━━━━━━━━━━━━━━━━');
+  if (boq.discountPct > 0) {
+    lines.push(`סכום ביניים: ${formatILS(boq.subtotalBeforeDiscount)}`);
+    lines.push(`הנחה (${boq.discountPct}%): -${formatILS(boq.discountAmount)}`);
+  }
+  lines.push(`סה"כ לפני מע"מ: ${formatILS(boq.netBeforeVat)}`);
+  lines.push(`מע"מ (${boq.vatPct}%): ${formatILS(boq.vatAmount)}`);
+  lines.push(`💰 *סה"כ לתשלום כולל מע"מ: ${formatILS(boq.grandTotal)}*`);
+  lines.push(`תוקף ההצעה: ${q.validDays} ימים.`);
+  if (p.phone) lines.push(`לתיאום ואישור: ${p.phone}`);
+  return lines.join('\n');
+}
+
+function generateQuotePrintHTML(targetBoard) {
+  const b = targetBoard || state;
+  const boq = buildPricedBOQ(b);
+  const q = boq.quote;
+  const p = boq.profile;
+  const today = new Date().toLocaleDateString('he-IL');
+  const workDesc = (q.workDescription && q.workDescription.trim()) ? q.workDescription.trim() : defaultWorkDescription(b);
+  const splitCols = Boolean(q.showSplitToClient);
+
+  const rowsHtml = boq.items.length
+    ? boq.items.map((it, idx) => `
+        <tr>
+          <td style="text-align:center;font-family:monospace;color:#4b5563;">${idx + 1}</td>
+          <td><span style="font-size:10px;color:#6b7280;">[${esc(it.groupLabel)}]</span> ${esc(it.name)}</td>
+          <td style="text-align:center;font-family:monospace;font-weight:600;">${it.qty} ${esc(it.unit)}</td>
+          ${splitCols
+            ? `<td style="text-align:left;font-family:monospace;">${formatILS(it.matUnit)}</td><td style="text-align:left;font-family:monospace;">${formatILS(it.labUnit)}</td>`
+            : `<td style="text-align:left;font-family:monospace;">${formatILS(it.matUnit + it.labUnit)}</td>`}
+          <td style="text-align:left;font-family:monospace;font-weight:700;">${formatILS(it.rowTotal)}</td>
+        </tr>
+      `).join('')
+    : `<tr><td colspan="${splitCols ? 6 : 5}" style="text-align:center;padding:12px;color:#6b7280;">אין סעיפים לתמחור בפרויקט זה</td></tr>`;
+
+  return `
+    <div class="print-page" style="direction:rtl;font-family:'Heebo',system-ui,sans-serif;color:#111827;padding:4mm 2mm;">
+      <!-- Header: Logo + Business Info + Quote Metadata -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #1d4ed8;padding-bottom:10px;margin-bottom:12px;gap:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${p.logoDataUrl ? `<img src="${p.logoDataUrl}" alt="Logo" style="max-height:58px;max-width:150px;object-fit:contain;" />` : ''}
+          <div>
+            <div style="font-size:19px;font-weight:800;color:#0f172a;line-height:1.2;">${esc(p.businessName || 'הצעת מחיר לעבודות חשמל')}</div>
+            ${p.licenseNo ? `<div style="font-size:11px;color:#374151;margin-top:2px;">${esc(p.licenseNo)}</div>` : ''}
+            <div style="font-size:11px;color:#4b5563;margin-top:2px;">
+              ${[p.phone ? 'טל׳: ' + p.phone : '', p.email || ''].filter(Boolean).map(esc).join('  •  ')}
+            </div>
+          </div>
+        </div>
+        <div style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;min-width:170px;">
+          <div style="font-size:15px;font-weight:800;color:#1d4ed8;">הצעת מחיר</div>
+          <div style="font-size:11px;margin-top:3px;font-family:monospace;">מס׳: <strong>${esc(q.quoteNumber)}</strong></div>
+          <div style="font-size:11px;">תאריך: ${esc(today)}</div>
+          <div style="font-size:11px;">תוקף: ${q.validDays} ימים</div>
+        </div>
+      </div>
+
+      <!-- Client & Project Details -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:11.5px;">
+        <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;background:#ffffff;">
+          <div style="font-size:10px;color:#64748b;font-weight:700;margin-bottom:3px;">פרטי הלקוח</div>
+          <div><strong>לכבוד:</strong> ${esc(q.clientName || 'לקוח יקר')}</div>
+          ${q.clientPhone ? `<div><strong>טלפון:</strong> <span style="direction:ltr;unicode-bidi:embed;">${esc(q.clientPhone)}</span></div>` : ''}
+          ${q.siteAddress ? `<div><strong>כתובת אתר:</strong> ${esc(q.siteAddress)}</div>` : ''}
+        </div>
+        <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;background:#ffffff;">
+          <div style="font-size:10px;color:#64748b;font-weight:700;margin-bottom:3px;">פרטי הפרויקט</div>
+          <div><strong>פרויקט:</strong> ${esc(b.meta.projectName || '—')}</div>
+          <div><strong>לוח:</strong> ${esc(b.meta.panelName || '—')} (<span style="font-family:monospace;">${b.meta.systemType === '3P' ? '3×' : '1×'}${b.meta.mainBreaker.amps}A</span>)</div>
+        </div>
+      </div>
+
+      <!-- Work Description -->
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-right:4px solid #1d4ed8;border-radius:6px;padding:8px 10px;margin-bottom:12px;font-size:11.5px;line-height:1.55;">
+        <div style="font-weight:700;color:#0f172a;margin-bottom:3px;">תיאור העבודה והמפרט הטכני:</div>
+        <div style="white-space:pre-line;">${esc(workDesc)}</div>
+      </div>
+
+      <!-- Itemized Pricing Table -->
+      <table class="print-tbl" style="font-size:11px;">
+        <thead>
+          <tr>
+            <th style="width:28px;text-align:center;">#</th>
+            <th>תיאור סעיף / רכיב</th>
+            <th style="width:74px;text-align:center;">כמות</th>
+            ${splitCols
+              ? '<th style="width:78px;text-align:left;">חומר ליח׳</th><th style="width:78px;text-align:left;">עבודה ליח׳</th>'
+              : '<th style="width:88px;text-align:left;">מחיר ליח׳</th>'}
+            <th style="width:94px;text-align:left;">סה"כ</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <!-- Financial Totals Box -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px;">
+        <div style="flex:1;font-size:10.5px;color:#374151;line-height:1.6;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;background:#ffffff;">
+          <div style="font-weight:700;color:#0f172a;margin-bottom:3px;">תנאי תשלום, הערות ואחריות:</div>
+          <div style="white-space:pre-line;">${esc(q.terms || '')}</div>
+        </div>
+        <div style="min-width:240px;border:1.5px solid #1d4ed8;border-radius:8px;overflow:hidden;font-size:11.5px;">
+          <div style="padding:6px 10px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+            <span>סה"כ חומרים ועבודה:</span>
+            <strong style="font-family:monospace;">${formatILS(boq.subtotalBeforeDiscount)}</strong>
+          </div>
+          ${boq.discountPct > 0 ? `
+          <div style="padding:6px 10px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;color:#15803d;">
+            <span>הנחה (${boq.discountPct}%):</span>
+            <strong style="font-family:monospace;">-${formatILS(boq.discountAmount)}</strong>
+          </div>` : ''}
+          <div style="padding:6px 10px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+            <span>סה"כ לפני מע"מ:</span>
+            <strong style="font-family:monospace;">${formatILS(boq.netBeforeVat)}</strong>
+          </div>
+          <div style="padding:6px 10px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+            <span>מע"מ (${boq.vatPct}%):</span>
+            <strong style="font-family:monospace;">${formatILS(boq.vatAmount)}</strong>
+          </div>
+          <div style="padding:8px 10px;display:flex;justify-content:space-between;background:#1d4ed8;color:#ffffff;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+            <strong>סה"כ לתשלום:</strong>
+            <strong style="font-family:monospace;">${formatILS(boq.grandTotal)}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dual Signature Block (Contractor + Client Approval) -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:26px;padding-top:12px;border-top:1px dashed #94a3b8;font-size:11px;">
+        <div>
+          <div style="font-weight:700;margin-bottom:26px;">חתימת קבלן החשמל / מגיש ההצעה:</div>
+          <div style="border-bottom:1px solid #475569;margin-bottom:4px;"></div>
+          <div style="color:#475569;">${esc(p.businessName || 'שם החשמלאי')} • תאריך: ${esc(today)}</div>
+        </div>
+        <div>
+          <div style="font-weight:700;margin-bottom:26px;">אישור וחתימת הלקוח לביצוע העבודה:</div>
+          <div style="border-bottom:1px solid #475569;margin-bottom:4px;"></div>
+          <div style="color:#475569;">שם: ${esc(q.clientName || '__________________')} • תאריך: ____/____/20__</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+
+// =========================================================================
+// BILL OF MATERIALS (BOM) GENERATOR
+// =========================================================================
+function buildBOM() {
+  const map = new Map();
+  function addItem(category, spec, dinPerUnit) {
+    const key = category + '||' + spec;
+    if (!map.has(key)) map.set(key, { category, spec, qty: 0, dinPerUnit });
+    map.get(key).qty += 1;
+  }
+
+  const mb = state.meta.mainBreaker;
+  if (mb.type === 'Isolator') {
+    addItem('מפסק מנתק ראשי', `Switch-Disconnector ${mb.poles} ${mb.amps}A`, polesToCount(mb.poles));
+  } else {
+    const mainCat = mb.type === 'MCCB' ? 'מאמ"ת ראשי (MCCB)' : 'מא"ז ראשי (MCB)';
+    addItem(mainCat, `${mb.type} ${mb.poles} ${mb.amps}A ${mb.curve} (${mb.ka}kA)`, polesToCount(mb.poles));
+  }
+
+  if (state.meta.hasTransferSwitch) {
+    const tsMods = state.meta.systemType === '3P' ? 4 : 2;
+    addItem('מפסק מחליף', `מפסק מחליף רשת/גנרטור ${state.meta.transferSwitchSpec}`, tsMods);
+  }
+  if (state.meta.hasSpd) {
+    const spdMods = state.meta.systemType === '3P' ? 4 : 2;
+    addItem('הגנת נחשולים', `SPD ${state.meta.spdSpec}`, spdMods);
+  }
+  if (state.meta.hasPhaseRelay) {
+    const prMods = state.meta.systemType === '3P' ? 2 : 1;
+    addItem('הגנת מתח / פאזה', `ממסר חוסר פאזה ומתח ${state.meta.phaseRelaySpec}`, prMods);
+  }
+  if (state.meta.hasMeter) {
+    addItem('מדידה', state.meta.systemType === '3P' ? 'רב-מודד / מונה תלת-פאזי DIN' : 'מונה חד-פאזי DIN', state.meta.systemType === '3P' ? 4 : 2);
+  }
+
+  if (state.meta.hasMainRcd) {
+    const mr = getMainRcd();
+    addItem('ממסר פחת ראשי', `RCD ${mr.poles} ${mr.amps}A / ${mr.ma}mA Type ${mr.type}`, polesToCount(mr.poles));
+  }
+
+  state.rcdGroups.forEach(g => {
+    addItem('ממסר פחת', `RCD ${g.poles} ${g.amps}A / ${g.ma}mA Type ${g.type}`, polesToCount(g.poles));
+  });
+
+  const validRcdIds = new Set(state.rcdGroups.map(g => g.id));
+  let hasDirectCircuits = false;
+
+  state.circuits.forEach(c => {
+    if (!validRcdIds.has(c.rcdGroupId)) hasDirectCircuits = true;
+    const pCount = polesToCount(c.poles);
+    if (c.device === 'MCB') {
+      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+    } else if (c.device === 'RCBO') {
+      addItem('מא"ז משולב פחת (RCBO)', `RCBO ${c.poles} ${c.amps}A ${c.curve} / 30mA Type A`, Math.max(2, pCount));
+    } else if (c.device === 'MCCB') {
+      addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, pCount + 1));
+    } else if (c.device === 'Contactor') {
+      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${Math.max(20, c.amps)}A 230V AC`, Math.max(1, pCount));
+    } else if (c.device === 'Timer') {
+      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
+    } else if (c.device === 'TimerContactor') {
+      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${Math.max(20, c.amps)}A 230V AC`, Math.max(1, pCount));
+    } else if (c.device === 'Reserve') {
+      addItem('עתודה (ספייר)', `מקום / מא"ז עתודה ${c.poles} ${c.amps}A`, pCount);
+    }
+    if (c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd) {
+      const sr = getSeriesRcd(c);
+      const srPoles = isThreePhasePoles(c.poles) ? '4P' : '2P';
+      addItem('ממסר פחת (מעגל בודד)', `RCD ${srPoles} ${sr.amps}A / ${sr.ma}mA Type ${sr.type}`, polesToCount(srPoles));
+    }
+  });
+
+  const rows = Array.from(map.values());
+  const totalDin = rows.reduce((acc, r) => acc + r.qty * r.dinPerUnit, 0);
+  return { rows, totalDin };
+}
+
+
+function renderPricedBOQ() {
+  const summaryEl = document.getElementById('priced-boq-summary');
+  const tbodyEl = document.getElementById('priced-boq-tbody');
+  if (!summaryEl || !tbodyEl) return;
+
+  const boq = buildPricedBOQ();
+  const q = boq.quote;
+
+  const navBoqBadge = document.getElementById('nav-boq-badge');
+  if (navBoqBadge) {
+    if (boq.items.length > 0 && boq.grandTotal > 0) {
+      navBoqBadge.textContent = formatILS(boq.grandTotal);
+      navBoqBadge.classList.remove('hidden');
+    } else {
+      navBoqBadge.classList.add('hidden');
+    }
+  }
+
+  const discInp = document.getElementById('inp-boq-discount');
+  const vatInp = document.getElementById('inp-boq-vat');
+  if (discInp && document.activeElement !== discInp) discInp.value = String(boq.discountPct);
+  if (vatInp && document.activeElement !== vatInp) vatInp.value = String(boq.vatPct);
+
+  summaryEl.innerHTML = `
+    <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">סה"כ חומרים</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.materialSum)}</div>
+    </div>
+    <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">סה"כ עבודה</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.laborSum)}</div>
+    </div>
+    <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">לפני מע"מ${boq.discountPct > 0 ? ` (אחרי ${boq.discountPct}% הנחה)` : ''}</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.netBeforeVat)}</div>
+    </div>
+    <div class="p-3 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">
+      <div class="text-[10px]" style="opacity:0.9;">סה"כ לתשלום כולל מע"מ (${boq.vatPct}%)</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.grandTotal)}</div>
+    </div>
+  `;
+
+  if (boq.items.length === 0) {
+    tbodyEl.innerHTML = `<tr><td colspan="7" class="py-2 text-center text-[var(--muted-foreground)]" style="padding-top:12px;padding-bottom:12px;">הוסף מעגלים בלוח או נקודות בתכנית הבית כדי לקבל תמחור אוטומטי מלא</td></tr>`;
+    return;
+  }
+
+  tbodyEl.innerHTML = boq.items.map(it => `
+    <tr class="hover:bg-[var(--secondary)]/40">
+      <td class="py-2 px-2.5 text-[var(--muted-foreground)] whitespace-nowrap">${esc(it.groupLabel)}</td>
+      <td class="py-2 px-2.5 font-medium">
+        ${it.isCustom
+          ? `<input type="text" data-qcustom-name="${esc(it.customId)}" value="${esc(it.name)}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs" />`
+          : esc(it.name)}
+      </td>
+      <td class="py-2 px-2 font-mono ltr-num whitespace-nowrap">
+        ${it.isCustom
+          ? `<input type="number" min="1" step="1" data-qcustom-qty="${esc(it.customId)}" value="${it.qty}" class="px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs ltr-num" style="width:54px;" /> <span class="text-[10px] text-[var(--muted-foreground)]">${esc(it.unit)}</span>`
+          : `<strong>${it.qty}</strong> <span class="text-[10px] text-[var(--muted-foreground)]">${esc(it.unit)}</span>`}
+      </td>
+      <td class="py-2 px-2">
+        <input type="number" min="0" step="1" data-price-key="${esc(it.key)}" data-price-field="mat" data-custom-id="${esc(it.customId || '')}" value="${it.matUnit}" class="px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs font-mono ltr-num" style="width:74px;" />
+      </td>
+      <td class="py-2 px-2">
+        <input type="number" min="0" step="1" data-price-key="${esc(it.key)}" data-price-field="lab" data-custom-id="${esc(it.customId || '')}" value="${it.labUnit}" class="px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs font-mono ltr-num" style="width:74px;" />
+      </td>
+      <td class="py-2 px-2.5 font-mono font-bold ltr-num whitespace-nowrap">${formatILS(it.rowTotal)}</td>
+      <td class="py-2 px-2 text-center">
+        ${it.isCustom
+          ? `<button type="button" data-del-qcustom="${esc(it.customId)}" title="מחק סעיף" class="px-1.5 py-0.5 rounded text-[var(--error)] hover:bg-[var(--secondary)] font-bold">✕</button>`
+          : ''}
+      </td>
+    </tr>
+  `).join('');
+
+  tbodyEl.querySelectorAll('input[data-price-key]').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      const key = inp.getAttribute('data-price-key');
+      const field = inp.getAttribute('data-price-field');
+      const customId = inp.getAttribute('data-custom-id');
+      if (customId) {
+        commitChange(() => {
+          const ci = ensureProjectQuote().customItems.find(x => x.id === customId);
+          if (ci) {
+            if (field === 'mat') ci.matUnit = val;
+            else ci.labUnit = val;
+          }
+        });
+      } else {
+        const prof = loadContractorProfile();
+        const cur = prof.priceOverrides[key] || {};
+        if (field === 'mat') cur.mat = val;
+        else cur.lab = val;
+        prof.priceOverrides[key] = cur;
+        saveContractorProfile(prof);
+        renderPricedBOQ();
+        if (!document.getElementById('quote-modal').classList.contains('hidden')) renderQuoteModalSummary();
+      }
+    });
+  });
+
+  tbodyEl.querySelectorAll('input[data-qcustom-name]').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const cid = inp.getAttribute('data-qcustom-name');
+      commitChange(() => {
+        const ci = ensureProjectQuote().customItems.find(x => x.id === cid);
+        if (ci) ci.name = e.target.value;
+      });
+    });
+  });
+
+  tbodyEl.querySelectorAll('input[data-qcustom-qty]').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const cid = inp.getAttribute('data-qcustom-qty');
+      const qty = Math.max(1, Number(e.target.value) || 1);
+      commitChange(() => {
+        const ci = ensureProjectQuote().customItems.find(x => x.id === cid);
+        if (ci) ci.qty = qty;
+      });
+    });
+  });
+
+  tbodyEl.querySelectorAll('button[data-del-qcustom]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cid = btn.getAttribute('data-del-qcustom');
+      commitChange(() => {
+        const qObj = ensureProjectQuote();
+        qObj.customItems = qObj.customItems.filter(x => x.id !== cid);
+      });
+      showToast('הסעיף הוסר מכתב הכמויות');
+    });
+  });
+}
+

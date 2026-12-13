@@ -1,0 +1,1929 @@
+// Azikr CAD — Tab: בדיקות ותקן (Engineering Analysis, Voltage Drop, Zs, SI 61439 Thermal, Iz Derating, Auto-Fix & Inspection Protocol)
+'use strict';
+
+
+// =========================================================================
+// STAGE 1 PRO ENGINEERING ENGINE: VOLTAGE DROP, PHASE OPTIMIZER & SMART WIZARD
+// =========================================================================
+
+// Compute realistic furthest cable run length (meters) for a circuit from all Floor Plans (points + routed conduits)
+function getFloorPlanCircuitLengthM(circuitId) {
+  if (!circuitId) return 0;
+  let maxM = 0;
+  const floors = ensureFloorPlans();
+  floors.forEach((fl, floorIdx) => {
+    const riseM = floorIdx * 3.5;
+    (fl.conduits || []).forEach(cd => {
+      if (cd.circuitId === circuitId) {
+        const len = conduitLengthMeters(fl, cd) + riseM + 2.0;
+        if (len > maxM) maxM = len;
+      }
+    });
+    (fl.points || []).forEach(pt => {
+      if (pt.circuitId === circuitId) {
+        const len = estimateCableLengthMeters(fl, pt) + riseM;
+        if (len > maxM) maxM = len;
+      }
+    });
+  });
+  return maxM > 0 ? Math.round(maxM) : 0;
+}
+
+// Israeli Standard Voltage Drop Calculator (Cu rho70=0.0217, Al rho70=0.0355, cosPhi=0.95)
+function calculateVoltageDrop(opts) {
+  const cosPhi = 0.95;
+  const is3P = Boolean(opts.is3P);
+  const isLighting = Boolean(opts.isLighting);
+  const lengthM = Math.max(0, Number(opts.lengthM) || 0);
+  const conductor = opts.conductor === 'Al' ? 'Al' : 'Cu';
+  const rho = conductor === 'Al' ? 0.0355 : 0.0217;
+  const sec = Math.max(0.5, Number(opts.crossSection) || 2.5);
+  const amps = Math.max(1, Number(opts.amps) || 16);
+  const kw = Math.max(0, Number(opts.kw) || 0);
+  const vNom = is3P ? 400 : 230;
+  // Design current Ib: from kW when specified, else 80% of breaker In
+  const ib = kw > 0
+    ? (is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi))
+    : amps * 0.8;
+  const factor = is3P ? Math.sqrt(3) : 2;
+  const duV = lengthM > 0 ? (factor * lengthM * ib * rho * cosPhi) / sec : 0;
+  const duPct = (duV / vNom) * 100;
+  const limitPct = isLighting ? 3.0 : 5.0;
+
+  // Minimum standard cross-section meeting BOTH breaker ampacity & Israeli voltage drop limit
+  const minByBreaker = minCrossSectionForBreaker(amps);
+  const minByAl = conductor === 'Al' ? Math.max(16, minByBreaker) : minByBreaker;
+  let recommendedSec = CROSS_SECTIONS[CROSS_SECTIONS.length - 1];
+  for (let i = 0; i < CROSS_SECTIONS.length; i++) {
+    const cand = CROSS_SECTIONS[i];
+    if (cand < minByAl) continue;
+    const candPct = lengthM > 0 ? (((factor * lengthM * ib * rho * cosPhi) / cand) / vNom) * 100 : 0;
+    if (candPct <= limitPct) {
+      recommendedSec = cand;
+      break;
+    }
+  }
+  let severity = 'ok';
+  if (duPct > limitPct) severity = 'error';
+  else if (!isLighting && duPct > 3.0) severity = 'warning';
+
+  return {
+    lengthM,
+    conductor,
+    ib,
+    duV,
+    duPct,
+    limitPct,
+    recommendedSec,
+    ok: duPct <= limitPct,
+    severity
+  };
+}
+
+// =========================================================================
+// ENGINEERING ANALYSIS & VALIDATION
+// =========================================================================
+function isEvCircuit(c) {
+  if (!c) return false;
+  return c.icon === 'ev' || /\bev\b|טעינ|רכב חשמלי/i.test(String(c.name || ''));
+}
+
+function getSldCircuitCode(c, origIdx, allCircuits) {
+  if (isEvCircuit(c)) {
+    let evOrd = 0;
+    for (let i = 0; i <= origIdx && i < allCircuits.length; i++) {
+      if (isEvCircuit(allCircuits[i])) evOrd++;
+    }
+    return `EV${Math.max(1, evOrd)}`;
+  }
+  return `C${origIdx + 1}`;
+}
+
+function shouldSuggestDedicatedRcbo(c, validRcdIds) {
+  if (!c || c.device === 'Reserve' || c.device === 'RCBO') return { suggest: false, reason: '' };
+  if (!validRcdIds || !validRcdIds.has(c.rcdGroupId)) return { suggest: false, reason: '' };
+  if (isEvCircuit(c)) {
+    return {
+      suggest: true,
+      isEv: true,
+      reason: 'עמדת EV מחוברת לפחת קבוצתי — מומלץ להעביר ל-RCBO ייעודי (Type B/A) לבידוד תקלות.'
+    };
+  }
+  if (Number(c.amps) >= 25 || Number(c.kw) >= 5.5) {
+    return {
+      suggest: true,
+      isEv: false,
+      reason: `מעגל בעל זרם/הספק גבוה (${c.amps}A / ${Number(c.kw || 0).toFixed(1)}kW) על פחת קבוצתי — מומלץ לשקול RCBO ייעודי למניעת ניתוק שאר המעגלים.`
+    };
+  }
+  return { suggest: false, reason: '' };
+}
+
+// IEC 81346-2 Reference Designations (-Q, -FC, -KM, -KT)
+function getIecDeviceTag(c, origIdx) {
+  const n = origIdx + 1;
+  if (!c) return `-Q${n}`;
+  if (c.device === 'RCBO') return `-FC${n}`;
+  if (c.device === 'Contactor') return `-KM${n}`;
+  if (c.device === 'Timer' || c.device === 'TimerContactor') return `-KT${n}`;
+  return `-Q${n}`;
+}
+
+// IEC 60364-4-41 / Israeli Electricity Law Fault Loop Impedance (Zs) Validator (U0 = 230V, 0.4s trip)
+function calculateZsLimit(c) {
+  const amps = Math.max(1, Number(c && c.amps) || 16);
+  const curve = String((c && c.curve) || 'C').toUpperCase();
+  const mult = curve === 'B' ? 5 : (curve === 'D' ? 20 : 10); // C & TM = 10xIn
+  const ia = amps * mult;
+  const zsMax = 230 / ia;        // Theoretical 0.4s trip limit (U0 / Ia)
+  const zsField = zsMax * 0.8;   // Cold-conductor field test limit (0.8 safety factor)
+  const rawStr = String((c && c.zs) || '').trim().replace(',', '.');
+  const parsed = rawStr !== '' ? Number(rawStr) : NaN;
+  const hasVal = Number.isFinite(parsed) && parsed > 0;
+  let status = 'none'; // 'none' | 'ok' | 'warning' | 'error'
+  if (hasVal) {
+    if (parsed > zsMax) status = 'error';
+    else if (parsed > zsField) status = 'warning';
+    else status = 'ok';
+  }
+  return { amps, curve, mult, ia, zsMax, zsField, measured: hasVal ? parsed : null, status };
+}
+
+// SI 61439-1/2 / IEC 60890 Cabinet Thermal Power Dissipation Calculator (Watts)
+function calculatePanelThermal(maxPhaseDemand, totalKw) {
+  const rdf = Math.max(0.4, Math.min(1, Number(state.meta.diversityFactor) || 0.7));
+  const rdf2 = rdf * rdf;
+  const mb = state.meta.mainBreaker || { poles: '3P', amps: 40, type: 'MCB' };
+  const mbIn = Math.max(16, Number(mb.amps) || 40);
+  const mbPoles = (mb.poles === '4P' || mb.poles === '3P+N') ? 4 : (mb.poles === '3P' ? 3 : (mb.poles === '2P' || mb.poles === '1P+N' ? 2 : 1));
+  const mbRatedPerPole = mbIn <= 25 ? 2.1 : (mbIn <= 40 ? 2.9 : (mbIn <= 63 ? 4.2 : 6.8));
+  const mbLoadRatio = Math.min(1.15, Math.max(0.25, (Number(maxPhaseDemand) || 0) / mbIn));
+  const mainWatts = mbRatedPerPole * Math.min(3, mbPoles) * (mbLoadRatio * mbLoadRatio);
+
+  // RCDs (Main Selective + Group RCDs)
+  let rcdWatts = 0;
+  const rcdLoss = (poles, amps, loadFrac) => {
+    const p = (poles === '4P') ? 3 : 2;
+    const perPole = amps <= 40 ? 1.1 : (amps <= 63 ? 1.7 : 2.5);
+    return perPole * p * Math.max(0.2, loadFrac * loadFrac);
+  };
+  if (state.meta.hasMainRcd) {
+    const mr = getMainRcd();
+    rcdWatts += rcdLoss(mr.poles, mr.amps, mbLoadRatio);
+  }
+  state.rcdGroups.forEach(g => {
+    rcdWatts += rcdLoss(g.poles || '4P', Number(g.amps) || 40, Math.min(0.85, rdf));
+  });
+
+  // Outgoing Circuits (MCB / RCBO / Contactor / Timer)
+  let circWatts = 0;
+  let usedMods = mbPoles + (state.meta.hasMainRcd ? 4 : 0) + (state.meta.hasTransferSwitch ? 4 : 0)
+    + (state.meta.hasSpd ? (state.meta.systemType === '3P' ? 4 : 2) : 0)
+    + (state.meta.hasPhaseRelay ? 2 : 0) + (state.meta.hasMeter ? 4 : 0);
+  state.rcdGroups.forEach(g => { usedMods += (g.poles === '4P' ? 4 : 2); });
+
+  state.circuits.forEach(c => {
+    const cIs3P = isThreePhasePoles(c.poles);
+    const cMods = cIs3P ? (c.poles === '4P' || c.poles === '3P+N' ? 4 : 3) : (c.poles === '2P' || c.poles === '1P+N' ? 2 : 1);
+    usedMods += (c.device === 'RCBO' ? Math.max(2, cMods) : cMods);
+    if (c.device === 'Reserve') return;
+    const cIn = Math.max(6, Number(c.amps) || 16);
+    const kw = Math.max(0, Number(c.kw) || 0);
+    const iCalc = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * 0.95) : (kw * 1000) / (230 * 0.95);
+    const loadFrac = Math.min(1.1, iCalc / cIn);
+    const ratedPerPole = cIn <= 10 ? 1.8 : (cIn <= 16 ? 2.4 : (cIn <= 25 ? 3.1 : (cIn <= 40 ? 3.9 : 5.2)));
+    const activePoles = cIs3P ? 3 : 1;
+    let w = ratedPerPole * activePoles * (loadFrac * loadFrac) * rdf2;
+    if (c.device === 'RCBO') w += 0.9;
+    if (c.device === 'Contactor' || c.device === 'TimerContactor') w += 2.2;
+    if (c.device === 'Timer') w += 0.8;
+    circWatts += w;
+  });
+
+  const auxWatts = (state.meta.hasMeter ? 1.5 : 0) + (state.meta.hasPhaseRelay ? 1.2 : 0);
+  const wiringWatts = (mainWatts + rcdWatts + circWatts) * 0.15;
+  const totalWatts = mainWatts + rcdWatts + circWatts + auxWatts + wiringWatts;
+
+  // Standard residential/commercial enclosure thermal capacity (IEC 60890 / SI 61439-3)
+  const cols = Number(ui.panelCols) || 18;
+  const autoRows = Math.max(1, Math.ceil((Math.max(usedMods, 6) * 1.25) / cols));
+  const effRows = Number(ui.panelRows) > 0 ? Math.max(autoRows, Number(ui.panelRows)) : autoRows;
+  const enclosureMods = effRows * cols;
+  const capTable = [
+    [12, 22], [18, 28], [24, 34], [36, 46], [48, 58], [54, 64], [72, 80], [96, 102]
+  ];
+  let maxWatts = 115;
+  for (const [mSz, cap] of capTable) {
+    if (enclosureMods <= mSz) { maxWatts = cap; break; }
+  }
+  const loadPct = maxWatts > 0 ? (totalWatts / maxWatts) * 100 : 0;
+  const ok = totalWatts <= maxWatts;
+  const severity = totalWatts > maxWatts ? 'error' : (loadPct > 80 ? 'warning' : 'ok');
+  return {
+    totalWatts,
+    maxWatts,
+    loadPct,
+    ok,
+    severity,
+    rdf,
+    enclosureMods,
+    breakdown: { mainWatts, rcdWatts, circWatts, auxWatts, wiringWatts }
+  };
+}
+
+// Priority 2: IEC 60364-5-52 / Israeli Electricity Law Cable Ampacity Derating (Ib <= In <= Iz)
+function calculateCableIz(c, meta) {
+  const m = meta || state.meta || {};
+  const cIs3P = isThreePhasePoles(c.poles);
+  const sec = Number(c.crossSection) || 2.5;
+  const amps = Number(c.amps) || 16;
+  const kw = Math.max(0, Number(c.kw) || 0);
+  const cosPhi = 0.95;
+  const ib = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi);
+
+  // Base copper PVC 70°C ampacity Iz0 in concealed conduit (Method B1, IEC 60364-5-52 Table B.52.4)
+  const base1P = { 1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101, 35: 125, 50: 151 };
+  const base3P = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 110, 50: 134 };
+  const table = cIs3P ? base3P : base1P;
+
+  const cableStr = String(c.cableType || '');
+  const isXlpe = /XLPE|N2XY|FRLS/i.test(cableStr);
+  const insulMult = isXlpe ? 1.22 : 1.0;
+  const condMult = c.conductor === 'Al' ? 0.78 : 1.0;
+
+  const inst = String(c.install || 'צינור סמוי');
+  let methodCode = 'B1';
+  let methodMult = 1.0;
+  if (inst.includes('תעלת')) { methodCode = 'B2'; methodMult = 0.92; }
+  else if (inst.includes('גלויה')) { methodCode = 'C'; methodMult = 1.15; }
+  else if (inst.includes('תת-קרקעי')) { methodCode = 'D'; methodMult = 1.20; }
+
+  const ambTemp = Number(m.ambientTempC) || 30;
+  const ktMapPvc = { 30: 1.0, 35: 0.94, 40: 0.87, 45: 0.79 };
+  const ktMapXlpe = { 30: 1.0, 35: 0.96, 40: 0.91, 45: 0.87 };
+  const kt = (isXlpe ? ktMapXlpe[ambTemp] : ktMapPvc[ambTemp]) || 1.0;
+
+  const grp = Number(m.cableGrouping) || 1;
+  const kgMap = { 1: 1.0, 2: 0.80, 3: 0.70, 4: 0.65, 6: 0.57 };
+  const kg = kgMap[grp] || 1.0;
+
+  const calcForSec = (s) => {
+    const iz0 = table[s] || 24;
+    return iz0 * insulMult * condMult * methodMult * kt * kg;
+  };
+
+  const iz = calcForSec(sec);
+  const minRuleSec = minCrossSectionForBreaker(amps);
+  const recSec = CROSS_SECTIONS.find(s => s >= minRuleSec && calcForSec(s) >= amps) || 50;
+  const okInIz = amps <= iz + 0.05;
+  const okIbIn = ib <= amps + 0.1;
+
+  return {
+    ib,
+    inAmps: amps,
+    iz,
+    kt,
+    kg,
+    ambTemp,
+    grouping: grp,
+    methodCode,
+    isXlpe,
+    ok: okInIz && okIbIn,
+    okInIz,
+    okIbIn,
+    recommendedSec: recSec
+  };
+}
+
+function nextStdRcdRating(minAmps) {
+  return [25, 40, 63, 80, 100, 125].find(a => a >= minAmps) || 125;
+}
+
+function analyzePanel() {
+  const cosPhi = 0.95;
+  const is3P = state.meta.systemType === '3P';
+  const df = Number(state.meta.diversityFactor) || 0.7;
+
+  let totalKw = 0;
+  const phaseKw = { L1: 0, L2: 0, L3: 0 };
+  const phaseAmpsNominal = { L1: 0, L2: 0, L3: 0 };
+  const circuitIssues = new Map(); // circuitId -> [{severity, msg}]
+  const vdMap = new Map();         // circuitId -> voltage drop result
+  const zsMap = new Map();         // circuitId -> Zs loop impedance check
+  const izMap = new Map();         // circuitId -> IEC 60364-5-52 ampacity check
+  const issues = [];
+
+  const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+  const mainRcd = state.meta.hasMainRcd ? getMainRcd() : null;
+
+  // Validate optional Main Selective RCD + Selectivity vs Downstream RCDs
+  if (mainRcd) {
+    if (mainRcd.amps < mainIn) {
+      const targetA = nextStdRcdRating(mainIn);
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'panel', id: null },
+        msg: `פחת ראשי (${mainRcd.amps}A) קטן מהמפסק הראשי (${mainIn}A) — יש לוודא שהזרם הנקוב של הפחת גדול או שווה לראשי.`,
+        fix: { kind: 'upgrade_main_rcd_amps', amps: targetA, label: `שדרג ל-${targetA}A` }
+      });
+    }
+    if (!is3P && mainRcd.poles === '4P') {
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'panel', id: null },
+        msg: `פחת ראשי מוגדר כ-4P בלוח חד-פאזי (מומלץ 2P).`,
+        fix: { kind: 'set_main_rcd_2p', label: 'שנה ל-2P' }
+      });
+    }
+    const hasDownstreamRcd = state.rcdGroups.length > 0 || state.circuits.some(c => c.device === 'RCBO' || c.hasSeriesRcd);
+    const maxChildMa = Math.max(
+      30,
+      ...state.rcdGroups.map(g => Number(g.ma) || 30),
+      ...state.circuits.filter(c => c.device === 'RCBO').map(c => Number(c.rcdMa) || 30)
+    );
+    if (hasDownstreamRcd && (mainRcd.type !== 'S' || Number(mainRcd.ma) < maxChildMa * 3)) {
+      const reqMa = maxChildMa * 3 <= 100 ? 100 : 300;
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'panel', id: null },
+        msg: `חוסר סלקטיביות פחת: פחת ראשי ${mainRcd.ma}mA Type ${mainRcd.type} אינו סלקטיבי מול פחתי המשנה (${maxChildMa}mA) — נדרש ≥${reqMa}mA Type S.`,
+        fix: { kind: 'set_main_rcd_selective', ma: 300, label: 'הגדר 300mA Type S' }
+      });
+    }
+  }
+
+  // Validate RCD ratings vs Main Breaker
+  const validRcdMap = new Map(state.rcdGroups.map(g => [g.id, g]));
+  state.rcdGroups.forEach(g => {
+    if (Number(g.amps) < mainIn) {
+      const targetA = nextStdRcdRating(mainIn);
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'rcd', id: g.id },
+        msg: `ממסר פחת "${g.name}" (${g.amps}A) קטן מהמפסק הראשי (${mainIn}A) — יש לוודא הגנת עומס יתר.`,
+        fix: { kind: 'upgrade_rcd_amps', rcdId: g.id, amps: targetA, label: `שדרג ל-${targetA}A` }
+      });
+    }
+    if (!is3P && (g.poles === '4P')) {
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'rcd', id: g.id },
+        msg: `פחת "${g.name}" מוגדר כ-4P בלוח חד-פאזי (מומלץ 2P).`,
+        fix: { kind: 'set_rcd_2p', rcdId: g.id, label: 'שנה ל-2P' }
+      });
+    }
+  });
+
+  // Validate each circuit & accumulate phase loads
+  state.circuits.forEach((c, idx) => {
+    if (c.device === 'Reserve') return;
+    const cNum = idx + 1;
+    const kw = Math.max(0, Number(c.kw) || 0);
+    totalKw += kw;
+
+    const cList = [];
+    const devHe = c.device === 'MCCB' ? 'מאמ"ת' : (c.device === 'RCBO' ? 'משולב פחת' : 'מא"ז');
+    const reqSec = minCrossSectionForBreaker(Number(c.amps));
+    const izRes = calculateCableIz(c, state.meta);
+    izMap.set(c.id, izRes);
+
+    if (Number(c.crossSection) < reqSec) {
+      const recS = Math.max(reqSec, izRes.recommendedSec);
+      const msg = `מעגל ${cNum} (${c.name}): ${devHe} ${c.amps}A דורש חתך מוליך ≥ ${reqSec}mm² (נבחר ${c.crossSection}mm²).`;
+      cList.push({ severity: 'error', msg });
+      issues.push({
+        severity: 'error',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'upgrade_cable_sec', circuitId: c.id, sec: recS, label: `הגדל ל-${recS}mm²` }
+      });
+    } else if (!izRes.okInIz) {
+      const msg = `מעגל ${cNum} (${c.name}): לאחר מקדמי הפחתה (kt=${izRes.kt.toFixed(2)}, kg=${izRes.kg.toFixed(2)}) הזרם המתמיד Iz=${izRes.iz.toFixed(1)}A קטן מהמבטח In=${c.amps}A — נדרש ${izRes.recommendedSec}mm².`;
+      cList.push({ severity: 'error', msg });
+      issues.push({
+        severity: 'error',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'upgrade_cable_sec', circuitId: c.id, sec: izRes.recommendedSec, label: `הגדל ל-${izRes.recommendedSec}mm²` }
+      });
+    }
+
+    if (!izRes.okIbIn) {
+      const msg = `מעגל ${cNum} (${c.name}): זרם עבודה Ib=${izRes.ib.toFixed(1)}A עובר את זרם המבטח In=${c.amps}A.`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+    }
+
+    if (Number(c.amps) > mainIn) {
+      const msg = `מעגל ${cNum} (${c.name}): זרם ${devHe} (${c.amps}A) גדול מהמפסק הראשי (${mainIn}A).`;
+      cList.push({ severity: 'error', msg });
+      issues.push({ severity: 'error', target: { kind: 'circuit', id: c.id }, msg });
+    } else if (Number(c.amps) >= mainIn * 0.8 && mainIn >= 25 && c.icon !== 'subpanel') {
+      const msg = `סלקטיביות עומס: מעגל ${cNum} (${c.name}) עם מבטח ${c.amps}A קרוב מאוד למפסק הראשי (${mainIn}A) — קצר עלול להקפיץ גם את הראשי.`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({ severity: 'warning', target: { kind: 'circuit', id: c.id }, msg });
+    }
+
+    const cIs3P = isThreePhasePoles(c.poles);
+    if (!is3P && cIs3P) {
+      const msg = `מעגל ${cNum} (${c.name}): מוגדר תלת-פאזי (${c.poles}) בתוך לוח חד-פאזי.`;
+      cList.push({ severity: 'error', msg });
+      issues.push({ severity: 'error', target: { kind: 'circuit', id: c.id }, msg });
+    }
+
+    if (cIs3P && c.cores < 4) {
+      const msg = `מעגל ${cNum} (${c.name}): מעגל תלת-פאזי דורש כבל 4 או 5 גידים (נבחר ${c.cores}).`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'upgrade_3p_cores', circuitId: c.id, label: 'שנה ל-5 גידים' }
+      });
+    }
+
+    const hasSeriesRcd = Boolean(c.hasSeriesRcd && c.device !== 'RCBO');
+    const sr = hasSeriesRcd ? getSeriesRcd(c) : null;
+    if (sr) {
+      if (sr.amps < Number(c.amps)) {
+        const targetA = nextStdRcdRating(Number(c.amps));
+        const msg = `מעגל ${cNum} (${c.name}): פחת טורי (${sr.amps}A) קטן מזרם ה${devHe} (${c.amps}A).`;
+        cList.push({ severity: 'error', msg });
+        issues.push({
+          severity: 'error',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'upgrade_series_rcd_amps', circuitId: c.id, amps: targetA, label: `שדרג ל-${targetA}A` }
+        });
+      }
+      const parentRcd = validRcdMap.get(c.rcdGroupId);
+      if (parentRcd && Number(parentRcd.ma) <= 30 && sr.ma <= 30) {
+        const msg = `מעגל ${cNum} (${c.name}): מחובר גם לקבוצת פחת ${parentRcd.ma}mA וגם לפחת טורי ${sr.ma}mA — להפרדה מלאה העבר להזנה ישירה.`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'detach_double_rcd', circuitId: c.id, label: 'העבר להזנה ישירה' }
+        });
+      }
+    }
+
+    const hasMain30mA = Boolean(mainRcd && mainRcd.ma <= 30);
+    if (!validRcdMap.has(c.rcdGroupId) && c.device !== 'RCBO' && !hasSeriesRcd && !hasMain30mA && c.icon !== 'subpanel') {
+      const msg = `מעגל ${cNum} (${c.name}): אינו מוגן בפחת קבוצתי, פחת טורי או RCBO — בדוק דרישת הגנת פחת 30mA.`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'assign_rcd', circuitId: c.id, label: 'שייך לפחת 30mA' }
+      });
+    }
+
+    // EV Charger Israeli Standard check (Type B RCD/RCBO + dedicated isolation off Group RCD)
+    if (isEvCircuit(c)) {
+      const grp = validRcdMap.get(c.rcdGroupId);
+      const hasTypeB = (sr && sr.type === 'B') || (grp && grp.type === 'B') || (c.device === 'RCBO' && c.rcdType === 'B');
+      if (!hasTypeB) {
+        const msg = `מעגל ${cNum} (${c.name}): עמדת טעינה EV דורשת פחת Type B (או Type A עם גילוי זליגת 6mA DC מובנה בעמדה).`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'convert_ev_rcbo_b', circuitId: c.id, label: 'הפוך ל-RCBO Type B' }
+        });
+      }
+      if (grp && c.device !== 'RCBO') {
+        const msg = `מעגל ${cNum} (${c.name}): עמדת EV מחוברת לפחת קבוצתי "${grp.name}" — מומלץ להעביר ל-RCBO ייעודי לבידוד תקלות.`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'convert_ev_rcbo_b', circuitId: c.id, label: 'הפוך ל-RCBO Type B' }
+        });
+      }
+    }
+
+    // Voltage Drop calculation (uses explicit lengthM, or auto Floor Plan run, or 15m default)
+    const fpAutoLen = getFloorPlanCircuitLengthM(c.id);
+    const explicitLen = Number(c.lengthM) || 0;
+    const effLen = explicitLen > 0 ? explicitLen : (fpAutoLen > 0 ? fpAutoLen : 15);
+    const vd = calculateVoltageDrop({
+      lengthM: effLen,
+      kw,
+      amps: Number(c.amps) || 16,
+      is3P: cIs3P,
+      crossSection: Number(c.crossSection) || 2.5,
+      conductor: c.conductor === 'Al' ? 'Al' : 'Cu',
+      isLighting: c.icon === 'lighting'
+    });
+    vd.lenSource = explicitLen > 0 ? 'manual' : (fpAutoLen > 0 ? 'floorplan' : 'default');
+    vd.fpAutoLen = fpAutoLen;
+    vdMap.set(c.id, vd);
+
+    if (!vd.ok) {
+      const recS = Math.max(Number(c.crossSection), vd.recommendedSec);
+      const msg = `מעגל ${cNum} (${c.name}): מפל מתח חורג ${vd.duPct.toFixed(1)}% (${vd.duV.toFixed(1)}V באורך ${effLen}m, מותר ≤${vd.limitPct}%) — מומלץ להגדיל חתך ל-${recS}mm².`;
+      cList.push({ severity: 'error', msg });
+      issues.push({
+        severity: 'error',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'upgrade_cable_sec', circuitId: c.id, sec: recS, label: `הגדל ל-${recS}mm²` }
+      });
+    } else if (vd.severity === 'warning') {
+      const recS = Math.max(Number(c.crossSection), vd.recommendedSec);
+      const msg = `מעגל ${cNum} (${c.name}): מפל מתח גבוה יחסית ${vd.duPct.toFixed(1)}% (${effLen}m) — לשקול הגדלת חתך ל-${recS}mm².`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        ...(recS > Number(c.crossSection) ? { fix: { kind: 'upgrade_cable_sec', circuitId: c.id, sec: recS, label: `הגדל ל-${recS}mm²` } } : {})
+      });
+    }
+
+    // IEC 60364-4-41 Fault Loop Impedance (Zs) verification against breaker magnetic trip curve (B/C/D)
+    const zsRes = calculateZsLimit(c);
+    zsMap.set(c.id, zsRes);
+    if (zsRes.status === 'error') {
+      const canCurveB = (c.curve || 'C') !== 'B';
+      const msg = `מעגל ${cNum} (${c.name}): עכבת לולאת תקלה Zs = ${zsRes.measured.toFixed(2)}Ω חורגת מהמקסימום המותר ${zsRes.zsMax.toFixed(2)}Ω למא"ז ${c.amps}A ${c.curve} (Ia=${zsRes.ia}A) — לא ינותק תוך 0.4 שניות!`;
+      cList.push({ severity: 'error', msg });
+      issues.push({
+        severity: 'error',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        ...(canCurveB ? { fix: { kind: 'upgrade_curve_b', circuitId: c.id, label: 'שנה לאופיין B' } } : {})
+      });
+    } else if (zsRes.status === 'warning') {
+      const canCurveB = (c.curve || 'C') !== 'B';
+      const msg = `מעגל ${cNum} (${c.name}): עכבת לולאת תקלה Zs = ${zsRes.measured.toFixed(2)}Ω גבולית (מעל סף מדידה בשטח ${zsRes.zsField.toFixed(2)}Ω במקדם 0.8) — מומלץ לשפר הארקה או לעבור לאופיין B.`;
+      cList.push({ severity: 'warning', msg });
+      issues.push({
+        severity: 'warning',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        ...(canCurveB ? { fix: { kind: 'upgrade_curve_b', circuitId: c.id, label: 'שנה לאופיין B' } } : {})
+      });
+    }
+
+    // Phase accumulation
+    if (cIs3P) {
+      const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
+      phaseAmpsNominal.L1 += iPhase;
+      phaseAmpsNominal.L2 += iPhase;
+      phaseAmpsNominal.L3 += iPhase;
+      phaseKw.L1 += kw / 3;
+      phaseKw.L2 += kw / 3;
+      phaseKw.L3 += kw / 3;
+    } else {
+      const ph = is3P ? (['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1') : 'L1';
+      const iPhase = (kw * 1000) / (230 * cosPhi);
+      phaseAmpsNominal[ph] += iPhase;
+      phaseKw[ph] += kw;
+    }
+
+    if (cList.length) circuitIssues.set(c.id, cList);
+  });
+
+  const phaseAmpsDemand = {
+    L1: phaseAmpsNominal.L1 * df,
+    L2: phaseAmpsNominal.L2 * df,
+    L3: phaseAmpsNominal.L3 * df
+  };
+
+  const maxPhaseDemand = is3P
+    ? Math.max(phaseAmpsDemand.L1, phaseAmpsDemand.L2, phaseAmpsDemand.L3)
+    : phaseAmpsDemand.L1;
+
+  const minPhaseDemand = is3P
+    ? Math.min(phaseAmpsDemand.L1, phaseAmpsDemand.L2, phaseAmpsDemand.L3)
+    : phaseAmpsDemand.L1;
+
+  const imbalancePct = is3P && maxPhaseDemand > 0.1
+    ? ((maxPhaseDemand - minPhaseDemand) / maxPhaseDemand) * 100
+    : 0;
+
+  if (maxPhaseDemand > mainIn) {
+    issues.push({
+      severity: 'error',
+      target: { kind: 'panel', id: null },
+      msg: `זרם הביקוש המרבי (${maxPhaseDemand.toFixed(1)}A) עובר את המפסק הראשי (${mainIn}A) — מומלץ להגדיל חיבור או להפחית עומס.`
+    });
+  }
+
+  if (is3P && imbalancePct > 25 && state.circuits.length >= 3) {
+    issues.push({
+      severity: 'warning',
+      target: { kind: 'panel', id: null },
+      msg: `חוסר איזון בין הפאזות (${imbalancePct.toFixed(0)}%) — לחץ על "איזון פאזות אוטומטי" לשיפור החלוקה.`,
+      fix: { kind: 'auto_balance', label: 'אזן פאזות' }
+    });
+  }
+
+  // SI 61439 Thermal Power Dissipation check
+  const thermal = calculatePanelThermal(maxPhaseDemand, totalKw);
+  if (thermal.severity === 'error') {
+    issues.push({
+      severity: 'error',
+      target: { kind: 'panel', id: null },
+      msg: `פיזור חום בלוח (ת"י 61439): ${thermal.totalWatts.toFixed(1)}W חורג מיכולת הפיזור של ארון ${thermal.enclosureMods} מודולים (${thermal.maxWatts}W) — הגדל ארון או הוסף אוורור.`
+    });
+  } else if (thermal.severity === 'warning') {
+    issues.push({
+      severity: 'warning',
+      target: { kind: 'panel', id: null },
+      msg: `פיזור חום גבוה בלוח (ת"י 61439): ${thermal.totalWatts.toFixed(1)}W מתוך ${thermal.maxWatts}W (${thermal.loadPct.toFixed(0)}%) — מומלץ להגדיל ארון לרזרבה תרמית.`
+    });
+  }
+
+  const errorCount = issues.filter(i => i.severity === 'error').length;
+  const warnCount = issues.filter(i => i.severity === 'warning').length;
+
+  return {
+    totalKw,
+    phaseKw,
+    phaseAmpsNominal,
+    phaseAmpsDemand,
+    maxPhaseDemand,
+    imbalancePct,
+    issues,
+    circuitIssues,
+    vdMap,
+    zsMap,
+    izMap,
+    thermal,
+    errorCount,
+    warnCount
+  };
+}
+
+// Priority 2: Execute a single structured engineering auto-fix inside current mutation or commitChange
+function mutateIssueFix(fix) {
+  if (!fix || !fix.kind) return false;
+  if (fix.kind === 'upgrade_main_rcd_amps') {
+    state.meta.mainRcd = { ...getMainRcd(), amps: fix.amps };
+    return true;
+  }
+  if (fix.kind === 'set_main_rcd_2p') {
+    state.meta.mainRcd = { ...getMainRcd(), poles: '2P' };
+    return true;
+  }
+  if (fix.kind === 'set_main_rcd_selective') {
+    state.meta.mainRcd = { ...getMainRcd(), ma: fix.ma || 300, type: 'S' };
+    return true;
+  }
+  if (fix.kind === 'upgrade_rcd_amps') {
+    const g = state.rcdGroups.find(x => x.id === fix.rcdId);
+    if (!g) return false;
+    g.amps = fix.amps;
+    return true;
+  }
+  if (fix.kind === 'set_rcd_2p') {
+    const g = state.rcdGroups.find(x => x.id === fix.rcdId);
+    if (!g) return false;
+    g.poles = '2P';
+    return true;
+  }
+  if (fix.kind === 'upgrade_cable_sec') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.crossSection = Math.max(Number(c.crossSection) || 1.5, Number(fix.sec) || 2.5);
+    return true;
+  }
+  if (fix.kind === 'upgrade_3p_cores') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.cores = 5;
+    return true;
+  }
+  if (fix.kind === 'upgrade_series_rcd_amps') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.seriesRcd = { ...getSeriesRcd(c), amps: fix.amps };
+    return true;
+  }
+  if (fix.kind === 'detach_double_rcd') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.rcdGroupId = 'none';
+    return true;
+  }
+  if (fix.kind === 'assign_rcd') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    if (state.rcdGroups.length === 0) {
+      const newG = {
+        id: uid('rcd'),
+        name: 'פחת 1',
+        poles: state.meta.systemType === '3P' ? '4P' : '2P',
+        amps: nextStdRcdRating(Number(state.meta.mainBreaker.amps) || 40),
+        ma: 30,
+        type: 'A'
+      };
+      state.rcdGroups.push(newG);
+    }
+    c.rcdGroupId = state.rcdGroups[0].id;
+    return true;
+  }
+  if (fix.kind === 'convert_ev_rcbo_b') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.device = 'RCBO';
+    c.rcdGroupId = 'none';
+    c.hasSeriesRcd = false;
+    c.rcdMa = 30;
+    c.rcdType = 'B';
+    if (c.poles === '3P') c.poles = '3P+N';
+    else if (c.poles === '1P') c.poles = '1P+N';
+    return true;
+  }
+  if (fix.kind === 'upgrade_curve_b') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.curve = 'B';
+    return true;
+  }
+  if (fix.kind === 'auto_balance') {
+    const plan = computeOptimizedPhases(state);
+    if (plan && plan.moves && plan.moves.length) {
+      plan.moves.forEach(mv => {
+        const c = state.circuits.find(x => x.id === mv.id);
+        if (c) c.phase = mv.to;
+      });
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+
+function applyIssueFix(fix) {
+  if (!fix) return;
+  let ok = false;
+  commitChange(() => { ok = mutateIssueFix(fix); });
+  if (ok) showToast(`✓ בוצע תיקון אוטומטי: ${fix.label || 'הושלם'}`);
+}
+
+function autoFixAllIssues() {
+  const analysis = analyzePanel();
+  const fixable = analysis.issues.filter(i => i.fix);
+  if (!fixable.length) {
+    showToast('אין ליקויים הזמינים לתיקון אוטומטי');
+    return;
+  }
+  let fixedCount = 0;
+  commitChange(() => {
+    const seen = new Set();
+    fixable.forEach(iss => {
+      const key = `${iss.fix.kind}:${iss.fix.circuitId || iss.fix.rcdId || 'panel'}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (mutateIssueFix(iss.fix)) fixedCount++;
+    });
+  });
+  showToast(fixedCount ? `⚡ תוקנו אוטומטית ${fixedCount} חריגות תקן!` : 'לא נדרשו שינויים נוספים');
+}
+
+// Priority 2: Official Electrical Installation Inspection Protocol (IEC 60364-6 / חוק החשמל)
+function ensureInspectionData() {
+  if (!state.inspection || typeof state.inspection !== 'object') {
+    state.inspection = {};
+  }
+  const insp = state.inspection;
+  if (!insp.testType) insp.testType = 'מסירת מתקן חדש (טופס 4)';
+  if (insp.inspectorName === undefined) insp.inspectorName = state.meta.designer || '';
+  if (insp.inspectorLicense === undefined) insp.inspectorLicense = '';
+  if (insp.instrumentModel === undefined) insp.instrumentModel = 'Fluke 1664 FC / Metrel MI3152';
+  if (insp.siteAddress === undefined) insp.siteAddress = (state.quoteMeta && state.quoteMeta.siteAddress) || '';
+  if (insp.clientName === undefined) insp.clientName = (state.quoteMeta && state.quoteMeta.clientName) || '';
+  if (insp.mainZs === undefined) insp.mainZs = '';
+  if (insp.earthRe === undefined) insp.earthRe = '';
+  if (insp.mainInsul === undefined) insp.mainInsul = '>500';
+  if (!insp.peContinuity) insp.peContinuity = 'תקין (≤0.2Ω)';
+  if (!insp.phaseSeq) insp.phaseSeq = state.meta.systemType === '3P' ? 'L1-L2-L3 תקין' : 'חד-פאזי';
+  if (!insp.visualCheck) insp.visualCheck = 'תקין';
+  if (insp.generalNotes === undefined) insp.generalNotes = 'המתקן נבדק בהתאם לתקנות החשמל ו-IEC 60364-6 ונמצא תקין להפעלה.';
+  if (!insp.rcdTests || typeof insp.rcdTests !== 'object') insp.rcdTests = {};
+  return insp;
+}
+
+function getInspectionRcdDevices() {
+  const list = [];
+  if (state.meta.hasMainRcd) {
+    const mr = getMainRcd();
+    list.push({ id: 'main_rcd', code: '-F0', name: 'פחת ראשי סלקטיבי', spec: `${mr.poles} ${mr.amps}A ${mr.ma}mA Type ${mr.type}`, ma: mr.ma, isTypeS: mr.type === 'S' });
+  }
+  state.rcdGroups.forEach((g, idx) => {
+    list.push({ id: g.id, code: `-F${idx + 1}`, name: g.name || `פחת ${idx + 1}`, spec: `${g.poles} ${g.amps}A ${g.ma}mA Type ${g.type || 'A'}`, ma: g.ma || 30, isTypeS: g.type === 'S' });
+  });
+  state.circuits.forEach((c, idx) => {
+    if (c.device === 'RCBO') {
+      const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-FC${idx + 1}`;
+      list.push({ id: `rcbo_${c.id}`, code: tag, name: c.name, spec: `RCBO ${c.poles} ${c.amps}A ${c.rcdMa || 30}mA Type ${c.rcdType || 'A'}`, ma: c.rcdMa || 30, isTypeS: false });
+    }
+  });
+  return list;
+}
+
+function renderInspectionModal() {
+  const body = document.getElementById('inspection-modal-body');
+  if (!body) return;
+  const insp = ensureInspectionData();
+  const an = analyzePanel();
+  const rcdDevs = getInspectionRcdDevices();
+  rcdDevs.forEach(d => {
+    if (!insp.rcdTests[d.id]) {
+      insp.rcdTests[d.id] = { halfNoTrip: true, t1xMs: d.isTypeS ? '180' : '24', t5xMs: d.isTypeS ? '65' : '12', testBtnOk: true };
+    }
+  });
+
+  body.innerHTML = `
+    <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));">
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+        <strong class="block text-xs">👷 פרטי בודק, מתקן ומכשיר מדידה</strong>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סוג בדיקה</label>
+            <select id="insp-test-type" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              ${['מסירת מתקן חדש (טופס 4)', 'בדיקה תקופתית', 'הגדלת חיבור', 'בדיקה לאחר שיפוץ'].map(t => `<option value="${esc(t)}" ${insp.testType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מכשיר מדידה (מכויל)</label>
+            <input id="insp-instrument" type="text" value="${esc(insp.instrumentModel)}" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">שם חשמלאי / בודק</label>
+            <input id="insp-name" type="text" value="${esc(insp.inspectorName)}" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">מספר רישיון</label>
+            <input id="insp-lic" type="text" value="${esc(insp.inspectorLicense)}" placeholder="לדוגמה: 123456" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">שם מזמין / לקוח</label>
+            <input id="insp-client" type="text" value="${esc(insp.clientName)}" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">כתובת המתקן</label>
+            <input id="insp-addr" type="text" value="${esc(insp.siteAddress)}" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+        <strong class="block text-xs">⚡ מדידות ראשיות ובדיקות חוק החשמל</strong>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">לולאת תקלה ראשית LT / Zs (Ω)</label>
+            <input id="insp-main-zs" type="text" value="${esc(insp.mainZs)}" placeholder="לדוגמה: 0.42" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">התנגדות אלקטרודת הארקה Re (Ω)</label>
+            <input id="insp-earth-re" type="text" value="${esc(insp.earthRe)}" placeholder="לדוגמה: 1.8" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">התנגדות בידוד ראשי R_iso (MΩ)</label>
+            <input id="insp-main-insul" type="text" value="${esc(insp.mainInsul)}" placeholder=">500" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">רציפות מוליך הארקה (PE)</label>
+            <select id="insp-pe-cont" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              ${['תקין (≤0.2Ω)', 'נכשל — נדרש תיקון'].map(v => `<option value="${esc(v)}" ${insp.peContinuity === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סדר פאזות</label>
+            <select id="insp-phase-seq" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              ${['L1-L2-L3 תקין', 'חד-פאזי', 'הפוך — תוקן'].map(v => `<option value="${esc(v)}" ${insp.phaseSeq === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">בדיקה חזותית ושילוט לוח</label>
+            <select id="insp-visual" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              ${['תקין', 'ליקוי קל — הוער', 'נכשל'].map(v => `<option value="${esc(v)}" ${insp.visualCheck === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RCD / RCBO Trip Time Tests -->
+    <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+      <strong class="block text-xs">🛡️ בדיקת זמני ניתוק מפסקי פחת (RCD / RCBO)</strong>
+      <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+        <table class="w-full text-xs text-right border-collapse">
+          <thead>
+            <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+              <th class="py-1.5 px-2">קוד</th>
+              <th class="py-1.5 px-2">תיאור ומפרט</th>
+              <th class="py-1.5 px-2 text-center">0.5×IΔn (לא ניתק)</th>
+              <th class="py-1.5 px-2">1×IΔn (ms)</th>
+              <th class="py-1.5 px-2">5×IΔn (ms)</th>
+              <th class="py-1.5 px-2 text-center">לחצן TEST</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border)]">
+            ${rcdDevs.length ? rcdDevs.map(d => {
+              const rt = insp.rcdTests[d.id];
+              return `
+                <tr>
+                  <td class="py-1.5 px-2 font-mono font-bold ltr-num">${esc(d.code)}</td>
+                  <td class="py-1.5 px-2">${esc(d.name)} <span class="text-[10px] text-[var(--muted-foreground)] font-mono ltr-num">(${esc(d.spec)})</span></td>
+                  <td class="py-1.5 px-2 text-center"><input type="checkbox" data-rcd-field="halfNoTrip" data-rcd-id="${esc(d.id)}" ${rt.halfNoTrip ? 'checked' : ''} class="accent-[var(--primary)]" /></td>
+                  <td class="py-1.5 px-2"><input type="text" data-rcd-field="t1xMs" data-rcd-id="${esc(d.id)}" value="${esc(rt.t1xMs)}" class="w-16 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" /></td>
+                  <td class="py-1.5 px-2"><input type="text" data-rcd-field="t5xMs" data-rcd-id="${esc(d.id)}" value="${esc(rt.t5xMs)}" class="w-16 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" /></td>
+                  <td class="py-1.5 px-2 text-center"><input type="checkbox" data-rcd-field="testBtnOk" data-rcd-id="${esc(d.id)}" ${rt.testBtnOk ? 'checked' : ''} class="accent-[var(--primary)]" /></td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="6" class="py-2 text-center text-[var(--muted-foreground)]">לא מוגדרים מפסקי פחת / RCBO בלוח</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Circuits Zs & Insulation Live Sync Table -->
+    <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+      <strong class="block text-xs">📊 מדידות מעגלים סופיים (Zs מול Zs_max ובידוד MΩ — מסונכרן ללוח)</strong>
+      <div class="overflow-x-auto rounded-lg border border-[var(--border)] max-h-56 overflow-y-auto">
+        <table class="w-full text-xs text-right border-collapse">
+          <thead>
+            <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+              <th class="py-1.5 px-2">קוד</th>
+              <th class="py-1.5 px-2">מעגל</th>
+              <th class="py-1.5 px-2">מבטח</th>
+              <th class="py-1.5 px-2">Zs מותר</th>
+              <th class="py-1.5 px-2">Zs נמדד (Ω)</th>
+              <th class="py-1.5 px-2">בידוד (MΩ)</th>
+              <th class="py-1.5 px-2">סטטוס</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border)]">
+            ${state.circuits.length ? state.circuits.map((c, idx) => {
+              const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-Q${idx + 1}`;
+              const zs = an.zsMap.get(c.id);
+              const ok = !zs || zs.status !== 'error';
+              return `
+                <tr>
+                  <td class="py-1.5 px-2 font-mono font-bold ltr-num">${esc(tag)}</td>
+                  <td class="py-1.5 px-2">${esc(c.name)}</td>
+                  <td class="py-1.5 px-2 font-mono ltr-num">${c.amps}A ${esc(c.curve || 'C')}</td>
+                  <td class="py-1.5 px-2 font-mono ltr-num text-[var(--muted-foreground)]">≤${zs ? zs.zsMax.toFixed(2) : '—'}Ω</td>
+                  <td class="py-1.5 px-2"><input type="number" step="0.01" min="0" data-circ-insp="zsOhm" data-circ-id="${esc(c.id)}" value="${c.zsOhm !== undefined && c.zsOhm !== '' ? esc(c.zsOhm) : ''}" placeholder="0.85" class="w-20 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" /></td>
+                  <td class="py-1.5 px-2"><input type="text" data-circ-insp="insulMohm" data-circ-id="${esc(c.id)}" value="${c.insulMohm !== undefined && c.insulMohm !== '' ? esc(c.insulMohm) : ''}" placeholder=">500" class="w-20 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] font-mono ltr-num" /></td>
+                  <td class="py-1.5 px-2 font-semibold ${ok ? 'text-[var(--success)]' : 'text-[var(--error)]'}">${ok ? '✓ עבר' : '⛔ חורג'}</td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="7" class="py-2 text-center text-[var(--muted-foreground)]">אין מעגלים בלוח</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)] mb-1">סיכום והערות הבודק</label>
+        <textarea id="insp-notes" rows="2" class="w-full p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">${esc(insp.generalNotes)}</textarea>
+      </div>
+    </div>
+  `;
+
+  const bindField = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      ensureInspectionData()[key] = el.value;
+      persistState();
+    });
+  };
+  bindField('insp-test-type', 'testType');
+  bindField('insp-instrument', 'instrumentModel');
+  bindField('insp-name', 'inspectorName');
+  bindField('insp-lic', 'inspectorLicense');
+  bindField('insp-client', 'clientName');
+  bindField('insp-addr', 'siteAddress');
+  bindField('insp-main-zs', 'mainZs');
+  bindField('insp-earth-re', 'earthRe');
+  bindField('insp-main-insul', 'mainInsul');
+  bindField('insp-pe-cont', 'peContinuity');
+  bindField('insp-phase-seq', 'phaseSeq');
+  bindField('insp-visual', 'visualCheck');
+  bindField('insp-notes', 'generalNotes');
+
+  body.querySelectorAll('[data-rcd-field]').forEach(el => {
+    el.addEventListener('change', () => {
+      const rid = el.getAttribute('data-rcd-id');
+      const f = el.getAttribute('data-rcd-field');
+      const rt = ensureInspectionData().rcdTests;
+      if (!rt[rid]) rt[rid] = {};
+      rt[rid][f] = el.type === 'checkbox' ? el.checked : el.value;
+      persistState();
+    });
+  });
+
+  body.querySelectorAll('[data-circ-insp]').forEach(el => {
+    el.addEventListener('change', () => {
+      const cid = el.getAttribute('data-circ-id');
+      const f = el.getAttribute('data-circ-insp');
+      const c = state.circuits.find(x => x.id === cid);
+      if (!c) return;
+      commitChange(() => {
+        if (f === 'zsOhm') c.zsOhm = el.value === '' ? '' : Number(el.value);
+        else c.insulMohm = el.value;
+      });
+      renderInspectionModal();
+    });
+  });
+}
+
+function openInspectionModal() {
+  renderInspectionModal();
+  const modal = document.getElementById('inspection-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function printInspectionProtocol() {
+  setPrintPageOrientation('portrait');
+  const insp = ensureInspectionData();
+  const an = analyzePanel();
+  const th = an.thermal || calculatePanelThermal(an.maxPhaseDemand, an.totalKw);
+  const m = state.meta;
+  const sysTxt = m.systemType === '3P' ? `3×${m.mainBreaker.amps}A` : `1×${m.mainBreaker.amps}A`;
+  const rcdDevs = getInspectionRcdDevices();
+  const overallPass = an.errorCount === 0 && !String(insp.peContinuity).includes('נכשל') && !String(insp.visualCheck).includes('נכשל');
+
+  const host = document.getElementById('print-sheet-host');
+  host.innerHTML = `
+    <div class="print-page" style="direction:rtl; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; color:#0f172a; padding:2mm;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2.5px solid #0f172a; padding-bottom:6px; margin-bottom:10px;">
+        <div>
+          <div style="font-size:16pt; font-weight:800;">פרוטוקול בדיקת מתקן חשמל</div>
+          <div style="font-size:9.5pt; color:#475569;">בהתאם לחוק החשמל (תקנות החשמל) ותקן IEC 60364-6 / ת״י 61439 • ${esc(insp.testType)}</div>
+        </div>
+        <div style="text-align:left; font-family:monospace; font-size:9pt;">
+          <div><strong>תאריך:</strong> ${esc(m.date)}</div>
+          <div><strong>מהדורה:</strong> ${esc(m.rev)}</div>
+          <div style="margin-top:2px; padding:2px 6px; border-radius:4px; font-weight:800; background:${overallPass ? '#dcfce7' : '#fee2e2'}; color:${overallPass ? '#15803d' : '#b91c1c'};">${overallPass ? '✓ המתקן עבר בדיקה' : '⛔ נדרש תיקון ליקויים'}</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; font-size:9pt;">
+        <div style="border:1px solid #cbd5e1; border-radius:4px; padding:6px 8px;">
+          <div style="font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:2px; margin-bottom:4px;">1. פרטי הפרויקט והלוח</div>
+          <div><strong>פרויקט:</strong> ${esc(m.projectName)}</div>
+          <div><strong>לוח:</strong> ${esc(m.panelName)} (<span style="font-family:monospace;">${esc(sysTxt)} • ${esc(m.earthing)}</span>)</div>
+          <div><strong>לקוח / כתובת:</strong> ${esc(insp.clientName || '—')} • ${esc(insp.siteAddress || '—')}</div>
+          <div><strong>כבל הזנה ראשי:</strong> <span style="font-family:monospace;">${esc(m.incomingCable)}</span></div>
+        </div>
+        <div style="border:1px solid #cbd5e1; border-radius:4px; padding:6px 8px;">
+          <div style="font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:2px; margin-bottom:4px;">2. פרטי הבודק ומדידות ראשיות</div>
+          <div><strong>חשמלאי / בודק:</strong> ${esc(insp.inspectorName || '—')} (רישיון: <span style="font-family:monospace;">${esc(insp.inspectorLicense || '—')}</span>)</div>
+          <div><strong>מכשיר מדידה:</strong> <span style="font-family:monospace;">${esc(insp.instrumentModel)}</span></div>
+          <div><strong>LT / Zs ראשי:</strong> <span style="font-family:monospace;">${esc(insp.mainZs || '—')} Ω</span> • <strong>Re:</strong> <span style="font-family:monospace;">${esc(insp.earthRe || '—')} Ω</span> • <strong>בידוד:</strong> <span style="font-family:monospace;">${esc(insp.mainInsul)} MΩ</span></div>
+          <div><strong>רציפות PE:</strong> ${esc(insp.peContinuity)} • <strong>פאזות:</strong> ${esc(insp.phaseSeq)} • <strong>תרמיקה:</strong> <span style="font-family:monospace;">${th.totalWatts.toFixed(1)}W/${th.maxWatts}W</span></div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div style="font-size:10pt; font-weight:800; margin-bottom:4px;">3. בדיקת מפסקי פחת (RCD / RCBO)</div>
+        <table class="print-tbl" style="font-size:8.5pt;">
+          <thead>
+            <tr><th>קוד IEC</th><th>רכיב</th><th>מפרט</th><th>0.5×IΔn</th><th>1×IΔn (ms)</th><th>5×IΔn (ms)</th><th>לחצן T</th><th>תוצאה</th></tr>
+          </thead>
+          <tbody>
+            ${rcdDevs.length ? rcdDevs.map(d => {
+              const rt = (insp.rcdTests && insp.rcdTests[d.id]) || { halfNoTrip: true, t1xMs: '24', t5xMs: '12', testBtnOk: true };
+              const lim1 = d.isTypeS ? 500 : 300;
+              const lim5 = d.isTypeS ? 150 : 40;
+              const pass = rt.halfNoTrip && rt.testBtnOk && (Number(rt.t1xMs) <= lim1) && (Number(rt.t5xMs) <= lim5);
+              return `
+                <tr>
+                  <td style="font-family:monospace;font-weight:700;direction:ltr;">${esc(d.code)}</td>
+                  <td>${esc(d.name)}</td>
+                  <td style="font-family:monospace;">${esc(d.spec)}</td>
+                  <td>${rt.halfNoTrip ? 'לא ניתק ✓' : 'ניתק ✕'}</td>
+                  <td style="font-family:monospace;">${esc(rt.t1xMs)} ms</td>
+                  <td style="font-family:monospace;">${esc(rt.t5xMs)} ms</td>
+                  <td>${rt.testBtnOk ? 'תקין ✓' : 'נכשל ✕'}</td>
+                  <td style="font-weight:700;color:${pass ? '#15803d' : '#b91c1c'};">${pass ? 'עבר ✓' : 'נכשל ✕'}</td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="8">אין מפסקי פחת בלוח</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div style="font-size:10pt; font-weight:800; margin-bottom:4px;">4. בדיקת מעגלים סופיים (עכבת לולאת תקלה Zs, בידוד, מפל מתח והעמסת כבל Iz)</div>
+        <table class="print-tbl" style="font-size:8.2pt;">
+          <thead>
+            <tr><th>קוד</th><th>מעגל</th><th>מבטח</th><th>כבל</th><th>Iz (A)</th><th>ΔU%</th><th>Zs נמדד / מותר</th><th>בידוד MΩ</th><th>סטטוס</th></tr>
+          </thead>
+          <tbody>
+            ${state.circuits.length ? state.circuits.map((c, idx) => {
+              const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-Q${idx + 1}`;
+              const vd = an.vdMap.get(c.id);
+              const zs = an.zsMap.get(c.id);
+              const iz = an.izMap.get(c.id);
+              const ok = (!vd || vd.ok) && (!zs || zs.status !== 'error') && (!iz || iz.okInIz);
+              const zsTxt = zs ? (zs.measured !== null ? `${zs.measured.toFixed(2)} / ≤${zs.zsMax.toFixed(2)}Ω` : `— / ≤${zs.zsMax.toFixed(2)}Ω`) : '—';
+              return `
+                <tr>
+                  <td style="font-family:monospace;font-weight:700;direction:ltr;">${esc(tag)}</td>
+                  <td>${esc(c.name)}</td>
+                  <td style="font-family:monospace;">${esc(c.device)} ${c.amps}A ${esc(c.curve || 'C')}</td>
+                  <td style="font-family:monospace;">${c.cores}×${c.crossSection}mm²</td>
+                  <td style="font-family:monospace;">${iz ? iz.iz.toFixed(0) + 'A' : '—'}</td>
+                  <td style="font-family:monospace;">${vd ? vd.duPct.toFixed(1) + '%' : '—'}</td>
+                  <td style="font-family:monospace;">${esc(zsTxt)}</td>
+                  <td style="font-family:monospace;">${esc(c.insulMohm || '>500')}</td>
+                  <td style="font-weight:700;color:${ok ? '#15803d' : '#b91c1c'};">${ok ? 'עבר ✓' : 'נכשל ✕'}</td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="9">אין מעגלים בלוח</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="border:1px solid #cbd5e1; border-radius:4px; padding:6px 8px; margin-bottom:14px; font-size:8.8pt;">
+        <strong>5. הערות וסיכום בדיקה חזותית (${esc(insp.visualCheck)}):</strong>
+        <div style="margin-top:3px; color:#334155;">${esc(insp.generalNotes || '—')}</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; margin-top:20px; padding-top:10px; border-top:1px dashed #94a3b8; font-size:9pt;">
+        <div>
+          <div style="font-weight:700;">חשמלאי מבצע:</div>
+          <div style="margin-top:18px; border-bottom:1px solid #334155;"></div>
+          <div style="font-size:8pt; color:#64748b; margin-top:2px;">שם, מס׳ רישיון וחתימה</div>
+        </div>
+        <div>
+          <div style="font-weight:700;">בודק חשמל מוסמך:</div>
+          <div style="margin-top:18px; border-bottom:1px solid #334155;"></div>
+          <div style="font-size:8pt; color:#64748b; margin-top:2px;">${esc(insp.inspectorName || 'שם')} • רישיון ${esc(insp.inspectorLicense || '_____')}</div>
+        </div>
+        <div>
+          <div style="font-weight:700;">אישור מזמין / לקוח:</div>
+          <div style="margin-top:18px; border-bottom:1px solid #334155;"></div>
+          <div style="font-size:8pt; color:#64748b; margin-top:2px;">שם, חתימה ותאריך</div>
+        </div>
+      </div>
+    </div>
+  `;
+  setTimeout(() => window.print(), 80);
+}
+
+// Compute Before / After Phase Optimization Plan (LPT Greedy + Local Swap Refinement)
+function computeOptimizedPhases(targetBoard) {
+  const b = targetBoard || state;
+  const cosPhi = 0.95;
+  const df = Number(b.meta.diversityFactor) || 0.7;
+  const calcStats = (phaseOverrides) => {
+    const kwMap = { L1: 0, L2: 0, L3: 0 };
+    const ampsNom = { L1: 0, L2: 0, L3: 0 };
+    b.circuits.forEach(c => {
+      if (c.device === 'Reserve') return;
+      const kw = Math.max(0, Number(c.kw) || 0);
+      if (isThreePhasePoles(c.poles)) {
+        const iPh = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
+        ['L1', 'L2', 'L3'].forEach(p => { ampsNom[p] += iPh; kwMap[p] += kw / 3; });
+      } else {
+        const ph = (phaseOverrides && phaseOverrides.get(c.id)) || (['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1');
+        const iPh = (kw * 1000) / (230 * cosPhi);
+        ampsNom[ph] += iPh;
+        kwMap[ph] += kw;
+      }
+    });
+    const ampsDem = { L1: ampsNom.L1 * df, L2: ampsNom.L2 * df, L3: ampsNom.L3 * df };
+    const maxA = Math.max(ampsDem.L1, ampsDem.L2, ampsDem.L3);
+    const minA = Math.min(ampsDem.L1, ampsDem.L2, ampsDem.L3);
+    const imb = maxA > 0.1 ? ((maxA - minA) / maxA) * 100 : 0;
+    return { kwMap, ampsNom, ampsDem, maxA, minA, imb };
+  };
+
+  const before = calcStats(null);
+  const singlePhase = b.circuits
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => c.device !== 'Reserve' && !isThreePhasePoles(c.poles));
+
+  // 1. Largest-Processing-Time-First greedy assignment
+  const sorted = [...singlePhase].sort((a, b) => ((Number(b.c.kw) || 0) - (Number(a.c.kw) || 0)) || ((Number(b.c.amps) || 0) - (Number(a.c.amps) || 0)));
+  const loads = { L1: 0, L2: 0, L3: 0 };
+  const proposed = new Map();
+  sorted.forEach(({ c }) => {
+    const w = (Number(c.kw) || 0) > 0 ? Number(c.kw) : (Number(c.amps) * 0.15);
+    let minPh = 'L1';
+    if (loads.L2 < loads[minPh]) minPh = 'L2';
+    if (loads.L3 < loads[minPh]) minPh = 'L3';
+    proposed.set(c.id, minPh);
+    loads[minPh] += w;
+  });
+
+  // 2. Local pairwise swap refinement to further reduce max-min spread
+  const spreadOf = (m) => {
+    const s = calcStats(m);
+    return s.maxA - s.minA;
+  };
+  let bestSpread = spreadOf(proposed);
+  for (let pass = 0; pass < 4; pass++) {
+    let improvedPass = false;
+    for (let i = 0; i < singlePhase.length; i++) {
+      const ci = singlePhase[i].c;
+      const curPh = proposed.get(ci.id);
+      for (const candPh of ['L1', 'L2', 'L3']) {
+        if (candPh === curPh) continue;
+        proposed.set(ci.id, candPh);
+        const sp = spreadOf(proposed);
+        if (sp + 0.05 < bestSpread) {
+          bestSpread = sp;
+          improvedPass = true;
+          break;
+        } else {
+          proposed.set(ci.id, curPh);
+        }
+      }
+    }
+    if (!improvedPass) break;
+  }
+
+  const after = calcStats(proposed);
+  const moves = [];
+  singlePhase.forEach(({ c, idx }) => {
+    const from = ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1';
+    const to = proposed.get(c.id) || from;
+    if (from !== to) moves.push({ id: c.id, num: idx + 1, name: c.name, kw: Number(c.kw) || 0, from, to });
+  });
+  return { before, after, proposed, moves, improved: after.imb + 0.5 < before.imb || moves.length > 0 };
+}
+
+let pendingPhasePlan = null;
+function autoBalancePhases(silent) {
+  if (state.meta.systemType !== '3P') {
+    showToast('לוח חד-פאזי — כל המעגלים על פאזה L1');
+    return;
+  }
+  const plan = computeOptimizedPhases();
+  if (silent) {
+    commitChange(() => {
+      state.circuits.forEach(c => {
+        if (plan.proposed.has(c.id)) c.phase = plan.proposed.get(c.id);
+      });
+    });
+    showToast('הפאזות L1 / L2 / L3 אוזנו אוטומטית');
+    return;
+  }
+  pendingPhasePlan = plan;
+  openPhaseBalanceModal(plan);
+}
+
+// Israeli Standard Smart Auto Circuit & EV Load Presets
+const SMART_CIRCUIT_PRESETS = [
+  { id: 'lighting',  icon: 'lighting', label: '💡 תאורה / מאור',      defName: 'תאורה',              poles: '1P', amps: 10, curve: 'C', kw: 0.8,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+  { id: 'sockets',   icon: 'socket',   label: '🔌 שקעים כללי',        defName: 'שקעים כללי',         poles: '1P', amps: 16, curve: 'C', kw: 2.2,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+  { id: 'power',     icon: 'socket',   label: '🍳 שקע כוח (תנור/מדיח)', defName: 'שקע כוח מטבח',      poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 16, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'boiler',    icon: 'boiler',   label: '🚿 דוד שמש / חימום',   defName: 'דוד שמש',            poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'ac_1p',     icon: 'ac',       label: '❄️ מזגן עילי (1P)',    defName: 'מזגן עילי',          poles: '1P', amps: 16, curve: 'C', kw: 2.0,  len: 20, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'ac_3p',     icon: 'ac',       label: '❄️ מזגן מיני מרכזי (3P)', defName: 'מזגן מיני מרכזי', poles: '3P', amps: 16, curve: 'C', kw: 5.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+  { id: 'induction', icon: 'stove',    label: '🔥 כיריים אינדוקציה',  defName: 'כיריים אינדוקציה',   poles: '3P', amps: 16, curve: 'C', kw: 7.4,  len: 15, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+  { id: 'ev_11',     icon: 'ev',       label: '🚗 עמדת EV 11kW',      defName: 'עמדת טעינה EV 11kW', poles: '3P', amps: 20, curve: 'C', kw: 11.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+  { id: 'ev_22',     icon: 'ev',       label: '⚡ עמדת EV 22kW',      defName: 'עמדת טעינה EV 22kW', poles: '3P', amps: 32, curve: 'C', kw: 22.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+  { id: 'shutter',   icon: 'shutter',  label: '🪟 תריסים / תקשורת',   defName: 'תריסים חשמליים',     poles: '1P', amps: 10, curve: 'C', kw: 0.6,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
+];
+
+// Auto-select Israeli MCB, Cable Cross-Section, RCD Type, Phase & EV DLM recommendations!
+function computeSmartCircuitSpec(presetId, kwInput, lengthMInput, conductorInput, customName) {
+  const preset = SMART_CIRCUIT_PRESETS.find(p => p.id === presetId) || SMART_CIRCUIT_PRESETS[0];
+  const panelIs3P = state.meta.systemType === '3P';
+  const is3P = preset.is3P && panelIs3P;
+  const kw = Math.max(0.1, Number(kwInput) || preset.kw);
+  const lengthM = Math.max(1, Number(lengthMInput) || preset.len);
+  const conductor = conductorInput === 'Al' ? 'Al' : 'Cu';
+  const cosPhi = 0.95;
+
+  // Design current Ib
+  const ib = is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi);
+  // For EV continuous loads (>=3h), apply 1.15× continuous margin; otherwise pick next standard rating >= Ib
+  const reqAmps = preset.ev ? ib * 1.15 : ib;
+  const stdAmps = RATINGS.find(a => a >= Math.max(preset.amps, reqAmps)) || RATINGS[RATINGS.length - 1];
+
+  // Calculate voltage drop & pick smallest standard cross-section that passes BOTH ampacity & ΔU% limit!
+  const vdInit = calculateVoltageDrop({
+    lengthM, kw, amps: stdAmps, is3P,
+    crossSection: minCrossSectionForBreaker(stdAmps),
+    conductor,
+    isLighting: preset.icon === 'lighting'
+  });
+  const chosenSec = vdInit.recommendedSec;
+  const vdFinal = calculateVoltageDrop({
+    lengthM, kw, amps: stdAmps, is3P,
+    crossSection: chosenSec,
+    conductor,
+    isLighting: preset.icon === 'lighting'
+  });
+
+  // Pick least-loaded phase automatically for 1-phase circuits
+  let chosenPhase = is3P ? '3~' : 'L1';
+  if (!is3P && panelIs3P) {
+    const an = analyzePanel();
+    chosenPhase = 'L1';
+    if (an.phaseAmpsDemand.L2 < an.phaseAmpsDemand[chosenPhase]) chosenPhase = 'L2';
+    if (an.phaseAmpsDemand.L3 < an.phaseAmpsDemand[chosenPhase]) chosenPhase = 'L3';
+  }
+
+  // Pick best RCD group or series Type B RCD for EV
+  const notes = [];
+  let rcdGroupId = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
+  let hasSeriesRcd = false;
+  let seriesRcd = null;
+  if (preset.ev) {
+    const typeBGroup = state.rcdGroups.find(g => g.type === 'B');
+    if (typeBGroup) {
+      rcdGroupId = typeBGroup.id;
+    } else {
+      rcdGroupId = 'none';
+      hasSeriesRcd = true;
+      seriesRcd = { amps: Math.max(40, stdAmps), ma: 30, type: 'B' };
+    }
+    const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+    if (!panelIs3P) {
+      notes.push('⚠ לוח חד-פאזי: טעינה תלת-פאזית (11/22kW) מחייבת הסבה ללוח 3×400V; בלוח זה הותאם לעמדה חד-פאזית.');
+    } else if (stdAmps >= mainIn || (ib > mainIn * 0.65)) {
+      notes.push(`⚠ חיבור ראשי ${mainIn}A: מומלץ להתקין מנהל עומסים דינמי (DLM) או לשקול הגדלת חיבור ל-${Math.max(40, stdAmps + 8)}A.`);
+    }
+    notes.push('✓ נבחר פחת טורי 30mA Type B תקני (הגנה מפני זליגת DC בעמדות טעינה).');
+  }
+  if (chosenSec > minCrossSectionForBreaker(stdAmps)) {
+    notes.push(`📏 חתך הכבל הוגדל אוטומטית ל-${chosenSec}mm² עקב מפל מתח באורך ${lengthM}m.`);
+  }
+
+  return {
+    preset,
+    name: (customName && customName.trim()) ? customName.trim() : preset.defName,
+    icon: preset.icon,
+    device: 'MCB',
+    poles: is3P ? '3P' : '1P',
+    amps: stdAmps,
+    curve: preset.curve,
+    kw,
+    lengthM,
+    conductor,
+    cableType: conductor === 'Al' ? 'XLPE (שחור)' : preset.cable,
+    cores: is3P ? 5 : 3,
+    crossSection: chosenSec,
+    install: preset.ev ? 'בצינור / תעלה' : 'בקיר (בצינור)',
+    phase: chosenPhase,
+    rcdGroupId,
+    hasSeriesRcd,
+    seriesRcd,
+    vd: vdFinal,
+    notes
+  };
+}
+
+
+// Quick Standalone Voltage Drop Calculator (inside Checks View)
+function renderQuickVdCalc() {
+  const resEl = document.getElementById('vdc-result');
+  if (!resEl) return;
+  const sys = document.getElementById('vdc-sys').value;
+  const type = document.getElementById('vdc-type').value;
+  const kw = Math.max(0.1, Number(document.getElementById('vdc-kw').value) || 3.5);
+  const len = Math.max(1, Number(document.getElementById('vdc-len').value) || 35);
+  const cond = document.getElementById('vdc-cond').value;
+  const sec = Number(document.getElementById('vdc-sec').value) || 2.5;
+  const is3P = sys === '3P';
+  const ib = is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * 0.95) : (kw * 1000) / (230 * 0.95);
+  const estAmps = RATINGS.find(a => a >= ib) || RATINGS[RATINGS.length - 1];
+  const vd = calculateVoltageDrop({
+    lengthM: len,
+    kw,
+    amps: estAmps,
+    is3P,
+    crossSection: sec,
+    conductor: cond,
+    isLighting: type === 'lighting'
+  });
+  const col = vd.severity === 'error' ? 'var(--error)' : (vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+  const statusTxt = vd.ok ? (vd.severity === 'warning' ? '⚠ תקין אך קרוב לגבול' : '✓ עומד בתקן חוק החשמל') : `❌ חורג מהתקן (מותר ≤${vd.limitPct}%)`;
+  resEl.innerHTML = `
+    <div class="flex items-center gap-3 flex-wrap">
+      <span>זרם עבודה: <strong class="font-mono ltr-num">${vd.ib.toFixed(1)}A</strong> (מא"ז מומלץ: <strong class="font-mono ltr-num">${estAmps}A</strong>)</span>
+      <span>מפל מתח: <strong class="font-mono ltr-num text-sm" style="color:${col};">${vd.duPct.toFixed(2)}% (${vd.duV.toFixed(1)}V)</strong></span>
+    </div>
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <span>חתך כבל נדרש: <strong class="font-mono ltr-num px-2 py-0.5 rounded bg-[var(--secondary)]">${vd.recommendedSec} mm² ${cond}</strong></span>
+      <span class="font-bold" style="color:${col};">${statusTxt}</span>
+    </div>
+  `;
+}
+
+// Before / After Phase Optimizer Modal Renderer
+function openPhaseBalanceModal(plan) {
+  const mod = document.getElementById('phase-balance-modal');
+  const body = document.getElementById('phase-balance-body');
+  const applyBtn = document.getElementById('btn-pb-apply');
+  const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+  const phases = [
+    { key: 'L1', label: 'L1 (R)', color: 'var(--warning)' },
+    { key: 'L2', label: 'L2 (S)', color: 'var(--chart-2)' },
+    { key: 'L3', label: 'L3 (T)', color: 'var(--chart-1)' }
+  ];
+  const renderBars = (stats) => phases.map(p => {
+    const dem = stats.ampsDem[p.key];
+    const pct = Math.min(100, (dem / Math.max(1, mainIn)) * 100);
+    return `
+      <div class="space-y-1">
+        <div class="flex justify-between font-mono ltr-num">
+          <span class="font-bold">${p.label}</span>
+          <span>${dem.toFixed(1)}A (${stats.kwMap[p.key].toFixed(1)} kW)</span>
+        </div>
+        <div class="w-full rounded-full bg-[var(--secondary)] overflow-hidden" style="height:8px;">
+          <div class="h-full rounded-full" style="width:${pct.toFixed(1)}%; background:${p.color};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const beforeImb = plan.before.imb.toFixed(0);
+  const afterImb = plan.after.imb.toFixed(0);
+  const improvedBadge = plan.moves.length === 0
+    ? `<span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] font-bold" style="color:var(--success);">✓ הפאזות כבר מאוזנות בצורה אופטימלית!</span>`
+    : `<span class="px-2.5 py-1 rounded-full bg-[var(--secondary)] font-bold" style="color:var(--success);">אי-איזון יורד מ-${beforeImb}% ← ל-${afterImb}% (${plan.moves.length} העברות)</span>`;
+
+  body.innerHTML = `
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <span class="text-[var(--muted-foreground)]">זרם ביקוש לפי מפסק ראשי <strong class="font-mono ltr-num">${mainIn}A</strong>:</span>
+      ${improvedBadge}
+    </div>
+    <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));">
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+        <div class="flex items-center justify-between">
+          <strong class="text-xs">לפני האיזון</strong>
+          <span class="font-mono ltr-num font-bold" style="color:${plan.before.imb > 25 ? 'var(--error)' : 'var(--muted-foreground)'};">אי-איזון ${beforeImb}%</span>
+        </div>
+        ${renderBars(plan.before)}
+      </div>
+      <div class="p-3 rounded-xl bg-[var(--card)] border space-y-2.5" style="border-color:var(--success);">
+        <div class="flex items-center justify-between">
+          <strong class="text-xs" style="color:var(--success);">אחרי האופטימיזציה ✨</strong>
+          <span class="font-mono ltr-num font-bold" style="color:var(--success);">אי-איזון ${afterImb}%</span>
+        </div>
+        ${renderBars(plan.after)}
+      </div>
+    </div>
+    ${plan.moves.length > 0 ? `
+      <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5">
+        <div class="font-semibold">מעגלים שיועברו בין הפאזות (${plan.moves.length}):</div>
+        <div class="space-y-1 overflow-y-auto" style="max-height:160px;">
+          ${plan.moves.map(mv => `
+            <div class="flex items-center justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span><strong class="font-mono ltr-num">Q${mv.num}</strong> — ${esc(mv.name)} <span class="text-[var(--muted-foreground)] font-mono ltr-num">(${mv.kw.toFixed(1)}kW)</span></span>
+              <span class="font-mono ltr-num font-bold">${mv.from} → <span style="color:var(--primary);">${mv.to}</span></span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+  if (applyBtn) applyBtn.disabled = plan.moves.length === 0;
+  mod.classList.remove('hidden');
+}
+
+// Smart Auto Circuit & EV Wizard Controller (Docked in Left-Side Inspector Sidebar)
+let activeSmartPresetId = 'sockets';
+function renderSmartCircuitPreview() {
+  const nameEl = document.getElementById('inp-sc-name');
+  const kwEl = document.getElementById('inp-sc-kw');
+  const lenEl = document.getElementById('inp-sc-len');
+  const condEl = document.getElementById('inp-sc-cond');
+  const card = document.getElementById('sc-preview-card');
+  if (!nameEl || !kwEl || !lenEl || !condEl || !card) return null;
+  const spec = computeSmartCircuitSpec(activeSmartPresetId, kwEl.value, lenEl.value, condEl.value, nameEl.value);
+  const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+  const rcdTxt = spec.hasSeriesRcd
+    ? `טורי Type ${spec.seriesRcd.type} (${spec.seriesRcd.amps}A)`
+    : (state.rcdGroups.find(g => g.id === spec.rcdGroupId)?.name || 'פחת קבוצתי Type A');
+
+  card.innerHTML = `
+    <div class="flex items-center justify-between gap-1 flex-wrap">
+      <strong style="font-size:11px;">3. מפרט אוטומטי:</strong>
+      <span class="font-mono ltr-num font-bold" style="font-size:10.5px; color:${vdCol};">ΔU ${spec.vd.duPct.toFixed(2)}% ${spec.vd.ok ? '✓' : '⚠'}</span>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <div class="text-[10px] text-[var(--muted-foreground)]">מא"ז (MCB)</div>
+        <strong class="font-mono ltr-num" style="font-size:11px;">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
+      </div>
+      <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <div class="text-[10px] text-[var(--muted-foreground)]">כבל וחתך</div>
+        <strong class="font-mono ltr-num" style="font-size:11px;">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</strong>
+      </div>
+      <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <div class="text-[10px] text-[var(--muted-foreground)]">הגנת פחת</div>
+        <strong class="leading-tight block truncate" style="font-size:10.5px;" title="${esc(rcdTxt)}">${esc(rcdTxt)}</strong>
+      </div>
+      <div class="px-1.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <div class="text-[10px] text-[var(--muted-foreground)]">פאזה מאוזנת</div>
+        <strong class="font-mono ltr-num" style="font-size:11px;">${esc(spec.phase)}</strong>
+      </div>
+    </div>
+    ${spec.notes.length ? `
+      <div class="space-y-1 pt-1">
+        ${spec.notes.map(n => `<div class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] leading-tight" style="font-size:10.5px; color:${n.startsWith('⚠') ? 'var(--warning)' : 'var(--foreground)'};">${esc(n)}</div>`).join('')}
+      </div>
+    ` : ''}
+  `;
+  return spec;
+}
+
+function selectSmartPreset(presetId) {
+  activeSmartPresetId = presetId;
+  const pr = SMART_CIRCUIT_PRESETS.find(p => p.id === presetId) || SMART_CIRCUIT_PRESETS[0];
+  const nameEl = document.getElementById('inp-sc-name');
+  const kwEl = document.getElementById('inp-sc-kw');
+  const lenEl = document.getElementById('inp-sc-len');
+  const condEl = document.getElementById('inp-sc-cond');
+  if (nameEl) nameEl.value = pr.defName;
+  if (kwEl) kwEl.value = pr.kw;
+  if (lenEl) lenEl.value = pr.len;
+  if (condEl) condEl.value = 'Cu';
+  document.querySelectorAll('[data-sc-preset]').forEach(btn => {
+    const active = btn.getAttribute('data-sc-preset') === presetId;
+    btn.className = active
+      ? 'px-1.5 py-1.5 rounded-lg text-right leading-tight font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors'
+      : 'px-1.5 py-1.5 rounded-lg text-right leading-tight border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition-colors';
+    btn.style.fontSize = '11px';
+  });
+  renderSmartCircuitPreview();
+}
+
+function addSmartCircuitFromSidebar() {
+  const spec = renderSmartCircuitPreview();
+  if (!spec) return;
+  const newCirc = {
+    id: uid('c'),
+    name: spec.name,
+    icon: spec.icon,
+    device: spec.device,
+    poles: spec.poles,
+    amps: spec.amps,
+    curve: spec.curve,
+    ka: 6,
+    rcdGroupId: spec.rcdGroupId,
+    hasSeriesRcd: spec.hasSeriesRcd,
+    seriesRcd: spec.seriesRcd || undefined,
+    phase: spec.phase,
+    kw: spec.kw,
+    lengthM: spec.lengthM,
+    conductor: spec.conductor,
+    cableType: spec.cableType,
+    cores: spec.cores,
+    crossSection: spec.crossSection,
+    install: spec.install
+  };
+  commitChange(() => {
+    state.circuits.push(newCirc);
+  });
+  if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+  else if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
+  showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
+}
+
+function openSmartCircuitModal() {
+  ui.selection = { kind: 'smart-circuit', id: null };
+  openInspector();
+  renderInspector(analyzePanel());
+  syncRightSidebarActiveState();
+}
+
+function renderChecksAndBOM(analysis) {
+  const is3P = state.meta.systemType === '3P';
+  const mainIn = Number(state.meta.mainBreaker.amps) || 40;
+  const barsEl = document.getElementById('phase-bars-container');
+  const phases = is3P
+    ? [
+        { key: 'L1', label: 'פאזה L1 (חום)', color: '#854d0e' },
+        { key: 'L2', label: 'פאזה L2 (חום-כתום)', color: '#ea580c' },
+        { key: 'L3', label: 'פאזה L3 (חום-שחור)', color: '#292524' }
+      ]
+    : [{ key: 'L1', label: 'פאזה יחידה L1 (חום)', color: '#854d0e' }];
+
+  barsEl.innerHTML = phases.map(p => {
+    const ampsD = analysis.phaseAmpsDemand[p.key];
+    const ampsN = analysis.phaseAmpsNominal[p.key];
+    const kw = analysis.phaseKw[p.key];
+    const pct = Math.min(100, (ampsD / mainIn) * 100);
+    const over = ampsD > mainIn;
+    return `
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-xs gap-2">
+          <span class="font-semibold">${p.label}</span>
+          <span class="flex items-center gap-1.5 ${over ? 'text-[var(--error)] font-bold' : ''}">
+            <span class="font-mono ltr-num">${ampsD.toFixed(1)}A / ${mainIn}A</span>
+            <span class="text-[var(--muted-foreground)]">(מותקן: <span class="font-mono ltr-num">${kw.toFixed(1)}kW | ${ampsN.toFixed(1)}A</span>)</span>
+          </span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
+          <div class="h-full rounded-full transition-all duration-300" style="width:${pct.toFixed(1)}%; background:${over ? 'var(--error)' : p.color};"></div>
+        </div>
+      </div>
+    `;
+  }).join('') + (is3P ? `
+    <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
+      <span class="text-[var(--muted-foreground)]">הפרש חוסר איזון בין הפאזות:</span>
+      <span class="font-bold ${analysis.imbalancePct > 25 ? 'text-[var(--warning)]' : 'text-[var(--success)]'}"><span class="font-mono ltr-num">${analysis.imbalancePct.toFixed(0)}%</span> ${analysis.imbalancePct <= 25 ? '(מאוזן ✓)' : '(מומלץ לאזן)'}</span>
+    </div>
+  ` : '');
+
+  // SI 61439 Thermal Dissipation & Israeli Conductor Standard Card
+  const thBody = document.getElementById('thermal-61439-body');
+  const thPill = document.getElementById('thermal-summary-pill');
+  const th = analysis.thermal || calculatePanelThermal(analysis.maxPhaseDemand, analysis.totalKw);
+  if (thPill) {
+    if (th.severity === 'error') {
+      thPill.textContent = 'חריגה תרמית ✕';
+      thPill.style.background = 'rgba(220,38,38,0.14)';
+      thPill.style.color = 'var(--error)';
+    } else if (th.severity === 'warning') {
+      thPill.textContent = 'עומס תרמי גבוה ⚠';
+      thPill.style.background = 'rgba(217,119,6,0.15)';
+      thPill.style.color = 'var(--warning)';
+    } else {
+      thPill.textContent = 'עומד בת"י 61439 ✓';
+      thPill.style.background = 'rgba(22,163,74,0.14)';
+      thPill.style.color = 'var(--success)';
+    }
+  }
+  if (thBody) {
+    const b = th.breakdown;
+    const barClr = th.severity === 'error' ? 'var(--error)' : (th.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+    const zsChecked = analysis.zsMap ? Array.from(analysis.zsMap.values()).filter(z => z.measured !== null) : [];
+    const zsFails = zsChecked.filter(z => z.status === 'error').length;
+    thBody.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span>פיזור חום משוער בלוח (מקדם בו-זמניות <strong class="font-mono ltr-num">RDF=${th.rdf}</strong>):</span>
+          <strong class="font-mono ltr-num" style="color:${barClr};">${th.totalWatts.toFixed(1)}W / ${th.maxWatts}W (${th.loadPct.toFixed(0)}%)</strong>
+        </div>
+        <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden border border-[var(--border)]">
+          <div class="h-full rounded-full transition-all duration-300" style="width:${Math.min(100, th.loadPct).toFixed(1)}%; background:${barClr};"></div>
+        </div>
+      </div>
+      <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));">
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מפסק ראשי (-Q0)</div>
+          <div class="font-mono font-bold ltr-num">${b.mainWatts.toFixed(1)} W</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">פחתים (-F0/-F#)</div>
+          <div class="font-mono font-bold ltr-num">${b.rcdWatts.toFixed(1)} W</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">מא"זים וציוד (-Q/-FC)</div>
+          <div class="font-mono font-bold ltr-num">${(b.circWatts + b.auxWatts).toFixed(1)} W</div>
+        </div>
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[10px] text-[var(--muted-foreground)]">קיבולת ארון (${th.enclosureMods}M)</div>
+          <div class="font-mono font-bold ltr-num">${th.maxWatts} W</div>
+        </div>
+      </div>
+      <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-semibold text-[var(--foreground)]">צבעי מוליכים (תקנות החשמל):</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#854d0e;"></span>L1 חום</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#ea580c;"></span>L2 חום-כתום</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#1c1917;"></span>L3 חום-שחור</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:#2563eb;"></span>N כחול</span>
+          <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:linear-gradient(135deg,#eab308 50%,#16a34a 50%);"></span>PE צהוב-ירוק</span>
+        </div>
+        <span>בדיקות Zs שהוזנו: <strong class="font-mono ltr-num">${zsChecked.length}</strong>${zsFails > 0 ? ` (<span style="color:var(--error);">${zsFails} חורגים!</span>)` : ''}</span>
+      </div>
+    `;
+  }
+
+  // Validation list (with 1-click Auto-Fix buttons + Auto-Fix All toggle)
+  const pill = document.getElementById('checks-summary-pill');
+  const listEl = document.getElementById('checks-list');
+  const autoFixAllBtn = document.getElementById('btn-checks-autofix-all');
+  const fixableCount = analysis.issues.filter(i => i.fix).length;
+  if (autoFixAllBtn) {
+    autoFixAllBtn.classList.toggle('hidden', fixableCount === 0);
+    autoFixAllBtn.textContent = `⚡ תקן הכל (${fixableCount})`;
+  }
+  if (analysis.issues.length === 0) {
+    pill.textContent = 'הלוח תקין ✓';
+    pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--success)]';
+    listEl.innerHTML = `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)]">✓ כל חתכי המוליכים (Iz), המא"זים/מאמ"תים, הסלקטיביות, ממסרי הפחת ואיזון הפאזות תקינים.</div>`;
+  } else {
+    pill.textContent = `${analysis.errorCount} שגיאות • ${analysis.warnCount} אזהרות`;
+    pill.className = `text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] ${analysis.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
+    listEl.innerHTML = analysis.issues.map((iss, i) => `
+      <div class="w-full text-right p-2.5 rounded-lg border text-xs flex items-center gap-2 ${iss.severity === 'error'
+        ? 'border-[var(--error)]/60 text-[var(--error)]'
+        : 'border-[var(--warning)]/60 text-[var(--warning)]'}">
+        <span>${iss.severity === 'error' ? '⛔' : '⚠'}</span>
+        <span class="flex-1 text-[var(--foreground)] leading-snug">${esc(iss.msg)}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${iss.fix ? `<button type="button" data-autofix-idx="${i}" class="px-2 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">⚡ ${esc(iss.fix.label || 'תקן')}</button>` : ''}
+          <button type="button" data-issue-idx="${i}" class="px-2 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] text-[11px]">ערוך</button>
+        </div>
+      </div>
+    `).join('');
+    listEl.querySelectorAll('button[data-autofix-idx]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const iss = analysis.issues[Number(btn.getAttribute('data-autofix-idx'))];
+        if (iss && iss.fix) applyIssueFix(iss.fix);
+      });
+    });
+    listEl.querySelectorAll('button[data-issue-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const iss = analysis.issues[Number(btn.getAttribute('data-issue-idx'))];
+        if (iss && iss.target) {
+          setView('canvas');
+          selectEntity(iss.target.kind, iss.target.id, true);
+        }
+      });
+    });
+  }
+
+  // Priority 2: Cable Ampacity Derating (Ib <= In <= Iz) & Selectivity Card
+  const ambSel = document.getElementById('inp-amb-temp');
+  const grpSel = document.getElementById('inp-cable-group');
+  if (ambSel) ambSel.value = String(Number(state.meta.ambientTempC) || 30);
+  if (grpSel) grpSel.value = String(Number(state.meta.cableGrouping) || 1);
+  const derPill = document.getElementById('derating-summary-pill');
+  const derBody = document.getElementById('derating-selectivity-body');
+  if (derBody) {
+    const activeCircs = state.circuits.filter(c => c.device !== 'Reserve');
+    const izFails = activeCircs.filter(c => {
+      const r = analysis.izMap && analysis.izMap.get(c.id);
+      return r && !r.okInIz;
+    });
+    const mainRcd = state.meta.hasMainRcd ? getMainRcd() : null;
+    const selOk = !mainRcd || state.rcdGroups.length === 0 || (mainRcd.type === 'S' && Number(mainRcd.ma) >= 100);
+    if (derPill) {
+      if (izFails.length > 0) {
+        derPill.textContent = `${izFails.length} חריגות Iz ✕`;
+        derPill.style.background = 'rgba(220,38,38,0.14)';
+        derPill.style.color = 'var(--error)';
+      } else if (!selOk) {
+        derPill.textContent = 'אזהרת סלקטיביות ⚠';
+        derPill.style.background = 'rgba(217,119,6,0.15)';
+        derPill.style.color = 'var(--warning)';
+      } else {
+        derPill.textContent = 'Iz וסלקטיביות תקינים ✓';
+        derPill.style.background = 'rgba(22,163,74,0.14)';
+        derPill.style.color = 'var(--success)';
+      }
+    }
+    const selStatusHtml = `
+      <div class="flex items-center justify-between gap-2 flex-wrap p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+        <span><strong>סלקטיביות פחתים (-F0 מול -F#):</strong> ${mainRcd
+          ? (selOk ? `<span style="color:var(--success);font-weight:700;">✓ סלקטיבי (${mainRcd.ma}mA Type ${mainRcd.type})</span>` : `<span style="color:var(--warning);font-weight:700;">⚠ פחת ראשי ${mainRcd.ma}mA Type ${mainRcd.type} אינו סלקטיבי</span>`)
+          : '<span class="text-[var(--muted-foreground)]">פחתים מקבילים ללא פחת ראשי (סלקטיביות קבוצתית ✓)</span>'}</span>
+        <span class="text-[var(--muted-foreground)]">תנאי תקן: <strong class="font-mono ltr-num">Ib ≤ In ≤ Iz</strong></span>
+      </div>
+    `;
+    if (!activeCircs.length) {
+      derBody.innerHTML = selStatusHtml + `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center text-[var(--muted-foreground)]">הוסף מעגלים לחישוב אוטומטי של זרם מתמיד מתוקן (Iz).</div>`;
+    } else {
+      derBody.innerHTML = selStatusHtml + `
+        <div class="overflow-x-auto rounded-lg border border-[var(--border)] max-h-60 overflow-y-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead>
+              <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] border-b border-[var(--border)]">
+                <th class="py-1.5 px-2">קוד</th>
+                <th class="py-1.5 px-2">מעגל</th>
+                <th class="py-1.5 px-2">התקנה / בידוד</th>
+                <th class="py-1.5 px-2">חתך</th>
+                <th class="py-1.5 px-2">Ib (A)</th>
+                <th class="py-1.5 px-2">In (A)</th>
+                <th class="py-1.5 px-2">Iz מתוקן (A)</th>
+                <th class="py-1.5 px-2">סטטוס</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              ${activeCircs.map((c, idx) => {
+                const tag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, idx) : `-Q${idx + 1}`;
+                const r = analysis.izMap.get(c.id) || calculateCableIz(c, state.meta);
+                return `
+                  <tr class="hover:bg-[var(--secondary)]/40">
+                    <td class="py-1.5 px-2 font-mono font-bold ltr-num">${esc(tag)}</td>
+                    <td class="py-1.5 px-2">${esc(c.name)}</td>
+                    <td class="py-1.5 px-2 text-[var(--muted-foreground)]">${esc(r.methodCode)} • ${r.isXlpe ? 'XLPE 90°' : 'PVC 70°'} <span class="font-mono ltr-num">(${(r.kt * r.kg).toFixed(2)}×)</span></td>
+                    <td class="py-1.5 px-2 font-mono ltr-num">${c.crossSection}mm²</td>
+                    <td class="py-1.5 px-2 font-mono ltr-num">${r.ib.toFixed(1)}A</td>
+                    <td class="py-1.5 px-2 font-mono font-semibold ltr-num">${r.inAmps}A</td>
+                    <td class="py-1.5 px-2 font-mono font-bold ltr-num" style="color:${r.okInIz ? 'var(--success)' : 'var(--error)'};">${r.iz.toFixed(1)}A</td>
+                    <td class="py-1.5 px-2">
+                      ${r.okInIz
+                        ? '<span style="color:var(--success);font-weight:700;">✓ תקין</span>'
+                        : `<button type="button" data-iz-fix-cid="${esc(c.id)}" data-iz-fix-sec="${r.recommendedSec}" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[10.5px]">⚡ הגדל ל-${r.recommendedSec}mm²</button>`}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      derBody.querySelectorAll('[data-iz-fix-cid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyIssueFix({
+            kind: 'upgrade_cable_sec',
+            circuitId: btn.getAttribute('data-iz-fix-cid'),
+            sec: Number(btn.getAttribute('data-iz-fix-sec')),
+            label: `הגדל ל-${btn.getAttribute('data-iz-fix-sec')}mm²`
+          });
+        });
+      });
+    }
+  }
+
+  // BOM table
+  const bom = buildBOM();
+  document.getElementById('bom-din-modules').textContent = `סה"כ ~${bom.totalDin} מודולי DIN (מומלץ לוח ${Math.ceil((bom.totalDin * 1.25) / 12) * 12} מקום)`;
+  document.getElementById('bom-tbody').innerHTML = bom.rows.map(r => `
+    <tr class="hover:bg-[var(--secondary)]/40">
+      <td class="py-2 px-3 text-[var(--muted-foreground)]">${esc(r.category)}</td>
+      <td class="py-2 px-3 font-mono ltr-num font-medium">${esc(r.spec)}</td>
+      <td class="py-2 px-3 font-mono font-bold ltr-num">${r.qty}</td>
+      <td class="py-2 px-3 font-mono text-[var(--muted-foreground)] ltr-num">${r.qty * r.dinPerUnit}</td>
+    </tr>
+  `).join('');
+
+  // Floor Plan Smart Electrical Code Checks (All Floors)
+  const fpChecks = analyzeFloorPlanChecks();
+  const fpPill = document.getElementById('fp-checks-pill');
+  const fpListEl = document.getElementById('fp-checks-list');
+  if (fpChecks.issues.length === 0) {
+    fpPill.textContent = 'תכנית הבית תקינה ✓';
+    fpPill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--success)]';
+    fpListEl.innerHTML = `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)]">✓ לא נמצאו ליקויים בתכנית הבית (אזורי רטיבות, קווי כוח ייעודיים, עומס שקעים וקווי פיקוד תקינים).</div>`;
+  } else {
+    fpPill.textContent = `${fpChecks.errorCount} שגיאות • ${fpChecks.warnCount} אזהרות`;
+    fpPill.className = `text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] ${fpChecks.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
+    fpListEl.innerHTML = fpChecks.issues.map((iss, i) => `
+      <button data-fp-issue-idx="${i}" class="w-full text-right p-2.5 rounded-lg border text-xs flex items-start gap-2 hover:bg-[var(--secondary)] transition-colors ${iss.severity === 'error'
+        ? 'border-[var(--error)]/60 text-[var(--error)]'
+        : 'border-[var(--warning)]/60 text-[var(--warning)]'}">
+        <span>${iss.severity === 'error' ? '⛔' : '⚠'}</span>
+        <span class="flex-1 text-[var(--foreground)]">${esc(iss.msg)}</span>
+        <span class="text-[var(--primary)] shrink-0 underline">הצג בתכנית</span>
+      </button>
+    `).join('');
+    fpListEl.querySelectorAll('button[data-fp-issue-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const iss = fpChecks.issues[Number(btn.getAttribute('data-fp-issue-idx'))];
+        if (!iss) return;
+        if (iss.targetKind === 'circuit') {
+          setView('canvas');
+          selectEntity('circuit', iss.targetId, true);
+        } else {
+          state.activeFloorIdx = iss.floorIdx || 0;
+          state.floorPlan = ensureFloorPlans()[state.activeFloorIdx];
+          setView('floorplan');
+          selectEntity(iss.targetKind, iss.targetId, true);
+        }
+      });
+    });
+  }
+
+  // Floor Plan Room-by-Room BOQ & Cable Length Estimator
+  const fpBoq = computeFloorPlanBOQ();
+  document.getElementById('fp-boq-summary-pill').textContent = `סה"כ ${fpBoq.totalPoints} נקודות • ~${fpBoq.totalCableMeters} מ׳ כבלים (${ensureFloorPlans().length} קומות)`;
+  const roomsTbody = document.getElementById('fp-boq-rooms-tbody');
+  if (fpBoq.roomRows.length === 0) {
+    roomsTbody.innerHTML = `<tr><td colspan="8" class="py-2 text-center text-[var(--muted-foreground)]">טרם הוצבו חדרים או נקודות בתכנית הבית</td></tr>`;
+  } else {
+    roomsTbody.innerHTML = fpBoq.roomRows.map(r => `
+      <tr class="hover:bg-[var(--secondary)]/40">
+        <td class="py-2 px-2.5 font-medium">${esc(r.label)}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.socket || '—'}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.power || '—'}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.light || '—'}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.sw || '—'}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.heavy || '—'}</td>
+        <td class="py-2 px-2 font-mono ltr-num">${r.other || '—'}</td>
+        <td class="py-2 px-2 font-mono font-bold ltr-num">${r.total}</td>
+      </tr>
+    `).join('');
+  }
+  const cablesTbody = document.getElementById('fp-boq-cables-tbody');
+  if (fpBoq.cableRows.length === 0) {
+    cablesTbody.innerHTML = `<tr><td colspan="4" class="py-2 text-center text-[var(--muted-foreground)]">הצב נקודות המשויכות למעגלים לחישוב אורך כבלים אוטומטי</td></tr>`;
+  } else {
+    cablesTbody.innerHTML = fpBoq.cableRows.map(c => `
+      <tr class="hover:bg-[var(--secondary)]/40">
+        <td class="py-2 px-3">${esc(c.cableType)}</td>
+        <td class="py-2 px-3 font-mono ltr-num font-medium">${esc(c.spec)}</td>
+        <td class="py-2 px-3 font-mono ltr-num">${c.circuitCount}</td>
+        <td class="py-2 px-3 font-mono font-bold ltr-num">~${c.meters} מ׳</td>
+      </tr>
+    `).join('');
+  }
+
+  renderPricedBOQ();
+}
