@@ -659,6 +659,51 @@
       height: 26px !important;
     }
 
+    /* v71: Component Library drawer */
+    .lib-drawer {
+      position: absolute; top: 8px; right: 8px; bottom: 8px; z-index: 25;
+      width: 268px; max-width: calc(100% - 16px);
+      display: flex; flex-direction: column; gap: 6px; padding: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(15,23,42,0.22); font-size: 11.5px;
+    }
+    .lib-drawer.hidden { display: none; }
+    .lib-head { display: flex; align-items: center; justify-content: space-between; }
+    .lib-close { height: 26px; padding: 0 9px; border-radius: 7px; background: var(--secondary); font-weight: 700; }
+    .lib-search { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font-size: 12px; }
+    .lib-search:focus { outline: none; box-shadow: 0 0 0 2px var(--primary); }
+    .lib-hint { font-size: 10px; color: var(--muted-foreground); }
+    .lib-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
+    .lib-cat-title { font-size: 10.5px; font-weight: 800; color: var(--muted-foreground); text-transform: uppercase; padding: 2px 2px 4px; display: flex; gap: 6px; align-items: center; }
+    .lib-cat-count { font-family: monospace; font-size: 9.5px; padding: 0 5px; border-radius: 999px; background: var(--secondary); }
+    .lib-cat { display: flex; flex-direction: column; gap: 4px; }
+    .lib-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: right; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); cursor: pointer; transition: background .12s, border-color .12s; }
+    .lib-item:hover { background: var(--secondary); border-color: var(--primary); }
+    .lib-item:active { transform: scale(0.99); }
+    .lib-item[draggable="true"] { cursor: grab; }
+    .lib-item.is-on { border-color: var(--success); }
+    .lib-item.is-on .lib-item-spec b { color: var(--success); }
+    .lib-item-name { font-weight: 700; font-size: 12px; }
+    .lib-item-spec { font-size: 10px; color: var(--muted-foreground); font-family: monospace; }
+    .lib-used { color: var(--primary); }
+    .lib-empty { padding: 16px 6px; text-align: center; color: var(--muted-foreground); }
+    .lib-foot { font-size: 9.5px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 5px; }
+    .cad-viewport.lib-drop-target { outline: 3px dashed var(--primary); outline-offset: -6px; }
+    html.field-mode .lib-item { padding: 9px 10px; }
+    @media (max-height: 500px) {
+      .lib-drawer { width: 240px; top: 4px; bottom: 4px; right: 4px; padding: 6px; gap: 4px; }
+      .lib-foot { display: none; }
+    }
+    /* v71: Project Booklet modal */
+    .bk-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }
+    @media (max-width: 640px) { .bk-grid { grid-template-columns: 1fr; } }
+    .bk-field { display: flex; flex-direction: column; gap: 2px; }
+    .bk-field > span { font-size: 10.5px; color: var(--muted-foreground); }
+    .bk-field > input { height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-size: 12px; }
+    .bk-sheet-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+    .bk-sheet-row.is-fixed { opacity: 0.8; cursor: default; }
+    .bk-sheet-row .font-mono { min-width: 48px; color: var(--primary); font-weight: 700; }
+
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
       @page { size: A4 landscape; margin: 5mm; }
@@ -699,6 +744,10 @@
       .print-tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; direction: rtl; }
       .print-tbl th, .print-tbl td { border: 1px solid #9ca3af; padding: 4px 6px; text-align: right; }
       .print-tbl th { background: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #print-sheet-host.booklet-mode .print-page svg { max-height: 150mm !important; }
+      #print-sheet-host.booklet-mode .bk-title-block { page-break-inside: avoid; break-inside: avoid; }
+      #print-sheet-host.booklet-mode .bk-cover .print-tbl { font-size: 10px; }
+      #print-sheet-host.booklet-mode .bk-cover .print-tbl th, #print-sheet-host.booklet-mode .bk-cover .print-tbl td { padding: 2px 5px; }
     }
     /* Mission 4: Electrician Mobile Field Work Mode (Larger Touch Targets & High-Contrast Progress) */
     #btn-field-mode {
@@ -837,7 +886,7 @@
             <span class="text-[var(--muted-foreground)]" style="font-size:10.5px;">וקטורי</span>
           </button>
           <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>ייצוא AutoCAD</span>
+            <span>ייצוא AutoCAD (לשונית פעילה)</span>
             <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
           </button>
           <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
@@ -854,6 +903,10 @@
           </button>
           <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
             <span>תיק תכנון מלא</span>
+            <span class="font-mono">PDF</span>
+          </button>
+          <button id="act-print-booklet" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+            <span>📘 חוברת פרויקט (שער + גיליונות)</span>
             <span class="font-mono">PDF</span>
           </button>
           <button id="act-open-inspection" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
@@ -916,6 +969,10 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>מעגל חכם</span>
             </button>
+            <button id="btn-sld-library" type="button" title="ספריית רכיבים — לחץ או גרור לשרטוט" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/></svg>
+              <span>ספריית רכיבים</span>
+            </button>
             <button id="btn-add-rcd" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
               <span>+ פחת</span>
@@ -954,6 +1011,17 @@
 
           <!-- SVG Pan/Zoom Viewport -->
           <div id="cad-viewport" class="cad-viewport flex-1 relative overflow-hidden bg-[var(--background)]">
+            <!-- v71: Component Library drawer (ElecCAD-style) -->
+            <div id="lib-drawer" class="lib-drawer hidden" role="dialog" aria-label="ספריית רכיבים">
+              <div class="lib-head">
+                <strong>📚 ספריית רכיבים</strong>
+                <button id="btn-lib-close" type="button" class="lib-close" title="סגור">✕</button>
+              </div>
+              <input id="lib-search" type="search" placeholder="חיפוש רכיב... (משאבה, 3P, EV)" class="lib-search" />
+              <div id="lib-ka-hint" class="lib-hint"></div>
+              <div id="lib-list" class="lib-list no-scrollbar"></div>
+              <div class="lib-foot">לחיצה מוסיפה מעגל מחושב (מבטח, כבל, פאזה, פחת) • במחשב אפשר לגרור לשרטוט</div>
+            </div>
             <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
             </div>
@@ -1916,6 +1984,43 @@
     </div>
   </div>
 
+  <!-- v71: Project Booklet modal -->
+  <div id="booklet-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(760px, 94%); max-height:92%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold shrink-0">📘 חוברת פרויקט</span>
+          <strong class="text-xs truncate">שער + תוכן עניינים + טבלת כותרת תקנית בכל גיליון</strong>
+        </div>
+        <button id="btn-bk-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0">✕ סגור</button>
+      </div>
+      <div class="flex-1 overflow-auto p-3 text-xs bg-[var(--background)]">
+        <div class="bk-grid">
+          <div class="space-y-2">
+            <div class="font-semibold">פרטי טבלת כותרת</div>
+            <label class="bk-field"><span>לקוח</span><input id="inp-bk-client" type="text" placeholder="שם הלקוח" /></label>
+            <label class="bk-field"><span>כתובת האתר</span><input id="inp-bk-address" type="text" placeholder="רחוב, עיר" /></label>
+            <label class="bk-field"><span>מתכנן</span><input id="inp-bk-designer" type="text" placeholder="שם המתכנן" /></label>
+            <label class="bk-field"><span>מס׳ רישיון</span><input id="inp-bk-license" type="text" placeholder="רישיון חשמלאי / מהנדס" /></label>
+            <div class="flex gap-2">
+              <label class="bk-field flex-1"><span>קידומת מס׳ שרטוט</span><input id="inp-bk-prefix" type="text" class="ltr-num" placeholder="EL" /></label>
+              <label class="bk-field" style="width:80px;"><span>מהדורה</span><input id="inp-bk-rev" type="text" class="ltr-num" placeholder="A" /></label>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between"><span class="font-semibold">גיליונות בחוברת</span><span id="bk-sheet-count" class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-mono ltr-num"></span></div>
+            <div id="bk-sheet-list" class="space-y-1"></div>
+          </div>
+        </div>
+      </div>
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs shrink-0 flex-wrap">
+        <button id="btn-bk-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
+        <button id="btn-bk-dxf" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold">📐 חד-קווית ל-DXF</button>
+        <button id="btn-bk-print" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ הפק חוברת PDF</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modular Azikr CAD Architecture (1 dedicated module per tab + core/inspector/app) -->
   <script src="js/core.js"></script>
   <script src="js/floorplan.js"></script>
@@ -1927,5 +2032,6 @@
   <script src="js/table.js"></script>
   <script src="js/inspector.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/cadpro.js"></script>
 </body>
 </html>

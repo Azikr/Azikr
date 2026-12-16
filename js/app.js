@@ -404,8 +404,8 @@ function printCustomerQuote() {
   setTimeout(() => window.print(), 80);
 }
 
-function printFullDossier() {
-  setPrintPageOrientation('landscape');
+// v71: Pages builder shared by the classic dossier and the Project Booklet (cover + TOC + title blocks)
+function buildFullDossierPagesHTML() {
   const analysis = analyzePanel();
   const layout = buildPanelDinLayout(analysis);
   const termSpec = buildPanelTerminalBarsSpec();
@@ -505,7 +505,7 @@ function printFullDossier() {
     pages += `<div class="print-page">
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
         <strong>עמוד ${pageNum} — סכמה ותכנון עמדת טעינה לרכב חשמלי (EV)</strong>
-        <span style="font-family:monospace;">${evCalc.kw}kW • ${evCalc.breakerSpec} • ${evCalc.cableSpec}</span>
+        <span style="font-family:monospace;">${evCalc.cfg.evKw}kW • MCB ${evCalc.evIs3P ? '3P' : '1P'} ${evCalc.evBreakerAmps}A C ${evCalc.evRecommendedKa || 6}kA + RCD Type B • ${evCalc.evIs3P ? 5 : 3}×${evCalc.evCableSec}mm² (${evCalc.cfg.evLengthM}m)</span>
       </div>
       ${generateEvSLDSVG(evCalc, true)}
     </div>`;
@@ -561,7 +561,14 @@ function printFullDossier() {
     </div>
   </div>`;
 
+  return pages;
+}
+
+function printFullDossier() {
+  setPrintPageOrientation('landscape');
+  const pages = buildFullDossierPagesHTML();
   const host = document.getElementById('print-sheet-host');
+  host.classList.remove('booklet-mode');
   host.innerHTML = pages;
   setTimeout(() => window.print(), 80);
 }
@@ -1030,6 +1037,11 @@ document.getElementById('act-new-empty').addEventListener('click', () => {
 });
 document.getElementById('act-export-svg').addEventListener('click', exportSVG);
 document.getElementById('act-export-dxf').addEventListener('click', () => {
+  // v71: context-aware DXF — SLD / DIN panel / EV schematics via the generic SVG→DXF converter
+  if (ui.view !== 'floorplan' && typeof exportActiveViewDXF === 'function') {
+    exportActiveViewDXF();
+    return;
+  }
   const dxf = generateProjectDXF();
   const flName = (ensureFloorPlan().name || 'floorplan').replace(/\s+/g, '_');
   downloadBlob(new Blob([dxf], { type: 'application/dxf;charset=utf-8' }), `azikr_${flName}.dxf`);
