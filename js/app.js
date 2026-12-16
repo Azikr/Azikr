@@ -113,7 +113,7 @@ function setView(viewName) {
   if (ui.selection && ui.selection.kind === 'tool-sub') {
     closeInspector();
   }
-  ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev'].forEach(v => {
+  ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev', 'control'].forEach(v => {
     const el = document.getElementById('view-' + v);
     if (el) {
       if (v === viewName) el.classList.remove('hidden');
@@ -139,6 +139,7 @@ function setView(viewName) {
   else if (viewName === 'floorplan') setTimeout(refreshFpForViewport, 30);
   else if (viewName === 'boq') renderPricedBOQ();
   else if (viewName === 'ev') renderEvView();
+  else if (viewName === 'control' && typeof renderControlView === 'function') renderControlView();
 }
 
 function addNewCircuit(preferredRcdId, count, keepSelection) {
@@ -301,6 +302,11 @@ function exportScheduleCSV() {
 }
 
 function exportSVG() {
+  if (ui.view === 'control' && typeof generateControlSchematicSVG === 'function') {
+    downloadBlob(new Blob([generateControlSchematicSVG(true)], { type: 'image/svg+xml;charset=utf-8' }), 'control_schematic_iec.svg');
+    showToast('סכמת פיקוד IEC (SVG) הורדה בהצלחה');
+    return;
+  }
   const isFp = ui.view === 'floorplan';
   const isEv = ui.view === 'ev';
   const isPanel = ui.view === 'panel';
@@ -381,6 +387,13 @@ function setPrintPageOrientation(mode) {
 
 function printDiagram() {
   setPrintPageOrientation('landscape');
+  if (ui.view === 'control' && typeof generateControlSchematicSVG === 'function') {
+    const host = document.getElementById('print-sheet-host');
+    host.classList.remove('booklet-mode');
+    host.innerHTML = `<div class="print-page">${generateControlSchematicSVG(true)}</div>`;
+    setTimeout(() => window.print(), 60);
+    return;
+  }
   const isFp = ui.view === 'floorplan';
   const isEv = ui.view === 'ev';
   const isPanel = ui.view === 'panel';
@@ -508,6 +521,18 @@ function buildFullDossierPagesHTML() {
         <span style="font-family:monospace;">${evCalc.cfg.evKw}kW • MCB ${evCalc.evIs3P ? '3P' : '1P'} ${evCalc.evBreakerAmps}A C ${evCalc.evRecommendedKa || 6}kA + RCD Type B • ${evCalc.evIs3P ? 5 : 3}×${evCalc.evCableSec}mm² (${evCalc.cfg.evLengthM}m)</span>
       </div>
       ${generateEvSLDSVG(evCalc, true)}
+    </div>`;
+  }
+
+  // Optional IEC Control Schematic Page (when a control schematic is configured in the project)
+  if (state.controlScheme && Array.isArray(state.controlScheme.rungs) && state.controlScheme.rungs.length && typeof generateControlSchematicSVG === 'function') {
+    pageNum += 1;
+    pages += `<div class="print-page">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+        <strong>עמוד ${pageNum} — סכמת פיקוד (IEC 60617): ${esc(state.controlScheme.name || 'פיקוד')}</strong>
+        <span style="font-family:monospace;">230V AC • ${state.controlScheme.rungs.length} ענפים</span>
+      </div>
+      ${generateControlSchematicSVG(true)}
     </div>`;
   }
 

@@ -1098,6 +1098,7 @@ function renderAll() {
       e.stopPropagation();
       const kind = el.getAttribute('data-kind');
       const id = el.getAttribute('data-id') || null;
+      if (typeof handleSimulationClick === 'function' && handleSimulationClick(kind, id)) return;
       selectEntity(kind, id, true);
     });
   });
@@ -1144,6 +1145,8 @@ function renderAll() {
   renderFloorPlan();
   renderPanelView(analysis);
   renderEvView();
+  if (typeof renderControlView === 'function') renderControlView();
   renderInspector(analysis);
   applyTransform();
+  if (typeof syncSimulationUI === 'function') syncSimulationUI();
 }

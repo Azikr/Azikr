@@ -1,0 +1,642 @@
+// ===================================================================================
+// v72 — IEC 60617 Control Schematics Tab (פיקוד) with Live Ladder Simulation
+// Supports Israeli control circuits: DOL Start/Stop, Boiler+Timer, Garden Photocell,
+// Water/Sewage Pump + Float + Overload, Staircase Timer, and custom rung editing.
+// ===================================================================================
+
+const CONTROL_PRESETS = {
+  dol: {
+    id: 'dol',
+    name: 'הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)',
+    subtitle: 'מעגל פיקוד 230V AC • תקינת IEC 60617',
+    rungs: [
+      {
+        id: 'r1',
+        title: 'הפעלה ואחיזה עצמית',
+        contacts: [
+          { id: 'c_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
+          { id: 'c_f2', tag: '-F2', label: 'הגנה תרמית', kind: 'overload_nc', termIn: '95', termOut: '96', state: true },
+          { id: 'c_s0', tag: '-S0', label: 'עצירה (STOP)', kind: 'pb_nc', termIn: '11', termOut: '12', state: true },
+          {
+            id: 'c_s1', tag: '-S1', label: 'הפעלה (START)', kind: 'pb_no', termIn: '13', termOut: '14', state: false,
+            parallel: { id: 'c_k1_h', tag: '-K1', label: 'אחיזה עצמית', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
+          }
+        ],
+        output: { tag: '-K1', label: 'מגען ראשי', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+      },
+      {
+        id: 'r2',
+        title: 'חיווי פעולה',
+        contacts: [
+          { id: 'c_k1_run', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '23', termOut: '24' }
+        ],
+        output: { tag: '-H1', label: 'נורית פעולה (ירוק)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+      },
+      {
+        id: 'r3',
+        title: 'חיווי תקלת עומס יתר',
+        contacts: [
+          { id: 'c_f2_flt', tag: '-F2', label: 'מגע תקלה תרמית', kind: 'overload_no', linkTag: '-F2', termIn: '97', termOut: '98' }
+        ],
+        output: { tag: '-H2', label: 'נורית תקלה (אדום)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
+      }
+    ]
+  },
+  boiler: {
+    id: 'boiler',
+    name: 'פיקוד דוד שמש + שעון שבת + עקיפה ידנית',
+    subtitle: 'מעגל פיקוד 230V AC • דוד חשמלי עם מגען 2P',
+    rungs: [
+      {
+        id: 'r1',
+        title: 'פיקוד שעון / עקיפה',
+        contacts: [
+          { id: 'b_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
+          {
+            id: 'b_kt1', tag: '-KT1', label: 'שעון שבת / טיימר', kind: 'timer_no', termIn: '15', termOut: '18', state: true,
+            parallel: { id: 'b_s1', tag: '-S1', label: 'מפסק עקיפה ידני', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
+          },
+          { id: 'b_th', tag: '-BT1', label: 'תרמוסטט דוד (<60°C)', kind: 'sensor_nc', termIn: '11', termOut: '12', state: true }
+        ],
+        output: { tag: '-K1', label: 'מגען דוד 25A', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+      },
+      {
+        id: 'r2',
+        title: 'נורית דוד פועל',
+        contacts: [
+          { id: 'b_k1_h', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
+        ],
+        output: { tag: '-H1', label: 'דוד מחמם (כתום)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#ea580c' }
+      }
+    ]
+  },
+  garden: {
+    id: 'garden',
+    name: 'תאורת חוץ / גינה (פוטוצל + שעון + ידני)',
+    subtitle: 'מעגל פיקוד 230V AC • בקרת תאורה חיצונית',
+    rungs: [
+      {
+        id: 'r1',
+        title: 'פוטוצל + שעון / ידני',
+        contacts: [
+          { id: 'g_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
+          {
+            id: 'g_b1', tag: '-B1', label: 'חיישן אור (פוטוצל)', kind: 'sensor_no', termIn: '13', termOut: '14', state: true,
+            parallel: { id: 'g_s1', tag: '-S1', label: 'מפסק הפעלה ידנית', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
+          },
+          { id: 'g_kt1', tag: '-KT1', label: 'שעון אסטרונומי', kind: 'timer_no', termIn: '15', termOut: '18', state: true }
+        ],
+        output: { tag: '-K1', label: 'מגען תאורת חוץ', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+      },
+      {
+        id: 'r2',
+        title: 'חיווי תאורה בלוח',
+        contacts: [
+          { id: 'g_k1_a', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
+        ],
+        output: { tag: '-H1', label: 'תאורת חוץ פעילה', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+      }
+    ]
+  },
+  pump: {
+    id: 'pump',
+    name: 'משאבת מים / ביוב (מצוף + ידני + אזעקת תקלה)',
+    subtitle: 'מעגל פיקוד 230V AC • בקרת מפלס והגנת מנוע',
+    rungs: [
+      {
+        id: 'r1',
+        title: 'פיקוד מצוף / בדיקה',
+        contacts: [
+          { id: 'p_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
+          { id: 'p_f2', tag: '-F2', label: 'הגנה תרמית מנוע', kind: 'overload_nc', termIn: '95', termOut: '96', state: true },
+          {
+            id: 'p_b1', tag: '-B1', label: 'מצוף מפלס גבוה', kind: 'sensor_no', termIn: '13', termOut: '14', state: true,
+            parallel: { id: 'p_s1', tag: '-S1', label: 'לחצן בדיקה ידני', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
+          }
+        ],
+        output: { tag: '-K1', label: 'מגען משאבה', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+      },
+      {
+        id: 'r2',
+        title: 'נורית משאבה עובדת',
+        contacts: [
+          { id: 'p_k1_r', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
+        ],
+        output: { tag: '-H1', label: 'משאבה פועלת', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+      },
+      {
+        id: 'r3',
+        title: 'צופר ונורית תקלה',
+        contacts: [
+          { id: 'p_f2_o', tag: '-F2', label: 'תקלה תרמית', kind: 'overload_no', linkTag: '-F2', termIn: '97', termOut: '98' }
+        ],
+        output: { tag: '-H2', label: 'צופר תקלת משאבה', kind: 'horn', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
+      }
+    ]
+  },
+  staircase: {
+    id: 'staircase',
+    name: 'תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)',
+    subtitle: 'מעגל פיקוד 230V AC • טיימר מדרגות 3 דקות',
+    rungs: [
+      {
+        id: 'r1',
+        title: 'לחצני קומות → טיימר',
+        contacts: [
+          { id: 'st_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
+          {
+            id: 'st_s1', tag: '-S1', label: 'לחצן קומה א׳', kind: 'sw_no', termIn: '13', termOut: '14', state: false,
+            parallel: { id: 'st_s2', tag: '-S2', label: 'לחצן קומה ב׳', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
+          }
+        ],
+        output: { tag: '-KT1', label: 'אוטומט מדרגות', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#7c3aed' }
+      },
+      {
+        id: 'r2',
+        title: 'מגע יציאה לתאורה',
+        contacts: [
+          { id: 'st_kt_c', tag: '-KT1', label: 'מגע השהיה (3 דק׳)', kind: 'aux_no', coilRef: '-KT1', termIn: '15', termOut: '18' }
+        ],
+        output: { tag: '-E1', label: 'גופי תאורת מדרגות', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#eab308' }
+      }
+    ]
+  }
+};
+
+// Runtime simulation state for momentary push buttons & energized coils
+let ctrlSimCoils = {};
+
+function ensureControlScheme() {
+  if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs) || !state.controlScheme.rungs.length) {
+    state.controlScheme = JSON.parse(JSON.stringify(CONTROL_PRESETS.dol));
+  }
+  return state.controlScheme;
+}
+
+function loadControlPreset(presetId) {
+  const pr = CONTROL_PRESETS[presetId] || CONTROL_PRESETS.dol;
+  ctrlSimCoils = {};
+  commitChange(() => {
+    state.controlScheme = JSON.parse(JSON.stringify(pr));
+  });
+  renderControlView();
+  showToast(`⚡ נטענה סכמת פיקוד: ${pr.name}`);
+}
+
+// Find if a linked overload NC contact with tag (e.g. -F2) is tripped (state === false)
+function isOverloadTripped(scheme, tag) {
+  for (const r of scheme.rungs) {
+    for (const c of (r.contacts || [])) {
+      if (c.kind === 'overload_nc' && c.tag === tag) return !c.state;
+      if (c.parallel && c.parallel.kind === 'overload_nc' && c.parallel.tag === tag) return !c.parallel.state;
+    }
+  }
+  return false;
+}
+
+function evalContactClosed(contact, scheme, coils) {
+  if (!contact) return true;
+  if (contact.kind === 'aux_no') return Boolean(coils[contact.coilRef || contact.tag]);
+  if (contact.kind === 'aux_nc') return !coils[contact.coilRef || contact.tag];
+  if (contact.kind === 'overload_no') return isOverloadTripped(scheme, contact.linkTag || contact.tag);
+  return Boolean(contact.state);
+}
+
+// Evaluate ladder continuity with multi-pass fixpoint (handles self-holding latches!)
+function evaluateControlScheme(scheme) {
+  let coils = Object.assign({}, ctrlSimCoils);
+  let rungResults = [];
+
+  for (let pass = 0; pass < 4; pass++) {
+    const nextCoils = {};
+    rungResults = scheme.rungs.map(rung => {
+      let power = true;
+      const segs = [];
+      (rung.contacts || []).forEach(c => {
+        const mainClosed = evalContactClosed(c, scheme, coils);
+        const parClosed = c.parallel ? evalContactClosed(c.parallel, scheme, coils) : false;
+        const branchClosed = mainClosed || parClosed;
+        const outPower = power && branchClosed;
+        segs.push({ inPower: power, mainClosed, parClosed, outPower });
+        power = outPower;
+      });
+      if (rung.output && rung.output.kind === 'coil' && power) {
+        nextCoils[rung.output.tag] = true;
+      }
+      return { rungId: rung.id, energized: power, segs };
+    });
+    coils = nextCoils;
+  }
+  ctrlSimCoils = coils;
+  return { coils, rungResults };
+}
+
+function toggleControlContactById(cid) {
+  const scheme = ensureControlScheme();
+  let found = null;
+  for (const r of scheme.rungs) {
+    for (const c of (r.contacts || [])) {
+      if (c.id === cid) { found = c; break; }
+      if (c.parallel && c.parallel.id === cid) { found = c.parallel; break; }
+    }
+    if (found) break;
+  }
+  if (!found) return;
+  if (found.kind === 'aux_no' || found.kind === 'aux_nc' || found.kind === 'overload_no') {
+    showToast(`מגע עזר ${found.tag} נשלט אוטומטית על ידי הסליל/הגנה שלו`);
+    return;
+  }
+
+  // Momentary push-buttons (START / STOP): pulse, evaluate latch, then spring back!
+  if (found.kind === 'pb_no') {
+    found.state = true;
+    evaluateControlScheme(scheme);
+    renderControlView();
+    setTimeout(() => {
+      found.state = false;
+      evaluateControlScheme(scheme);
+      renderControlView();
+    }, 320);
+    showToast(`▶ נלחץ לחצן ${found.tag} (${found.label})`);
+    return;
+  }
+  if (found.kind === 'pb_nc') {
+    found.state = false;
+    evaluateControlScheme(scheme);
+    renderControlView();
+    setTimeout(() => {
+      found.state = true;
+      evaluateControlScheme(scheme);
+      renderControlView();
+    }, 320);
+    showToast(`⏹ נלחץ לחצן עצירה ${found.tag} (${found.label})`);
+    return;
+  }
+
+  found.state = !found.state;
+  evaluateControlScheme(scheme);
+  renderControlView();
+  showToast(`${found.tag} (${found.label}): ${found.state ? 'סגור (ON)' : 'פתוח (OFF)'}`);
+}
+
+function resetControlSimulation() {
+  const scheme = ensureControlScheme();
+  ctrlSimCoils = {};
+  scheme.rungs.forEach(r => {
+    (r.contacts || []).forEach(c => {
+      if (c.kind === 'mcb_nc' || c.kind === 'overload_nc' || c.kind === 'pb_nc' || c.kind === 'sensor_nc') c.state = true;
+      else if (c.kind === 'pb_no') c.state = false;
+    });
+  });
+  evaluateControlScheme(scheme);
+  renderControlView();
+  showToast('↺ סימולציית הפיקוד אופסה');
+}
+
+function addCustomControlRung(kind) {
+  const scheme = ensureControlScheme();
+  const idx = scheme.rungs.length + 1;
+  const kTag = `-K${idx}`;
+  const idBase = uid('cr');
+  let newRung;
+  if (kind === 'lamp') {
+    newRung = {
+      id: idBase,
+      title: `נורית חיווי ${idx}`,
+      contacts: [{ id: idBase + '_c1', tag: '-K1', label: 'מגע עזר -K1', kind: 'aux_no', coilRef: '-K1', termIn: '33', termOut: '34' }],
+      output: { tag: `-H${idx}`, label: `נורית חיווי ${idx}`, kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+    };
+  } else if (kind === 'horn') {
+    newRung = {
+      id: idBase,
+      title: `אזעקה / צופר ${idx}`,
+      contacts: [{ id: idBase + '_c1', tag: `-S${idx}`, label: 'מפסק התראה', kind: 'sw_no', termIn: '13', termOut: '14', state: false }],
+      output: { tag: `-P${idx}`, label: 'צופר התראה', kind: 'horn', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
+    };
+  } else {
+    newRung = {
+      id: idBase,
+      title: `מעגל מגען ${kTag}`,
+      contacts: [
+        { id: idBase + '_c1', tag: `-S${idx}`, label: `מפסק הפעלה ${idx}`, kind: 'sw_no', termIn: '13', termOut: '14', state: false }
+      ],
+      output: { tag: kTag, label: `מגען ${kTag}`, kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+    };
+  }
+  commitChange(() => { scheme.rungs.push(newRung); });
+  renderControlView();
+  showToast(`+ נוסף ענף פיקוד: ${newRung.title}`);
+}
+
+function deleteControlRung(rungId) {
+  const scheme = ensureControlScheme();
+  if (scheme.rungs.length <= 1) {
+    showToast('לא ניתן למחוק את הענף האחרון בסכמת הפיקוד');
+    return;
+  }
+  commitChange(() => {
+    scheme.rungs = scheme.rungs.filter(r => r.id !== rungId);
+  });
+  renderControlView();
+  showToast('ענף פיקוד הוסר');
+}
+
+// Draw an IEC 60617 contact symbol centered at (x, y) spanning y-22 to y+22
+function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
+  const ink = '#111827';
+  const muted = '#475569';
+  const topCol = inLive ? '#dc2626' : ink;
+  const botCol = outLive ? '#dc2626' : ink;
+  const symCol = (inLive && isClosed) ? '#dc2626' : ink;
+  const clickable = !forExport && !['aux_no', 'aux_nc', 'overload_no'].includes(c.kind);
+
+  let s = `<g ${clickable ? `class="ctrl-clickable" data-ctrl-cid="${esc(c.id)}" style="cursor:pointer;"` : ''}>`;
+  s += `<title>${esc(c.tag)} — ${esc(c.label)}${clickable ? ' (לחץ להפעלה/כיבוי)' : ''}</title>`;
+  // Hitbox
+  if (clickable) s += `<rect x="${x - 30}" y="${y - 24}" width="60" height="48" rx="6" fill="transparent"/>`;
+  // Top & bottom stubs
+  s += `<line x1="${x}" y1="${y - 22}" x2="${x}" y2="${y - 10}" stroke="${topCol}" stroke-width="${inLive ? 2.4 : 1.7}"/>`;
+  s += `<line x1="${x}" y1="${y + 10}" x2="${x}" y2="${y + 22}" stroke="${botCol}" stroke-width="${outLive ? 2.4 : 1.7}"/>`;
+
+  const isNc = ['pb_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'sensor_nc'].includes(c.kind);
+
+  if (isClosed) {
+    // Closed blade vertical
+    s += `<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y + 10}" stroke="${symCol}" stroke-width="2.4"/>`;
+    if (isNc) s += `<line x1="${x - 5}" y1="${y - 10}" x2="${x + 1}" y2="${y - 10}" stroke="${symCol}" stroke-width="1.8"/>`;
+  } else {
+    // Open blade angled left
+    s += `<line x1="${x}" y1="${y + 10}" x2="${x - 11}" y2="${y - 9}" stroke="${symCol}" stroke-width="2"/>`;
+    if (isNc) s += `<line x1="${x - 6}" y1="${y - 10}" x2="${x}" y2="${y - 10}" stroke="${symCol}" stroke-width="1.6"/>`;
+  }
+
+  // Actuator decoration on left of blade
+  const ax = isClosed ? x - 12 : x - 16;
+  if (c.kind === 'pb_no' || c.kind === 'pb_nc') {
+    s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
+    s += `<path d="M${ax - 4},${y - 7} L${ax},${y - 7} L${ax},${y + 7} L${ax - 4},${y + 7}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+  } else if (c.kind === 'mcb_nc') {
+    s += `<line x1="${x - 4}" y1="${y - 14}" x2="${x + 4}" y2="${y - 6}" stroke="${symCol}" stroke-width="1.6"/>`;
+    s += `<line x1="${x + 4}" y1="${y - 14}" x2="${x - 4}" y2="${y - 6}" stroke="${symCol}" stroke-width="1.6"/>`;
+  } else if (c.kind === 'overload_nc' || c.kind === 'overload_no') {
+    s += `<path d="M${ax - 5},${y - 6} L${ax - 5},${y - 2} L${ax - 1},${y - 2} L${ax - 1},${y + 2} L${ax - 5},${y + 2} L${ax - 5},${y + 6}" fill="none" stroke="#d97706" stroke-width="1.5"/>`;
+  } else if (c.kind === 'timer_no') {
+    s += `<path d="M${ax - 4},${y - 5} A5,5 0 0,0 ${ax - 4},${y + 5}" fill="none" stroke="#7c3aed" stroke-width="1.6"/>`;
+  } else if (c.kind === 'sensor_no' || c.kind === 'sensor_nc') {
+    s += `<circle cx="${ax - 4}" cy="${y}" r="4.5" fill="none" stroke="#0284c7" stroke-width="1.5"/>`;
+  } else if (c.kind === 'sw_no') {
+    s += `<line x1="${ax - 4}" y1="${y - 5}" x2="${ax}" y2="${y}" stroke="${ink}" stroke-width="1.6"/>`;
+    s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
+  }
+
+  // Terminal numbers
+  s += `<text x="${x + 7}" y="${y - 11}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termIn || '')}</text>`;
+  s += `<text x="${x + 7}" y="${y + 18}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termOut || '')}</text>`;
+  // Tag & label (positioned cleanly to the right of the contact)
+  s += `<text x="${x + 24}" y="${y - 1}" text-anchor="start" font-size="11" font-weight="800" font-family="monospace" fill="${symCol}">${esc(c.tag)}</text>`;
+  s += `<text x="${x + 24}" y="${y + 12}" text-anchor="start" font-size="9.5" fill="${muted}">${esc(c.label)}</text>`;
+
+  // Interactive ON/OFF dot
+  if (clickable) {
+    s += `<circle cx="${x - 24}" cy="${y - 14}" r="3.8" fill="${isClosed ? '#16a34a' : '#94a3b8'}"/>`;
+  }
+  s += `</g>`;
+  return s;
+}
+
+function generateControlSchematicSVG(forExport) {
+  const scheme = ensureControlScheme();
+  const sim = evaluateControlScheme(scheme);
+  const bg = '#ffffff';
+  const ink = '#111827';
+  const muted = '#475569';
+  const border = '#334155';
+
+  const rungs = scheme.rungs || [];
+  const colW = 260;
+  const W = Math.max(960, 140 + rungs.length * colW);
+  const H = 620;
+  const yL1 = 76;
+  const yN = 492;
+  const yOut = 432;
+
+  // Build cross-reference map for coils: coilTag -> list of "termIn/termOut (col X)"
+  const xref = {};
+  rungs.forEach((r, rIdx) => {
+    (r.contacts || []).forEach(c => {
+      if (c.kind === 'aux_no' || c.kind === 'aux_nc') {
+        const k = c.coilRef || c.tag;
+        (xref[k] = xref[k] || []).push(`${c.termIn}/${c.termOut} -> .${rIdx + 1}`);
+      }
+      if (c.parallel && (c.parallel.kind === 'aux_no' || c.parallel.kind === 'aux_nc')) {
+        const k = c.parallel.coilRef || c.parallel.tag;
+        (xref[k] = xref[k] || []).push(`${c.parallel.termIn}/${c.parallel.termOut} -> .${rIdx + 1}`);
+      }
+    });
+  });
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;">`;
+  svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
+  svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="4" fill="none" stroke="${border}" stroke-width="1.6"/>`;
+
+  // Header
+  svg += `<text x="${W - 30}" y="40" text-anchor="end" font-size="14" font-weight="800" fill="${ink}">${esc(scheme.name)}</text>`;
+  svg += `<text x="30" y="40" text-anchor="start" font-size="10.5" font-weight="700" fill="#2563eb">${esc(scheme.subtitle || 'IEC 60617 Control Schematic • 230V AC 50Hz')}</text>`;
+
+  // L1 (230V) top rail & N (0V) bottom rail
+  svg += `<line x1="48" y1="${yL1}" x2="${W - 40}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
+  svg += `<text x="42" y="${yL1 + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#dc2626">L1</text>`;
+  svg += `<text x="${W - 34}" y="${yL1 + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#dc2626">230V</text>`;
+
+  svg += `<line x1="48" y1="${yN}" x2="${W - 40}" y2="${yN}" stroke="#2563eb" stroke-width="2.6"/>`;
+  svg += `<text x="42" y="${yN + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#2563eb">N</text>`;
+  svg += `<text x="${W - 34}" y="${yN + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#2563eb">0V</text>`;
+
+  // Render each vertical rung
+  rungs.forEach((rung, idx) => {
+    const x = 110 + idx * colW;
+    const rr = sim.rungResults[idx] || { energized: false, segs: [] };
+    const contacts = rung.contacts || [];
+
+    // Column index badge at top
+    svg += `<text x="${x}" y="62" text-anchor="middle" font-size="10.5" font-weight="800" font-family="monospace" fill="${muted}">.${idx + 1}</text>`;
+    // Junction dot on L1
+    svg += `<circle cx="${x}" cy="${yL1}" r="3.2" fill="#dc2626"/>`;
+
+    const availH = (yOut - 34) - (yL1 + 20);
+    const stepY = contacts.length ? Math.min(76, availH / contacts.length) : 60;
+    let prevY = yL1;
+    let curLive = true;
+
+    contacts.forEach((c, ci) => {
+      const cy = yL1 + 42 + ci * stepY;
+      const seg = rr.segs[ci] || { inPower: false, mainClosed: false, parClosed: false, outPower: false };
+
+      // Vertical wire from prevY to cy-22
+      svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 22}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
+      svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport);
+
+      // Parallel branch (e.g., self-hold -K1 13/14 or manual override)
+      if (c.parallel) {
+        const px = x + 115;
+        const pColTop = seg.inPower ? '#dc2626' : ink;
+        const pColBot = (seg.inPower && seg.parClosed) ? '#dc2626' : ink;
+        svg += `<line x1="${x}" y1="${cy - 22}" x2="${px}" y2="${cy - 22}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${cy - 22}" r="2.6" fill="${pColTop}"/>`;
+        svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport);
+        svg += `<line x1="${x}" y1="${cy + 22}" x2="${px}" y2="${cy + 22}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${cy + 22}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
+      }
+
+      prevY = cy + 22;
+      curLive = seg.outPower;
+    });
+
+    // Wire down to output
+    const outCol = rr.energized ? '#dc2626' : ink;
+    svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${yOut - 18}" stroke="${outCol}" stroke-width="${rr.energized ? 2.5 : 1.7}"/>`;
+    svg += `<line x1="${x}" y1="${yOut + 18}" x2="${x}" y2="${yN}" stroke="#2563eb" stroke-width="${rr.energized ? 2.4 : 1.6}"/>`;
+    svg += `<circle cx="${x}" cy="${yN}" r="3.2" fill="#2563eb"/>`;
+
+    // Output symbol (Coil / Lamp / Horn)
+    const out = rung.output || { tag: '-K', label: '', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' };
+    const activeFill = rr.energized ? (out.color || '#2563eb') : '#ffffff';
+    const activeStroke = rr.energized ? (out.color || '#2563eb') : ink;
+
+    if (out.kind === 'lamp') {
+      if (rr.energized) {
+        svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="${out.color || '#16a34a'}" opacity="0.22"/>`;
+      }
+      svg += `<circle cx="${x}" cy="${yOut}" r="16" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
+      svg += `<line x1="${x - 11}" y1="${yOut - 11}" x2="${x + 11}" y2="${yOut + 11}" stroke="${rr.energized ? '#ffffff' : ink}" stroke-width="1.8"/>`;
+      svg += `<line x1="${x + 11}" y1="${yOut - 11}" x2="${x - 11}" y2="${yOut + 11}" stroke="${rr.energized ? '#ffffff' : ink}" stroke-width="1.8"/>`;
+    } else if (out.kind === 'horn') {
+      if (rr.energized) {
+        svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="#dc2626" opacity="0.22"/>`;
+      }
+      svg += `<polygon points="${x - 14},${yOut - 10} ${x + 2},${yOut - 10} ${x + 14},${yOut - 17} ${x + 14},${yOut + 17} ${x + 2},${yOut + 10} ${x - 14},${yOut + 10}" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2"/>`;
+    } else {
+      // IEC Contactor / Relay Coil rectangle
+      if (rr.energized) {
+        svg += `<rect x="${x - 24}" y="${yOut - 20}" width="48" height="40" rx="5" fill="${out.color || '#2563eb'}" opacity="0.18"/>`;
+      }
+      svg += `<rect x="${x - 19}" y="${yOut - 15}" width="38" height="30" rx="2" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
+      if (rr.energized) {
+        svg += `<text x="${x}" y="${yOut + 4}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="monospace" fill="#ffffff">ON</text>`;
+      }
+    }
+
+    // Output terminals & labels
+    svg += `<text x="${x + 7}" y="${yOut - 20}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termIn || 'A1')}</text>`;
+    svg += `<text x="${x + 7}" y="${yOut + 29}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termOut || 'A2')}</text>`;
+    svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${rr.energized ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
+    svg += `<text x="${x + 26}" y="${yOut + 11}" text-anchor="start" font-size="9.5" fill="${muted}">${esc(out.label)}</text>`;
+
+    // Footer rung title & coil cross-reference
+    svg += `<text x="${x}" y="${yN + 22}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${ink}">${esc(rung.title || '')}</text>`;
+    const refs = xref[out.tag];
+    if (refs && refs.length) {
+      svg += `<text x="${x}" y="${yN + 37}" text-anchor="middle" font-size="9" font-family="monospace" fill="#2563eb">${esc(refs.join(' | '))}</text>`;
+    }
+  });
+
+  // Bottom title strip
+  svg += `<rect x="24" y="${H - 54}" width="${W - 48}" height="30" rx="4" fill="#f8fafc" stroke="${border}" stroke-width="1"/>`;
+  svg += `<text x="${W - 36}" y="${H - 35}" text-anchor="end" font-size="10.5" font-weight="700" fill="${ink}">פרויקט: ${esc(state.meta.projectName || 'פרויקט')} • ${esc(state.meta.panelName || 'לוח ראשי')} • פיקוד IEC 60617</text>`;
+  svg += `<text x="36" y="${H - 35}" text-anchor="start" font-size="9.5" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')} • Azikr CAD</text>`;
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderControlView() {
+  const host = document.getElementById('control-svg-host');
+  if (!host) return;
+  const scheme = ensureControlScheme();
+  const sim = evaluateControlScheme(scheme);
+
+  // Sync preset dropdown
+  const sel = document.getElementById('inp-ctrl-preset');
+  if (sel && CONTROL_PRESETS[scheme.id]) sel.value = scheme.id;
+
+  // Render SVG
+  host.innerHTML = generateControlSchematicSVG(false);
+  host.querySelectorAll('.ctrl-clickable').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleControlContactById(el.getAttribute('data-ctrl-cid'));
+    });
+  });
+
+  // Render interactive control strip (buttons for every toggleable contact)
+  const bar = document.getElementById('ctrl-sim-buttons');
+  if (bar) {
+    const btns = [];
+    scheme.rungs.forEach(r => {
+      (r.contacts || []).forEach(c => {
+        const list = c.parallel ? [c, c.parallel] : [c];
+        list.forEach(item => {
+          if (['aux_no', 'aux_nc', 'overload_no'].includes(item.kind)) return;
+          const on = Boolean(item.state);
+          const isPb = item.kind === 'pb_no' || item.kind === 'pb_nc';
+          const btnStyle = on ? 'background:#16a34a;color:#ffffff;border-color:#15803d;' : 'background:var(--card);color:var(--foreground);border-color:var(--border);';
+          btns.push(`<button type="button" data-ctrl-btn="${esc(item.id)}" style="${btnStyle}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors">${isPb ? '⏺ ' : (on ? '🟢 ' : '⚪ ')}<span class="font-mono ltr-num">${esc(item.tag)}</span> ${esc(item.label)}</button>`);
+        });
+      });
+    });
+    bar.innerHTML = btns.join('');
+    bar.querySelectorAll('[data-ctrl-btn]').forEach(b => {
+      b.addEventListener('click', () => toggleControlContactById(b.getAttribute('data-ctrl-btn')));
+    });
+  }
+
+  // Render live coil/output status badges + rung delete controls
+  const statusEl = document.getElementById('ctrl-live-status');
+  if (statusEl) {
+    statusEl.innerHTML = scheme.rungs.map((r, i) => {
+      const rr = sim.rungResults[i] || { energized: false };
+      const out = r.output || {};
+      const pillStyle = rr.energized ? 'background:#16a34a;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);';
+      return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${rr.energized ? (out.color || '#16a34a') : '#94a3b8'};"></span>
+          <span class="font-mono font-bold ltr-num">${esc(out.tag || '')}</span>
+          <span class="truncate">${esc(out.label || r.title)}</span>
+          <span style="${pillStyle}" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold">${rr.energized ? 'ON' : 'OFF'}</span>
+        </div>
+        <button type="button" data-ctrl-del-rung="${esc(r.id)}" title="מחק ענף" class="px-1.5 py-0.5 rounded text-[10px] text-[var(--error)] hover:bg-[var(--secondary)]">✕</button>
+      </div>`;
+    }).join('');
+    statusEl.querySelectorAll('[data-ctrl-del-rung]').forEach(b => {
+      b.addEventListener('click', () => deleteControlRung(b.getAttribute('data-ctrl-del-rung')));
+    });
+  }
+}
+
+function initControlTab() {
+  const sel = document.getElementById('inp-ctrl-preset');
+  if (sel) sel.addEventListener('change', () => loadControlPreset(sel.value));
+  const resetBtn = document.getElementById('btn-ctrl-reset');
+  if (resetBtn) resetBtn.addEventListener('click', resetControlSimulation);
+  const addCoil = document.getElementById('btn-ctrl-add-coil');
+  if (addCoil) addCoil.addEventListener('click', () => addCustomControlRung('coil'));
+  const addLamp = document.getElementById('btn-ctrl-add-lamp');
+  if (addLamp) addLamp.addEventListener('click', () => addCustomControlRung('lamp'));
+  const addHorn = document.getElementById('btn-ctrl-add-horn');
+  if (addHorn) addHorn.addEventListener('click', () => addCustomControlRung('horn'));
+  const dxfBtn = document.getElementById('btn-ctrl-dxf');
+  if (dxfBtn) dxfBtn.addEventListener('click', () => {
+    if (typeof exportActiveViewDXF === 'function') exportActiveViewDXF('control');
+  });
+  const printBtn = document.getElementById('btn-ctrl-print');
+  if (printBtn) printBtn.addEventListener('click', () => {
+    setPrintPageOrientation('landscape');
+    const host = document.getElementById('print-sheet-host');
+    host.classList.remove('booklet-mode');
+    host.innerHTML = `<div class="print-page">${generateControlSchematicSVG(true)}</div>`;
+    setTimeout(() => window.print(), 60);
+  });
+}
+
+(function bootControlTab() {
+  initControlTab();
+})();

@@ -1141,11 +1141,13 @@ function refreshSldForViewport() {
         e.stopPropagation();
         const kind = el.getAttribute('data-kind');
         const id = el.getAttribute('data-id') || null;
+        if (typeof handleSimulationClick === 'function' && handleSimulationClick(kind, id)) return;
         selectEntity(kind, id, true);
       });
     });
   }
   fitToViewport();
+  if (typeof applySimToSvgHost === 'function') applySimToSvgHost('#svg-host');
 }
 
 function getPinchMetrics() {

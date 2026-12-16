@@ -569,6 +569,7 @@
     html.force-landscape-rot #view-checks,
     html.force-landscape-rot #view-boq,
     html.force-landscape-rot #view-ev,
+    html.force-landscape-rot #view-control,
     html.force-landscape-rot #view-table .overflow-auto,
     html.force-landscape-rot #checks-list,
     html.force-landscape-rot #fp-checks-list,
@@ -703,6 +704,25 @@
     .bk-sheet-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
     .bk-sheet-row.is-fixed { opacity: 0.8; cursor: default; }
     .bk-sheet-row .font-mono { min-width: 48px; color: var(--primary); font-weight: 700; }
+
+    /* v72: Interactive Simulation Mode & IEC Control Schematics */
+    svg .sim-off { opacity: 0.42; filter: grayscale(0.85); transition: opacity .15s, filter .15s; }
+    svg .sim-energized { filter: drop-shadow(0 0 2px rgba(22, 163, 74, 0.35)); transition: opacity .15s, filter .15s; }
+    html.sim-mode .svg-clickable { cursor: pointer !important; }
+    #sim-hud-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 6px 12px; font-size: 11.5px;
+      background: var(--card); border-bottom: 2px solid #16a34a;
+      box-shadow: 0 4px 12px rgba(15,23,42,0.08); z-index: 20;
+    }
+    #sim-hud-bar.hidden { display: none; }
+    .sim-hud-btn {
+      height: 26px; padding: 0 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--background); color: var(--foreground); cursor: pointer;
+    }
+    .sim-hud-btn:hover { background: var(--secondary); }
+    .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+    .ctrl-clickable:hover { filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55)); }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
@@ -841,6 +861,10 @@
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v6"/><path d="M17 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>
         <span>עמדות EV</span>
       </button>
+      <button data-view="control" class="view-tab">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><rect x="8" y="14" width="8" height="6" rx="1"/><line x1="6" y1="8.5" x2="6" y2="12"/><line x1="18" y1="8.5" x2="18" y2="12"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="12" y1="12" x2="12" y2="14"/></svg>
+        <span>פיקוד IEC</span>
+      </button>
     </nav>
 
     <!-- Compact Single-Line Actions (Never Wraps!) -->
@@ -955,6 +979,21 @@
         </div>
       </div>
 
+      <!-- v72: Live Simulation Mode HUD Bar -->
+      <div id="sim-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="בקרת מצב סימולציה">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="sim-hud-status" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white">⚡ סימולציה חיה</span>
+          <div id="sim-hud-metrics" class="flex items-center gap-2 flex-wrap text-xs"></div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-sim-reset" type="button" class="sim-hud-btn">⚡ הפעל הכל</button>
+          <button id="btn-sim-main" type="button" class="sim-hud-btn">⛔ כבה ראשי</button>
+          <button id="btn-sim-trip-rcd" type="button" class="sim-hud-btn">🧪 הקפץ פחת</button>
+          <button id="btn-sim-fullload" type="button" class="sim-hud-btn">ביקוש RDF</button>
+          <button id="btn-sim-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ צא</button>
+        </div>
+      </div>
+
       <!-- VIEW 1: INTERACTIVE CAD CANVAS -->
       <section id="view-canvas" class="flex-1 flex flex-col min-h-0">
         <!-- Main SLD Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
@@ -972,6 +1011,10 @@
             <button id="btn-sld-library" type="button" title="ספריית רכיבים — לחץ או גרור לשרטוט" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/></svg>
               <span>ספריית רכיבים</span>
+            </button>
+            <button id="btn-sld-simulate" type="button" title="מצב סימולציה חי — לחץ על מפסקים להדלקה/כיבוי" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>סימולציה</span>
             </button>
             <button id="btn-add-rcd" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
@@ -1620,6 +1663,48 @@
         </div>
       </section>
 
+      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v72) -->
+      <section id="view-control" class="hidden flex-1 overflow-auto p-3 sm:p-4 bg-[var(--background)]">
+        <div class="max-w-6xl mx-auto space-y-3">
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <strong class="text-sm">🎛️ שרטוט וסימולציית פיקוד (IEC 60617)</strong>
+              <select id="inp-ctrl-preset" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-medium text-xs">
+                <option value="dol">הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)</option>
+                <option value="boiler">פיקוד דוד שמש + שעון שבת + עקיפה ידנית</option>
+                <option value="garden">תאורת חוץ / גינה (פוטוצל + שעון + ידני)</option>
+                <option value="pump">משאבת מים / ביוב (מצוף + ידני + תקלה)</option>
+                <option value="staircase">תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="btn-ctrl-add-coil" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ ענף מגען</button>
+              <button id="btn-ctrl-add-lamp" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ נורית חיווי</button>
+              <button id="btn-ctrl-add-horn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ צופר</button>
+              <button id="btn-ctrl-reset" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
+              <button id="btn-ctrl-dxf" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">📐 DXF</button>
+              <button id="btn-ctrl-print" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ PDF</button>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-[var(--muted-foreground)]">⚡ לחץ על לחצן/מפסק כאן או ישירות על השרטוט כדי לבדוק זרימת זרם ואחיזה עצמית:</span>
+            </div>
+            <div id="ctrl-sim-buttons" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+
+          <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2 overflow-x-auto">
+            <div id="control-svg-host" class="min-w-[760px]"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <div class="text-xs font-bold">סטטוס ענפים ויציאות בזמן אמת</div>
+            <div id="ctrl-live-status" class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->
       <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
         <!-- Main Panel Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
@@ -1633,6 +1718,10 @@
             <button id="btn-panel-smart-circuit" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>מעגל חכם</span>
+            </button>
+            <button id="btn-panel-simulate" type="button" title="מצב סימולציה חי — לחץ על מפסקים בלוח להדלקה/כיבוי" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>סימולציה</span>
             </button>
             <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
@@ -2033,5 +2122,7 @@
   <script src="js/inspector.js"></script>
   <script src="js/app.js"></script>
   <script src="js/cadpro.js"></script>
+  <script src="js/control.js"></script>
+  <script src="js/simulate.js"></script>
 </body>
 </html>

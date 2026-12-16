@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v71';
+const CACHE_NAME = 'sld-cad-pwa-v72';
 const ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,9 @@ const ASSETS = [
   './js/table.js',
   './js/inspector.js',
   './js/app.js',
-  './js/cadpro.js'
+  './js/cadpro.js',
+  './js/control.js',
+  './js/simulate.js'
 ];
 
 self.addEventListener('install', (event) => {

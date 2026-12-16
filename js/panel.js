@@ -1113,10 +1113,14 @@ function renderPanelView(analysis) {
           return;
         }
       }
+      const pKind = el.getAttribute('data-kind');
+      const pId = el.getAttribute('data-id') || null;
+      if (typeof handleSimulationClick === 'function' && handleSimulationClick(pKind, pId)) return;
       ui.selectedDinKey = el.getAttribute('data-din-key') || '';
-      selectEntity(el.getAttribute('data-kind'), el.getAttribute('data-id') || null, true);
+      selectEntity(pKind, pId, true);
     });
   });
+  if (typeof applySimToSvgHost === 'function') applySimToSvgHost('#panel-din-svg-host');
   svgHost.querySelectorAll('.panel-spare-slot').forEach(el => {
     el.addEventListener('click', (e) => {
       if (panelDragMoved) return;
