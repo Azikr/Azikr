@@ -621,36 +621,44 @@ function syncSldDisplayButtons() {
   const btnFull = document.getElementById('btn-sld-mode-full');
   const btnComp = document.getElementById('btn-sld-mode-compact');
   const btnTbl = document.getElementById('btn-sld-mode-table');
-  if (btnFull) btnFull.classList.toggle('is-active', !ui.sldCompact);
-  if (btnComp) btnComp.classList.toggle('is-active', Boolean(ui.sldCompact));
-  if (btnTbl) btnTbl.classList.toggle('is-active', !ui.sldCompact && Boolean(ui.showTable));
+  const isComp = Boolean(ui.sldCompact);
+  const isTbl = !isComp && Boolean(ui.showTable);
+  const isFull = !isComp && !isTbl;
+  if (btnFull) btnFull.classList.toggle('is-active', isFull);
+  if (btnComp) btnComp.classList.toggle('is-active', isComp);
+  if (btnTbl) btnTbl.classList.toggle('is-active', isTbl);
 }
 
-function setSldCompactMode(compact) {
-  ui.sldCompact = Boolean(compact);
+function setSldDisplayMode(mode) {
+  if (mode === 'compact') {
+    ui.sldCompact = true;
+    ui.showTable = false;
+  } else if (mode === 'table') {
+    ui.sldCompact = false;
+    ui.showTable = true;
+  } else {
+    ui.sldCompact = false;
+    ui.showTable = false;
+  }
   syncSldDisplayButtons();
   renderAll();
   setTimeout(refreshSldForViewport, 20);
 }
 
+function setSldCompactMode(compact) {
+  setSldDisplayMode(compact ? 'compact' : 'full');
+}
+
 function toggleSldDataTable() {
-  if (ui.sldCompact) {
-    ui.showTable = true;
-    setSldCompactMode(false);
-  } else {
-    ui.showTable = !ui.showTable;
-    syncSldDisplayButtons();
-    renderAll();
-    setTimeout(refreshSldForViewport, 20);
-  }
+  setSldDisplayMode((!ui.sldCompact && ui.showTable) ? 'full' : 'table');
 }
 
 const btnSldFull = document.getElementById('btn-sld-mode-full');
 const btnSldComp = document.getElementById('btn-sld-mode-compact');
 const btnSldTbl = document.getElementById('btn-sld-mode-table');
-if (btnSldFull) btnSldFull.addEventListener('click', () => setSldCompactMode(false));
-if (btnSldComp) btnSldComp.addEventListener('click', () => setSldCompactMode(true));
-if (btnSldTbl) btnSldTbl.addEventListener('click', toggleSldDataTable);
+if (btnSldFull) btnSldFull.addEventListener('click', () => setSldDisplayMode('full'));
+if (btnSldComp) btnSldComp.addEventListener('click', () => setSldDisplayMode('compact'));
+if (btnSldTbl) btnSldTbl.addEventListener('click', () => setSldDisplayMode('table'));
 syncSldDisplayButtons();
 
 // Stage 1: Quick Voltage Drop Calculator Wiring
