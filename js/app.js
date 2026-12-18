@@ -617,19 +617,41 @@ document.getElementById('btn-auto-balance').addEventListener('click', () => auto
 document.getElementById('btn-checks-autobalance').addEventListener('click', () => autoBalancePhases(false));
 document.getElementById('stat-issues-btn').addEventListener('click', () => setView('checks'));
 
-function setSldCompactMode(compact) {
-  ui.sldCompact = Boolean(compact);
+function syncSldDisplayButtons() {
   const btnFull = document.getElementById('btn-sld-mode-full');
   const btnComp = document.getElementById('btn-sld-mode-compact');
+  const btnTbl = document.getElementById('btn-sld-mode-table');
   if (btnFull) btnFull.classList.toggle('is-active', !ui.sldCompact);
-  if (btnComp) btnComp.classList.toggle('is-active', ui.sldCompact);
+  if (btnComp) btnComp.classList.toggle('is-active', Boolean(ui.sldCompact));
+  if (btnTbl) btnTbl.classList.toggle('is-active', !ui.sldCompact && Boolean(ui.showTable));
+}
+
+function setSldCompactMode(compact) {
+  ui.sldCompact = Boolean(compact);
+  syncSldDisplayButtons();
   renderAll();
   setTimeout(refreshSldForViewport, 20);
 }
+
+function toggleSldDataTable() {
+  if (ui.sldCompact) {
+    ui.showTable = true;
+    setSldCompactMode(false);
+  } else {
+    ui.showTable = !ui.showTable;
+    syncSldDisplayButtons();
+    renderAll();
+    setTimeout(refreshSldForViewport, 20);
+  }
+}
+
 const btnSldFull = document.getElementById('btn-sld-mode-full');
 const btnSldComp = document.getElementById('btn-sld-mode-compact');
+const btnSldTbl = document.getElementById('btn-sld-mode-table');
 if (btnSldFull) btnSldFull.addEventListener('click', () => setSldCompactMode(false));
 if (btnSldComp) btnSldComp.addEventListener('click', () => setSldCompactMode(true));
+if (btnSldTbl) btnSldTbl.addEventListener('click', toggleSldDataTable);
+syncSldDisplayButtons();
 
 // Stage 1: Quick Voltage Drop Calculator Wiring
 ['vdc-sys', 'vdc-type', 'vdc-kw', 'vdc-len', 'vdc-cond', 'vdc-sec'].forEach(id => {

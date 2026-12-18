@@ -107,7 +107,9 @@ function renderToolSubPanel(subId, badge, title, body, footer) {
       renderAll();
     });
     document.getElementById('sub-sld-table').addEventListener('click', () => {
-      if (ui.sldCompact) {
+      if (typeof toggleSldDataTable === 'function') {
+        toggleSldDataTable();
+      } else if (ui.sldCompact) {
         ui.showTable = true;
         setSldCompactMode(false);
       } else {

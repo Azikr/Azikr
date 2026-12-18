@@ -724,12 +724,9 @@
     .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
     .ctrl-clickable:hover { filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55)); }
     #control-svg-host svg {
-      width: auto;
-      max-width: 100%;
-      height: auto;
-      max-height: calc(100vh - 265px);
-      min-height: 360px;
-      margin: 0 auto;
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
@@ -1049,9 +1046,10 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>תצוגת שרטוט</span>
             </button>
-            <div class="fp-tool-grid" role="group" aria-label="מצב תצוגת SLD">
-              <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה (כבלים, Icu, טבלה)" class="fp-grid-btn is-active">מלא</button>
+            <div class="fp-tool-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));" role="group" aria-label="מצב תצוגת SLD">
+              <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה (כבלים, Icu)" class="fp-grid-btn is-active">מלא</button>
               <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה לקריאה מהירה" class="fp-grid-btn">קומפקטי</button>
+              <button type="button" id="btn-sld-mode-table" title="הצג/הסתר טבלת נתונים מתחת לשרטוט" class="fp-grid-btn">נתונים</button>
             </div>
             <div class="sld-sidebar-sep"></div>
             <div class="fp-tool-grid">
@@ -1671,46 +1669,33 @@
         </div>
       </section>
 
-      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v72) -->
-      <section id="view-control" class="hidden flex-1 overflow-auto p-3 sm:p-4 bg-[var(--background)]">
-        <div class="max-w-6xl mx-auto space-y-3">
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 flex-wrap">
-              <strong class="text-sm">🎛️ שרטוט וסימולציית פיקוד (IEC 60617)</strong>
-              <select id="inp-ctrl-preset" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-medium text-xs">
-                <option value="dol">הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)</option>
-                <option value="boiler">פיקוד דוד שמש + שעון שבת + עקיפה ידנית</option>
-                <option value="garden">תאורת חוץ / גינה (פוטוצל + שעון + ידני)</option>
-                <option value="pump">משאבת מים / ביוב (מצוף + ידני + תקלה)</option>
-                <option value="staircase">תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <button id="btn-ctrl-add-coil" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ ענף מגען</button>
-              <button id="btn-ctrl-add-lamp" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ נורית חיווי</button>
-              <button id="btn-ctrl-add-horn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ צופר</button>
-              <button id="btn-ctrl-reset" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
-              <button id="btn-ctrl-dxf" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">📐 DXF</button>
-              <button id="btn-ctrl-print" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ PDF</button>
-            </div>
+      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v74 full-viewport) -->
+      <section id="view-control" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden p-2 gap-2 bg-[var(--background)]">
+        <div class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <strong class="text-xs sm:text-sm">🎛️ פיקוד (IEC 60617)</strong>
+            <select id="inp-ctrl-preset" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-medium text-xs">
+              <option value="dol">הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)</option>
+              <option value="boiler">פיקוד דוד שמש + שעון שבת + עקיפה ידנית</option>
+              <option value="garden">תאורת חוץ / גינה (פוטוצל + שעון + ידני)</option>
+              <option value="pump">משאבת מים / ביוב (מצוף + ידני + תקלה)</option>
+              <option value="staircase">תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)</option>
+            </select>
+            <div id="ctrl-sim-buttons" class="flex items-center gap-1 flex-wrap"></div>
           </div>
-
-          <div class="p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-[var(--muted-foreground)]">⚡ לחץ על לחצן/מפסק כאן או ישירות על השרטוט כדי לבדוק זרימת זרם ואחיזה עצמית:</span>
-            </div>
-            <div id="ctrl-sim-buttons" class="flex items-center gap-1.5 flex-wrap"></div>
-          </div>
-
-          <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2 overflow-x-auto">
-            <div id="control-svg-host" class="min-w-[760px]"></div>
-          </div>
-
-          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
-            <div class="text-xs font-bold">סטטוס ענפים ויציאות בזמן אמת</div>
-            <div id="ctrl-live-status" class="grid gap-2" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));"></div>
+          <div class="flex items-center gap-1 flex-wrap">
+            <button id="btn-ctrl-add-coil" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ מגען</button>
+            <button id="btn-ctrl-add-lamp" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ נורית</button>
+            <button id="btn-ctrl-add-horn" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ צופר</button>
+            <button id="btn-ctrl-reset" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
+            <button id="btn-ctrl-dxf" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">📐 DXF</button>
+            <button id="btn-ctrl-print" type="button" class="px-2 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ PDF</button>
           </div>
         </div>
+
+        <div id="control-svg-host" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-hidden flex items-center justify-center p-1" style="background:#ffffff;"></div>
+
+        <div id="ctrl-live-status" class="flex items-center gap-2 flex-wrap shrink-0"></div>
       </section>
 
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->

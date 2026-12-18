@@ -420,12 +420,12 @@ function generateControlSchematicSVG(forExport) {
   const border = '#334155';
 
   const rungs = scheme.rungs || [];
-  const colW = 260;
-  const W = Math.max(960, 140 + rungs.length * colW);
-  const H = 536;
-  const yL1 = 68;
-  const yOut = 374;
-  const yN = 432;
+  const colW = 320;
+  const W = Math.max(1180, 180 + rungs.length * colW);
+  const H = 524;
+  const yL1 = 66;
+  const yOut = 368;
+  const yN = 426;
 
   // Build cross-reference map for coils: coilTag -> list of "termIn/termOut -> .col"
   const xref = {};
@@ -444,8 +444,8 @@ function generateControlSchematicSVG(forExport) {
 
   const svgStyle = forExport
     ? `width:100%;height:auto;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`
-    : `display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="${svgStyle}">`;
+    : `width:100%;height:100%;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="${svgStyle}">`;
   svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
   svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="4" fill="none" stroke="${border}" stroke-width="1.6"/>`;
 
