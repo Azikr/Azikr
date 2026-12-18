@@ -341,7 +341,14 @@ function deleteControlRung(rungId) {
   showToast('ענף פיקוד הוסר');
 }
 
-// Draw an IEC 60617 contact symbol centered at (x, y) spanning y-22 to y+22
+// Helper for Hebrew+mixed SVG text (keeps RTL bidi order while anchoring predictably)
+// align: 'right-of' (extends right from x), 'left-of' (extends left from x), 'center'
+function ctrlHeText(x, y, align, attrs, text) {
+  const anchor = align === 'right-of' ? 'end' : (align === 'left-of' ? 'start' : 'middle');
+  return `<text x="${x}" y="${y}" text-anchor="${anchor}" direction="rtl" unicode-bidi="embed" ${attrs}>${esc(text)}</text>`;
+}
+
+// Draw an IEC 60617 contact symbol centered at (x, y) spanning y-20 to y+20
 function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
   const ink = '#111827';
   const muted = '#475569';
@@ -353,21 +360,21 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
   let s = `<g ${clickable ? `class="ctrl-clickable" data-ctrl-cid="${esc(c.id)}" style="cursor:pointer;"` : ''}>`;
   s += `<title>${esc(c.tag)} — ${esc(c.label)}${clickable ? ' (לחץ להפעלה/כיבוי)' : ''}</title>`;
   // Hitbox
-  if (clickable) s += `<rect x="${x - 30}" y="${y - 24}" width="60" height="48" rx="6" fill="transparent"/>`;
+  if (clickable) s += `<rect x="${x - 30}" y="${y - 22}" width="60" height="44" rx="6" fill="transparent"/>`;
   // Top & bottom stubs
-  s += `<line x1="${x}" y1="${y - 22}" x2="${x}" y2="${y - 10}" stroke="${topCol}" stroke-width="${inLive ? 2.4 : 1.7}"/>`;
-  s += `<line x1="${x}" y1="${y + 10}" x2="${x}" y2="${y + 22}" stroke="${botCol}" stroke-width="${outLive ? 2.4 : 1.7}"/>`;
+  s += `<line x1="${x}" y1="${y - 20}" x2="${x}" y2="${y - 9}" stroke="${topCol}" stroke-width="${inLive ? 2.4 : 1.7}"/>`;
+  s += `<line x1="${x}" y1="${y + 9}" x2="${x}" y2="${y + 20}" stroke="${botCol}" stroke-width="${outLive ? 2.4 : 1.7}"/>`;
 
   const isNc = ['pb_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'sensor_nc'].includes(c.kind);
 
   if (isClosed) {
     // Closed blade vertical
-    s += `<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y + 10}" stroke="${symCol}" stroke-width="2.4"/>`;
-    if (isNc) s += `<line x1="${x - 5}" y1="${y - 10}" x2="${x + 1}" y2="${y - 10}" stroke="${symCol}" stroke-width="1.8"/>`;
+    s += `<line x1="${x}" y1="${y - 9}" x2="${x}" y2="${y + 9}" stroke="${symCol}" stroke-width="2.4"/>`;
+    if (isNc) s += `<line x1="${x - 5}" y1="${y - 9}" x2="${x + 1}" y2="${y - 9}" stroke="${symCol}" stroke-width="1.8"/>`;
   } else {
     // Open blade angled left
-    s += `<line x1="${x}" y1="${y + 10}" x2="${x - 11}" y2="${y - 9}" stroke="${symCol}" stroke-width="2"/>`;
-    if (isNc) s += `<line x1="${x - 6}" y1="${y - 10}" x2="${x}" y2="${y - 10}" stroke="${symCol}" stroke-width="1.6"/>`;
+    s += `<line x1="${x}" y1="${y + 9}" x2="${x - 10}" y2="${y - 8}" stroke="${symCol}" stroke-width="2"/>`;
+    if (isNc) s += `<line x1="${x - 6}" y1="${y - 9}" x2="${x}" y2="${y - 9}" stroke="${symCol}" stroke-width="1.6"/>`;
   }
 
   // Actuator decoration on left of blade
@@ -376,8 +383,8 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
     s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
     s += `<path d="M${ax - 4},${y - 7} L${ax},${y - 7} L${ax},${y + 7} L${ax - 4},${y + 7}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
   } else if (c.kind === 'mcb_nc') {
-    s += `<line x1="${x - 4}" y1="${y - 14}" x2="${x + 4}" y2="${y - 6}" stroke="${symCol}" stroke-width="1.6"/>`;
-    s += `<line x1="${x + 4}" y1="${y - 14}" x2="${x - 4}" y2="${y - 6}" stroke="${symCol}" stroke-width="1.6"/>`;
+    s += `<line x1="${x - 4}" y1="${y - 13}" x2="${x + 4}" y2="${y - 5}" stroke="${symCol}" stroke-width="1.6"/>`;
+    s += `<line x1="${x + 4}" y1="${y - 13}" x2="${x - 4}" y2="${y - 5}" stroke="${symCol}" stroke-width="1.6"/>`;
   } else if (c.kind === 'overload_nc' || c.kind === 'overload_no') {
     s += `<path d="M${ax - 5},${y - 6} L${ax - 5},${y - 2} L${ax - 1},${y - 2} L${ax - 1},${y + 2} L${ax - 5},${y + 2} L${ax - 5},${y + 6}" fill="none" stroke="#d97706" stroke-width="1.5"/>`;
   } else if (c.kind === 'timer_no') {
@@ -389,16 +396,16 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
     s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
   }
 
-  // Terminal numbers
-  s += `<text x="${x + 7}" y="${y - 11}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termIn || '')}</text>`;
-  s += `<text x="${x + 7}" y="${y + 18}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termOut || '')}</text>`;
-  // Tag & label (positioned cleanly to the right of the contact)
+  // Terminal numbers (LTR)
+  s += `<text x="${x + 7}" y="${y - 10}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termIn || '')}</text>`;
+  s += `<text x="${x + 7}" y="${y + 17}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termOut || '')}</text>`;
+  // Tag (LTR) & Hebrew label (RTL, extending right from x+24)
   s += `<text x="${x + 24}" y="${y - 1}" text-anchor="start" font-size="11" font-weight="800" font-family="monospace" fill="${symCol}">${esc(c.tag)}</text>`;
-  s += `<text x="${x + 24}" y="${y + 12}" text-anchor="start" font-size="9.5" fill="${muted}">${esc(c.label)}</text>`;
+  s += ctrlHeText(x + 24, y + 12, 'right-of', `font-size="9.5" fill="${muted}"`, c.label);
 
   // Interactive ON/OFF dot
   if (clickable) {
-    s += `<circle cx="${x - 24}" cy="${y - 14}" r="3.8" fill="${isClosed ? '#16a34a' : '#94a3b8'}"/>`;
+    s += `<circle cx="${x - 24}" cy="${y - 13}" r="3.8" fill="${isClosed ? '#16a34a' : '#94a3b8'}"/>`;
   }
   s += `</g>`;
   return s;
@@ -415,12 +422,12 @@ function generateControlSchematicSVG(forExport) {
   const rungs = scheme.rungs || [];
   const colW = 260;
   const W = Math.max(960, 140 + rungs.length * colW);
-  const H = 620;
-  const yL1 = 76;
-  const yN = 492;
-  const yOut = 432;
+  const H = 536;
+  const yL1 = 68;
+  const yOut = 374;
+  const yN = 432;
 
-  // Build cross-reference map for coils: coilTag -> list of "termIn/termOut (col X)"
+  // Build cross-reference map for coils: coilTag -> list of "termIn/termOut -> .col"
   const xref = {};
   rungs.forEach((r, rIdx) => {
     (r.contacts || []).forEach(c => {
@@ -435,22 +442,25 @@ function generateControlSchematicSVG(forExport) {
     });
   });
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;">`;
+  const svgStyle = forExport
+    ? `width:100%;height:auto;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`
+    : `display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="${svgStyle}">`;
   svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
   svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="4" fill="none" stroke="${border}" stroke-width="1.6"/>`;
 
-  // Header
-  svg += `<text x="${W - 30}" y="40" text-anchor="end" font-size="14" font-weight="800" fill="${ink}">${esc(scheme.name)}</text>`;
-  svg += `<text x="30" y="40" text-anchor="start" font-size="10.5" font-weight="700" fill="#2563eb">${esc(scheme.subtitle || 'IEC 60617 Control Schematic • 230V AC 50Hz')}</text>`;
+  // Header (proper RTL Hebrew text)
+  svg += ctrlHeText(W - 30, 38, 'left-of', `font-size="14" font-weight="800" fill="${ink}"`, scheme.name);
+  svg += ctrlHeText(30, 38, 'right-of', `font-size="10.5" font-weight="700" fill="#2563eb"`, scheme.subtitle || 'IEC 60617 • 230V AC 50Hz');
 
   // L1 (230V) top rail & N (0V) bottom rail
-  svg += `<line x1="48" y1="${yL1}" x2="${W - 40}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
+  svg += `<line x1="48" y1="${yL1}" x2="${W - 44}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
   svg += `<text x="42" y="${yL1 + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#dc2626">L1</text>`;
-  svg += `<text x="${W - 34}" y="${yL1 + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#dc2626">230V</text>`;
+  svg += `<text x="${W - 38}" y="${yL1 + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#dc2626">230V</text>`;
 
-  svg += `<line x1="48" y1="${yN}" x2="${W - 40}" y2="${yN}" stroke="#2563eb" stroke-width="2.6"/>`;
+  svg += `<line x1="48" y1="${yN}" x2="${W - 44}" y2="${yN}" stroke="#2563eb" stroke-width="2.6"/>`;
   svg += `<text x="42" y="${yN + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#2563eb">N</text>`;
-  svg += `<text x="${W - 34}" y="${yN + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#2563eb">0V</text>`;
+  svg += `<text x="${W - 38}" y="${yN + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#2563eb">0V</text>`;
 
   // Render each vertical rung
   rungs.forEach((rung, idx) => {
@@ -459,37 +469,35 @@ function generateControlSchematicSVG(forExport) {
     const contacts = rung.contacts || [];
 
     // Column index badge at top
-    svg += `<text x="${x}" y="62" text-anchor="middle" font-size="10.5" font-weight="800" font-family="monospace" fill="${muted}">.${idx + 1}</text>`;
+    svg += `<text x="${x}" y="56" text-anchor="middle" font-size="10.5" font-weight="800" font-family="monospace" fill="${muted}">.${idx + 1}</text>`;
     // Junction dot on L1
     svg += `<circle cx="${x}" cy="${yL1}" r="3.2" fill="#dc2626"/>`;
 
-    const availH = (yOut - 34) - (yL1 + 20);
-    const stepY = contacts.length ? Math.min(76, availH / contacts.length) : 60;
+    const availH = (yOut - 30) - (yL1 + 16);
+    const stepY = contacts.length ? Math.min(64, availH / contacts.length) : 54;
     let prevY = yL1;
-    let curLive = true;
 
     contacts.forEach((c, ci) => {
-      const cy = yL1 + 42 + ci * stepY;
+      const cy = yL1 + 36 + ci * stepY;
       const seg = rr.segs[ci] || { inPower: false, mainClosed: false, parClosed: false, outPower: false };
 
-      // Vertical wire from prevY to cy-22
-      svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 22}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
+      // Vertical wire from prevY to cy-20
+      svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 20}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
       svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport);
 
       // Parallel branch (e.g., self-hold -K1 13/14 or manual override)
       if (c.parallel) {
-        const px = x + 115;
+        const px = x + 120;
         const pColTop = seg.inPower ? '#dc2626' : ink;
         const pColBot = (seg.inPower && seg.parClosed) ? '#dc2626' : ink;
-        svg += `<line x1="${x}" y1="${cy - 22}" x2="${px}" y2="${cy - 22}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
-        svg += `<circle cx="${x}" cy="${cy - 22}" r="2.6" fill="${pColTop}"/>`;
+        svg += `<line x1="${x}" y1="${cy - 20}" x2="${px}" y2="${cy - 20}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${cy - 20}" r="2.6" fill="${pColTop}"/>`;
         svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport);
-        svg += `<line x1="${x}" y1="${cy + 22}" x2="${px}" y2="${cy + 22}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
-        svg += `<circle cx="${x}" cy="${cy + 22}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
+        svg += `<line x1="${x}" y1="${cy + 20}" x2="${px}" y2="${cy + 20}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${cy + 20}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
       }
 
-      prevY = cy + 22;
-      curLive = seg.outPower;
+      prevY = cy + 20;
     });
 
     // Wire down to output
@@ -527,23 +535,23 @@ function generateControlSchematicSVG(forExport) {
     }
 
     // Output terminals & labels
-    svg += `<text x="${x + 7}" y="${yOut - 20}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termIn || 'A1')}</text>`;
-    svg += `<text x="${x + 7}" y="${yOut + 29}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termOut || 'A2')}</text>`;
+    svg += `<text x="${x + 7}" y="${yOut - 19}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termIn || 'A1')}</text>`;
+    svg += `<text x="${x + 7}" y="${yOut + 28}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termOut || 'A2')}</text>`;
     svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${rr.energized ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
-    svg += `<text x="${x + 26}" y="${yOut + 11}" text-anchor="start" font-size="9.5" fill="${muted}">${esc(out.label)}</text>`;
+    svg += ctrlHeText(x + 26, yOut + 11, 'right-of', `font-size="9.5" fill="${muted}"`, out.label || '');
 
     // Footer rung title & coil cross-reference
-    svg += `<text x="${x}" y="${yN + 22}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${ink}">${esc(rung.title || '')}</text>`;
+    svg += ctrlHeText(x, yN + 20, 'center', `font-size="10.5" font-weight="700" fill="${ink}"`, rung.title || '');
     const refs = xref[out.tag];
     if (refs && refs.length) {
-      svg += `<text x="${x}" y="${yN + 37}" text-anchor="middle" font-size="9" font-family="monospace" fill="#2563eb">${esc(refs.join(' | '))}</text>`;
+      svg += `<text x="${x}" y="${yN + 35}" text-anchor="middle" font-size="9" font-family="monospace" fill="#2563eb">${esc(refs.join(' | '))}</text>`;
     }
   });
 
   // Bottom title strip
-  svg += `<rect x="24" y="${H - 54}" width="${W - 48}" height="30" rx="4" fill="#f8fafc" stroke="${border}" stroke-width="1"/>`;
-  svg += `<text x="${W - 36}" y="${H - 35}" text-anchor="end" font-size="10.5" font-weight="700" fill="${ink}">פרויקט: ${esc(state.meta.projectName || 'פרויקט')} • ${esc(state.meta.panelName || 'לוח ראשי')} • פיקוד IEC 60617</text>`;
-  svg += `<text x="36" y="${H - 35}" text-anchor="start" font-size="9.5" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')} • Azikr CAD</text>`;
+  svg += `<rect x="24" y="${H - 50}" width="${W - 48}" height="28" rx="4" fill="#f8fafc" stroke="${border}" stroke-width="1"/>`;
+  svg += ctrlHeText(W - 36, H - 32, 'left-of', `font-size="10.5" font-weight="700" fill="${ink}"`, `פרויקט: ${state.meta.projectName || 'פרויקט'} • ${state.meta.panelName || 'לוח ראשי'} • פיקוד IEC 60617`);
+  svg += `<text x="36" y="${H - 32}" text-anchor="start" font-size="9.5" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')} • Azikr CAD</text>`;
   svg += `</svg>`;
   return svg;
 }

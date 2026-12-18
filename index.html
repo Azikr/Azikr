@@ -723,6 +723,14 @@
     .sim-hud-btn:hover { background: var(--secondary); }
     .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
     .ctrl-clickable:hover { filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55)); }
+    #control-svg-host svg {
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      max-height: calc(100vh - 265px);
+      min-height: 360px;
+      margin: 0 auto;
+    }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
