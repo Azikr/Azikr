@@ -38,44 +38,10 @@ function createEmptyControlScheme() {
   };
 }
 
-function isLinkedControlKind(kind) {
-  return kind === 'aux_no' || kind === 'aux_nc' || kind === 'overload_no';
-}
-
-function dedupeControlTags(scheme) {
-  if (!scheme || !Array.isArray(scheme.rungs)) return;
-  const seen = new Set();
-  // First reserve all output tags
-  scheme.rungs.forEach(r => {
-    if (r.output && r.output.tag) seen.add(String(r.output.tag).trim().toUpperCase());
-  });
-  const checkItem = (item) => {
-    if (!item || isLinkedControlKind(item.kind)) return;
-    const norm = String(item.tag || '').trim().toUpperCase();
-    if (!norm || seen.has(norm)) {
-      const def = CTRL_COMPONENTS.find(d => d.kind === item.kind);
-      const prefix = (def && def.prefix) || (norm.replace(/\d+$/, '') || '-S');
-      let n = 1;
-      while (seen.has(`${prefix}${n}`.toUpperCase())) n += 1;
-      item.tag = `${prefix}${n}`;
-      seen.add(item.tag.toUpperCase());
-    } else {
-      seen.add(norm);
-    }
-  };
-  scheme.rungs.forEach(r => {
-    (r.contacts || []).forEach(c => {
-      checkItem(c);
-      getContactParallels(c).forEach(p => checkItem(p));
-    });
-  });
-}
-
 function ensureControlScheme() {
   if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs)) {
     state.controlScheme = createEmptyControlScheme();
   }
-  dedupeControlTags(state.controlScheme);
   return state.controlScheme;
 }
 
@@ -107,6 +73,26 @@ function getContactParallels(c) {
     return c.parallels;
   }
   return [];
+}
+
+function isNormallyClosedKind(kind) {
+  return ['pb_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'sensor_nc'].includes(kind);
+}
+
+// Collect every contact (main + parallel) across all rungs sharing the same physical device tag
+function getContactsByTag(scheme, tag) {
+  const norm = String(tag || '').trim().toUpperCase();
+  if (!norm) return [];
+  const res = [];
+  (scheme.rungs || []).forEach(r => {
+    (r.contacts || []).forEach(c => {
+      if (String(c.tag || '').trim().toUpperCase() === norm) res.push(c);
+      getContactParallels(c).forEach(p => {
+        if (String(p.tag || '').trim().toUpperCase() === norm) res.push(p);
+      });
+    });
+  });
+  return res;
 }
 
 // Find if a linked overload NC contact with tag (e.g. -F2) is tripped (state === false)
@@ -160,6 +146,14 @@ function evaluateControlScheme(scheme) {
   return { coils, rungResults };
 }
 
+function setPhysicalDeviceActuated(scheme, tag, actuated) {
+  getContactsByTag(scheme, tag).forEach(item => {
+    if (['aux_no', 'aux_nc', 'overload_no'].includes(item.kind)) return;
+    // Normally-closed opens when actuated; normally-open closes when actuated
+    item.state = isNormallyClosedKind(item.kind) ? !actuated : actuated;
+  });
+}
+
 function toggleControlContactById(cid) {
   const scheme = ensureControlScheme();
   let found = null;
@@ -177,36 +171,28 @@ function toggleControlContactById(cid) {
     return;
   }
 
-  // Momentary push-buttons (START / STOP): pulse, evaluate latch, then spring back!
-  if (found.kind === 'pb_no') {
-    found.state = true;
+  // Momentary push-buttons (START / STOP): pulse all contacts sharing this tag, evaluate latch, then spring back!
+  if (found.kind === 'pb_no' || found.kind === 'pb_nc') {
+    setPhysicalDeviceActuated(scheme, found.tag, true);
     evaluateControlScheme(scheme);
     renderControlView();
     setTimeout(() => {
-      found.state = false;
+      setPhysicalDeviceActuated(scheme, found.tag, false);
       evaluateControlScheme(scheme);
       renderControlView();
     }, 320);
-    showToast(`▶ נלחץ לחצן ${found.tag} (${found.label})`);
-    return;
-  }
-  if (found.kind === 'pb_nc') {
-    found.state = false;
-    evaluateControlScheme(scheme);
-    renderControlView();
-    setTimeout(() => {
-      found.state = true;
-      evaluateControlScheme(scheme);
-      renderControlView();
-    }, 320);
-    showToast(`⏹ נלחץ לחצן עצירה ${found.tag} (${found.label})`);
+    showToast(`${found.kind === 'pb_nc' ? '⏹' : '▶'} נלחץ לחצן ${found.tag} (${found.label})`);
     return;
   }
 
-  found.state = !found.state;
+  const wasActuated = isNormallyClosedKind(found.kind) ? !found.state : Boolean(found.state);
+  const nextActuated = !wasActuated;
+  setPhysicalDeviceActuated(scheme, found.tag, nextActuated);
   evaluateControlScheme(scheme);
   renderControlView();
-  showToast(`${found.tag} (${found.label}): ${found.state ? 'סגור (ON)' : 'פתוח (OFF)'}`);
+  const peers = getContactsByTag(scheme, found.tag).length;
+  const syncNote = peers > 1 ? ` (${peers} מגעים מסונכרנים)` : '';
+  showToast(`${found.tag} (${found.label}): ${found.state ? 'סגור (ON)' : 'פתוח (OFF)'}${syncNote}`);
 }
 
 function resetControlSimulation() {
