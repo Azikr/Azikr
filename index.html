@@ -728,6 +728,41 @@
       height: 100%;
       display: block;
     }
+    #ctrl-palette {
+      width: 248px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    #ctrl-palette.hidden { display: none; }
+    .ctrl-comp-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      width: 100%; text-align: right; padding: 5px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--background); color: var(--foreground);
+      cursor: grab; font-size: 11px; transition: background .12s, border-color .12s;
+    }
+    .ctrl-comp-btn:hover { background: var(--secondary); border-color: var(--primary); }
+    .ctrl-comp-btn:active { cursor: grabbing; transform: scale(0.99); }
+    .ctrl-seg-btn {
+      flex: 1; height: 26px; border-radius: 7px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--background); color: var(--foreground); cursor: pointer;
+    }
+    .ctrl-seg-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+    svg .ctrl-rung-drop { fill: transparent; transition: fill .12s, stroke .12s; }
+    svg .ctrl-rung-drop.is-dragover { fill: rgba(37, 99, 235, 0.10); stroke: #2563eb; stroke-width: 2; stroke-dasharray: 6,4; }
+    svg .ctrl-rung-drop.is-target { fill: rgba(37, 99, 235, 0.035); }
+    svg .ctrl-selected-ring { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; stroke-width: 1.8; stroke-dasharray: 4,3; }
+    @media (max-width: 960px) {
+      #ctrl-palette { width: 215px; padding: 6px; gap: 5px; }
+    }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
@@ -1665,10 +1700,10 @@
         </div>
       </section>
 
-      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v74 full-viewport) -->
+      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v78 Interactive Editor + Simulator) -->
       <section id="view-control" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden p-2 gap-2 bg-[var(--background)]">
         <div class="px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <strong class="text-xs sm:text-sm">🎛️ פיקוד (IEC 60617)</strong>
             <select id="inp-ctrl-preset" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-medium text-xs">
               <option value="dol">הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)</option>
@@ -1677,6 +1712,11 @@
               <option value="pump">משאבת מים / ביוב (מצוף + ידני + תקלה)</option>
               <option value="staircase">תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)</option>
             </select>
+            <div class="inline-flex rounded-lg overflow-hidden border border-[var(--border)]" role="group" aria-label="מצב פיקוד">
+              <button id="btn-ctrl-mode-sim" type="button" class="ctrl-seg-btn is-active" style="border:none;border-radius:0;padding:0 9px;">▶ סימולציה</button>
+              <button id="btn-ctrl-mode-edit" type="button" class="ctrl-seg-btn" style="border:none;border-radius:0;padding:0 9px;">✏️ עריכה</button>
+            </div>
+            <button id="btn-ctrl-palette" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold is-active">🧰 רכיבים</button>
             <div id="ctrl-sim-buttons" class="flex items-center gap-1 flex-wrap"></div>
           </div>
           <div class="flex items-center gap-1 flex-wrap">
@@ -1689,7 +1729,40 @@
           </div>
         </div>
 
-        <div id="control-svg-host" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-hidden flex items-center justify-center p-1" style="background:#ffffff;"></div>
+        <div class="flex-1 min-h-0 flex gap-2 overflow-hidden">
+          <!-- v78: Control Component Palette (Rung + Series/Parallel + Drag & Drop + Inline Editor) -->
+          <aside id="ctrl-palette" class="no-scrollbar" aria-label="ספריית רכיבי פיקוד">
+            <div class="flex items-center justify-between">
+              <strong class="text-xs">🧰 הוספת רכיב פיקוד</strong>
+              <button id="btn-ctrl-palette-close" type="button" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[10px] font-bold">✕</button>
+            </div>
+            <div class="space-y-1.5 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div>
+                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">ענף יעד להוספה:</label>
+                <select id="inp-ctrl-target-rung" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-medium"></select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">אופן חיבור:</label>
+                <div class="flex gap-1">
+                  <button id="btn-ctrl-place-series" type="button" class="ctrl-seg-btn is-active">↓ בטור</button>
+                  <button id="btn-ctrl-place-parallel" type="button" class="ctrl-seg-btn">⇄ במקביל</button>
+                </div>
+              </div>
+              <div id="ctrl-par-wrap" class="hidden">
+                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">במקביל למגע:</label>
+                <select id="inp-ctrl-par-contact" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-mono"></select>
+              </div>
+            </div>
+
+            <div class="text-[10px] text-[var(--muted-foreground)]">לחץ להוספה לענף הנבחר, או <strong>גרור</strong> ישירות על ענף בשרטוט:</div>
+            <div id="ctrl-comp-list" class="space-y-1"></div>
+
+            <!-- Inline Editor for Selected Contact / Output (Edit Mode) -->
+            <div id="ctrl-edit-box" class="hidden p-2 rounded-lg bg-[var(--background)] border border-[var(--primary)] space-y-1.5"></div>
+          </aside>
+
+          <div id="control-svg-host" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-hidden flex items-center justify-center p-1" style="background:#ffffff;"></div>
+        </div>
 
         <div id="ctrl-live-status" class="flex items-center gap-2 flex-wrap shrink-0"></div>
       </section>

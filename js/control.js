@@ -166,6 +166,28 @@ const CONTROL_PRESETS = {
 // Runtime simulation state for momentary push buttons & energized coils
 let ctrlSimCoils = {};
 
+// v78: Control Schematic Editor state (target rung, series/parallel, sim/edit mode, selection)
+const ctrlEditor = {
+  mode: 'sim',           // 'sim' | 'edit'
+  targetRungIdx: 0,
+  placement: 'series',   // 'series' | 'parallel'
+  parContactId: '',
+  selectedCid: null
+};
+
+const CTRL_COMPONENTS = [
+  { kind: 'pb_no',       icon: '⏺', name: 'לחצן הפעלה (NO)',       prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'pb_nc',       icon: '⏹', name: 'לחצן עצירה (NC)',       prefix: '-S',  termIn: '11', termOut: '12', defState: true  },
+  { kind: 'sw_no',       icon: '🔘', name: 'מפסק הפעלה (NO)',      prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'mcb_nc',      icon: '⚡', name: 'מא״ז פיקוד (NC)',       prefix: '-F',  termIn: '1',  termOut: '2',  defState: true  },
+  { kind: 'overload_nc', icon: '🔥', name: 'הגנה תרמית (NC)',       prefix: '-F',  termIn: '95', termOut: '96', defState: true  },
+  { kind: 'timer_no',    icon: '⏱️', name: 'מגע טיימר / שעון (NO)', prefix: '-KT', termIn: '15', termOut: '18', defState: false },
+  { kind: 'sensor_no',   icon: '💧', name: 'חיישן / מצוף / פוטוצל', prefix: '-B',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'sensor_nc',   icon: '🌡️', name: 'תרמוסטט (NC)',          prefix: '-BT', termIn: '11', termOut: '12', defState: true  },
+  { kind: 'aux_no',      icon: '🔗', name: 'מגע עזר מגען (NO)',     prefix: '-K',  termIn: '13', termOut: '14', isAux: true       },
+  { kind: 'aux_nc',      icon: '⛓️', name: 'מגע עזר מגען (NC)',     prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
+];
+
 function ensureControlScheme() {
   if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs) || !state.controlScheme.rungs.length) {
     state.controlScheme = JSON.parse(JSON.stringify(CONTROL_PRESETS.dol));
@@ -349,18 +371,24 @@ function ctrlHeText(x, y, align, attrs, text) {
 }
 
 // Draw an IEC 60617 contact symbol centered at (x, y) spanning y-20 to y+20
-function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
+function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport, rungIdx) {
   const ink = '#111827';
   const muted = '#475569';
   const topCol = inLive ? '#dc2626' : ink;
   const botCol = outLive ? '#dc2626' : ink;
   const symCol = (inLive && isClosed) ? '#dc2626' : ink;
-  const clickable = !forExport && !['aux_no', 'aux_nc', 'overload_no'].includes(c.kind);
+  const isEdit = !forExport && ctrlEditor.mode === 'edit';
+  const simClickable = !forExport && !['aux_no', 'aux_nc', 'overload_no'].includes(c.kind);
+  const clickable = isEdit || simClickable;
+  const isSelected = isEdit && ctrlEditor.selectedCid === c.id;
 
-  let s = `<g ${clickable ? `class="ctrl-clickable" data-ctrl-cid="${esc(c.id)}" style="cursor:pointer;"` : ''}>`;
-  s += `<title>${esc(c.tag)} — ${esc(c.label)}${clickable ? ' (לחץ להפעלה/כיבוי)' : ''}</title>`;
+  let s = `<g ${clickable ? `class="ctrl-clickable" data-ctrl-cid="${esc(c.id)}" data-rung-idx="${rungIdx}" style="cursor:pointer;"` : ''}>`;
+  s += `<title>${esc(c.tag)} — ${esc(c.label)}${isEdit ? ' (לחץ לעריכה/מחיקה)' : (simClickable ? ' (לחץ להפעלה/כיבוי)' : '')}</title>`;
+  if (isSelected) {
+    s += `<rect x="${x - 32}" y="${y - 23}" width="110" height="46" rx="7" class="ctrl-selected-ring"/>`;
+  }
   // Hitbox
-  if (clickable) s += `<rect x="${x - 30}" y="${y - 22}" width="60" height="44" rx="6" fill="transparent"/>`;
+  if (clickable) s += `<rect x="${x - 30}" y="${y - 22}" width="92" height="44" rx="6" fill="transparent"/>`;
   // Top & bottom stubs
   s += `<line x1="${x}" y1="${y - 20}" x2="${x}" y2="${y - 9}" stroke="${topCol}" stroke-width="${inLive ? 2.4 : 1.7}"/>`;
   s += `<line x1="${x}" y1="${y + 9}" x2="${x}" y2="${y + 20}" stroke="${botCol}" stroke-width="${outLive ? 2.4 : 1.7}"/>`;
@@ -404,7 +432,7 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport) {
   s += ctrlHeText(x + 24, y + 12, 'right-of', `font-size="9.5" fill="${muted}"`, c.label);
 
   // Interactive ON/OFF dot
-  if (clickable) {
+  if (simClickable) {
     s += `<circle cx="${x - 24}" cy="${y - 13}" r="3.8" fill="${isClosed ? '#16a34a' : '#94a3b8'}"/>`;
   }
   s += `</g>`;
@@ -453,6 +481,15 @@ function generateControlSchematicSVG(forExport) {
   svg += ctrlHeText(W - 30, 38, 'left-of', `font-size="14" font-weight="800" fill="${ink}"`, scheme.name);
   svg += ctrlHeText(30, 38, 'right-of', `font-size="10.5" font-weight="700" fill="#2563eb"`, scheme.subtitle || 'IEC 60617 • 230V AC 50Hz');
 
+  // Interactive Rung Dropzones (for Drag & Drop and Rung Target Selection)
+  if (!forExport) {
+    rungs.forEach((rung, idx) => {
+      const x = 110 + idx * colW;
+      const isTarget = ctrlEditor.targetRungIdx === idx;
+      svg += `<rect class="ctrl-rung-drop${isTarget ? ' is-target' : ''}" data-rung-drop="${idx}" x="${x - 52}" y="${yL1 - 22}" width="${colW - 28}" height="${yN - yL1 + 52}" rx="8"/>`;
+    });
+  }
+
   // L1 (230V) top rail & N (0V) bottom rail
   svg += `<line x1="48" y1="${yL1}" x2="${W - 44}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
   svg += `<text x="42" y="${yL1 + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#dc2626">L1</text>`;
@@ -467,9 +504,10 @@ function generateControlSchematicSVG(forExport) {
     const x = 110 + idx * colW;
     const rr = sim.rungResults[idx] || { energized: false, segs: [] };
     const contacts = rung.contacts || [];
+    const isTarget = !forExport && ctrlEditor.targetRungIdx === idx;
 
-    // Column index badge at top
-    svg += `<text x="${x}" y="56" text-anchor="middle" font-size="10.5" font-weight="800" font-family="monospace" fill="${muted}">.${idx + 1}</text>`;
+    // Column index badge at top (click to select target rung)
+    svg += `<text class="ctrl-rung-hdr" data-select-rung="${idx}" x="${x}" y="56" text-anchor="middle" font-size="11" font-weight="800" font-family="monospace" fill="${isTarget ? '#2563eb' : muted}" style="${forExport ? '' : 'cursor:pointer;'}">.${idx + 1}${isTarget ? ' ★' : ''}</text>`;
     // Junction dot on L1
     svg += `<circle cx="${x}" cy="${yL1}" r="3.2" fill="#dc2626"/>`;
 
@@ -483,7 +521,7 @@ function generateControlSchematicSVG(forExport) {
 
       // Vertical wire from prevY to cy-20
       svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 20}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
-      svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport);
+      svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport, idx);
 
       // Parallel branch (e.g., self-hold -K1 13/14 or manual override)
       if (c.parallel) {
@@ -492,7 +530,7 @@ function generateControlSchematicSVG(forExport) {
         const pColBot = (seg.inPower && seg.parClosed) ? '#dc2626' : ink;
         svg += `<line x1="${x}" y1="${cy - 20}" x2="${px}" y2="${cy - 20}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
         svg += `<circle cx="${x}" cy="${cy - 20}" r="2.6" fill="${pColTop}"/>`;
-        svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport);
+        svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport, idx);
         svg += `<line x1="${x}" y1="${cy + 20}" x2="${px}" y2="${cy + 20}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
         svg += `<circle cx="${x}" cy="${cy + 20}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
       }
@@ -556,6 +594,244 @@ function generateControlSchematicSVG(forExport) {
   return svg;
 }
 
+function nextControlTag(scheme, prefix) {
+  const used = new Set();
+  (scheme.rungs || []).forEach(r => {
+    if (r.output && r.output.tag) used.add(r.output.tag);
+    (r.contacts || []).forEach(c => {
+      used.add(c.tag);
+      if (c.parallel) used.add(c.parallel.tag);
+    });
+  });
+  for (let n = 1; n < 99; n++) {
+    const candidate = `${prefix}${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${prefix}${Date.now() % 100}`;
+}
+
+function getAvailableCoilTags(scheme) {
+  const tags = [];
+  (scheme.rungs || []).forEach(r => {
+    if (r.output && r.output.kind === 'coil' && r.output.tag && !tags.includes(r.output.tag)) {
+      tags.push(r.output.tag);
+    }
+  });
+  return tags.length ? tags : ['-K1'];
+}
+
+function findContactRefById(scheme, cid) {
+  for (let ri = 0; ri < (scheme.rungs || []).length; ri++) {
+    const list = scheme.rungs[ri].contacts || [];
+    for (let ci = 0; ci < list.length; ci++) {
+      if (list[ci].id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: false, contact: list[ci], parent: null };
+      if (list[ci].parallel && list[ci].parallel.id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: true, contact: list[ci].parallel, parent: list[ci] };
+    }
+  }
+  return null;
+}
+
+function addControlComponent(compKind, rungIdxOverride, placementOverride, parContactIdOverride) {
+  const scheme = ensureControlScheme();
+  const def = CTRL_COMPONENTS.find(c => c.kind === compKind) || CTRL_COMPONENTS[0];
+  const rIdx = Math.max(0, Math.min(scheme.rungs.length - 1, typeof rungIdxOverride === 'number' ? rungIdxOverride : ctrlEditor.targetRungIdx));
+  const rung = scheme.rungs[rIdx];
+  if (!rung) return;
+  const placement = placementOverride || ctrlEditor.placement || 'series';
+  const coils = getAvailableCoilTags(scheme);
+  const newContact = {
+    id: uid('cc'),
+    tag: def.isAux ? coils[0] : nextControlTag(scheme, def.prefix),
+    label: def.name.replace(/\s*\([^)]*\)\s*/g, '').trim(),
+    kind: def.kind,
+    termIn: def.termIn,
+    termOut: def.termOut
+  };
+  if (def.isAux) {
+    newContact.coilRef = coils[0];
+  } else {
+    newContact.state = Boolean(def.defState);
+  }
+
+  let modeLabel = 'בטור';
+  commitChange(() => {
+    rung.contacts = rung.contacts || [];
+    if (placement === 'parallel' && rung.contacts.length > 0) {
+      const targetId = parContactIdOverride || ctrlEditor.parContactId;
+      let anchor = rung.contacts.find(c => c.id === targetId) || rung.contacts[rung.contacts.length - 1];
+      anchor.parallel = newContact;
+      modeLabel = `במקביל ל-${anchor.tag}`;
+    } else {
+      rung.contacts.push(newContact);
+      ctrlEditor.parContactId = newContact.id;
+    }
+  });
+  ctrlEditor.targetRungIdx = rIdx;
+  if (ctrlEditor.mode === 'edit') ctrlEditor.selectedCid = newContact.id;
+  renderControlView();
+  showToast(`+ נוסף ${newContact.tag} (${newContact.label}) לענף .${rIdx + 1} (${modeLabel})`);
+}
+
+function deleteControlContact(cid) {
+  const scheme = ensureControlScheme();
+  const ref = findContactRefById(scheme, cid);
+  if (!ref) return;
+  commitChange(() => {
+    const rung = scheme.rungs[ref.rungIdx];
+    if (ref.isParallel) {
+      delete ref.parent.parallel;
+    } else {
+      rung.contacts.splice(ref.contactIdx, 1);
+    }
+  });
+  ctrlEditor.selectedCid = null;
+  renderControlView();
+  showToast(`🗑️ המגע ${ref.contact.tag} הוסר מהענף`);
+}
+
+function moveControlContact(cid, delta) {
+  const scheme = ensureControlScheme();
+  const ref = findContactRefById(scheme, cid);
+  if (!ref || ref.isParallel) return;
+  const list = scheme.rungs[ref.rungIdx].contacts;
+  const nextIdx = ref.contactIdx + delta;
+  if (nextIdx < 0 || nextIdx >= list.length) return;
+  commitChange(() => {
+    const [item] = list.splice(ref.contactIdx, 1);
+    list.splice(nextIdx, 0, item);
+  });
+  renderControlView();
+}
+
+function setControlMode(mode) {
+  ctrlEditor.mode = mode === 'edit' ? 'edit' : 'sim';
+  if (ctrlEditor.mode === 'sim') ctrlEditor.selectedCid = null;
+  const btnSim = document.getElementById('btn-ctrl-mode-sim');
+  const btnEdit = document.getElementById('btn-ctrl-mode-edit');
+  if (btnSim) btnSim.classList.toggle('is-active', ctrlEditor.mode === 'sim');
+  if (btnEdit) btnEdit.classList.toggle('is-active', ctrlEditor.mode === 'edit');
+  renderControlView();
+  showToast(ctrlEditor.mode === 'edit' ? '✏️ מצב עריכה — לחץ על כל מגע לעריכה/מחיקה או גרור רכיבים' : '▶ מצב סימולציה — לחץ על לחצנים ומפסקים לבדיקת זרימת זרם');
+}
+
+function setControlPlacement(placement) {
+  ctrlEditor.placement = placement === 'parallel' ? 'parallel' : 'series';
+  const btnSer = document.getElementById('btn-ctrl-place-series');
+  const btnPar = document.getElementById('btn-ctrl-place-parallel');
+  const parWrap = document.getElementById('ctrl-par-wrap');
+  if (btnSer) btnSer.classList.toggle('is-active', ctrlEditor.placement === 'series');
+  if (btnPar) btnPar.classList.toggle('is-active', ctrlEditor.placement === 'parallel');
+  if (parWrap) parWrap.classList.toggle('hidden', ctrlEditor.placement !== 'parallel');
+  renderControlPalette();
+}
+
+function renderControlPalette() {
+  const scheme = ensureControlScheme();
+  if (ctrlEditor.targetRungIdx >= scheme.rungs.length) ctrlEditor.targetRungIdx = Math.max(0, scheme.rungs.length - 1);
+
+  // Sync Target Rung select
+  const rungSel = document.getElementById('inp-ctrl-target-rung');
+  if (rungSel) {
+    rungSel.innerHTML = scheme.rungs.map((r, i) => `<option value="${i}">ענף .${i + 1} — ${esc(r.output ? r.output.tag : '')} ${esc(r.title || '')}</option>`).join('');
+    rungSel.value = String(ctrlEditor.targetRungIdx);
+  }
+
+  // Sync Parallel Contact select
+  const parSel = document.getElementById('inp-ctrl-par-contact');
+  const targetRung = scheme.rungs[ctrlEditor.targetRungIdx];
+  if (parSel && targetRung) {
+    const list = targetRung.contacts || [];
+    if (!list.length) {
+      parSel.innerHTML = `<option value="">(אין מגעים בענף — ייווסף בטור)</option>`;
+      ctrlEditor.parContactId = '';
+    } else {
+      parSel.innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}</option>`).join('');
+      if (!list.some(c => c.id === ctrlEditor.parContactId)) {
+        ctrlEditor.parContactId = list[list.length - 1].id;
+      }
+      parSel.value = ctrlEditor.parContactId;
+    }
+  }
+
+  // Render draggable component buttons
+  const listEl = document.getElementById('ctrl-comp-list');
+  if (listEl && !listEl.dataset.built) {
+    listEl.dataset.built = '1';
+    listEl.innerHTML = CTRL_COMPONENTS.map(c => `
+      <button type="button" class="ctrl-comp-btn" draggable="true" data-ctrl-comp="${esc(c.kind)}" title="לחץ להוספה או גרור על ענף בשרטוט">
+        <span>${c.icon} ${esc(c.name)}</span>
+        <span class="font-mono text-[9.5px] text-[var(--muted-foreground)] ltr-num">${esc(c.termIn)}/${esc(c.termOut)}</span>
+      </button>
+    `).join('');
+    listEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ctrl-comp]');
+      if (btn) addControlComponent(btn.getAttribute('data-ctrl-comp'));
+    });
+    listEl.addEventListener('dragstart', (e) => {
+      const btn = e.target.closest('[data-ctrl-comp]');
+      if (!btn || !e.dataTransfer) return;
+      e.dataTransfer.setData('text/azikr-ctrl', btn.getAttribute('data-ctrl-comp'));
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+  }
+
+  renderControlEditBox();
+}
+
+function renderControlEditBox() {
+  const box = document.getElementById('ctrl-edit-box');
+  if (!box) return;
+  const scheme = ensureControlScheme();
+  const ref = ctrlEditor.selectedCid ? findContactRefById(scheme, ctrlEditor.selectedCid) : null;
+  if (ctrlEditor.mode !== 'edit' || !ref) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  const c = ref.contact;
+  const coils = getAvailableCoilTags(scheme);
+  const isAux = c.kind === 'aux_no' || c.kind === 'aux_nc';
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="flex items-center justify-between">
+      <strong class="text-[11px] text-[var(--primary)]">✏️ עריכת מגע ${esc(c.tag)}</strong>
+      <button id="btn-ctrl-edit-close" type="button" class="px-1 rounded bg-[var(--secondary)] text-[10px]">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <label class="text-[10px] text-[var(--muted-foreground)]">תג IEC<input id="inp-ce-tag" type="text" value="${esc(c.tag)}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
+      <label class="text-[10px] text-[var(--muted-foreground)]">הדקים<div class="flex gap-1"><input id="inp-ce-tin" type="text" value="${esc(c.termIn || '')}" class="min-w-0 flex-1 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/><input id="inp-ce-tout" type="text" value="${esc(c.termOut || '')}" class="min-w-0 flex-1 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></div></label>
+    </div>
+    <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור<input id="inp-ce-label" type="text" value="${esc(c.label || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
+    ${isAux ? `<label class="block text-[10px] text-[var(--muted-foreground)]">משויך לסליל<select id="inp-ce-coil" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]">${coils.map(t => `<option value="${esc(t)}" ${(c.coilRef || c.tag) === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+    <div class="flex items-center gap-1 pt-0.5">
+      ${!ref.isParallel ? `<button id="btn-ce-up" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↑ למעלה</button><button id="btn-ce-down" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↓ למטה</button>` : ''}
+      <button id="btn-ce-del" type="button" class="flex-1 py-1 rounded border border-[var(--error)] text-[var(--error)] bg-[var(--card)] text-[10.5px] font-bold">🗑️ מחק</button>
+    </div>
+  `;
+
+  const apply = () => {
+    c.tag = (document.getElementById('inp-ce-tag').value || '').trim() || c.tag;
+    c.label = (document.getElementById('inp-ce-label').value || '').trim();
+    c.termIn = (document.getElementById('inp-ce-tin').value || '').trim();
+    c.termOut = (document.getElementById('inp-ce-tout').value || '').trim();
+    const coilEl = document.getElementById('inp-ce-coil');
+    if (coilEl) { c.coilRef = coilEl.value; c.tag = coilEl.value; }
+    renderControlView();
+  };
+  ['inp-ce-tag', 'inp-ce-label', 'inp-ce-tin', 'inp-ce-tout', 'inp-ce-coil'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', apply);
+  });
+  const btnClose = document.getElementById('btn-ctrl-edit-close');
+  if (btnClose) btnClose.addEventListener('click', () => { ctrlEditor.selectedCid = null; renderControlView(); });
+  const btnUp = document.getElementById('btn-ce-up');
+  if (btnUp) btnUp.addEventListener('click', () => moveControlContact(c.id, -1));
+  const btnDown = document.getElementById('btn-ce-down');
+  if (btnDown) btnDown.addEventListener('click', () => moveControlContact(c.id, 1));
+  const btnDel = document.getElementById('btn-ce-del');
+  if (btnDel) btnDel.addEventListener('click', () => deleteControlContact(c.id));
+}
+
 function renderControlView() {
   const host = document.getElementById('control-svg-host');
   if (!host) return;
@@ -568,10 +844,55 @@ function renderControlView() {
 
   // Render SVG
   host.innerHTML = generateControlSchematicSVG(false);
+
+  // Contact click handler (Simulate vs Edit Mode)
   host.querySelectorAll('.ctrl-clickable').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      toggleControlContactById(el.getAttribute('data-ctrl-cid'));
+      const cid = el.getAttribute('data-ctrl-cid');
+      const rIdx = Number(el.getAttribute('data-rung-idx'));
+      if (!isNaN(rIdx)) ctrlEditor.targetRungIdx = rIdx;
+      if (ctrlEditor.mode === 'edit') {
+        ctrlEditor.selectedCid = cid;
+        const pal = document.getElementById('ctrl-palette');
+        if (pal) pal.classList.remove('hidden');
+        renderControlView();
+      } else {
+        toggleControlContactById(cid);
+      }
+    });
+  });
+
+  // Rung header & dropzone click/drag handlers
+  host.querySelectorAll('[data-select-rung]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ctrlEditor.targetRungIdx = Number(el.getAttribute('data-select-rung')) || 0;
+      renderControlView();
+    });
+  });
+
+  host.querySelectorAll('.ctrl-rung-drop').forEach(zone => {
+    const rIdx = Number(zone.getAttribute('data-rung-drop')) || 0;
+    zone.addEventListener('click', () => {
+      ctrlEditor.targetRungIdx = rIdx;
+      renderControlView();
+    });
+    zone.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('text/azikr-ctrl')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        zone.classList.add('is-dragover');
+      }
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('is-dragover'));
+    zone.addEventListener('drop', (e) => {
+      zone.classList.remove('is-dragover');
+      const kind = e.dataTransfer ? e.dataTransfer.getData('text/azikr-ctrl') : '';
+      if (kind) {
+        e.preventDefault();
+        addControlComponent(kind, rIdx);
+      }
     });
   });
 
@@ -587,7 +908,7 @@ function renderControlView() {
           const on = Boolean(item.state);
           const isPb = item.kind === 'pb_no' || item.kind === 'pb_nc';
           const btnStyle = on ? 'background:#16a34a;color:#ffffff;border-color:#15803d;' : 'background:var(--card);color:var(--foreground);border-color:var(--border);';
-          btns.push(`<button type="button" data-ctrl-btn="${esc(item.id)}" style="${btnStyle}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors">${isPb ? '⏺ ' : (on ? '🟢 ' : '⚪ ')}<span class="font-mono ltr-num">${esc(item.tag)}</span> ${esc(item.label)}</button>`);
+          btns.push(`<button type="button" data-ctrl-btn="${esc(item.id)}" style="${btnStyle}" class="px-2 py-0.5 rounded-lg border text-[11px] font-semibold transition-colors">${isPb ? '⏺ ' : (on ? '🟢 ' : '⚪ ')}<span class="font-mono ltr-num">${esc(item.tag)}</span> ${esc(item.label)}</button>`);
         });
       });
     });
@@ -604,7 +925,7 @@ function renderControlView() {
       const rr = sim.rungResults[i] || { energized: false };
       const out = r.output || {};
       const pillStyle = rr.energized ? 'background:#16a34a;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);';
-      return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
+      return `<div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${rr.energized ? (out.color || '#16a34a') : '#94a3b8'};"></span>
           <span class="font-mono font-bold ltr-num">${esc(out.tag || '')}</span>
@@ -618,11 +939,47 @@ function renderControlView() {
       b.addEventListener('click', () => deleteControlRung(b.getAttribute('data-ctrl-del-rung')));
     });
   }
+
+  renderControlPalette();
 }
 
 function initControlTab() {
   const sel = document.getElementById('inp-ctrl-preset');
-  if (sel) sel.addEventListener('change', () => loadControlPreset(sel.value));
+  if (sel) sel.addEventListener('change', () => {
+    ctrlEditor.targetRungIdx = 0;
+    ctrlEditor.selectedCid = null;
+    loadControlPreset(sel.value);
+  });
+  const btnSim = document.getElementById('btn-ctrl-mode-sim');
+  if (btnSim) btnSim.addEventListener('click', () => setControlMode('sim'));
+  const btnEdit = document.getElementById('btn-ctrl-mode-edit');
+  if (btnEdit) btnEdit.addEventListener('click', () => setControlMode('edit'));
+
+  const pal = document.getElementById('ctrl-palette');
+  const palBtn = document.getElementById('btn-ctrl-palette');
+  const togglePal = (force) => {
+    if (!pal) return;
+    const open = typeof force === 'boolean' ? force : pal.classList.contains('hidden');
+    pal.classList.toggle('hidden', !open);
+    if (palBtn) palBtn.classList.toggle('is-active', open);
+  };
+  if (palBtn) palBtn.addEventListener('click', () => togglePal());
+  const palClose = document.getElementById('btn-ctrl-palette-close');
+  if (palClose) palClose.addEventListener('click', () => togglePal(false));
+
+  const rungSel = document.getElementById('inp-ctrl-target-rung');
+  if (rungSel) rungSel.addEventListener('change', () => {
+    ctrlEditor.targetRungIdx = Number(rungSel.value) || 0;
+    ctrlEditor.parContactId = '';
+    renderControlView();
+  });
+  const btnSer = document.getElementById('btn-ctrl-place-series');
+  if (btnSer) btnSer.addEventListener('click', () => setControlPlacement('series'));
+  const btnPar = document.getElementById('btn-ctrl-place-parallel');
+  if (btnPar) btnPar.addEventListener('click', () => setControlPlacement('parallel'));
+  const parSel = document.getElementById('inp-ctrl-par-contact');
+  if (parSel) parSel.addEventListener('change', () => { ctrlEditor.parContactId = parSel.value; });
+
   const resetBtn = document.getElementById('btn-ctrl-reset');
   if (resetBtn) resetBtn.addEventListener('click', resetControlSimulation);
   const addCoil = document.getElementById('btn-ctrl-add-coil');
