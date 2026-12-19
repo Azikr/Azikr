@@ -206,12 +206,31 @@ function loadControlPreset(presetId) {
   showToast(`⚡ נטענה סכמת פיקוד: ${pr.name}`);
 }
 
+function getContactParallels(c) {
+  if (!c) return [];
+  if (Array.isArray(c.parallels)) {
+    if (c.parallel) {
+      if (!c.parallels.some(p => p && p.id === c.parallel.id)) c.parallels.unshift(c.parallel);
+      delete c.parallel;
+    }
+    return c.parallels;
+  }
+  if (c.parallel) {
+    c.parallels = [c.parallel];
+    delete c.parallel;
+    return c.parallels;
+  }
+  return [];
+}
+
 // Find if a linked overload NC contact with tag (e.g. -F2) is tripped (state === false)
 function isOverloadTripped(scheme, tag) {
   for (const r of scheme.rungs) {
     for (const c of (r.contacts || [])) {
       if (c.kind === 'overload_nc' && c.tag === tag) return !c.state;
-      if (c.parallel && c.parallel.kind === 'overload_nc' && c.parallel.tag === tag) return !c.parallel.state;
+      for (const p of getContactParallels(c)) {
+        if (p.kind === 'overload_nc' && p.tag === tag) return !p.state;
+      }
     }
   }
   return false;
@@ -225,7 +244,7 @@ function evalContactClosed(contact, scheme, coils) {
   return Boolean(contact.state);
 }
 
-// Evaluate ladder continuity with multi-pass fixpoint (handles self-holding latches!)
+// Evaluate ladder continuity with multi-pass fixpoint (handles self-holding latches & multi-parallel branches!)
 function evaluateControlScheme(scheme) {
   let coils = Object.assign({}, ctrlSimCoils);
   let rungResults = [];
@@ -237,10 +256,11 @@ function evaluateControlScheme(scheme) {
       const segs = [];
       (rung.contacts || []).forEach(c => {
         const mainClosed = evalContactClosed(c, scheme, coils);
-        const parClosed = c.parallel ? evalContactClosed(c.parallel, scheme, coils) : false;
-        const branchClosed = mainClosed || parClosed;
+        const pars = getContactParallels(c);
+        const parStates = pars.map(p => evalContactClosed(p, scheme, coils));
+        const branchClosed = mainClosed || parStates.some(Boolean);
         const outPower = power && branchClosed;
-        segs.push({ inPower: power, mainClosed, parClosed, outPower });
+        segs.push({ inPower: power, mainClosed, parStates, outPower });
         power = outPower;
       });
       if (rung.output && rung.output.kind === 'coil' && power) {
@@ -260,7 +280,8 @@ function toggleControlContactById(cid) {
   for (const r of scheme.rungs) {
     for (const c of (r.contacts || [])) {
       if (c.id === cid) { found = c; break; }
-      if (c.parallel && c.parallel.id === cid) { found = c.parallel; break; }
+      const pMatch = getContactParallels(c).find(p => p.id === cid);
+      if (pMatch) { found = pMatch; break; }
     }
     if (found) break;
   }
@@ -449,12 +470,26 @@ function generateControlSchematicSVG(forExport) {
   const border = '#334155';
 
   const rungs = scheme.rungs || [];
-  const colW = 320;
-  const W = Math.max(1180, 180 + rungs.length * colW);
-  const H = 524;
+  const STEP_Y = 64; // Fixed vertical spacing per contact — never squashes when rung grows long!
+  const PAR_W = 122; // Fixed horizontal spacing per parallel branch
+  const rungWidths = rungs.map(r => {
+    const maxPar = Math.max(0, ...(r.contacts || []).map(c => getContactParallels(c).length));
+    return Math.max(290, 220 + maxPar * PAR_W + (maxPar > 0 ? 40 : 0));
+  });
+  const rungXs = [];
+  let curX = 110;
+  rungWidths.forEach(w => {
+    rungXs.push(curX);
+    curX += w;
+  });
+
+  const maxContacts = Math.max(4, ...rungs.map(r => (r.contacts || []).length));
+  const W = Math.max(1180, curX + 40);
   const yL1 = 66;
-  const yOut = 368;
-  const yN = 426;
+  const yOut = yL1 + 36 + maxContacts * STEP_Y + 24;
+  const yN = yOut + 58;
+  const H = yN + 98;
+  const needsScroll = !forExport && (maxContacts > 4 || W > 1220);
 
   // Build cross-reference map for coils: coilTag -> list of "termIn/termOut -> .col"
   const xref = {};
@@ -464,17 +499,22 @@ function generateControlSchematicSVG(forExport) {
         const k = c.coilRef || c.tag;
         (xref[k] = xref[k] || []).push(`${c.termIn}/${c.termOut} -> .${rIdx + 1}`);
       }
-      if (c.parallel && (c.parallel.kind === 'aux_no' || c.parallel.kind === 'aux_nc')) {
-        const k = c.parallel.coilRef || c.parallel.tag;
-        (xref[k] = xref[k] || []).push(`${c.parallel.termIn}/${c.parallel.termOut} -> .${rIdx + 1}`);
-      }
+      getContactParallels(c).forEach(p => {
+        if (p.kind === 'aux_no' || p.kind === 'aux_nc') {
+          const k = p.coilRef || p.tag;
+          (xref[k] = xref[k] || []).push(`${p.termIn}/${p.termOut} -> .${rIdx + 1}`);
+        }
+      });
     });
   });
 
+  const svgClass = forExport ? '' : (needsScroll ? 'ctrl-svg-scroll' : 'ctrl-svg-fit');
   const svgStyle = forExport
     ? `width:100%;height:auto;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`
-    : `width:100%;height:100%;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`;
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="${svgStyle}">`;
+    : (needsScroll
+        ? `width:${W}px;height:${H}px;min-width:${W}px;min-height:${H}px;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`
+        : `width:100%;height:100%;display:block;direction:ltr;font-family:'Heebo',system-ui,sans-serif;`);
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" class="${svgClass}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid meet" style="${svgStyle}">`;
   svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
   svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="4" fill="none" stroke="${border}" stroke-width="1.6"/>`;
 
@@ -485,9 +525,10 @@ function generateControlSchematicSVG(forExport) {
   // Interactive Rung Dropzones (for Drag & Drop and Rung Target Selection)
   if (!forExport) {
     rungs.forEach((rung, idx) => {
-      const x = 110 + idx * colW;
+      const x = rungXs[idx];
+      const rw = rungWidths[idx];
       const isTarget = ctrlEditor.targetRungIdx === idx;
-      svg += `<rect class="ctrl-rung-drop${isTarget ? ' is-target' : ''}" data-rung-drop="${idx}" x="${x - 52}" y="${yL1 - 22}" width="${colW - 28}" height="${yN - yL1 + 52}" rx="8"/>`;
+      svg += `<rect class="ctrl-rung-drop${isTarget ? ' is-target' : ''}" data-rung-drop="${idx}" x="${x - 52}" y="${yL1 - 22}" width="${rw - 20}" height="${yN - yL1 + 52}" rx="8"/>`;
     });
   }
 
@@ -504,7 +545,7 @@ function generateControlSchematicSVG(forExport) {
 
   // Render each vertical rung
   rungs.forEach((rung, idx) => {
-    const x = 110 + idx * colW;
+    const x = rungXs[idx];
     const rr = sim.rungResults[idx] || { energized: false, segs: [] };
     const contacts = rung.contacts || [];
     const isTarget = !forExport && ctrlEditor.targetRungIdx === idx;
@@ -514,8 +555,6 @@ function generateControlSchematicSVG(forExport) {
     // Junction dot on L1
     svg += `<circle cx="${x}" cy="${yL1}" r="3.2" fill="#dc2626"/>`;
 
-    const availH = (yOut - 30) - (yL1 + 16);
-    const stepY = contacts.length ? Math.min(64, availH / contacts.length) : 54;
     let prevY = yL1;
 
     if (!forExport) {
@@ -524,31 +563,43 @@ function generateControlSchematicSVG(forExport) {
     }
 
     contacts.forEach((c, ci) => {
-      const cy = yL1 + 36 + ci * stepY;
-      const seg = rr.segs[ci] || { inPower: false, mainClosed: false, parClosed: false, outPower: false };
+      const cy = yL1 + 36 + ci * STEP_Y;
+      const seg = rr.segs[ci] || { inPower: false, mainClosed: false, parStates: [], outPower: false };
+      const pars = getContactParallels(c);
 
       // Vertical wire from prevY to cy-20
       svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 20}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
       svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport, idx);
 
-      // Parallel branch (e.g., self-hold -K1 13/14 or manual override)
-      if (c.parallel) {
-        const px = x + 120;
+      // Multiple parallel branches (1, 2, 3+ contacts in parallel!)
+      if (pars.length) {
+        const lastPx = x + pars.length * PAR_W;
         const pColTop = seg.inPower ? '#dc2626' : ink;
-        const pColBot = (seg.inPower && seg.parClosed) ? '#dc2626' : ink;
-        svg += `<line x1="${x}" y1="${cy - 20}" x2="${px}" y2="${cy - 20}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
+        svg += `<line x1="${x}" y1="${cy - 20}" x2="${lastPx}" y2="${cy - 20}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
         svg += `<circle cx="${x}" cy="${cy - 20}" r="2.6" fill="${pColTop}"/>`;
-        svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport, idx);
-        svg += `<line x1="${x}" y1="${cy + 20}" x2="${px}" y2="${cy + 20}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
+
+        // Bottom return bus segments (each segment colored live if any branch to its right is closed!)
+        const anyParLive = seg.inPower && (seg.parStates || []).some(Boolean);
+        svg += `<line x1="${x}" y1="${cy + 20}" x2="${lastPx}" y2="${cy + 20}" stroke="${anyParLive ? '#dc2626' : ink}" stroke-width="${anyParLive ? 2.2 : 1.5}"/>`;
         svg += `<circle cx="${x}" cy="${cy + 20}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
+
+        pars.forEach((p, pi) => {
+          const px = x + (pi + 1) * PAR_W;
+          const pClosed = Boolean((seg.parStates || [])[pi]);
+          if (pi < pars.length - 1) {
+            svg += `<circle cx="${px}" cy="${cy - 20}" r="2.3" fill="${pColTop}"/>`;
+            svg += `<circle cx="${px}" cy="${cy + 20}" r="2.3" fill="${anyParLive ? '#dc2626' : ink}"/>`;
+          }
+          svg += svgControlContact(p, px, cy, pClosed, seg.inPower, seg.inPower && pClosed, forExport, idx);
+        });
       }
 
       if (!forExport) {
-        // Exact parallel drop slot right next to THIS contact
-        dropSlots.push({ mode: 'parallel', rungIdx: idx, parCid: c.id, x: x + 92, y: cy - 12, w: 76, h: 24, label: `⇄ במקביל` });
+        // Exact parallel drop slot right next to the rightmost branch of THIS contact
+        const slotParX = x + pars.length * PAR_W + 92;
+        dropSlots.push({ mode: 'parallel', rungIdx: idx, parCid: c.id, x: slotParX, y: cy - 12, w: 76, h: 24, label: `⇄ במקביל` });
         // Exact series drop slot right below THIS contact (index ci + 1)
-        const nextCy = (ci + 1 < contacts.length) ? (yL1 + 36 + (ci + 1) * stepY) : (cy + 34);
-        const midY = (ci + 1 < contacts.length) ? ((cy + 20 + nextCy - 20) / 2 - 8) : (cy + 22);
+        const midY = cy + 20 + (STEP_Y - 40) / 2 - 8;
         dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: ci + 1, x: x - 34, y: midY, w: 68, h: 16, label: '+ בטור כאן' });
       }
 
@@ -633,7 +684,7 @@ function nextControlTag(scheme, prefix) {
     if (r.output && r.output.tag) used.add(r.output.tag);
     (r.contacts || []).forEach(c => {
       used.add(c.tag);
-      if (c.parallel) used.add(c.parallel.tag);
+      getContactParallels(c).forEach(p => used.add(p.tag));
     });
   });
   for (let n = 1; n < 99; n++) {
@@ -657,8 +708,10 @@ function findContactRefById(scheme, cid) {
   for (let ri = 0; ri < (scheme.rungs || []).length; ri++) {
     const list = scheme.rungs[ri].contacts || [];
     for (let ci = 0; ci < list.length; ci++) {
-      if (list[ci].id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: false, contact: list[ci], parent: null };
-      if (list[ci].parallel && list[ci].parallel.id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: true, contact: list[ci].parallel, parent: list[ci] };
+      if (list[ci].id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: false, parIdx: -1, contact: list[ci], parent: null };
+      const pars = getContactParallels(list[ci]);
+      const pi = pars.findIndex(p => p.id === cid);
+      if (pi >= 0) return { rungIdx: ri, contactIdx: ci, isParallel: true, parIdx: pi, contact: pars[pi], parent: list[ci] };
     }
   }
   return null;
@@ -692,8 +745,10 @@ function addControlComponent(compKind, rungIdxOverride, placementOverride, parCo
     if (placement === 'parallel' && rung.contacts.length > 0) {
       const targetId = parContactIdOverride || ctrlEditor.parContactId;
       const anchor = rung.contacts.find(c => c.id === targetId) || rung.contacts[rung.contacts.length - 1];
-      anchor.parallel = newContact;
-      modeLabel = `במקביל ל-${anchor.tag}`;
+      const pars = getContactParallels(anchor);
+      anchor.parallels = pars;
+      anchor.parallels.push(newContact);
+      modeLabel = `במקביל ל-${anchor.tag} (${anchor.parallels.length} במקביל)`;
     } else {
       const rawPos = typeof seriesPosOverride === 'number' ? seriesPosOverride : ctrlEditor.seriesPos;
       const insertAt = (rawPos < 0 || rawPos > rung.contacts.length) ? rung.contacts.length : rawPos;
@@ -715,7 +770,10 @@ function deleteControlContact(cid) {
   commitChange(() => {
     const rung = scheme.rungs[ref.rungIdx];
     if (ref.isParallel) {
-      delete ref.parent.parallel;
+      const pars = getContactParallels(ref.parent);
+      if (ref.parIdx >= 0) pars.splice(ref.parIdx, 1);
+      if (pars.length) ref.parent.parallels = pars;
+      else delete ref.parent.parallels;
     } else {
       rung.contacts.splice(ref.contactIdx, 1);
     }
@@ -800,7 +858,11 @@ function renderControlPalette() {
       parSel.innerHTML = `<option value="">(אין מגעים בענף — ייווסף בטור)</option>`;
       ctrlEditor.parContactId = '';
     } else {
-      parSel.innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}${c.parallel ? ` (כבר במקביל: ${esc(c.parallel.tag)})` : ''}</option>`).join('');
+      parSel.innerHTML = list.map(c => {
+        const pars = getContactParallels(c);
+        const parNote = pars.length ? ` (+${pars.length} במקביל)` : '';
+        return `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}${parNote}</option>`;
+      }).join('');
       if (!list.some(c => c.id === ctrlEditor.parContactId)) {
         ctrlEditor.parContactId = list[list.length - 1].id;
       }
@@ -994,7 +1056,7 @@ function renderControlView() {
     const btns = [];
     scheme.rungs.forEach(r => {
       (r.contacts || []).forEach(c => {
-        const list = c.parallel ? [c, c.parallel] : [c];
+        const list = [c, ...getContactParallels(c)];
         list.forEach(item => {
           if (['aux_no', 'aux_nc', 'overload_no'].includes(item.kind)) return;
           const on = Boolean(item.state);

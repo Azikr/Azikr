@@ -723,10 +723,15 @@
     .sim-hud-btn:hover { background: var(--secondary); }
     .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
     .ctrl-clickable:hover { filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55)); }
-    #control-svg-host svg {
+    #control-svg-host svg.ctrl-svg-fit {
       width: 100%;
       height: 100%;
       display: block;
+    }
+    #control-svg-host svg.ctrl-svg-scroll {
+      display: block;
+      margin: 0 auto;
+      flex-shrink: 0;
     }
     #ctrl-palette {
       width: 248px;
@@ -1771,7 +1776,7 @@
             <div id="ctrl-edit-box" class="hidden p-2 rounded-lg bg-[var(--background)] border border-[var(--primary)] space-y-1.5"></div>
           </aside>
 
-          <div id="control-svg-host" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-hidden flex items-center justify-center p-1" style="background:#ffffff;"></div>
+          <div id="control-svg-host" dir="ltr" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-auto flex items-start justify-start p-1" style="background:#ffffff;"></div>
         </div>
 
         <div id="ctrl-live-status" class="flex items-center gap-2 flex-wrap shrink-0"></div>
