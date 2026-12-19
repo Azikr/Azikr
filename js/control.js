@@ -189,21 +189,33 @@ const CTRL_COMPONENTS = [
   { kind: 'aux_nc',      icon: '⛓️', name: 'מגע עזר מגען (NC)',     prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
 ];
 
+function createEmptyControlScheme() {
+  return {
+    id: 'custom',
+    name: 'סכמת פיקוד',
+    subtitle: 'מעגל פיקוד 230V AC • תקינת IEC 60617',
+    rungs: []
+  };
+}
+
 function ensureControlScheme() {
-  if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs) || !state.controlScheme.rungs.length) {
-    state.controlScheme = JSON.parse(JSON.stringify(CONTROL_PRESETS.dol));
+  if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs)) {
+    state.controlScheme = createEmptyControlScheme();
   }
   return state.controlScheme;
 }
 
-function loadControlPreset(presetId) {
-  const pr = CONTROL_PRESETS[presetId] || CONTROL_PRESETS.dol;
+function clearControlScheme() {
   ctrlSimCoils = {};
+  ctrlEditor.targetRungIdx = 0;
+  ctrlEditor.seriesPos = -1;
+  ctrlEditor.parContactId = '';
+  ctrlEditor.selectedCid = null;
   commitChange(() => {
-    state.controlScheme = JSON.parse(JSON.stringify(pr));
+    state.controlScheme = createEmptyControlScheme();
   });
   renderControlView();
-  showToast(`⚡ נטענה סכמת פיקוד: ${pr.name}`);
+  showToast('🗑️ דף הפיקוד נוקה');
 }
 
 function getContactParallels(c) {
@@ -340,47 +352,50 @@ function resetControlSimulation() {
 function addCustomControlRung(kind) {
   const scheme = ensureControlScheme();
   const idx = scheme.rungs.length + 1;
-  const kTag = `-K${idx}`;
   const idBase = uid('cr');
   let newRung;
   if (kind === 'lamp') {
+    const hTag = nextControlTag(scheme, '-H');
     newRung = {
       id: idBase,
-      title: `נורית חיווי ${idx}`,
-      contacts: [{ id: idBase + '_c1', tag: '-K1', label: 'מגע עזר -K1', kind: 'aux_no', coilRef: '-K1', termIn: '33', termOut: '34' }],
-      output: { tag: `-H${idx}`, label: `נורית חיווי ${idx}`, kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+      title: `נורית חיווי ${hTag}`,
+      contacts: [],
+      output: { tag: hTag, label: `נורית חיווי`, kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
     };
   } else if (kind === 'horn') {
+    const pTag = nextControlTag(scheme, '-P');
     newRung = {
       id: idBase,
-      title: `אזעקה / צופר ${idx}`,
-      contacts: [{ id: idBase + '_c1', tag: `-S${idx}`, label: 'מפסק התראה', kind: 'sw_no', termIn: '13', termOut: '14', state: false }],
-      output: { tag: `-P${idx}`, label: 'צופר התראה', kind: 'horn', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
+      title: `צופר ${pTag}`,
+      contacts: [],
+      output: { tag: pTag, label: 'צופר התראה', kind: 'horn', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
     };
   } else {
+    const kTag = nextControlTag(scheme, '-K');
     newRung = {
       id: idBase,
-      title: `מעגל מגען ${kTag}`,
-      contacts: [
-        { id: idBase + '_c1', tag: `-S${idx}`, label: `מפסק הפעלה ${idx}`, kind: 'sw_no', termIn: '13', termOut: '14', state: false }
-      ],
+      title: `מגען ${kTag}`,
+      contacts: [],
       output: { tag: kTag, label: `מגען ${kTag}`, kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
     };
   }
   commitChange(() => { scheme.rungs.push(newRung); });
+  ctrlEditor.targetRungIdx = scheme.rungs.length - 1;
+  ctrlEditor.seriesPos = -1;
+  ctrlEditor.parContactId = '';
   renderControlView();
-  showToast(`+ נוסף ענף פיקוד: ${newRung.title}`);
+  showToast(`+ נוסף ענף .${scheme.rungs.length}: ${newRung.title}`);
 }
 
 function deleteControlRung(rungId) {
   const scheme = ensureControlScheme();
-  if (scheme.rungs.length <= 1) {
-    showToast('לא ניתן למחוק את הענף האחרון בסכמת הפיקוד');
-    return;
-  }
   commitChange(() => {
     scheme.rungs = scheme.rungs.filter(r => r.id !== rungId);
   });
+  if (ctrlEditor.targetRungIdx >= scheme.rungs.length) {
+    ctrlEditor.targetRungIdx = Math.max(0, scheme.rungs.length - 1);
+  }
+  ctrlEditor.selectedCid = null;
   renderControlView();
   showToast('ענף פיקוד הוסר');
 }
@@ -654,6 +669,13 @@ function generateControlSchematicSVG(forExport) {
     }
   });
 
+  // Blank page hint when no rungs exist yet
+  if (!rungs.length) {
+    svg += `<rect class="ctrl-rung-drop" data-rung-drop="0" x="80" y="${yL1 + 16}" width="${W - 160}" height="${yN - yL1 - 32}" rx="12"/>`;
+    svg += ctrlHeText(W / 2, (yL1 + yN) / 2 - 12, 'center', `font-size="16" font-weight="800" fill="#64748b"`, 'דף פיקוד ריק');
+    svg += ctrlHeText(W / 2, (yL1 + yN) / 2 + 14, 'center', `font-size="12" fill="#94a3b8"`, 'לחץ על "+ מגען", "+ נורית" או "+ צופר" למעלה, או לחץ/גרור רכיב מהפאנל הימני כדי להתחיל');
+  }
+
   // Exact Series & Parallel Drop Slots Layer (revealed automatically while dragging a component!)
   if (!forExport && dropSlots.length) {
     svg += `<g class="ctrl-slots-layer">`;
@@ -720,9 +742,6 @@ function findContactRefById(scheme, cid) {
 function addControlComponent(compKind, rungIdxOverride, placementOverride, parContactIdOverride, seriesPosOverride) {
   const scheme = ensureControlScheme();
   const def = CTRL_COMPONENTS.find(c => c.kind === compKind) || CTRL_COMPONENTS[0];
-  const rIdx = Math.max(0, Math.min(scheme.rungs.length - 1, typeof rungIdxOverride === 'number' ? rungIdxOverride : ctrlEditor.targetRungIdx));
-  const rung = scheme.rungs[rIdx];
-  if (!rung) return;
   const placement = placementOverride || ctrlEditor.placement || 'series';
   const coils = getAvailableCoilTags(scheme);
   const newContact = {
@@ -739,8 +758,20 @@ function addControlComponent(compKind, rungIdxOverride, placementOverride, parCo
     newContact.state = Boolean(def.defState);
   }
 
+  let rIdx = 0;
   let modeLabel = 'בטור';
   commitChange(() => {
+    if (!scheme.rungs.length) {
+      const kTag = nextControlTag(scheme, '-K');
+      scheme.rungs.push({
+        id: uid('cr'),
+        title: `מגען ${kTag}`,
+        contacts: [],
+        output: { tag: kTag, label: `מגען ${kTag}`, kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
+      });
+    }
+    rIdx = Math.max(0, Math.min(scheme.rungs.length - 1, typeof rungIdxOverride === 'number' ? rungIdxOverride : ctrlEditor.targetRungIdx));
+    const rung = scheme.rungs[rIdx];
     rung.contacts = rung.contacts || [];
     if (placement === 'parallel' && rung.contacts.length > 0) {
       const targetId = parContactIdOverride || ctrlEditor.parContactId;
@@ -828,8 +859,13 @@ function renderControlPalette() {
   // Sync Target Rung select
   const rungSel = document.getElementById('inp-ctrl-target-rung');
   if (rungSel) {
-    rungSel.innerHTML = scheme.rungs.map((r, i) => `<option value="${i}">ענף .${i + 1} — ${esc(r.output ? r.output.tag : '')} ${esc(r.title || '')}</option>`).join('');
-    rungSel.value = String(ctrlEditor.targetRungIdx);
+    if (!scheme.rungs.length) {
+      rungSel.innerHTML = `<option value="0">(דף ריק — ייווצר ענף .1 אוטומטית)</option>`;
+      rungSel.value = '0';
+    } else {
+      rungSel.innerHTML = scheme.rungs.map((r, i) => `<option value="${i}">ענף .${i + 1} — ${esc(r.output ? r.output.tag : '')} ${esc(r.title || '')}</option>`).join('');
+      rungSel.value = String(ctrlEditor.targetRungIdx);
+    }
   }
 
   const targetRung = scheme.rungs[ctrlEditor.targetRungIdx];
@@ -1098,12 +1134,6 @@ function renderControlView() {
 }
 
 function initControlTab() {
-  const sel = document.getElementById('inp-ctrl-preset');
-  if (sel) sel.addEventListener('change', () => {
-    ctrlEditor.targetRungIdx = 0;
-    ctrlEditor.selectedCid = null;
-    loadControlPreset(sel.value);
-  });
   const btnSim = document.getElementById('btn-ctrl-mode-sim');
   if (btnSim) btnSim.addEventListener('click', () => setControlMode('sim'));
   const btnEdit = document.getElementById('btn-ctrl-mode-edit');
@@ -1139,6 +1169,8 @@ function initControlTab() {
 
   const resetBtn = document.getElementById('btn-ctrl-reset');
   if (resetBtn) resetBtn.addEventListener('click', resetControlSimulation);
+  const clearBtn = document.getElementById('btn-ctrl-clear');
+  if (clearBtn) clearBtn.addEventListener('click', clearControlScheme);
   const addCoil = document.getElementById('btn-ctrl-add-coil');
   if (addCoil) addCoil.addEventListener('click', () => addCustomControlRung('coil'));
   const addLamp = document.getElementById('btn-ctrl-add-lamp');
