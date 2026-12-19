@@ -1,32 +1,44 @@
 // ===================================================================================
-// v82 — IEC 60617 Control Schematics Tab (פיקוד) — Blank-Start Interactive Editor &
-// Live Ladder Simulator (Multi-Parallel, Constant Proportions, Unique IEC Tags)
+// v84 — IEC 60617 Control Schematics Pro (js/control.js)
+// Blank-start interactive ladder editor & live simulator:
+//   - Series / Multi-Parallel / Nested Series-in-Parallel contacts
+//   - Live TON/TOF Timer countdown simulation, E-Stop, 3-pos HOA selector, Overload NO
+//   - Edit Mode for both contacts AND outputs (coil/timer/lamp/horn, color, delay)
+//   - Synchronized 3-Phase Power Circuit, Wire Numbers, Terminal Strip, BOQ Sync
 // ===================================================================================
 
-// Runtime simulation state for momentary push buttons & energized coils
 let ctrlSimCoils = {};
+let ctrlSimTimerDone = {};     // tag -> boolean (timer output contact active)
+let ctrlSimTimerStart = {};    // tag -> timestamp ms
+let ctrlSimTimerRem = {};      // tag -> remaining seconds (for live SVG readout)
+let ctrlSimTimerHandle = null;
 
-// Control Schematic Editor state (target rung, series/parallel, sim/edit mode, selection)
 const ctrlEditor = {
   mode: 'sim',           // 'sim' | 'edit'
   targetRungIdx: 0,
   placement: 'series',   // 'series' | 'parallel'
   seriesPos: -1,         // -1 = end, 0 = top, 1..n = after contact i-1
   parContactId: '',
-  selectedCid: null
+  selectedCid: null,
+  selectedRungOutId: null
 };
 
 const CTRL_COMPONENTS = [
-  { kind: 'pb_no',       icon: '⏺', name: 'לחצן הפעלה (NO)',       prefix: '-S',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'pb_nc',       icon: '⏹', name: 'לחצן עצירה (NC)',       prefix: '-S',  termIn: '11', termOut: '12', defState: true  },
-  { kind: 'sw_no',       icon: '🔘', name: 'מפסק הפעלה (NO)',      prefix: '-S',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'mcb_nc',      icon: '⚡', name: 'מא״ז פיקוד (NC)',       prefix: '-F',  termIn: '1',  termOut: '2',  defState: true  },
-  { kind: 'overload_nc', icon: '🔥', name: 'הגנה תרמית (NC)',       prefix: '-F',  termIn: '95', termOut: '96', defState: true  },
-  { kind: 'timer_no',    icon: '⏱️', name: 'מגע טיימר / שעון (NO)', prefix: '-KT', termIn: '15', termOut: '18', defState: false },
-  { kind: 'sensor_no',   icon: '💧', name: 'חיישן / מצוף / פוטוצל', prefix: '-B',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'sensor_nc',   icon: '🌡️', name: 'תרמוסטט (NC)',          prefix: '-BT', termIn: '11', termOut: '12', defState: true  },
-  { kind: 'aux_no',      icon: '🔗', name: 'מגע עזר מגען (NO)',     prefix: '-K',  termIn: '13', termOut: '14', isAux: true       },
-  { kind: 'aux_nc',      icon: '⛓️', name: 'מגע עזר מגען (NC)',     prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
+  { kind: 'pb_no',        icon: '⏺', name: 'לחצן הפעלה (NO)',        prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'pb_nc',        icon: '⏹', name: 'לחצן עצירה (NC)',        prefix: '-S',  termIn: '11', termOut: '12', defState: true  },
+  { kind: 'estop_nc',     icon: '🛑', name: 'לחצן חירום פטרייה (NC)', prefix: '-SE', termIn: '11', termOut: '12', defState: true  },
+  { kind: 'sw_no',        icon: '🔘', name: 'מפסק הפעלה (NO)',       prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'selector_hoa', icon: '🎛️', name: 'בורר ידני/0/אוטו',       prefix: '-SA', termIn: '13', termOut: '14', defState: false, hoaPos: '0' },
+  { kind: 'mcb_nc',       icon: '⚡', name: 'מא״ז פיקוד (NC)',        prefix: '-F',  termIn: '1',  termOut: '2',  defState: true  },
+  { kind: 'overload_nc',  icon: '🔥', name: 'הגנה תרמית (NC)',        prefix: '-F',  termIn: '95', termOut: '96', defState: true  },
+  { kind: 'overload_no',  icon: '🚨', name: 'מגע תקלה תרמית (NO)',    prefix: '-F',  termIn: '97', termOut: '98', isOverloadNo: true },
+  { kind: 'timer_no',     icon: '⏱️', name: 'שעון שבת / טיימר ידני',  prefix: '-KT', termIn: '15', termOut: '18', defState: false },
+  { kind: 'timer_aux_no', icon: '⏳', name: 'מגע טיימר מושהה (NO)',   prefix: '-KT', termIn: '15', termOut: '18', isTimerAux: true },
+  { kind: 'timer_aux_nc', icon: '⌛', name: 'מגע טיימר מושהה (NC)',   prefix: '-KT', termIn: '15', termOut: '16', isTimerAux: true },
+  { kind: 'sensor_no',    icon: '💧', name: 'חיישן / מצוף / פוטוצל',  prefix: '-B',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'sensor_nc',    icon: '🌡️', name: 'תרמוסטט (NC)',           prefix: '-BT', termIn: '11', termOut: '12', defState: true  },
+  { kind: 'aux_no',       icon: '🔗', name: 'מגע עזר מגען (NO)',      prefix: '-K',  termIn: '13', termOut: '14', isAux: true       },
+  { kind: 'aux_nc',       icon: '⛓️', name: 'מגע עזר מגען (NC)',      prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
 ];
 
 function createEmptyControlScheme() {
@@ -34,6 +46,8 @@ function createEmptyControlScheme() {
     id: 'custom',
     name: 'סכמת פיקוד',
     subtitle: 'מעגל פיקוד 230V AC • תקינת IEC 60617',
+    showPowerCircuit: false,
+    showWireNums: false,
     rungs: []
   };
 }
@@ -46,11 +60,16 @@ function ensureControlScheme() {
 }
 
 function clearControlScheme() {
+  stopControlTimerLoop();
   ctrlSimCoils = {};
+  ctrlSimTimerDone = {};
+  ctrlSimTimerStart = {};
+  ctrlSimTimerRem = {};
   ctrlEditor.targetRungIdx = 0;
   ctrlEditor.seriesPos = -1;
   ctrlEditor.parContactId = '';
   ctrlEditor.selectedCid = null;
+  ctrlEditor.selectedRungOutId = null;
   commitChange(() => {
     state.controlScheme = createEmptyControlScheme();
   });
@@ -58,28 +77,36 @@ function clearControlScheme() {
   showToast('🗑️ דף הפיקוד נוקה');
 }
 
-function getContactParallels(c) {
+// Nested Series-in-Parallel normalizer: returns Array<Array<Contact>> (each parallel branch is a series chain!)
+function getParallelChains(c) {
   if (!c) return [];
-  if (Array.isArray(c.parallels)) {
-    if (c.parallel) {
-      if (!c.parallels.some(p => p && p.id === c.parallel.id)) c.parallels.unshift(c.parallel);
-      delete c.parallel;
-    }
-    return c.parallels;
-  }
   if (c.parallel) {
-    c.parallels = [c.parallel];
+    c.parallels = Array.isArray(c.parallels) ? c.parallels : [];
+    if (!c.parallels.some(x => x && !Array.isArray(x) && x.id === c.parallel.id)) {
+      c.parallels.unshift([c.parallel]);
+    }
     delete c.parallel;
-    return c.parallels;
   }
-  return [];
+  if (!Array.isArray(c.parallels) || !c.parallels.length) return [];
+  // Normalize every entry into an array (series chain inside that parallel branch)
+  c.parallels = c.parallels.map(entry => Array.isArray(entry) ? entry.filter(Boolean) : (entry ? [entry] : [])).filter(ch => ch.length > 0);
+  return c.parallels;
+}
+
+function getAllParallelContacts(c) {
+  const out = [];
+  getParallelChains(c).forEach(ch => ch.forEach(item => out.push(item)));
+  return out;
 }
 
 function isNormallyClosedKind(kind) {
-  return ['pb_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'sensor_nc'].includes(kind);
+  return ['pb_nc', 'estop_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'timer_aux_nc', 'sensor_nc'].includes(kind);
 }
 
-// Collect every contact (main + parallel) across all rungs sharing the same physical device tag
+function isAutoControlledKind(kind) {
+  return ['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc', 'overload_no'].includes(kind);
+}
+
 function getContactsByTag(scheme, tag) {
   const norm = String(tag || '').trim().toUpperCase();
   if (!norm) return [];
@@ -87,7 +114,7 @@ function getContactsByTag(scheme, tag) {
   (scheme.rungs || []).forEach(r => {
     (r.contacts || []).forEach(c => {
       if (String(c.tag || '').trim().toUpperCase() === norm) res.push(c);
-      getContactParallels(c).forEach(p => {
+      getAllParallelContacts(c).forEach(p => {
         if (String(p.tag || '').trim().toUpperCase() === norm) res.push(p);
       });
     });
@@ -95,13 +122,13 @@ function getContactsByTag(scheme, tag) {
   return res;
 }
 
-// Find if a linked overload NC contact with tag (e.g. -F2) is tripped (state === false)
 function isOverloadTripped(scheme, tag) {
-  for (const r of scheme.rungs) {
+  const norm = String(tag || '').trim().toUpperCase();
+  for (const r of (scheme.rungs || [])) {
     for (const c of (r.contacts || [])) {
-      if (c.kind === 'overload_nc' && c.tag === tag) return !c.state;
-      for (const p of getContactParallels(c)) {
-        if (p.kind === 'overload_nc' && p.tag === tag) return !p.state;
+      if (c.kind === 'overload_nc' && String(c.tag || '').trim().toUpperCase() === norm) return !c.state;
+      for (const p of getAllParallelContacts(c)) {
+        if (p.kind === 'overload_nc' && String(p.tag || '').trim().toUpperCase() === norm) return !p.state;
       }
     }
   }
@@ -112,30 +139,110 @@ function evalContactClosed(contact, scheme, coils) {
   if (!contact) return true;
   if (contact.kind === 'aux_no') return Boolean(coils[contact.coilRef || contact.tag]);
   if (contact.kind === 'aux_nc') return !coils[contact.coilRef || contact.tag];
+  if (contact.kind === 'timer_aux_no') return Boolean(ctrlSimTimerDone[contact.coilRef || contact.tag]);
+  if (contact.kind === 'timer_aux_nc') return !ctrlSimTimerDone[contact.coilRef || contact.tag];
   if (contact.kind === 'overload_no') return isOverloadTripped(scheme, contact.linkTag || contact.tag);
+  if (contact.kind === 'selector_hoa') return contact.hoaPos === 'M' || contact.hoaPos === 'A' || Boolean(contact.state);
   return Boolean(contact.state);
 }
 
-// Evaluate ladder continuity with multi-pass fixpoint (handles self-holding latches & multi-parallel branches!)
+function stopControlTimerLoop() {
+  if (ctrlSimTimerHandle) {
+    clearInterval(ctrlSimTimerHandle);
+    ctrlSimTimerHandle = null;
+  }
+}
+
+function syncControlTimers(scheme, rungResults) {
+  const now = Date.now();
+  let anyCounting = false;
+
+  (scheme.rungs || []).forEach((r, idx) => {
+    const out = r.output;
+    if (!out || out.kind !== 'timer') return;
+    const tag = out.tag;
+    const delayMs = Math.max(500, (Number(out.delaySec) || 3) * 1000);
+    const mode = out.timerMode === 'TOF' ? 'TOF' : 'TON';
+    const energized = Boolean(rungResults[idx] && rungResults[idx].energized);
+
+    if (mode === 'TON') {
+      if (energized) {
+        if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
+        const elapsed = now - ctrlSimTimerStart[tag];
+        if (elapsed >= delayMs) {
+          ctrlSimTimerDone[tag] = true;
+          ctrlSimTimerRem[tag] = 0;
+        } else {
+          ctrlSimTimerDone[tag] = false;
+          ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
+          anyCounting = true;
+        }
+      } else {
+        delete ctrlSimTimerStart[tag];
+        ctrlSimTimerDone[tag] = false;
+        delete ctrlSimTimerRem[tag];
+      }
+    } else {
+      // TOF (Off-Delay): immediately ON when energized; counts down after power drops
+      if (energized) {
+        delete ctrlSimTimerStart[tag];
+        ctrlSimTimerDone[tag] = true;
+        delete ctrlSimTimerRem[tag];
+      } else if (ctrlSimTimerDone[tag]) {
+        if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
+        const elapsed = now - ctrlSimTimerStart[tag];
+        if (elapsed >= delayMs) {
+          ctrlSimTimerDone[tag] = false;
+          delete ctrlSimTimerStart[tag];
+          delete ctrlSimTimerRem[tag];
+        } else {
+          ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
+          anyCounting = true;
+        }
+      }
+    }
+  });
+
+  if (anyCounting && !ctrlSimTimerHandle) {
+    ctrlSimTimerHandle = setInterval(() => {
+      if (ui.view !== 'control') { stopControlTimerLoop(); return; }
+      renderControlView();
+    }, 120);
+  } else if (!anyCounting && ctrlSimTimerHandle) {
+    stopControlTimerLoop();
+  }
+}
+
+// Evaluate ladder continuity with multi-pass fixpoint (self-hold, multi-parallel, nested series-in-parallel, timers!)
 function evaluateControlScheme(scheme) {
   let coils = Object.assign({}, ctrlSimCoils);
   let rungResults = [];
 
   for (let pass = 0; pass < 4; pass++) {
     const nextCoils = {};
-    rungResults = scheme.rungs.map(rung => {
+    rungResults = (scheme.rungs || []).map(rung => {
       let power = true;
       const segs = [];
       (rung.contacts || []).forEach(c => {
         const mainClosed = evalContactClosed(c, scheme, coils);
-        const pars = getContactParallels(c);
-        const parStates = pars.map(p => evalContactClosed(p, scheme, coils));
-        const branchClosed = mainClosed || parStates.some(Boolean);
+        const chains = getParallelChains(c);
+        const chainResults = chains.map(ch => {
+          let pPow = power;
+          const items = ch.map(item => {
+            const cl = evalContactClosed(item, scheme, coils);
+            const inP = pPow;
+            const outP = pPow && cl;
+            pPow = outP;
+            return { inPower: inP, closed: cl, outPower: outP };
+          });
+          return { items, closedAll: ch.every(item => evalContactClosed(item, scheme, coils)), outPower: pPow };
+        });
+        const branchClosed = mainClosed || chainResults.some(cr => cr.closedAll);
         const outPower = power && branchClosed;
-        segs.push({ inPower: power, mainClosed, parStates, outPower });
+        segs.push({ inPower: power, mainClosed, chainResults, outPower });
         power = outPower;
       });
-      if (rung.output && rung.output.kind === 'coil' && power) {
+      if (rung.output && (rung.output.kind === 'coil' || rung.output.kind === 'timer') && power) {
         nextCoils[rung.output.tag] = true;
       }
       return { rungId: rung.id, energized: power, segs };
@@ -143,13 +250,13 @@ function evaluateControlScheme(scheme) {
     coils = nextCoils;
   }
   ctrlSimCoils = coils;
+  syncControlTimers(scheme, rungResults);
   return { coils, rungResults };
 }
 
 function setPhysicalDeviceActuated(scheme, tag, actuated) {
   getContactsByTag(scheme, tag).forEach(item => {
-    if (['aux_no', 'aux_nc', 'overload_no'].includes(item.kind)) return;
-    // Normally-closed opens when actuated; normally-open closes when actuated
+    if (isAutoControlledKind(item.kind)) return;
     item.state = isNormallyClosedKind(item.kind) ? !actuated : actuated;
   });
 }
@@ -157,17 +264,33 @@ function setPhysicalDeviceActuated(scheme, tag, actuated) {
 function toggleControlContactById(cid) {
   const scheme = ensureControlScheme();
   let found = null;
-  for (const r of scheme.rungs) {
+  for (const r of (scheme.rungs || [])) {
     for (const c of (r.contacts || [])) {
       if (c.id === cid) { found = c; break; }
-      const pMatch = getContactParallels(c).find(p => p.id === cid);
+      const pMatch = getAllParallelContacts(c).find(p => p.id === cid);
       if (pMatch) { found = pMatch; break; }
     }
     if (found) break;
   }
   if (!found) return;
-  if (found.kind === 'aux_no' || found.kind === 'aux_nc' || found.kind === 'overload_no') {
-    showToast(`מגע עזר ${found.tag} נשלט אוטומטית על ידי הסליל/הגנה שלו`);
+  if (isAutoControlledKind(found.kind)) {
+    showToast(`מגע עזר ${found.tag} נשלט אוטומטית על ידי הסליל/טיימר/הגנה שלו`);
+    return;
+  }
+
+  // 3-Position HOA Selector (0 -> M ידני -> A אוטומטי -> 0)
+  if (found.kind === 'selector_hoa') {
+    const order = ['0', 'M', 'A'];
+    const cur = found.hoaPos || (found.state ? 'M' : '0');
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    getContactsByTag(scheme, found.tag).forEach(item => {
+      item.hoaPos = next;
+      item.state = next !== '0';
+    });
+    evaluateControlScheme(scheme);
+    renderControlView();
+    const lbl = next === 'M' ? 'ידני (MAN)' : (next === 'A' ? 'אוטומטי (AUTO)' : 'כבוי (0)');
+    showToast(`🎛️ בורר ${found.tag}: ${lbl}`);
     return;
   }
 
@@ -186,8 +309,7 @@ function toggleControlContactById(cid) {
   }
 
   const wasActuated = isNormallyClosedKind(found.kind) ? !found.state : Boolean(found.state);
-  const nextActuated = !wasActuated;
-  setPhysicalDeviceActuated(scheme, found.tag, nextActuated);
+  setPhysicalDeviceActuated(scheme, found.tag, !wasActuated);
   evaluateControlScheme(scheme);
   renderControlView();
   const peers = getContactsByTag(scheme, found.tag).length;
@@ -197,11 +319,21 @@ function toggleControlContactById(cid) {
 
 function resetControlSimulation() {
   const scheme = ensureControlScheme();
+  stopControlTimerLoop();
   ctrlSimCoils = {};
-  scheme.rungs.forEach(r => {
+  ctrlSimTimerDone = {};
+  ctrlSimTimerStart = {};
+  ctrlSimTimerRem = {};
+  const resetItem = (c) => {
+    if (!c) return;
+    if (c.kind === 'selector_hoa') { c.hoaPos = '0'; c.state = false; }
+    else if (isNormallyClosedKind(c.kind)) c.state = true;
+    else if (c.kind === 'pb_no') c.state = false;
+  };
+  (scheme.rungs || []).forEach(r => {
     (r.contacts || []).forEach(c => {
-      if (c.kind === 'mcb_nc' || c.kind === 'overload_nc' || c.kind === 'pb_nc' || c.kind === 'sensor_nc') c.state = true;
-      else if (c.kind === 'pb_no') c.state = false;
+      resetItem(c);
+      getAllParallelContacts(c).forEach(resetItem);
     });
   });
   evaluateControlScheme(scheme);
@@ -211,16 +343,23 @@ function resetControlSimulation() {
 
 function addCustomControlRung(kind) {
   const scheme = ensureControlScheme();
-  const idx = scheme.rungs.length + 1;
   const idBase = uid('cr');
   let newRung;
-  if (kind === 'lamp') {
+  if (kind === 'timer') {
+    const ktTag = nextControlTag(scheme, '-KT');
+    newRung = {
+      id: idBase,
+      title: `טיימר השהיה ${ktTag}`,
+      contacts: [],
+      output: { tag: ktTag, label: `טיימר השהיה (3s)`, kind: 'timer', timerMode: 'TON', delaySec: 3, termIn: 'A1', termOut: 'A2', color: '#7c3aed' }
+    };
+  } else if (kind === 'lamp') {
     const hTag = nextControlTag(scheme, '-H');
     newRung = {
       id: idBase,
       title: `נורית חיווי ${hTag}`,
       contacts: [],
-      output: { tag: hTag, label: `נורית חיווי`, kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
+      output: { tag: hTag, label: 'נורית חיווי', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
     };
   } else if (kind === 'horn') {
     const pTag = nextControlTag(scheme, '-P');
@@ -256,15 +395,19 @@ function deleteControlRung(rungId) {
     ctrlEditor.targetRungIdx = Math.max(0, scheme.rungs.length - 1);
   }
   ctrlEditor.selectedCid = null;
+  ctrlEditor.selectedRungOutId = null;
   renderControlView();
   showToast('ענף פיקוד הוסר');
 }
 
 // Helper for Hebrew+mixed SVG text (keeps RTL bidi order while anchoring predictably)
-// align: 'right-of' (extends right from x), 'left-of' (extends left from x), 'center'
 function ctrlHeText(x, y, align, attrs, text) {
   const anchor = align === 'right-of' ? 'end' : (align === 'left-of' ? 'start' : 'middle');
   return `<text x="${x}" y="${y}" text-anchor="${anchor}" direction="rtl" unicode-bidi="embed" ${attrs}>${esc(text)}</text>`;
+}
+
+function svgWireBadge(x, y, wireLabel) {
+  return `<g pointer-events="none"><rect x="${x - 14}" y="${y - 6}" width="28" height="12" rx="3" fill="#eff6ff" stroke="#93c5fd" stroke-width="0.8"/><text x="${x}" y="${y + 3}" text-anchor="middle" font-size="7.5" font-weight="800" font-family="monospace" fill="#1d4ed8">${esc(wireLabel)}</text></g>`;
 }
 
 // Draw an IEC 60617 contact symbol centered at (x, y) spanning y-20 to y+20
@@ -275,45 +418,48 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport, rungId
   const botCol = outLive ? '#dc2626' : ink;
   const symCol = (inLive && isClosed) ? '#dc2626' : ink;
   const isEdit = !forExport && ctrlEditor.mode === 'edit';
-  const simClickable = !forExport && !['aux_no', 'aux_nc', 'overload_no'].includes(c.kind);
+  const simClickable = !forExport && !isAutoControlledKind(c.kind);
   const clickable = isEdit || simClickable;
   const isSelected = isEdit && ctrlEditor.selectedCid === c.id;
 
   let s = `<g ${clickable ? `class="ctrl-clickable" data-ctrl-cid="${esc(c.id)}" data-rung-idx="${rungIdx}" style="cursor:pointer;"` : ''}>`;
   s += `<title>${esc(c.tag)} — ${esc(c.label)}${isEdit ? ' (לחץ לעריכה/מחיקה)' : (simClickable ? ' (לחץ להפעלה/כיבוי)' : '')}</title>`;
   if (isSelected) {
-    s += `<rect x="${x - 32}" y="${y - 23}" width="110" height="46" rx="7" class="ctrl-selected-ring"/>`;
+    s += `<rect x="${x - 32}" y="${y - 23}" width="112" height="46" rx="7" class="ctrl-selected-ring"/>`;
   }
-  // Hitbox
-  if (clickable) s += `<rect x="${x - 30}" y="${y - 22}" width="92" height="44" rx="6" fill="transparent"/>`;
-  // Top & bottom stubs
+  if (clickable) s += `<rect x="${x - 30}" y="${y - 22}" width="96" height="44" rx="6" fill="transparent"/>`;
   s += `<line x1="${x}" y1="${y - 20}" x2="${x}" y2="${y - 9}" stroke="${topCol}" stroke-width="${inLive ? 2.4 : 1.7}"/>`;
   s += `<line x1="${x}" y1="${y + 9}" x2="${x}" y2="${y + 20}" stroke="${botCol}" stroke-width="${outLive ? 2.4 : 1.7}"/>`;
 
-  const isNc = ['pb_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'sensor_nc'].includes(c.kind);
-
+  const isNc = isNormallyClosedKind(c.kind);
   if (isClosed) {
-    // Closed blade vertical
     s += `<line x1="${x}" y1="${y - 9}" x2="${x}" y2="${y + 9}" stroke="${symCol}" stroke-width="2.4"/>`;
     if (isNc) s += `<line x1="${x - 5}" y1="${y - 9}" x2="${x + 1}" y2="${y - 9}" stroke="${symCol}" stroke-width="1.8"/>`;
   } else {
-    // Open blade angled left
     s += `<line x1="${x}" y1="${y + 9}" x2="${x - 10}" y2="${y - 8}" stroke="${symCol}" stroke-width="2"/>`;
     if (isNc) s += `<line x1="${x - 6}" y1="${y - 9}" x2="${x}" y2="${y - 9}" stroke="${symCol}" stroke-width="1.6"/>`;
   }
 
-  // Actuator decoration on left of blade
+  // Actuator decoration
   const ax = isClosed ? x - 12 : x - 16;
   if (c.kind === 'pb_no' || c.kind === 'pb_nc') {
     s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
     s += `<path d="M${ax - 4},${y - 7} L${ax},${y - 7} L${ax},${y + 7} L${ax - 4},${y + 7}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+  } else if (c.kind === 'estop_nc') {
+    // Red mushroom E-Stop symbol
+    s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="2,2"/>`;
+    s += `<path d="M${ax},${y - 8} A7,8 0 0,0 ${ax},${y + 8} Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>`;
+  } else if (c.kind === 'selector_hoa') {
+    s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
+    s += `<circle cx="${ax - 4}" cy="${y}" r="5.5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.4"/>`;
+    s += `<text x="${ax - 4}" y="${y + 3}" text-anchor="middle" font-size="7" font-weight="900" font-family="monospace" fill="#1d4ed8">${esc(c.hoaPos || '0')}</text>`;
   } else if (c.kind === 'mcb_nc') {
     s += `<line x1="${x - 4}" y1="${y - 13}" x2="${x + 4}" y2="${y - 5}" stroke="${symCol}" stroke-width="1.6"/>`;
     s += `<line x1="${x + 4}" y1="${y - 13}" x2="${x - 4}" y2="${y - 5}" stroke="${symCol}" stroke-width="1.6"/>`;
   } else if (c.kind === 'overload_nc' || c.kind === 'overload_no') {
     s += `<path d="M${ax - 5},${y - 6} L${ax - 5},${y - 2} L${ax - 1},${y - 2} L${ax - 1},${y + 2} L${ax - 5},${y + 2} L${ax - 5},${y + 6}" fill="none" stroke="#d97706" stroke-width="1.5"/>`;
-  } else if (c.kind === 'timer_no') {
-    s += `<path d="M${ax - 4},${y - 5} A5,5 0 0,0 ${ax - 4},${y + 5}" fill="none" stroke="#7c3aed" stroke-width="1.6"/>`;
+  } else if (c.kind === 'timer_no' || c.kind === 'timer_aux_no' || c.kind === 'timer_aux_nc') {
+    s += `<path d="M${ax - 4},${y - 5} A5,5 0 0,0 ${ax - 4},${y + 5}" fill="none" stroke="#7c3aed" stroke-width="1.7"/>`;
   } else if (c.kind === 'sensor_no' || c.kind === 'sensor_nc') {
     s += `<circle cx="${ax - 4}" cy="${y}" r="4.5" fill="none" stroke="#0284c7" stroke-width="1.5"/>`;
   } else if (c.kind === 'sw_no') {
@@ -321,14 +467,12 @@ function svgControlContact(c, x, y, isClosed, inLive, outLive, forExport, rungId
     s += `<line x1="${ax}" y1="${y}" x2="${isClosed ? x : x - 5}" y2="${y}" stroke="${muted}" stroke-width="1.2" stroke-dasharray="2,2"/>`;
   }
 
-  // Terminal numbers (LTR)
   s += `<text x="${x + 7}" y="${y - 10}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termIn || '')}</text>`;
   s += `<text x="${x + 7}" y="${y + 17}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(c.termOut || '')}</text>`;
-  // Tag (LTR) & Hebrew label (RTL, extending right from x+24)
   s += `<text x="${x + 24}" y="${y - 1}" text-anchor="start" font-size="11" font-weight="800" font-family="monospace" fill="${symCol}">${esc(c.tag)}</text>`;
-  s += ctrlHeText(x + 24, y + 12, 'right-of', `font-size="9.5" fill="${muted}"`, c.label);
+  const lblExtra = c.kind === 'selector_hoa' ? ` [${c.hoaPos === 'M' ? 'ידני' : (c.hoaPos === 'A' ? 'אוטו' : '0')}]` : '';
+  s += ctrlHeText(x + 24, y + 12, 'right-of', `font-size="9.5" fill="${muted}"`, (c.label || '') + lblExtra);
 
-  // Interactive ON/OFF dot
   if (simClickable) {
     s += `<circle cx="${x - 24}" cy="${y - 13}" r="3.8" fill="${isClosed ? '#16a34a' : '#94a3b8'}"/>`;
   }
@@ -345,41 +489,56 @@ function generateControlSchematicSVG(forExport) {
   const border = '#334155';
 
   const rungs = scheme.rungs || [];
-  const STEP_Y = 64; // Fixed vertical spacing per contact — never squashes when rung grows long!
-  const PAR_W = 122; // Fixed horizontal spacing per parallel branch
+  const STEP_Y = 64;
+  const PAR_W = 122;
+  const powerOffset = scheme.showPowerCircuit ? 210 : 0;
+
+  // Compute dynamic rung widths & heights (accounting for nested series-in-parallel chains!)
   const rungWidths = rungs.map(r => {
-    const maxPar = Math.max(0, ...(r.contacts || []).map(c => getContactParallels(c).length));
+    const maxPar = Math.max(0, ...(r.contacts || []).map(c => getParallelChains(c).length));
     return Math.max(290, 220 + maxPar * PAR_W + (maxPar > 0 ? 40 : 0));
   });
   const rungXs = [];
-  let curX = 110;
+  let curX = 110 + powerOffset;
   rungWidths.forEach(w => {
     rungXs.push(curX);
     curX += w;
   });
 
-  const maxContacts = Math.max(4, ...rungs.map(r => (r.contacts || []).length));
+  // Compute row heights per rung so nested series-in-parallel chains never overlap!
+  const rungContactLayouts = rungs.map(r => {
+    let yOff = 0;
+    const rows = (r.contacts || []).map(c => {
+      const chains = getParallelChains(c);
+      const maxChainLen = Math.max(1, ...chains.map(ch => ch.length));
+      const rowH = maxChainLen * STEP_Y;
+      const topY = yOff;
+      yOff += rowH;
+      return { topY, rowH, maxChainLen };
+    });
+    return { rows, totalH: Math.max(4 * STEP_Y, yOff) };
+  });
+
+  const maxStackH = Math.max(4 * STEP_Y, ...rungContactLayouts.map(l => l.totalH));
   const W = Math.max(1180, curX + 40);
   const yL1 = 66;
-  const yOut = yL1 + 36 + maxContacts * STEP_Y + 24;
+  const yOut = yL1 + 36 + maxStackH + 24;
   const yN = yOut + 58;
   const H = yN + 98;
-  const needsScroll = !forExport && (maxContacts > 4 || W > 1220);
+  const needsScroll = !forExport && (maxStackH > 4 * STEP_Y + 4 || W > 1220);
 
-  // Build cross-reference map for coils: coilTag -> list of "termIn/termOut -> .col"
+  // Build cross-reference map for coils & timers
   const xref = {};
   rungs.forEach((r, rIdx) => {
-    (r.contacts || []).forEach(c => {
-      if (c.kind === 'aux_no' || c.kind === 'aux_nc') {
+    const addRef = (c) => {
+      if (['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc'].includes(c.kind)) {
         const k = c.coilRef || c.tag;
         (xref[k] = xref[k] || []).push(`${c.termIn}/${c.termOut} -> .${rIdx + 1}`);
       }
-      getContactParallels(c).forEach(p => {
-        if (p.kind === 'aux_no' || p.kind === 'aux_nc') {
-          const k = p.coilRef || p.tag;
-          (xref[k] = xref[k] || []).push(`${p.termIn}/${p.termOut} -> .${rIdx + 1}`);
-        }
-      });
+    };
+    (r.contacts || []).forEach(c => {
+      addRef(c);
+      getAllParallelContacts(c).forEach(addRef);
     });
   });
 
@@ -393,11 +552,15 @@ function generateControlSchematicSVG(forExport) {
   svg += `<rect x="0" y="0" width="${W}" height="${H}" fill="${bg}"/>`;
   svg += `<rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="4" fill="none" stroke="${border}" stroke-width="1.6"/>`;
 
-  // Header (proper RTL Hebrew text)
   svg += ctrlHeText(W - 30, 38, 'left-of', `font-size="14" font-weight="800" fill="${ink}"`, scheme.name);
   svg += ctrlHeText(30, 38, 'right-of', `font-size="10.5" font-weight="700" fill="#2563eb"`, scheme.subtitle || 'IEC 60617 • 230V AC 50Hz');
 
-  // Interactive Rung Dropzones (for Drag & Drop and Rung Target Selection)
+  // Optional 3-Phase Synchronized Power Circuit on the left!
+  if (scheme.showPowerCircuit && typeof generatePowerCircuitSVGSection === 'function') {
+    svg += generatePowerCircuitSVGSection(scheme, sim, yL1, yN, yOut, forExport);
+  }
+
+  // Interactive Rung Dropzones
   if (!forExport) {
     rungs.forEach((rung, idx) => {
       const x = rungXs[idx];
@@ -407,121 +570,149 @@ function generateControlSchematicSVG(forExport) {
     });
   }
 
-  // L1 (230V) top rail & N (0V) bottom rail
-  svg += `<line x1="48" y1="${yL1}" x2="${W - 44}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
-  svg += `<text x="42" y="${yL1 + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#dc2626">L1</text>`;
+  // L1 (230V) top rail & N (0V) bottom rail (starts after power circuit if enabled)
+  const railLeft = 48 + powerOffset;
+  svg += `<line x1="${railLeft}" y1="${yL1}" x2="${W - 44}" y2="${yL1}" stroke="#dc2626" stroke-width="2.6"/>`;
+  svg += `<text x="${railLeft - 6}" y="${yL1 + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#dc2626">L1</text>`;
   svg += `<text x="${W - 38}" y="${yL1 + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#dc2626">230V</text>`;
 
-  svg += `<line x1="48" y1="${yN}" x2="${W - 44}" y2="${yN}" stroke="#2563eb" stroke-width="2.6"/>`;
-  svg += `<text x="42" y="${yN + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#2563eb">N</text>`;
+  svg += `<line x1="${railLeft}" y1="${yN}" x2="${W - 44}" y2="${yN}" stroke="#2563eb" stroke-width="2.6"/>`;
+  svg += `<text x="${railLeft - 6}" y="${yN + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#2563eb">N</text>`;
   svg += `<text x="${W - 38}" y="${yN + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#2563eb">0V</text>`;
 
   const dropSlots = [];
+  let wireCounter = 1;
 
   // Render each vertical rung
   rungs.forEach((rung, idx) => {
     const x = rungXs[idx];
     const rr = sim.rungResults[idx] || { energized: false, segs: [] };
     const contacts = rung.contacts || [];
+    const layout = rungContactLayouts[idx];
     const isTarget = !forExport && ctrlEditor.targetRungIdx === idx;
 
-    // Column index badge at top (click to select target rung)
     svg += `<text class="ctrl-rung-hdr" data-select-rung="${idx}" x="${x}" y="56" text-anchor="middle" font-size="11" font-weight="800" font-family="monospace" fill="${isTarget ? '#2563eb' : muted}" style="${forExport ? '' : 'cursor:pointer;'}">.${idx + 1}${isTarget ? ' ★' : ''}</text>`;
-    // Junction dot on L1
     svg += `<circle cx="${x}" cy="${yL1}" r="3.2" fill="#dc2626"/>`;
 
     let prevY = yL1;
-
     if (!forExport) {
-      // Top series insertion slot (index 0)
       dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: 0, x: x - 34, y: yL1 + 3, w: 68, h: 16, label: '+ בטור כאן' });
     }
 
     contacts.forEach((c, ci) => {
-      const cy = yL1 + 36 + ci * STEP_Y;
-      const seg = rr.segs[ci] || { inPower: false, mainClosed: false, parStates: [], outPower: false };
-      const pars = getContactParallels(c);
+      const row = layout.rows[ci];
+      const topBusY = yL1 + 16 + row.topY;
+      const botBusY = topBusY + row.rowH - 24;
+      const cy = topBusY + 20;
+      const seg = rr.segs[ci] || { inPower: false, mainClosed: false, chainResults: [], outPower: false };
+      const chains = getParallelChains(c);
 
-      // Vertical wire from prevY to cy-20
+      // Vertical wire into top of contact row
       svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${cy - 20}" stroke="${seg.inPower ? '#dc2626' : ink}" stroke-width="${seg.inPower ? 2.4 : 1.7}"/>`;
+      const wNum = `W${wireCounter++}`;
+      if (scheme.showWireNums) svg += svgWireBadge(x - 22, (prevY + cy - 20) / 2, wNum);
+
+      // Main contact
       svg += svgControlContact(c, x, cy, seg.mainClosed, seg.inPower, seg.inPower && seg.mainClosed, forExport, idx);
+      // Extend main branch down to botBusY if parallel chains are taller than 1 contact
+      if (botBusY > cy + 20) {
+        svg += `<line x1="${x}" y1="${cy + 20}" x2="${x}" y2="${botBusY}" stroke="${(seg.inPower && seg.mainClosed) ? '#dc2626' : ink}" stroke-width="${(seg.inPower && seg.mainClosed) ? 2.4 : 1.7}"/>`;
+      }
 
-      // Multiple parallel branches (1, 2, 3+ contacts in parallel!)
-      if (pars.length) {
-        const lastPx = x + pars.length * PAR_W;
+      // Parallel chains (supports 1, 2, 3+ parallel branches AND multiple contacts in series inside each parallel branch!)
+      if (chains.length) {
+        const lastPx = x + chains.length * PAR_W;
         const pColTop = seg.inPower ? '#dc2626' : ink;
-        svg += `<line x1="${x}" y1="${cy - 20}" x2="${lastPx}" y2="${cy - 20}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
-        svg += `<circle cx="${x}" cy="${cy - 20}" r="2.6" fill="${pColTop}"/>`;
+        svg += `<line x1="${x}" y1="${topBusY}" x2="${lastPx}" y2="${topBusY}" stroke="${pColTop}" stroke-width="${seg.inPower ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${topBusY}" r="2.6" fill="${pColTop}"/>`;
 
-        // Bottom return bus segments (each segment colored live if any branch to its right is closed!)
-        const anyParLive = seg.inPower && (seg.parStates || []).some(Boolean);
-        svg += `<line x1="${x}" y1="${cy + 20}" x2="${lastPx}" y2="${cy + 20}" stroke="${anyParLive ? '#dc2626' : ink}" stroke-width="${anyParLive ? 2.2 : 1.5}"/>`;
-        svg += `<circle cx="${x}" cy="${cy + 20}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
+        const anyParLive = seg.inPower && (seg.chainResults || []).some(cr => cr.closedAll);
+        svg += `<line x1="${x}" y1="${botBusY}" x2="${lastPx}" y2="${botBusY}" stroke="${anyParLive ? '#dc2626' : ink}" stroke-width="${anyParLive ? 2.2 : 1.5}"/>`;
+        svg += `<circle cx="${x}" cy="${botBusY}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
 
-        pars.forEach((p, pi) => {
+        chains.forEach((chain, pi) => {
           const px = x + (pi + 1) * PAR_W;
-          const pClosed = Boolean((seg.parStates || [])[pi]);
-          if (pi < pars.length - 1) {
-            svg += `<circle cx="${px}" cy="${cy - 20}" r="2.3" fill="${pColTop}"/>`;
-            svg += `<circle cx="${px}" cy="${cy + 20}" r="2.3" fill="${anyParLive ? '#dc2626' : ink}"/>`;
+          const cr = (seg.chainResults || [])[pi] || { items: [], closedAll: false };
+          if (pi < chains.length - 1) {
+            svg += `<circle cx="${px}" cy="${topBusY}" r="2.3" fill="${pColTop}"/>`;
+            svg += `<circle cx="${px}" cy="${botBusY}" r="2.3" fill="${anyParLive ? '#dc2626' : ink}"/>`;
           }
-          svg += svgControlContact(p, px, cy, pClosed, seg.inPower, seg.inPower && pClosed, forExport, idx);
+          let pPrevY = topBusY;
+          chain.forEach((pItem, pci) => {
+            const pCy = topBusY + 20 + pci * STEP_Y;
+            const pRes = cr.items[pci] || { inPower: false, closed: false, outPower: false };
+            if (pCy - 20 > pPrevY) {
+              svg += `<line x1="${px}" y1="${pPrevY}" x2="${px}" y2="${pCy - 20}" stroke="${pRes.inPower ? '#dc2626' : ink}" stroke-width="${pRes.inPower ? 2.2 : 1.6}"/>`;
+              if (scheme.showWireNums && pci > 0) svg += svgWireBadge(px - 22, (pPrevY + pCy - 20) / 2, `W${wireCounter++}`);
+            }
+            svg += svgControlContact(pItem, px, pCy, pRes.closed, pRes.inPower, pRes.outPower, forExport, idx);
+            pPrevY = pCy + 20;
+          });
+          if (botBusY > pPrevY) {
+            const tailLive = seg.inPower && cr.closedAll;
+            svg += `<line x1="${px}" y1="${pPrevY}" x2="${px}" y2="${botBusY}" stroke="${tailLive ? '#dc2626' : ink}" stroke-width="${tailLive ? 2.2 : 1.6}"/>`;
+          }
         });
       }
 
       if (!forExport) {
-        // Exact parallel drop slot right next to the rightmost branch of THIS contact
-        const slotParX = x + pars.length * PAR_W + 92;
-        dropSlots.push({ mode: 'parallel', rungIdx: idx, parCid: c.id, x: slotParX, y: cy - 12, w: 76, h: 24, label: `⇄ במקביל` });
-        // Exact series drop slot right below THIS contact (index ci + 1)
-        const midY = cy + 20 + (STEP_Y - 40) / 2 - 8;
-        dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: ci + 1, x: x - 34, y: midY, w: 68, h: 16, label: '+ בטור כאן' });
+        const slotParX = x + chains.length * PAR_W + 92;
+        dropSlots.push({ mode: 'parallel', rungIdx: idx, parCid: c.id, x: slotParX, y: cy - 12, w: 76, h: 24, label: '⇄ במקביל' });
+        dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: ci + 1, x: x - 34, y: botBusY + 4, w: 68, h: 16, label: '+ בטור כאן' });
       }
 
-      prevY = cy + 20;
+      prevY = botBusY;
     });
 
     // Wire down to output
     const outCol = rr.energized ? '#dc2626' : ink;
     svg += `<line x1="${x}" y1="${prevY}" x2="${x}" y2="${yOut - 18}" stroke="${outCol}" stroke-width="${rr.energized ? 2.5 : 1.7}"/>`;
+    if (scheme.showWireNums) svg += svgWireBadge(x - 22, (prevY + yOut - 18) / 2, `W${wireCounter++}`);
     svg += `<line x1="${x}" y1="${yOut + 18}" x2="${x}" y2="${yN}" stroke="#2563eb" stroke-width="${rr.energized ? 2.4 : 1.6}"/>`;
     svg += `<circle cx="${x}" cy="${yN}" r="3.2" fill="#2563eb"/>`;
 
-    // Output symbol (Coil / Lamp / Horn)
+    // Output symbol (Coil / Timer / Lamp / Horn) — clickable in Edit Mode!
     const out = rung.output || { tag: '-K', label: '', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' };
-    const activeFill = rr.energized ? (out.color || '#2563eb') : '#ffffff';
-    const activeStroke = rr.energized ? (out.color || '#2563eb') : ink;
+    const isEdit = !forExport && ctrlEditor.mode === 'edit';
+    const outSelected = isEdit && ctrlEditor.selectedRungOutId === rung.id;
+    const isTimerDone = out.kind === 'timer' && Boolean(ctrlSimTimerDone[out.tag]);
+    const timerRem = out.kind === 'timer' ? ctrlSimTimerRem[out.tag] : undefined;
+    const activeFill = (rr.energized || isTimerDone) ? (out.color || '#2563eb') : '#ffffff';
+    const activeStroke = (rr.energized || isTimerDone) ? (out.color || '#2563eb') : ink;
+
+    svg += `<g ${isEdit ? `class="ctrl-out-clickable" data-ctrl-out-rung="${esc(rung.id)}" style="cursor:pointer;"` : ''}>`;
+    if (outSelected) svg += `<rect x="${x - 28}" y="${yOut - 24}" width="118" height="48" rx="7" class="ctrl-selected-ring"/>`;
+    if (isEdit) svg += `<rect x="${x - 24}" y="${yOut - 20}" width="108" height="40" rx="6" fill="transparent"/>`;
 
     if (out.kind === 'lamp') {
-      if (rr.energized) {
-        svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="${out.color || '#16a34a'}" opacity="0.22"/>`;
-      }
+      if (rr.energized) svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="${out.color || '#16a34a'}" opacity="0.22"/>`;
       svg += `<circle cx="${x}" cy="${yOut}" r="16" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
       svg += `<line x1="${x - 11}" y1="${yOut - 11}" x2="${x + 11}" y2="${yOut + 11}" stroke="${rr.energized ? '#ffffff' : ink}" stroke-width="1.8"/>`;
       svg += `<line x1="${x + 11}" y1="${yOut - 11}" x2="${x - 11}" y2="${yOut + 11}" stroke="${rr.energized ? '#ffffff' : ink}" stroke-width="1.8"/>`;
     } else if (out.kind === 'horn') {
-      if (rr.energized) {
-        svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="#dc2626" opacity="0.22"/>`;
-      }
+      if (rr.energized) svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="#dc2626" opacity="0.22"/>`;
       svg += `<polygon points="${x - 14},${yOut - 10} ${x + 2},${yOut - 10} ${x + 14},${yOut - 17} ${x + 14},${yOut + 17} ${x + 2},${yOut + 10} ${x - 14},${yOut + 10}" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2"/>`;
+    } else if (out.kind === 'timer') {
+      // IEC Timer Coil (rectangle with [X] compartment on left + live countdown)
+      if (rr.energized || isTimerDone) svg += `<rect x="${x - 26}" y="${yOut - 20}" width="52" height="40" rx="5" fill="${out.color || '#7c3aed'}" opacity="0.18"/>`;
+      svg += `<rect x="${x - 21}" y="${yOut - 15}" width="42" height="30" rx="2" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
+      svg += `<line x1="${x - 9}" y1="${yOut - 15}" x2="${x - 9}" y2="${yOut + 15}" stroke="${(rr.energized || isTimerDone) ? '#ffffff' : activeStroke}" stroke-width="1.4"/>`;
+      svg += `<line x1="${x - 21}" y1="${yOut - 15}" x2="${x - 9}" y2="${yOut + 15}" stroke="${(rr.energized || isTimerDone) ? '#ffffff' : activeStroke}" stroke-width="1.1"/>`;
+      svg += `<line x1="${x - 9}" y1="${yOut - 15}" x2="${x - 21}" y2="${yOut + 15}" stroke="${(rr.energized || isTimerDone) ? '#ffffff' : activeStroke}" stroke-width="1.1"/>`;
+      const tTxt = (typeof timerRem === 'number' && timerRem > 0) ? `${timerRem.toFixed(1)}s` : (isTimerDone ? 'ON' : `${out.delaySec || 3}s`);
+      svg += `<text x="${x + 6}" y="${yOut + 3.5}" text-anchor="middle" font-size="8.5" font-weight="800" font-family="monospace" fill="${(rr.energized || isTimerDone) ? '#ffffff' : ink}">${tTxt}</text>`;
     } else {
-      // IEC Contactor / Relay Coil rectangle
-      if (rr.energized) {
-        svg += `<rect x="${x - 24}" y="${yOut - 20}" width="48" height="40" rx="5" fill="${out.color || '#2563eb'}" opacity="0.18"/>`;
-      }
+      if (rr.energized) svg += `<rect x="${x - 24}" y="${yOut - 20}" width="48" height="40" rx="5" fill="${out.color || '#2563eb'}" opacity="0.18"/>`;
       svg += `<rect x="${x - 19}" y="${yOut - 15}" width="38" height="30" rx="2" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
-      if (rr.energized) {
-        svg += `<text x="${x}" y="${yOut + 4}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="monospace" fill="#ffffff">ON</text>`;
-      }
+      if (rr.energized) svg += `<text x="${x}" y="${yOut + 4}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="monospace" fill="#ffffff">ON</text>`;
     }
 
-    // Output terminals & labels
     svg += `<text x="${x + 7}" y="${yOut - 19}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termIn || 'A1')}</text>`;
     svg += `<text x="${x + 7}" y="${yOut + 28}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termOut || 'A2')}</text>`;
-    svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${rr.energized ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
+    svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${(rr.energized || isTimerDone) ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
     svg += ctrlHeText(x + 26, yOut + 11, 'right-of', `font-size="9.5" fill="${muted}"`, out.label || '');
+    svg += `</g>`;
 
-    // Footer rung title & coil cross-reference
     svg += ctrlHeText(x, yN + 20, 'center', `font-size="10.5" font-weight="700" fill="${ink}"`, rung.title || '');
     const refs = xref[out.tag];
     if (refs && refs.length) {
@@ -529,14 +720,12 @@ function generateControlSchematicSVG(forExport) {
     }
   });
 
-  // Blank page hint when no rungs exist yet
   if (!rungs.length) {
-    svg += `<rect class="ctrl-rung-drop" data-rung-drop="0" x="80" y="${yL1 + 16}" width="${W - 160}" height="${yN - yL1 - 32}" rx="12"/>`;
-    svg += ctrlHeText(W / 2, (yL1 + yN) / 2 - 12, 'center', `font-size="16" font-weight="800" fill="#64748b"`, 'דף פיקוד ריק');
-    svg += ctrlHeText(W / 2, (yL1 + yN) / 2 + 14, 'center', `font-size="12" fill="#94a3b8"`, 'לחץ על "+ מגען", "+ נורית" או "+ צופר" למעלה, או לחץ/גרור רכיב מהפאנל הימני כדי להתחיל');
+    svg += `<rect class="ctrl-rung-drop" data-rung-drop="0" x="${railLeft + 24}" y="${yL1 + 16}" width="${W - railLeft - 80}" height="${yN - yL1 - 32}" rx="12"/>`;
+    svg += ctrlHeText((railLeft + W) / 2, (yL1 + yN) / 2 - 12, 'center', `font-size="16" font-weight="800" fill="#64748b"`, 'דף פיקוד ריק');
+    svg += ctrlHeText((railLeft + W) / 2, (yL1 + yN) / 2 + 14, 'center', `font-size="12" fill="#94a3b8"`, 'לחץ על "+ מגען", "+ טיימר", "+ נורית" או "+ צופר" למעלה, או לחץ/גרור רכיב מהפאנל הימני');
   }
 
-  // Exact Series & Parallel Drop Slots Layer (revealed automatically while dragging a component!)
   if (!forExport && dropSlots.length) {
     svg += `<g class="ctrl-slots-layer">`;
     dropSlots.forEach(sl => {
@@ -552,7 +741,6 @@ function generateControlSchematicSVG(forExport) {
     svg += `</g>`;
   }
 
-  // Bottom title strip
   svg += `<rect x="24" y="${H - 50}" width="${W - 48}" height="28" rx="4" fill="#f8fafc" stroke="${border}" stroke-width="1"/>`;
   svg += ctrlHeText(W - 36, H - 32, 'left-of', `font-size="10.5" font-weight="700" fill="${ink}"`, `פרויקט: ${state.meta.projectName || 'פרויקט'} • ${state.meta.panelName || 'לוח ראשי'} • פיקוד IEC 60617`);
   svg += `<text x="36" y="${H - 32}" text-anchor="start" font-size="9.5" font-family="monospace" fill="${muted}">${esc(state.meta.date || '')} • Azikr CAD</text>`;
@@ -566,7 +754,7 @@ function nextControlTag(scheme, prefix) {
     if (r.output && r.output.tag) used.add(String(r.output.tag).trim().toUpperCase());
     (r.contacts || []).forEach(c => {
       if (c.tag) used.add(String(c.tag).trim().toUpperCase());
-      getContactParallels(c).forEach(p => { if (p.tag) used.add(String(p.tag).trim().toUpperCase()); });
+      getAllParallelContacts(c).forEach(p => { if (p.tag) used.add(String(p.tag).trim().toUpperCase()); });
     });
   });
   for (let n = 1; n < 99; n++) {
@@ -576,47 +764,62 @@ function nextControlTag(scheme, prefix) {
   return `${prefix}${Date.now() % 100}`;
 }
 
-function getAvailableCoilTags(scheme) {
+function getAvailableTagsByKind(scheme, kinds, fallback) {
   const tags = [];
   (scheme.rungs || []).forEach(r => {
-    if (r.output && r.output.kind === 'coil' && r.output.tag && !tags.includes(r.output.tag)) {
-      tags.push(r.output.tag);
-    }
+    if (r.output && kinds.includes(r.output.kind) && r.output.tag && !tags.includes(r.output.tag)) tags.push(r.output.tag);
+    (r.contacts || []).forEach(c => {
+      if (kinds.includes(c.kind) && c.tag && !tags.includes(c.tag)) tags.push(c.tag);
+      getAllParallelContacts(c).forEach(p => {
+        if (kinds.includes(p.kind) && p.tag && !tags.includes(p.tag)) tags.push(p.tag);
+      });
+    });
   });
-  return tags.length ? tags : ['-K1'];
+  return tags.length ? tags : [fallback];
 }
 
 function findContactRefById(scheme, cid) {
   for (let ri = 0; ri < (scheme.rungs || []).length; ri++) {
     const list = scheme.rungs[ri].contacts || [];
     for (let ci = 0; ci < list.length; ci++) {
-      if (list[ci].id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: false, parIdx: -1, contact: list[ci], parent: null };
-      const pars = getContactParallels(list[ci]);
-      const pi = pars.findIndex(p => p.id === cid);
-      if (pi >= 0) return { rungIdx: ri, contactIdx: ci, isParallel: true, parIdx: pi, contact: pars[pi], parent: list[ci] };
+      if (list[ci].id === cid) return { rungIdx: ri, contactIdx: ci, isParallel: false, chainIdx: -1, posInChain: -1, contact: list[ci], parent: null };
+      const chains = getParallelChains(list[ci]);
+      for (let chi = 0; chi < chains.length; chi++) {
+        const pi = chains[chi].findIndex(p => p.id === cid);
+        if (pi >= 0) return { rungIdx: ri, contactIdx: ci, isParallel: true, chainIdx: chi, posInChain: pi, contact: chains[chi][pi], parent: list[ci] };
+      }
     }
   }
   return null;
+}
+
+function makeNewContactFromDef(scheme, def) {
+  const coils = getAvailableTagsByKind(scheme, ['coil'], '-K1');
+  const timers = getAvailableTagsByKind(scheme, ['timer'], '-KT1');
+  const overloads = getAvailableTagsByKind(scheme, ['overload_nc'], '-F2');
+  const newContact = {
+    id: uid('cc'),
+    tag: def.isAux ? coils[0] : (def.isTimerAux ? timers[0] : (def.isOverloadNo ? overloads[0] : nextControlTag(scheme, def.prefix))),
+    label: def.name.replace(/\s*\([^)]*\)\s*/g, '').trim(),
+    kind: def.kind,
+    termIn: def.termIn,
+    termOut: def.termOut
+  };
+  if (def.isAux) newContact.coilRef = coils[0];
+  else if (def.isTimerAux) newContact.coilRef = timers[0];
+  else if (def.isOverloadNo) newContact.linkTag = overloads[0];
+  else {
+    newContact.state = Boolean(def.defState);
+    if (def.hoaPos) newContact.hoaPos = def.hoaPos;
+  }
+  return newContact;
 }
 
 function addControlComponent(compKind, rungIdxOverride, placementOverride, parContactIdOverride, seriesPosOverride) {
   const scheme = ensureControlScheme();
   const def = CTRL_COMPONENTS.find(c => c.kind === compKind) || CTRL_COMPONENTS[0];
   const placement = placementOverride || ctrlEditor.placement || 'series';
-  const coils = getAvailableCoilTags(scheme);
-  const newContact = {
-    id: uid('cc'),
-    tag: def.isAux ? coils[0] : nextControlTag(scheme, def.prefix),
-    label: def.name.replace(/\s*\([^)]*\)\s*/g, '').trim(),
-    kind: def.kind,
-    termIn: def.termIn,
-    termOut: def.termOut
-  };
-  if (def.isAux) {
-    newContact.coilRef = coils[0];
-  } else {
-    newContact.state = Boolean(def.defState);
-  }
+  const newContact = makeNewContactFromDef(scheme, def);
 
   let rIdx = 0;
   let modeLabel = 'בטור';
@@ -636,9 +839,9 @@ function addControlComponent(compKind, rungIdxOverride, placementOverride, parCo
     if (placement === 'parallel' && rung.contacts.length > 0) {
       const targetId = parContactIdOverride || ctrlEditor.parContactId;
       const anchor = rung.contacts.find(c => c.id === targetId) || rung.contacts[rung.contacts.length - 1];
-      const pars = getContactParallels(anchor);
-      anchor.parallels = pars;
-      anchor.parallels.push(newContact);
+      const chains = getParallelChains(anchor);
+      anchor.parallels = chains;
+      anchor.parallels.push([newContact]);
       modeLabel = `במקביל ל-${anchor.tag} (${anchor.parallels.length} במקביל)`;
     } else {
       const rawPos = typeof seriesPosOverride === 'number' ? seriesPosOverride : ctrlEditor.seriesPos;
@@ -649,9 +852,33 @@ function addControlComponent(compKind, rungIdxOverride, placementOverride, parCo
     }
   });
   ctrlEditor.targetRungIdx = rIdx;
-  if (ctrlEditor.mode === 'edit') ctrlEditor.selectedCid = newContact.id;
+  if (ctrlEditor.mode === 'edit') {
+    ctrlEditor.selectedCid = newContact.id;
+    ctrlEditor.selectedRungOutId = null;
+  }
   renderControlView();
   showToast(`+ נוסף ${newContact.tag} (${newContact.label}) לענף .${rIdx + 1} (${modeLabel})`);
+}
+
+// Nested Series-in-Parallel: append a contact in series INSIDE an existing parallel branch!
+function addNestedSeriesInParallel(parentCid, chainIdx, compKind) {
+  const scheme = ensureControlScheme();
+  const ref = findContactRefById(scheme, parentCid);
+  if (!ref) return;
+  const anchor = ref.isParallel ? ref.parent : ref.contact;
+  const chains = getParallelChains(anchor);
+  const cIdx = (typeof chainIdx === 'number' && chainIdx >= 0 && chainIdx < chains.length) ? chainIdx : (chains.length - 1);
+  if (cIdx < 0) return;
+  const def = CTRL_COMPONENTS.find(c => c.kind === compKind) || CTRL_COMPONENTS[3]; // sw_no default
+  const newContact = makeNewContactFromDef(scheme, def);
+  commitChange(() => {
+    chains[cIdx].push(newContact);
+    anchor.parallels = chains;
+  });
+  ctrlEditor.selectedCid = newContact.id;
+  ctrlEditor.selectedRungOutId = null;
+  renderControlView();
+  showToast(`+ נוסף ${newContact.tag} בטור בתוך הענף המקביל!`);
 }
 
 function deleteControlContact(cid) {
@@ -661,9 +888,12 @@ function deleteControlContact(cid) {
   commitChange(() => {
     const rung = scheme.rungs[ref.rungIdx];
     if (ref.isParallel) {
-      const pars = getContactParallels(ref.parent);
-      if (ref.parIdx >= 0) pars.splice(ref.parIdx, 1);
-      if (pars.length) ref.parent.parallels = pars;
+      const chains = getParallelChains(ref.parent);
+      if (chains[ref.chainIdx]) {
+        chains[ref.chainIdx].splice(ref.posInChain, 1);
+        if (!chains[ref.chainIdx].length) chains.splice(ref.chainIdx, 1);
+      }
+      if (chains.length) ref.parent.parallels = chains;
       else delete ref.parent.parallels;
     } else {
       rung.contacts.splice(ref.contactIdx, 1);
@@ -677,12 +907,13 @@ function deleteControlContact(cid) {
 function moveControlContact(cid, delta) {
   const scheme = ensureControlScheme();
   const ref = findContactRefById(scheme, cid);
-  if (!ref || ref.isParallel) return;
-  const list = scheme.rungs[ref.rungIdx].contacts;
-  const nextIdx = ref.contactIdx + delta;
-  if (nextIdx < 0 || nextIdx >= list.length) return;
+  if (!ref) return;
+  const list = ref.isParallel ? getParallelChains(ref.parent)[ref.chainIdx] : scheme.rungs[ref.rungIdx].contacts;
+  const idx = ref.isParallel ? ref.posInChain : ref.contactIdx;
+  const nextIdx = idx + delta;
+  if (!list || nextIdx < 0 || nextIdx >= list.length) return;
   commitChange(() => {
-    const [item] = list.splice(ref.contactIdx, 1);
+    const [item] = list.splice(idx, 1);
     list.splice(nextIdx, 0, item);
   });
   renderControlView();
@@ -690,13 +921,16 @@ function moveControlContact(cid, delta) {
 
 function setControlMode(mode) {
   ctrlEditor.mode = mode === 'edit' ? 'edit' : 'sim';
-  if (ctrlEditor.mode === 'sim') ctrlEditor.selectedCid = null;
+  if (ctrlEditor.mode === 'sim') {
+    ctrlEditor.selectedCid = null;
+    ctrlEditor.selectedRungOutId = null;
+  }
   const btnSim = document.getElementById('btn-ctrl-mode-sim');
   const btnEdit = document.getElementById('btn-ctrl-mode-edit');
   if (btnSim) btnSim.classList.toggle('is-active', ctrlEditor.mode === 'sim');
   if (btnEdit) btnEdit.classList.toggle('is-active', ctrlEditor.mode === 'edit');
   renderControlView();
-  showToast(ctrlEditor.mode === 'edit' ? '✏️ מצב עריכה — לחץ על כל מגע לעריכה/מחיקה או גרור רכיבים' : '▶ מצב סימולציה — לחץ על לחצנים ומפסקים לבדיקת זרימת זרם');
+  showToast(ctrlEditor.mode === 'edit' ? '✏️ מצב עריכה — לחץ על כל מגע או סליל/נורית לעריכה, מחיקה או הוספה בטור במקביל' : '▶ מצב סימולציה — לחץ על לחצנים, בורר או טיימרים לבדיקת זרימת זרם');
 }
 
 function setControlPlacement(placement) {
@@ -716,7 +950,6 @@ function renderControlPalette() {
   const scheme = ensureControlScheme();
   if (ctrlEditor.targetRungIdx >= scheme.rungs.length) ctrlEditor.targetRungIdx = Math.max(0, scheme.rungs.length - 1);
 
-  // Sync Target Rung select
   const rungSel = document.getElementById('inp-ctrl-target-rung');
   if (rungSel) {
     if (!scheme.rungs.length) {
@@ -731,14 +964,11 @@ function renderControlPalette() {
   const targetRung = scheme.rungs[ctrlEditor.targetRungIdx];
   const list = targetRung ? (targetRung.contacts || []) : [];
 
-  // Sync Series Position select (exact spot in rung: top / after each contact / end)
   const serSel = document.getElementById('inp-ctrl-ser-pos');
   if (serSel) {
     const opts = [`<option value="0">בתחילת הענף (מעל הכל)</option>`];
     list.forEach((c, i) => {
-      if (i < list.length - 1) {
-        opts.push(`<option value="${i + 1}">אחרי ${esc(c.tag)} (${esc(c.label)})</option>`);
-      }
+      if (i < list.length - 1) opts.push(`<option value="${i + 1}">אחרי ${esc(c.tag)} (${esc(c.label)})</option>`);
     });
     opts.push(`<option value="-1">בסוף הענף${list.length ? ` (אחרי ${esc(list[list.length - 1].tag)})` : ''}</option>`);
     serSel.innerHTML = opts.join('');
@@ -747,7 +977,6 @@ function renderControlPalette() {
     serSel.value = String(ctrlEditor.seriesPos);
   }
 
-  // Sync Parallel Contact select (exact contact to wire in parallel with)
   const parSel = document.getElementById('inp-ctrl-par-contact');
   if (parSel) {
     if (!list.length) {
@@ -755,18 +984,15 @@ function renderControlPalette() {
       ctrlEditor.parContactId = '';
     } else {
       parSel.innerHTML = list.map(c => {
-        const pars = getContactParallels(c);
-        const parNote = pars.length ? ` (+${pars.length} במקביל)` : '';
+        const chains = getParallelChains(c);
+        const parNote = chains.length ? ` (+${chains.length} במקביל)` : '';
         return `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}${parNote}</option>`;
       }).join('');
-      if (!list.some(c => c.id === ctrlEditor.parContactId)) {
-        ctrlEditor.parContactId = list[list.length - 1].id;
-      }
+      if (!list.some(c => c.id === ctrlEditor.parContactId)) ctrlEditor.parContactId = list[list.length - 1].id;
       parSel.value = ctrlEditor.parContactId;
     }
   }
 
-  // Render draggable component buttons
   const listEl = document.getElementById('ctrl-comp-list');
   if (listEl && !listEl.dataset.built) {
     listEl.dataset.built = '1';
@@ -787,9 +1013,7 @@ function renderControlPalette() {
       e.dataTransfer.effectAllowed = 'copy';
       document.documentElement.classList.add('ctrl-dragging');
     });
-    listEl.addEventListener('dragend', () => {
-      document.documentElement.classList.remove('ctrl-dragging');
-    });
+    listEl.addEventListener('dragend', () => document.documentElement.classList.remove('ctrl-dragging'));
   }
 
   renderControlEditBox();
@@ -799,6 +1023,65 @@ function renderControlEditBox() {
   const box = document.getElementById('ctrl-edit-box');
   if (!box) return;
   const scheme = ensureControlScheme();
+
+  // Case A: Editing a Rung Output (Coil / Timer / Lamp / Horn)
+  if (ctrlEditor.mode === 'edit' && ctrlEditor.selectedRungOutId) {
+    const rung = (scheme.rungs || []).find(r => r.id === ctrlEditor.selectedRungOutId);
+    if (!rung || !rung.output) { box.classList.add('hidden'); return; }
+    const out = rung.output;
+    const colors = [
+      { v: '#2563eb', n: 'כחול' }, { v: '#16a34a', n: 'ירוק' }, { v: '#dc2626', n: 'אדום' },
+      { v: '#ea580c', n: 'כתום' }, { v: '#eab308', n: 'צהוב' }, { v: '#7c3aed', n: 'סגול' }
+    ];
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="flex items-center justify-between">
+        <strong class="text-[11px] text-[var(--primary)]">✏️ עריכת יציאה ${esc(out.tag)}</strong>
+        <button id="btn-ctrl-edit-close" type="button" class="px-1 rounded bg-[var(--secondary)] text-[10px]">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1">
+        <label class="text-[10px] text-[var(--muted-foreground)]">תג IEC<input id="inp-oe-tag" type="text" value="${esc(out.tag)}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
+        <label class="text-[10px] text-[var(--muted-foreground)]">סוג<select id="inp-oe-kind" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]">
+          <option value="coil" ${out.kind === 'coil' ? 'selected' : ''}>מגען (Coil)</option>
+          <option value="timer" ${out.kind === 'timer' ? 'selected' : ''}>טיימר (Timer)</option>
+          <option value="lamp" ${out.kind === 'lamp' ? 'selected' : ''}>נורית (Lamp)</option>
+          <option value="horn" ${out.kind === 'horn' ? 'selected' : ''}>צופר (Horn)</option>
+        </select></label>
+      </div>
+      <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור יציאה<input id="inp-oe-label" type="text" value="${esc(out.label || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
+      <label class="block text-[10px] text-[var(--muted-foreground)]">כותרת ענף<input id="inp-oe-title" type="text" value="${esc(rung.title || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
+      ${out.kind === 'timer' ? `<div class="grid grid-cols-2 gap-1">
+        <label class="text-[10px] text-[var(--muted-foreground)]">השהיה (שניות)<input id="inp-oe-delay" type="number" min="1" max="60" value="${Number(out.delaySec) || 3}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
+        <label class="text-[10px] text-[var(--muted-foreground)]">מצב טיימר<select id="inp-oe-tmode" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px] text-[var(--foreground)]"><option value="TON" ${out.timerMode !== 'TOF' ? 'selected' : ''}>TON (השהיית הפעלה)</option><option value="TOF" ${out.timerMode === 'TOF' ? 'selected' : ''}>TOF (השהיית כיבוי)</option></select></label>
+      </div>` : ''}
+      <div class="flex items-center gap-1 flex-wrap pt-0.5">
+        ${colors.map(cl => `<button type="button" data-oe-col="${cl.v}" title="${cl.n}" style="width:18px;height:18px;border-radius:999px;background:${cl.v};border:${out.color === cl.v ? '2px solid #0f172a' : '1px solid #cbd5e1'};"></button>`).join('')}
+      </div>
+    `;
+    const applyOut = () => {
+      out.tag = (document.getElementById('inp-oe-tag').value || '').trim() || out.tag;
+      out.kind = document.getElementById('inp-oe-kind').value;
+      out.label = (document.getElementById('inp-oe-label').value || '').trim();
+      rung.title = (document.getElementById('inp-oe-title').value || '').trim();
+      if (out.kind === 'timer') {
+        const dEl = document.getElementById('inp-oe-delay');
+        const mEl = document.getElementById('inp-oe-tmode');
+        if (dEl) out.delaySec = Math.max(1, Math.min(60, Number(dEl.value) || 3));
+        if (mEl) out.timerMode = mEl.value;
+      }
+      renderControlView();
+    };
+    ['inp-oe-tag', 'inp-oe-kind', 'inp-oe-label', 'inp-oe-title', 'inp-oe-delay', 'inp-oe-tmode'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', applyOut);
+    });
+    box.querySelectorAll('[data-oe-col]').forEach(b => b.addEventListener('click', () => { out.color = b.getAttribute('data-oe-col'); renderControlView(); }));
+    const bc = document.getElementById('btn-ctrl-edit-close');
+    if (bc) bc.addEventListener('click', () => { ctrlEditor.selectedRungOutId = null; renderControlView(); });
+    return;
+  }
+
+  // Case B: Editing a Contact
   const ref = ctrlEditor.selectedCid ? findContactRefById(scheme, ctrlEditor.selectedCid) : null;
   if (ctrlEditor.mode !== 'edit' || !ref) {
     box.classList.add('hidden');
@@ -806,8 +1089,13 @@ function renderControlEditBox() {
     return;
   }
   const c = ref.contact;
-  const coils = getAvailableCoilTags(scheme);
   const isAux = c.kind === 'aux_no' || c.kind === 'aux_nc';
+  const isTimerAux = c.kind === 'timer_aux_no' || c.kind === 'timer_aux_nc';
+  const isOvNo = c.kind === 'overload_no';
+  const refTags = isAux ? getAvailableTagsByKind(scheme, ['coil'], '-K1')
+    : (isTimerAux ? getAvailableTagsByKind(scheme, ['timer'], '-KT1')
+    : (isOvNo ? getAvailableTagsByKind(scheme, ['overload_nc'], '-F2') : []));
+
   box.classList.remove('hidden');
   box.innerHTML = `
     <div class="flex items-center justify-between">
@@ -819,9 +1107,14 @@ function renderControlEditBox() {
       <label class="text-[10px] text-[var(--muted-foreground)]">הדקים<div class="flex gap-1"><input id="inp-ce-tin" type="text" value="${esc(c.termIn || '')}" class="min-w-0 flex-1 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/><input id="inp-ce-tout" type="text" value="${esc(c.termOut || '')}" class="min-w-0 flex-1 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></div></label>
     </div>
     <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור<input id="inp-ce-label" type="text" value="${esc(c.label || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
-    ${isAux ? `<label class="block text-[10px] text-[var(--muted-foreground)]">משויך לסליל<select id="inp-ce-coil" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]">${coils.map(t => `<option value="${esc(t)}" ${(c.coilRef || c.tag) === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+    ${refTags.length ? `<label class="block text-[10px] text-[var(--muted-foreground)]">משויך ל-<select id="inp-ce-coil" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]">${refTags.map(t => `<option value="${esc(t)}" ${(c.coilRef || c.linkTag || c.tag) === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}
+    ${ref.isParallel ? `<div class="pt-0.5 flex gap-1 items-center">
+      <select id="inp-ce-nested-kind" class="min-w-0 flex-1 px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px]">${CTRL_COMPONENTS.map(d => `<option value="${esc(d.kind)}">${d.icon} ${esc(d.name)}</option>`).join('')}</select>
+      <button id="btn-ce-add-nested" type="button" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[10.5px] font-bold shrink-0">+ בטור כאן</button>
+    </div>` : ''}
     <div class="flex items-center gap-1 pt-0.5">
-      ${!ref.isParallel ? `<button id="btn-ce-up" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↑ למעלה</button><button id="btn-ce-down" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↓ למטה</button>` : ''}
+      <button id="btn-ce-up" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↑ למעלה</button>
+      <button id="btn-ce-down" type="button" class="flex-1 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-[10.5px] font-semibold">↓ למטה</button>
       <button id="btn-ce-del" type="button" class="flex-1 py-1 rounded border border-[var(--error)] text-[var(--error)] bg-[var(--card)] text-[10.5px] font-bold">🗑️ מחק</button>
     </div>
   `;
@@ -832,7 +1125,11 @@ function renderControlEditBox() {
     c.termIn = (document.getElementById('inp-ce-tin').value || '').trim();
     c.termOut = (document.getElementById('inp-ce-tout').value || '').trim();
     const coilEl = document.getElementById('inp-ce-coil');
-    if (coilEl) { c.coilRef = coilEl.value; c.tag = coilEl.value; }
+    if (coilEl) {
+      if (isOvNo) c.linkTag = coilEl.value;
+      else c.coilRef = coilEl.value;
+      c.tag = coilEl.value;
+    }
     renderControlView();
   };
   ['inp-ce-tag', 'inp-ce-label', 'inp-ce-tin', 'inp-ce-tout', 'inp-ce-coil'].forEach(id => {
@@ -841,6 +1138,11 @@ function renderControlEditBox() {
   });
   const btnClose = document.getElementById('btn-ctrl-edit-close');
   if (btnClose) btnClose.addEventListener('click', () => { ctrlEditor.selectedCid = null; renderControlView(); });
+  const btnNested = document.getElementById('btn-ce-add-nested');
+  if (btnNested) btnNested.addEventListener('click', () => {
+    const kEl = document.getElementById('inp-ce-nested-kind');
+    addNestedSeriesInParallel(c.id, ref.chainIdx, kEl ? kEl.value : 'sw_no');
+  });
   const btnUp = document.getElementById('btn-ce-up');
   if (btnUp) btnUp.addEventListener('click', () => moveControlContact(c.id, -1));
   const btnDown = document.getElementById('btn-ce-down');
@@ -855,14 +1157,15 @@ function renderControlView() {
   const scheme = ensureControlScheme();
   const sim = evaluateControlScheme(scheme);
 
-  // Sync preset dropdown
-  const sel = document.getElementById('inp-ctrl-preset');
-  if (sel && CONTROL_PRESETS[scheme.id]) sel.value = scheme.id;
+  // Sync Pro toggle buttons
+  const pwrBtn = document.getElementById('btn-ctrl-power');
+  if (pwrBtn) pwrBtn.classList.toggle('is-active', Boolean(scheme.showPowerCircuit));
+  const wnBtn = document.getElementById('btn-ctrl-wirenums');
+  if (wnBtn) wnBtn.classList.toggle('is-active', Boolean(scheme.showWireNums));
 
   // Render SVG
   host.innerHTML = generateControlSchematicSVG(false);
 
-  // Contact click handler (Simulate vs Edit Mode)
   host.querySelectorAll('.ctrl-clickable').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -871,6 +1174,7 @@ function renderControlView() {
       if (!isNaN(rIdx)) ctrlEditor.targetRungIdx = rIdx;
       if (ctrlEditor.mode === 'edit') {
         ctrlEditor.selectedCid = cid;
+        ctrlEditor.selectedRungOutId = null;
         const pal = document.getElementById('ctrl-palette');
         if (pal) pal.classList.remove('hidden');
         renderControlView();
@@ -880,7 +1184,17 @@ function renderControlView() {
     });
   });
 
-  // Rung header & dropzone click/drag handlers
+  host.querySelectorAll('.ctrl-out-clickable').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ctrlEditor.selectedRungOutId = el.getAttribute('data-ctrl-out-rung');
+      ctrlEditor.selectedCid = null;
+      const pal = document.getElementById('ctrl-palette');
+      if (pal) pal.classList.remove('hidden');
+      renderControlView();
+    });
+  });
+
   host.querySelectorAll('[data-select-rung]').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -909,14 +1223,10 @@ function renderControlView() {
       zone.classList.remove('is-dragover');
       document.documentElement.classList.remove('ctrl-dragging');
       const kind = e.dataTransfer ? e.dataTransfer.getData('text/azikr-ctrl') : '';
-      if (kind) {
-        e.preventDefault();
-        addControlComponent(kind, rIdx);
-      }
+      if (kind) { e.preventDefault(); addControlComponent(kind, rIdx); }
     });
   });
 
-  // Exact Series & Parallel Drop Slots on the SVG
   host.querySelectorAll('.ctrl-slot').forEach(slot => {
     slot.addEventListener('dragover', (e) => {
       if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('text/azikr-ctrl')) {
@@ -937,8 +1247,7 @@ function renderControlView() {
       const mode = slot.getAttribute('data-drop-mode');
       const rIdx = Number(slot.getAttribute('data-rung-idx')) || 0;
       if (mode === 'parallel') {
-        const parCid = slot.getAttribute('data-par-cid') || '';
-        addControlComponent(kind, rIdx, 'parallel', parCid);
+        addControlComponent(kind, rIdx, 'parallel', slot.getAttribute('data-par-cid') || '');
       } else {
         const insertIdx = Number(slot.getAttribute('data-insert-idx'));
         addControlComponent(kind, rIdx, 'series', '', isNaN(insertIdx) ? -1 : insertIdx);
@@ -946,19 +1255,24 @@ function renderControlView() {
     });
   });
 
-  // Render interactive control strip (buttons for every toggleable contact)
+  // Render interactive control strip
   const bar = document.getElementById('ctrl-sim-buttons');
   if (bar) {
     const btns = [];
-    scheme.rungs.forEach(r => {
+    const seenTags = new Set();
+    (scheme.rungs || []).forEach(r => {
       (r.contacts || []).forEach(c => {
-        const list = [c, ...getContactParallels(c)];
+        const list = [c, ...getAllParallelContacts(c)];
         list.forEach(item => {
-          if (['aux_no', 'aux_nc', 'overload_no'].includes(item.kind)) return;
-          const on = Boolean(item.state);
+          if (isAutoControlledKind(item.kind)) return;
+          const norm = String(item.tag || '').trim().toUpperCase();
+          if (seenTags.has(norm)) return;
+          seenTags.add(norm);
+          const on = item.kind === 'selector_hoa' ? (item.hoaPos && item.hoaPos !== '0') : Boolean(item.state);
           const isPb = item.kind === 'pb_no' || item.kind === 'pb_nc';
           const btnStyle = on ? 'background:#16a34a;color:#ffffff;border-color:#15803d;' : 'background:var(--card);color:var(--foreground);border-color:var(--border);';
-          btns.push(`<button type="button" data-ctrl-btn="${esc(item.id)}" style="${btnStyle}" class="px-2 py-0.5 rounded-lg border text-[11px] font-semibold transition-colors">${isPb ? '⏺ ' : (on ? '🟢 ' : '⚪ ')}<span class="font-mono ltr-num">${esc(item.tag)}</span> ${esc(item.label)}</button>`);
+          const extra = item.kind === 'selector_hoa' ? ` [${item.hoaPos || '0'}]` : '';
+          btns.push(`<button type="button" data-ctrl-btn="${esc(item.id)}" style="${btnStyle}" class="px-2 py-0.5 rounded-lg border text-[11px] font-semibold transition-colors">${isPb ? '⏺ ' : (on ? '🟢 ' : '⚪ ')}<span class="font-mono ltr-num">${esc(item.tag)}</span> ${esc(item.label)}${extra}</button>`);
         });
       });
     });
@@ -968,19 +1282,23 @@ function renderControlView() {
     });
   }
 
-  // Render live coil/output status badges + rung delete controls
+  // Render live output status badges
   const statusEl = document.getElementById('ctrl-live-status');
   if (statusEl) {
-    statusEl.innerHTML = scheme.rungs.map((r, i) => {
+    statusEl.innerHTML = (scheme.rungs || []).map((r, i) => {
       const rr = sim.rungResults[i] || { energized: false };
       const out = r.output || {};
-      const pillStyle = rr.energized ? 'background:#16a34a;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);';
+      const isT = out.kind === 'timer';
+      const done = isT ? Boolean(ctrlSimTimerDone[out.tag]) : rr.energized;
+      const rem = isT ? ctrlSimTimerRem[out.tag] : undefined;
+      const badgeTxt = (typeof rem === 'number' && rem > 0) ? `${rem.toFixed(1)}s` : (done ? 'ON' : 'OFF');
+      const pillStyle = done ? 'background:#16a34a;color:#ffffff;' : ((typeof rem === 'number' && rem > 0) ? 'background:#7c3aed;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);');
       return `<div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${rr.energized ? (out.color || '#16a34a') : '#94a3b8'};"></span>
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${done ? (out.color || '#16a34a') : '#94a3b8'};"></span>
           <span class="font-mono font-bold ltr-num">${esc(out.tag || '')}</span>
           <span class="truncate">${esc(out.label || r.title)}</span>
-          <span style="${pillStyle}" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold">${rr.energized ? 'ON' : 'OFF'}</span>
+          <span style="${pillStyle}" class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ltr-num">${badgeTxt}</span>
         </div>
         <button type="button" data-ctrl-del-rung="${esc(r.id)}" title="מחק ענף" class="px-1.5 py-0.5 rounded text-[10px] text-[var(--error)] hover:bg-[var(--secondary)]">✕</button>
       </div>`;
@@ -1027,20 +1345,44 @@ function initControlTab() {
   const parSel = document.getElementById('inp-ctrl-par-contact');
   if (parSel) parSel.addEventListener('change', () => { ctrlEditor.parContactId = parSel.value; });
 
-  const resetBtn = document.getElementById('btn-ctrl-reset');
-  if (resetBtn) resetBtn.addEventListener('click', resetControlSimulation);
-  const clearBtn = document.getElementById('btn-ctrl-clear');
-  if (clearBtn) clearBtn.addEventListener('click', clearControlScheme);
   const addCoil = document.getElementById('btn-ctrl-add-coil');
   if (addCoil) addCoil.addEventListener('click', () => addCustomControlRung('coil'));
+  const addTimer = document.getElementById('btn-ctrl-add-timer');
+  if (addTimer) addTimer.addEventListener('click', () => addCustomControlRung('timer'));
   const addLamp = document.getElementById('btn-ctrl-add-lamp');
   if (addLamp) addLamp.addEventListener('click', () => addCustomControlRung('lamp'));
   const addHorn = document.getElementById('btn-ctrl-add-horn');
   if (addHorn) addHorn.addEventListener('click', () => addCustomControlRung('horn'));
-  const dxfBtn = document.getElementById('btn-ctrl-dxf');
-  if (dxfBtn) dxfBtn.addEventListener('click', () => {
-    if (typeof exportActiveViewDXF === 'function') exportActiveViewDXF('control');
+
+  const pwrBtn = document.getElementById('btn-ctrl-power');
+  if (pwrBtn) pwrBtn.addEventListener('click', () => {
+    const sc = ensureControlScheme();
+    commitChange(() => { sc.showPowerCircuit = !sc.showPowerCircuit; });
+    renderControlView();
+    showToast(sc.showPowerCircuit ? '⚡ מעגל כוח תלת-פאזי (M 3~) הופעל' : 'מעגל כוח הוסתר');
   });
+  const wnBtn = document.getElementById('btn-ctrl-wirenums');
+  if (wnBtn) wnBtn.addEventListener('click', () => {
+    const sc = ensureControlScheme();
+    commitChange(() => { sc.showWireNums = !sc.showWireNums; });
+    renderControlView();
+  });
+  const wiresBtn = document.getElementById('btn-ctrl-wires');
+  if (wiresBtn) wiresBtn.addEventListener('click', () => { if (typeof openControlWiresModal === 'function') openControlWiresModal(); });
+  const schemesBtn = document.getElementById('btn-ctrl-my-schemes');
+  if (schemesBtn) schemesBtn.addEventListener('click', () => { if (typeof openControlSchemesModal === 'function') openControlSchemesModal(); });
+  const boqBtn = document.getElementById('btn-ctrl-sync-boq');
+  if (boqBtn) boqBtn.addEventListener('click', () => {
+    if (typeof setView === 'function') setView('boq');
+    showToast('💰 ציוד הפיקוד מסונכרן אוטומטית בכתב הכמויות (קבוצת "ציוד פיקוד IEC")');
+  });
+
+  const resetBtn = document.getElementById('btn-ctrl-reset');
+  if (resetBtn) resetBtn.addEventListener('click', resetControlSimulation);
+  const clearBtn = document.getElementById('btn-ctrl-clear');
+  if (clearBtn) clearBtn.addEventListener('click', clearControlScheme);
+  const dxfBtn = document.getElementById('btn-ctrl-dxf');
+  if (dxfBtn) dxfBtn.addEventListener('click', () => { if (typeof exportActiveViewDXF === 'function') exportActiveViewDXF('control'); });
   const printBtn = document.getElementById('btn-ctrl-print');
   if (printBtn) printBtn.addEventListener('click', () => {
     setPrintPageOrientation('landscape');

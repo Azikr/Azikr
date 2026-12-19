@@ -161,6 +161,22 @@ function getDefaultUnitPrices(key, group, spec) {
     };
     return table[key] || { mat: 55, lab: 165 };
   }
+  if (group === 'control') {
+    const table = {
+      'ctrl||coil':     { mat: 185, lab: 95 },
+      'ctrl||timer':    { mat: 240, lab: 95 },
+      'ctrl||lamp':     { mat: 45,  lab: 55 },
+      'ctrl||horn':     { mat: 95,  lab: 65 },
+      'ctrl||mcb':      { mat: 42,  lab: 45 },
+      'ctrl||overload': { mat: 195, lab: 85 },
+      'ctrl||btn':      { mat: 55,  lab: 65 },
+      'ctrl||estop':    { mat: 95,  lab: 75 },
+      'ctrl||selector': { mat: 75,  lab: 75 },
+      'ctrl||sensor':   { mat: 165, lab: 120 },
+      'ctrl||power3p':  { mat: 260, lab: 140 }
+    };
+    return table[key] || { mat: 80, lab: 70 };
+  }
   return { mat: 0, lab: 0 };
 }
 
@@ -321,6 +337,13 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
     const cnt = allPts.filter(p => bk.syms.includes(p.symbol)).length;
     if (cnt > 0) addRow(bk.key, 'points', 'נקודות ואביזרים', bk.label, 'נק׳', cnt);
   });
+
+  // 3b. IEC Control Schematic Hardware (v84 auto-sync)
+  if (typeof computeControlBOQRows === 'function') {
+    computeControlBOQRows(b).forEach(cr => {
+      if (cr.qty > 0) addRow(cr.key, 'control', 'ציוד פיקוד (IEC)', cr.label, 'יח׳', cr.qty);
+    });
+  }
 
   // 4. Custom Extra Contractor Items
   quote.customItems.forEach(ci => {

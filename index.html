@@ -1725,10 +1725,16 @@
           </div>
           <div class="flex items-center gap-1 flex-wrap">
             <button id="btn-ctrl-add-coil" type="button" class="px-2 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">+ מגען</button>
+            <button id="btn-ctrl-add-timer" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ טיימר</button>
             <button id="btn-ctrl-add-lamp" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ נורית</button>
             <button id="btn-ctrl-add-horn" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">+ צופר</button>
+            <button id="btn-ctrl-power" type="button" title="הצג/הסתר מעגל כוח תלת-פאזי (M 3~) מסונכרן למגען" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">⚡ כוח 3~</button>
+            <button id="btn-ctrl-wirenums" type="button" title="הצג/הסתר מספרי חוטים על השרטוט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🔢 חוטים</button>
+            <button id="btn-ctrl-wires" type="button" title="טבלת מהדקים (-X1) ורשימת חיווט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">📋 מהדקים</button>
+            <button id="btn-ctrl-sync-boq" type="button" title="פתח כתב כמויות — ציוד הפיקוד מסונכרן אוטומטית" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">💰 BOQ</button>
+            <button id="btn-ctrl-my-schemes" type="button" title="שמור וטען סכמות פיקוד אישיות" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">💾 הסכמות שלי</button>
             <button id="btn-ctrl-reset" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
-            <button id="btn-ctrl-clear" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium" style="color:var(--error);">🗑️ נקה דף</button>
+            <button id="btn-ctrl-clear" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium" style="color:var(--error);">🗑️ נקה</button>
             <button id="btn-ctrl-dxf" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">📐 DXF</button>
             <button id="btn-ctrl-print" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">🖨️ PDF</button>
           </div>
@@ -2192,8 +2198,44 @@
   <script src="js/table.js"></script>
   <script src="js/inspector.js"></script>
   <script src="js/app.js"></script>
+  <!-- v84: Control Terminal Strip (-X1) & Wire List Modal -->
+  <div id="ctrl-wires-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(860px, 95%); max-height:90%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <strong class="text-xs">📋 פס מהדקים (-X1) ורשימת חיווט פיקוד (Wire List)</strong>
+        <button id="btn-ctrl-wires-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
+      </div>
+      <div id="ctrl-wires-body" class="flex-1 overflow-auto p-3 bg-[var(--background)]"></div>
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs shrink-0">
+        <button id="btn-ctrl-wires-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
+        <button id="btn-ctrl-wires-print" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ הדפס טבלת חיווט PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v84: Personal Saved Control Schemes Modal -->
+  <div id="ctrl-schemes-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(540px, 95%); max-height:88%;">
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <strong class="text-xs">💾 הסכמות שלי — שמירת סכמות פיקוד אישיות</strong>
+        <button id="btn-ctrl-schemes-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
+      </div>
+      <div class="flex-1 overflow-auto p-3 space-y-3 bg-[var(--background)] text-xs">
+        <div class="flex gap-2">
+          <input id="inp-ctrl-save-name" type="text" placeholder="שם הסכמה לשמירה (למשל: משאבת ביוב + מצוף)..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs" />
+          <button id="btn-ctrl-save-scheme" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shrink-0">💾 שמור נוכחית</button>
+        </div>
+        <div id="ctrl-schemes-list" class="space-y-2"></div>
+      </div>
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs shrink-0">
+        <button id="btn-ctrl-schemes-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/cadpro.js"></script>
   <script src="js/control.js"></script>
+  <script src="js/control_pro.js"></script>
   <script src="js/simulate.js"></script>
 </body>
 </html>
