@@ -171,6 +171,7 @@ const ctrlEditor = {
   mode: 'sim',           // 'sim' | 'edit'
   targetRungIdx: 0,
   placement: 'series',   // 'series' | 'parallel'
+  seriesPos: -1,         // -1 = end, 0 = top, 1..n = after contact i-1
   parContactId: '',
   selectedCid: null
 };
@@ -499,6 +500,8 @@ function generateControlSchematicSVG(forExport) {
   svg += `<text x="42" y="${yN + 4}" text-anchor="end" font-size="11" font-weight="800" font-family="monospace" fill="#2563eb">N</text>`;
   svg += `<text x="${W - 38}" y="${yN + 4}" text-anchor="start" font-size="9" font-family="monospace" fill="#2563eb">0V</text>`;
 
+  const dropSlots = [];
+
   // Render each vertical rung
   rungs.forEach((rung, idx) => {
     const x = 110 + idx * colW;
@@ -514,6 +517,11 @@ function generateControlSchematicSVG(forExport) {
     const availH = (yOut - 30) - (yL1 + 16);
     const stepY = contacts.length ? Math.min(64, availH / contacts.length) : 54;
     let prevY = yL1;
+
+    if (!forExport) {
+      // Top series insertion slot (index 0)
+      dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: 0, x: x - 34, y: yL1 + 3, w: 68, h: 16, label: '+ בטור כאן' });
+    }
 
     contacts.forEach((c, ci) => {
       const cy = yL1 + 36 + ci * stepY;
@@ -533,6 +541,15 @@ function generateControlSchematicSVG(forExport) {
         svg += svgControlContact(c.parallel, px, cy, seg.parClosed, seg.inPower, seg.inPower && seg.parClosed, forExport, idx);
         svg += `<line x1="${x}" y1="${cy + 20}" x2="${px}" y2="${cy + 20}" stroke="${pColBot}" stroke-width="${(seg.inPower && seg.parClosed) ? 2.2 : 1.5}"/>`;
         svg += `<circle cx="${x}" cy="${cy + 20}" r="2.6" fill="${seg.outPower ? '#dc2626' : ink}"/>`;
+      }
+
+      if (!forExport) {
+        // Exact parallel drop slot right next to THIS contact
+        dropSlots.push({ mode: 'parallel', rungIdx: idx, parCid: c.id, x: x + 92, y: cy - 12, w: 76, h: 24, label: `⇄ במקביל` });
+        // Exact series drop slot right below THIS contact (index ci + 1)
+        const nextCy = (ci + 1 < contacts.length) ? (yL1 + 36 + (ci + 1) * stepY) : (cy + 34);
+        const midY = (ci + 1 < contacts.length) ? ((cy + 20 + nextCy - 20) / 2 - 8) : (cy + 22);
+        dropSlots.push({ mode: 'series', rungIdx: idx, insertIdx: ci + 1, x: x - 34, y: midY, w: 68, h: 16, label: '+ בטור כאן' });
       }
 
       prevY = cy + 20;
@@ -586,6 +603,22 @@ function generateControlSchematicSVG(forExport) {
     }
   });
 
+  // Exact Series & Parallel Drop Slots Layer (revealed automatically while dragging a component!)
+  if (!forExport && dropSlots.length) {
+    svg += `<g class="ctrl-slots-layer">`;
+    dropSlots.forEach(sl => {
+      const attrs = sl.mode === 'parallel'
+        ? `data-drop-mode="parallel" data-rung-idx="${sl.rungIdx}" data-par-cid="${esc(sl.parCid)}"`
+        : `data-drop-mode="series" data-rung-idx="${sl.rungIdx}" data-insert-idx="${sl.insertIdx}"`;
+      const txtCol = sl.mode === 'parallel' ? '#15803d' : '#1d4ed8';
+      svg += `<g class="ctrl-slot" ${attrs}>`;
+      svg += `<rect x="${sl.x}" y="${sl.y}" width="${sl.w}" height="${sl.h}" rx="4"/>`;
+      svg += ctrlHeText(sl.x + sl.w / 2, sl.y + sl.h / 2 + 3, 'center', `font-size="8.5" font-weight="800" fill="${txtCol}" pointer-events="none"`, sl.label);
+      svg += `</g>`;
+    });
+    svg += `</g>`;
+  }
+
   // Bottom title strip
   svg += `<rect x="24" y="${H - 50}" width="${W - 48}" height="28" rx="4" fill="#f8fafc" stroke="${border}" stroke-width="1"/>`;
   svg += ctrlHeText(W - 36, H - 32, 'left-of', `font-size="10.5" font-weight="700" fill="${ink}"`, `פרויקט: ${state.meta.projectName || 'פרויקט'} • ${state.meta.panelName || 'לוח ראשי'} • פיקוד IEC 60617`);
@@ -631,7 +664,7 @@ function findContactRefById(scheme, cid) {
   return null;
 }
 
-function addControlComponent(compKind, rungIdxOverride, placementOverride, parContactIdOverride) {
+function addControlComponent(compKind, rungIdxOverride, placementOverride, parContactIdOverride, seriesPosOverride) {
   const scheme = ensureControlScheme();
   const def = CTRL_COMPONENTS.find(c => c.kind === compKind) || CTRL_COMPONENTS[0];
   const rIdx = Math.max(0, Math.min(scheme.rungs.length - 1, typeof rungIdxOverride === 'number' ? rungIdxOverride : ctrlEditor.targetRungIdx));
@@ -658,12 +691,15 @@ function addControlComponent(compKind, rungIdxOverride, placementOverride, parCo
     rung.contacts = rung.contacts || [];
     if (placement === 'parallel' && rung.contacts.length > 0) {
       const targetId = parContactIdOverride || ctrlEditor.parContactId;
-      let anchor = rung.contacts.find(c => c.id === targetId) || rung.contacts[rung.contacts.length - 1];
+      const anchor = rung.contacts.find(c => c.id === targetId) || rung.contacts[rung.contacts.length - 1];
       anchor.parallel = newContact;
       modeLabel = `במקביל ל-${anchor.tag}`;
     } else {
-      rung.contacts.push(newContact);
+      const rawPos = typeof seriesPosOverride === 'number' ? seriesPosOverride : ctrlEditor.seriesPos;
+      const insertAt = (rawPos < 0 || rawPos > rung.contacts.length) ? rung.contacts.length : rawPos;
+      rung.contacts.splice(insertAt, 0, newContact);
       ctrlEditor.parContactId = newContact.id;
+      modeLabel = insertAt === 0 ? 'בטור בתחילת הענף' : (insertAt === rung.contacts.length - 1 ? 'בטור בסוף הענף' : `בטור אחרי ${rung.contacts[insertAt - 1].tag}`);
     }
   });
   ctrlEditor.targetRungIdx = rIdx;
@@ -718,9 +754,11 @@ function setControlPlacement(placement) {
   ctrlEditor.placement = placement === 'parallel' ? 'parallel' : 'series';
   const btnSer = document.getElementById('btn-ctrl-place-series');
   const btnPar = document.getElementById('btn-ctrl-place-parallel');
+  const serWrap = document.getElementById('ctrl-ser-wrap');
   const parWrap = document.getElementById('ctrl-par-wrap');
   if (btnSer) btnSer.classList.toggle('is-active', ctrlEditor.placement === 'series');
   if (btnPar) btnPar.classList.toggle('is-active', ctrlEditor.placement === 'parallel');
+  if (serWrap) serWrap.classList.toggle('hidden', ctrlEditor.placement !== 'series');
   if (parWrap) parWrap.classList.toggle('hidden', ctrlEditor.placement !== 'parallel');
   renderControlPalette();
 }
@@ -736,16 +774,33 @@ function renderControlPalette() {
     rungSel.value = String(ctrlEditor.targetRungIdx);
   }
 
-  // Sync Parallel Contact select
-  const parSel = document.getElementById('inp-ctrl-par-contact');
   const targetRung = scheme.rungs[ctrlEditor.targetRungIdx];
-  if (parSel && targetRung) {
-    const list = targetRung.contacts || [];
+  const list = targetRung ? (targetRung.contacts || []) : [];
+
+  // Sync Series Position select (exact spot in rung: top / after each contact / end)
+  const serSel = document.getElementById('inp-ctrl-ser-pos');
+  if (serSel) {
+    const opts = [`<option value="0">בתחילת הענף (מעל הכל)</option>`];
+    list.forEach((c, i) => {
+      if (i < list.length - 1) {
+        opts.push(`<option value="${i + 1}">אחרי ${esc(c.tag)} (${esc(c.label)})</option>`);
+      }
+    });
+    opts.push(`<option value="-1">בסוף הענף${list.length ? ` (אחרי ${esc(list[list.length - 1].tag)})` : ''}</option>`);
+    serSel.innerHTML = opts.join('');
+    const validVals = opts.map(o => o.match(/value="([^"]+)"/)[1]);
+    if (!validVals.includes(String(ctrlEditor.seriesPos))) ctrlEditor.seriesPos = -1;
+    serSel.value = String(ctrlEditor.seriesPos);
+  }
+
+  // Sync Parallel Contact select (exact contact to wire in parallel with)
+  const parSel = document.getElementById('inp-ctrl-par-contact');
+  if (parSel) {
     if (!list.length) {
       parSel.innerHTML = `<option value="">(אין מגעים בענף — ייווסף בטור)</option>`;
       ctrlEditor.parContactId = '';
     } else {
-      parSel.innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}</option>`).join('');
+      parSel.innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.tag)} — ${esc(c.label)}${c.parallel ? ` (כבר במקביל: ${esc(c.parallel.tag)})` : ''}</option>`).join('');
       if (!list.some(c => c.id === ctrlEditor.parContactId)) {
         ctrlEditor.parContactId = list[list.length - 1].id;
       }
@@ -758,7 +813,7 @@ function renderControlPalette() {
   if (listEl && !listEl.dataset.built) {
     listEl.dataset.built = '1';
     listEl.innerHTML = CTRL_COMPONENTS.map(c => `
-      <button type="button" class="ctrl-comp-btn" draggable="true" data-ctrl-comp="${esc(c.kind)}" title="לחץ להוספה או גרור על ענף בשרטוט">
+      <button type="button" class="ctrl-comp-btn" draggable="true" data-ctrl-comp="${esc(c.kind)}" title="לחץ להוספה או גרור לנקודת בטור/במקביל בשרטוט">
         <span>${c.icon} ${esc(c.name)}</span>
         <span class="font-mono text-[9.5px] text-[var(--muted-foreground)] ltr-num">${esc(c.termIn)}/${esc(c.termOut)}</span>
       </button>
@@ -772,6 +827,10 @@ function renderControlPalette() {
       if (!btn || !e.dataTransfer) return;
       e.dataTransfer.setData('text/azikr-ctrl', btn.getAttribute('data-ctrl-comp'));
       e.dataTransfer.effectAllowed = 'copy';
+      document.documentElement.classList.add('ctrl-dragging');
+    });
+    listEl.addEventListener('dragend', () => {
+      document.documentElement.classList.remove('ctrl-dragging');
     });
   }
 
@@ -876,6 +935,8 @@ function renderControlView() {
     const rIdx = Number(zone.getAttribute('data-rung-drop')) || 0;
     zone.addEventListener('click', () => {
       ctrlEditor.targetRungIdx = rIdx;
+      ctrlEditor.seriesPos = -1;
+      ctrlEditor.parContactId = '';
       renderControlView();
     });
     zone.addEventListener('dragover', (e) => {
@@ -888,10 +949,41 @@ function renderControlView() {
     zone.addEventListener('dragleave', () => zone.classList.remove('is-dragover'));
     zone.addEventListener('drop', (e) => {
       zone.classList.remove('is-dragover');
+      document.documentElement.classList.remove('ctrl-dragging');
       const kind = e.dataTransfer ? e.dataTransfer.getData('text/azikr-ctrl') : '';
       if (kind) {
         e.preventDefault();
         addControlComponent(kind, rIdx);
+      }
+    });
+  });
+
+  // Exact Series & Parallel Drop Slots on the SVG
+  host.querySelectorAll('.ctrl-slot').forEach(slot => {
+    slot.addEventListener('dragover', (e) => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('text/azikr-ctrl')) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        slot.classList.add('is-over');
+      }
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('is-over'));
+    slot.addEventListener('drop', (e) => {
+      slot.classList.remove('is-over');
+      document.documentElement.classList.remove('ctrl-dragging');
+      const kind = e.dataTransfer ? e.dataTransfer.getData('text/azikr-ctrl') : '';
+      if (!kind) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const mode = slot.getAttribute('data-drop-mode');
+      const rIdx = Number(slot.getAttribute('data-rung-idx')) || 0;
+      if (mode === 'parallel') {
+        const parCid = slot.getAttribute('data-par-cid') || '';
+        addControlComponent(kind, rIdx, 'parallel', parCid);
+      } else {
+        const insertIdx = Number(slot.getAttribute('data-insert-idx'));
+        addControlComponent(kind, rIdx, 'series', '', isNaN(insertIdx) ? -1 : insertIdx);
       }
     });
   });
@@ -970,6 +1062,7 @@ function initControlTab() {
   const rungSel = document.getElementById('inp-ctrl-target-rung');
   if (rungSel) rungSel.addEventListener('change', () => {
     ctrlEditor.targetRungIdx = Number(rungSel.value) || 0;
+    ctrlEditor.seriesPos = -1;
     ctrlEditor.parContactId = '';
     renderControlView();
   });
@@ -977,6 +1070,8 @@ function initControlTab() {
   if (btnSer) btnSer.addEventListener('click', () => setControlPlacement('series'));
   const btnPar = document.getElementById('btn-ctrl-place-parallel');
   if (btnPar) btnPar.addEventListener('click', () => setControlPlacement('parallel'));
+  const serSel = document.getElementById('inp-ctrl-ser-pos');
+  if (serSel) serSel.addEventListener('change', () => { ctrlEditor.seriesPos = Number(serSel.value); });
   const parSel = document.getElementById('inp-ctrl-par-contact');
   if (parSel) parSel.addEventListener('change', () => { ctrlEditor.parContactId = parSel.value; });
 
