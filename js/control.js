@@ -1,172 +1,12 @@
 // ===================================================================================
-// v72 — IEC 60617 Control Schematics Tab (פיקוד) with Live Ladder Simulation
-// Supports Israeli control circuits: DOL Start/Stop, Boiler+Timer, Garden Photocell,
-// Water/Sewage Pump + Float + Overload, Staircase Timer, and custom rung editing.
+// v82 — IEC 60617 Control Schematics Tab (פיקוד) — Blank-Start Interactive Editor &
+// Live Ladder Simulator (Multi-Parallel, Constant Proportions, Unique IEC Tags)
 // ===================================================================================
-
-const CONTROL_PRESETS = {
-  dol: {
-    id: 'dol',
-    name: 'הפעלת מגען ישירה (Start/Stop + אחיזה עצמית)',
-    subtitle: 'מעגל פיקוד 230V AC • תקינת IEC 60617',
-    rungs: [
-      {
-        id: 'r1',
-        title: 'הפעלה ואחיזה עצמית',
-        contacts: [
-          { id: 'c_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
-          { id: 'c_f2', tag: '-F2', label: 'הגנה תרמית', kind: 'overload_nc', termIn: '95', termOut: '96', state: true },
-          { id: 'c_s0', tag: '-S0', label: 'עצירה (STOP)', kind: 'pb_nc', termIn: '11', termOut: '12', state: true },
-          {
-            id: 'c_s1', tag: '-S1', label: 'הפעלה (START)', kind: 'pb_no', termIn: '13', termOut: '14', state: false,
-            parallel: { id: 'c_k1_h', tag: '-K1', label: 'אחיזה עצמית', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
-          }
-        ],
-        output: { tag: '-K1', label: 'מגען ראשי', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
-      },
-      {
-        id: 'r2',
-        title: 'חיווי פעולה',
-        contacts: [
-          { id: 'c_k1_run', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '23', termOut: '24' }
-        ],
-        output: { tag: '-H1', label: 'נורית פעולה (ירוק)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
-      },
-      {
-        id: 'r3',
-        title: 'חיווי תקלת עומס יתר',
-        contacts: [
-          { id: 'c_f2_flt', tag: '-F2', label: 'מגע תקלה תרמית', kind: 'overload_no', linkTag: '-F2', termIn: '97', termOut: '98' }
-        ],
-        output: { tag: '-H2', label: 'נורית תקלה (אדום)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
-      }
-    ]
-  },
-  boiler: {
-    id: 'boiler',
-    name: 'פיקוד דוד שמש + שעון שבת + עקיפה ידנית',
-    subtitle: 'מעגל פיקוד 230V AC • דוד חשמלי עם מגען 2P',
-    rungs: [
-      {
-        id: 'r1',
-        title: 'פיקוד שעון / עקיפה',
-        contacts: [
-          { id: 'b_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
-          {
-            id: 'b_kt1', tag: '-KT1', label: 'שעון שבת / טיימר', kind: 'timer_no', termIn: '15', termOut: '18', state: true,
-            parallel: { id: 'b_s1', tag: '-S1', label: 'מפסק עקיפה ידני', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
-          },
-          { id: 'b_th', tag: '-BT1', label: 'תרמוסטט דוד (<60°C)', kind: 'sensor_nc', termIn: '11', termOut: '12', state: true }
-        ],
-        output: { tag: '-K1', label: 'מגען דוד 25A', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
-      },
-      {
-        id: 'r2',
-        title: 'נורית דוד פועל',
-        contacts: [
-          { id: 'b_k1_h', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
-        ],
-        output: { tag: '-H1', label: 'דוד מחמם (כתום)', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#ea580c' }
-      }
-    ]
-  },
-  garden: {
-    id: 'garden',
-    name: 'תאורת חוץ / גינה (פוטוצל + שעון + ידני)',
-    subtitle: 'מעגל פיקוד 230V AC • בקרת תאורה חיצונית',
-    rungs: [
-      {
-        id: 'r1',
-        title: 'פוטוצל + שעון / ידני',
-        contacts: [
-          { id: 'g_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
-          {
-            id: 'g_b1', tag: '-B1', label: 'חיישן אור (פוטוצל)', kind: 'sensor_no', termIn: '13', termOut: '14', state: true,
-            parallel: { id: 'g_s1', tag: '-S1', label: 'מפסק הפעלה ידנית', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
-          },
-          { id: 'g_kt1', tag: '-KT1', label: 'שעון אסטרונומי', kind: 'timer_no', termIn: '15', termOut: '18', state: true }
-        ],
-        output: { tag: '-K1', label: 'מגען תאורת חוץ', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
-      },
-      {
-        id: 'r2',
-        title: 'חיווי תאורה בלוח',
-        contacts: [
-          { id: 'g_k1_a', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
-        ],
-        output: { tag: '-H1', label: 'תאורת חוץ פעילה', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
-      }
-    ]
-  },
-  pump: {
-    id: 'pump',
-    name: 'משאבת מים / ביוב (מצוף + ידני + אזעקת תקלה)',
-    subtitle: 'מעגל פיקוד 230V AC • בקרת מפלס והגנת מנוע',
-    rungs: [
-      {
-        id: 'r1',
-        title: 'פיקוד מצוף / בדיקה',
-        contacts: [
-          { id: 'p_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
-          { id: 'p_f2', tag: '-F2', label: 'הגנה תרמית מנוע', kind: 'overload_nc', termIn: '95', termOut: '96', state: true },
-          {
-            id: 'p_b1', tag: '-B1', label: 'מצוף מפלס גבוה', kind: 'sensor_no', termIn: '13', termOut: '14', state: true,
-            parallel: { id: 'p_s1', tag: '-S1', label: 'לחצן בדיקה ידני', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
-          }
-        ],
-        output: { tag: '-K1', label: 'מגען משאבה', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' }
-      },
-      {
-        id: 'r2',
-        title: 'נורית משאבה עובדת',
-        contacts: [
-          { id: 'p_k1_r', tag: '-K1', label: 'מגע עזר מגען', kind: 'aux_no', coilRef: '-K1', termIn: '13', termOut: '14' }
-        ],
-        output: { tag: '-H1', label: 'משאבה פועלת', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#16a34a' }
-      },
-      {
-        id: 'r3',
-        title: 'צופר ונורית תקלה',
-        contacts: [
-          { id: 'p_f2_o', tag: '-F2', label: 'תקלה תרמית', kind: 'overload_no', linkTag: '-F2', termIn: '97', termOut: '98' }
-        ],
-        output: { tag: '-H2', label: 'צופר תקלת משאבה', kind: 'horn', termIn: 'X1', termOut: 'X2', color: '#dc2626' }
-      }
-    ]
-  },
-  staircase: {
-    id: 'staircase',
-    name: 'תאורת חדר מדרגות (לחצנים + אוטומט מדרגות)',
-    subtitle: 'מעגל פיקוד 230V AC • טיימר מדרגות 3 דקות',
-    rungs: [
-      {
-        id: 'r1',
-        title: 'לחצני קומות → טיימר',
-        contacts: [
-          { id: 'st_f1', tag: '-F1', label: 'מא״ז פיקוד 6A', kind: 'mcb_nc', termIn: '1', termOut: '2', state: true },
-          {
-            id: 'st_s1', tag: '-S1', label: 'לחצן קומה א׳', kind: 'sw_no', termIn: '13', termOut: '14', state: false,
-            parallel: { id: 'st_s2', tag: '-S2', label: 'לחצן קומה ב׳', kind: 'sw_no', termIn: '13', termOut: '14', state: false }
-          }
-        ],
-        output: { tag: '-KT1', label: 'אוטומט מדרגות', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#7c3aed' }
-      },
-      {
-        id: 'r2',
-        title: 'מגע יציאה לתאורה',
-        contacts: [
-          { id: 'st_kt_c', tag: '-KT1', label: 'מגע השהיה (3 דק׳)', kind: 'aux_no', coilRef: '-KT1', termIn: '15', termOut: '18' }
-        ],
-        output: { tag: '-E1', label: 'גופי תאורת מדרגות', kind: 'lamp', termIn: 'X1', termOut: 'X2', color: '#eab308' }
-      }
-    ]
-  }
-};
 
 // Runtime simulation state for momentary push buttons & energized coils
 let ctrlSimCoils = {};
 
-// v78: Control Schematic Editor state (target rung, series/parallel, sim/edit mode, selection)
+// Control Schematic Editor state (target rung, series/parallel, sim/edit mode, selection)
 const ctrlEditor = {
   mode: 'sim',           // 'sim' | 'edit'
   targetRungIdx: 0,
@@ -198,10 +38,44 @@ function createEmptyControlScheme() {
   };
 }
 
+function isLinkedControlKind(kind) {
+  return kind === 'aux_no' || kind === 'aux_nc' || kind === 'overload_no';
+}
+
+function dedupeControlTags(scheme) {
+  if (!scheme || !Array.isArray(scheme.rungs)) return;
+  const seen = new Set();
+  // First reserve all output tags
+  scheme.rungs.forEach(r => {
+    if (r.output && r.output.tag) seen.add(String(r.output.tag).trim().toUpperCase());
+  });
+  const checkItem = (item) => {
+    if (!item || isLinkedControlKind(item.kind)) return;
+    const norm = String(item.tag || '').trim().toUpperCase();
+    if (!norm || seen.has(norm)) {
+      const def = CTRL_COMPONENTS.find(d => d.kind === item.kind);
+      const prefix = (def && def.prefix) || (norm.replace(/\d+$/, '') || '-S');
+      let n = 1;
+      while (seen.has(`${prefix}${n}`.toUpperCase())) n += 1;
+      item.tag = `${prefix}${n}`;
+      seen.add(item.tag.toUpperCase());
+    } else {
+      seen.add(norm);
+    }
+  };
+  scheme.rungs.forEach(r => {
+    (r.contacts || []).forEach(c => {
+      checkItem(c);
+      getContactParallels(c).forEach(p => checkItem(p));
+    });
+  });
+}
+
 function ensureControlScheme() {
   if (!state.controlScheme || !Array.isArray(state.controlScheme.rungs)) {
     state.controlScheme = createEmptyControlScheme();
   }
+  dedupeControlTags(state.controlScheme);
   return state.controlScheme;
 }
 
@@ -703,15 +577,15 @@ function generateControlSchematicSVG(forExport) {
 function nextControlTag(scheme, prefix) {
   const used = new Set();
   (scheme.rungs || []).forEach(r => {
-    if (r.output && r.output.tag) used.add(r.output.tag);
+    if (r.output && r.output.tag) used.add(String(r.output.tag).trim().toUpperCase());
     (r.contacts || []).forEach(c => {
-      used.add(c.tag);
-      getContactParallels(c).forEach(p => used.add(p.tag));
+      if (c.tag) used.add(String(c.tag).trim().toUpperCase());
+      getContactParallels(c).forEach(p => { if (p.tag) used.add(String(p.tag).trim().toUpperCase()); });
     });
   });
   for (let n = 1; n < 99; n++) {
     const candidate = `${prefix}${n}`;
-    if (!used.has(candidate)) return candidate;
+    if (!used.has(candidate.toUpperCase())) return candidate;
   }
   return `${prefix}${Date.now() % 100}`;
 }
