@@ -620,45 +620,23 @@ document.getElementById('stat-issues-btn').addEventListener('click', () => setVi
 function syncSldDisplayButtons() {
   const btnFull = document.getElementById('btn-sld-mode-full');
   const btnComp = document.getElementById('btn-sld-mode-compact');
-  const btnTbl = document.getElementById('btn-sld-mode-table');
   const isComp = Boolean(ui.sldCompact);
-  const isTbl = !isComp && Boolean(ui.showTable);
-  const isFull = !isComp && !isTbl;
-  if (btnFull) btnFull.classList.toggle('is-active', isFull);
+  if (btnFull) btnFull.classList.toggle('is-active', !isComp);
   if (btnComp) btnComp.classList.toggle('is-active', isComp);
-  if (btnTbl) btnTbl.classList.toggle('is-active', isTbl);
 }
 
-function setSldDisplayMode(mode) {
-  if (mode === 'compact') {
-    ui.sldCompact = true;
-    ui.showTable = false;
-  } else if (mode === 'table') {
-    ui.sldCompact = false;
-    ui.showTable = true;
-  } else {
-    ui.sldCompact = false;
-    ui.showTable = false;
-  }
+function setSldCompactMode(compact) {
+  ui.sldCompact = Boolean(compact);
+  ui.showTable = !ui.sldCompact;
   syncSldDisplayButtons();
   renderAll();
   setTimeout(refreshSldForViewport, 20);
 }
 
-function setSldCompactMode(compact) {
-  setSldDisplayMode(compact ? 'compact' : 'full');
-}
-
-function toggleSldDataTable() {
-  setSldDisplayMode((!ui.sldCompact && ui.showTable) ? 'full' : 'table');
-}
-
 const btnSldFull = document.getElementById('btn-sld-mode-full');
 const btnSldComp = document.getElementById('btn-sld-mode-compact');
-const btnSldTbl = document.getElementById('btn-sld-mode-table');
-if (btnSldFull) btnSldFull.addEventListener('click', () => setSldDisplayMode('full'));
-if (btnSldComp) btnSldComp.addEventListener('click', () => setSldDisplayMode('compact'));
-if (btnSldTbl) btnSldTbl.addEventListener('click', () => setSldDisplayMode('table'));
+if (btnSldFull) btnSldFull.addEventListener('click', () => setSldCompactMode(false));
+if (btnSldComp) btnSldComp.addEventListener('click', () => setSldCompactMode(true));
 syncSldDisplayButtons();
 
 // Stage 1: Quick Voltage Drop Calculator Wiring

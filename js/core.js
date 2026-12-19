@@ -330,7 +330,7 @@ let ui = {
   view: 'canvas', // 'canvas' | 'floorplan' | 'table' | 'checks'
   selection: { kind: 'panel', id: null }, // 'panel' | 'circuit' | 'rcd' | 'none' | 'fp-point' | 'fp-room' | 'fp-wall' | 'fp-opening' | 'fp-wire' | 'fp-furn' | 'fp-note' | 'fp-measure'
   paperMode: true,
-  showTable: false,
+  showTable: true,
   sldCompact: false,
   panelCols: 18,
   panelRows: 0,
