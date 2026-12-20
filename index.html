@@ -1723,6 +1723,7 @@
             <button id="btn-ctrl-palette" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold is-active">🧰 רכיבים</button>
           </div>
           <div class="flex items-center gap-1 flex-wrap">
+            <button id="btn-ctrl-codesys" type="button" title="סביבת PLC CODESYS — Watch & Force, קוד ST ומסך HMI" style="background:#0f172a;color:#38bdf8;border-color:#334155;" class="px-2.5 py-1 rounded-lg border font-bold">💻 CODESYS</button>
             <button id="btn-ctrl-power" type="button" title="הצג/הסתר מעגל כוח תלת-פאזי (M 3~)" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">⚡ כוח 3~</button>
             <button id="btn-ctrl-wirenums" type="button" title="הצג/הסתר מספרי חוטים על השרטוט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🔢 חוטים</button>
             <button id="btn-ctrl-wires" type="button" title="טבלת מהדקים (-X1) ורשימת חיווט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">📋 מהדקים</button>
@@ -1743,8 +1744,9 @@
             <div class="grid grid-cols-2 gap-1">
               <button id="btn-ctrl-add-coil" type="button" class="py-1 px-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90">+ מגען</button>
               <button id="btn-ctrl-add-timer" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ טיימר</button>
+              <button id="btn-ctrl-add-counter" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ מונה CTU</button>
               <button id="btn-ctrl-add-lamp" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ נורית</button>
-              <button id="btn-ctrl-add-horn" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ צופר</button>
+              <button id="btn-ctrl-add-horn" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium" style="grid-column:span 2;">+ צופר התראה</button>
             </div>
 
             <div class="space-y-1.5 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
@@ -2233,9 +2235,32 @@
     </div>
   </div>
 
+  <!-- v86: CODESYS / IEC 61131-3 PLC Suite Modal (Watch & Force, Structured Text ST, HMI Panel) -->
+  <div id="plc-codesys-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.62);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(960px, 96%); max-height:92%;">
+      <div class="px-3.5 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <strong class="text-xs sm:text-sm">💻 סביבת PLC — CODESYS / IEC 61131-3</strong>
+          <div class="flex items-center gap-1">
+            <button type="button" data-plc-tab="watch" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">👁️ Watch &amp; Force</button>
+            <button type="button" data-plc-tab="st" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">📝 קוד ST (CODESYS)</button>
+            <button type="button" data-plc-tab="hmi" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">🖥️ מסך HMI</button>
+          </div>
+        </div>
+        <button id="btn-plc-codesys-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
+      </div>
+      <div id="plc-codesys-body" class="flex-1 overflow-auto p-3.5 bg-[var(--background)] text-xs"></div>
+      <div class="px-3.5 py-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <span class="text-[10.5px] text-[var(--muted-foreground)]">מסונכרן בזמן אמת עם סימולציית סכמת הפיקוד (IEC 61131-3)</span>
+        <button id="btn-plc-codesys-cancel" type="button" class="px-3 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/cadpro.js"></script>
   <script src="js/control.js"></script>
   <script src="js/control_pro.js"></script>
+  <script src="js/plc_codesys.js"></script>
   <script src="js/simulate.js"></script>
 </body>
 </html>

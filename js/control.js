@@ -8,9 +8,15 @@
 // ===================================================================================
 
 let ctrlSimCoils = {};
-let ctrlSimTimerDone = {};     // tag -> boolean (timer output contact active)
+let ctrlSimTimerDone = {};     // tag -> boolean (Q)
 let ctrlSimTimerStart = {};    // tag -> timestamp ms
-let ctrlSimTimerRem = {};      // tag -> remaining seconds (for live SVG readout)
+let ctrlSimTimerRem = {};      // tag -> remaining seconds
+let ctrlSimTimerET = {};       // tag -> elapsed seconds (ET)
+let ctrlSimTimerPrevIn = {};   // tag -> previous IN (for TP rising edge)
+let ctrlSimCounterCV = {};     // tag -> current integer count (CV)
+let ctrlSimCounterPrevIn = {}; // tag -> previous CU/CD input (rising edge)
+let ctrlSimCounterQ = {};      // tag -> boolean (Q)
+let ctrlSimForces = {};        // tag (UPPER) -> true | false (CODESYS Force override)
 let ctrlSimTimerHandle = null;
 
 const ctrlEditor = {
@@ -24,21 +30,23 @@ const ctrlEditor = {
 };
 
 const CTRL_COMPONENTS = [
-  { kind: 'pb_no',        icon: '⏺', name: 'לחצן הפעלה (NO)',        prefix: '-S',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'pb_nc',        icon: '⏹', name: 'לחצן עצירה (NC)',        prefix: '-S',  termIn: '11', termOut: '12', defState: true  },
-  { kind: 'estop_nc',     icon: '🛑', name: 'לחצן חירום פטרייה (NC)', prefix: '-SE', termIn: '11', termOut: '12', defState: true  },
-  { kind: 'sw_no',        icon: '🔘', name: 'מפסק הפעלה (NO)',       prefix: '-S',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'selector_hoa', icon: '🎛️', name: 'בורר ידני/0/אוטו',       prefix: '-SA', termIn: '13', termOut: '14', defState: false, hoaPos: '0' },
-  { kind: 'mcb_nc',       icon: '⚡', name: 'מא״ז פיקוד (NC)',        prefix: '-F',  termIn: '1',  termOut: '2',  defState: true  },
-  { kind: 'overload_nc',  icon: '🔥', name: 'הגנה תרמית (NC)',        prefix: '-F',  termIn: '95', termOut: '96', defState: true  },
-  { kind: 'overload_no',  icon: '🚨', name: 'מגע תקלה תרמית (NO)',    prefix: '-F',  termIn: '97', termOut: '98', isOverloadNo: true },
-  { kind: 'timer_no',     icon: '⏱️', name: 'שעון שבת / טיימר ידני',  prefix: '-KT', termIn: '15', termOut: '18', defState: false },
-  { kind: 'timer_aux_no', icon: '⏳', name: 'מגע טיימר מושהה (NO)',   prefix: '-KT', termIn: '15', termOut: '18', isTimerAux: true },
-  { kind: 'timer_aux_nc', icon: '⌛', name: 'מגע טיימר מושהה (NC)',   prefix: '-KT', termIn: '15', termOut: '16', isTimerAux: true },
-  { kind: 'sensor_no',    icon: '💧', name: 'חיישן / מצוף / פוטוצל',  prefix: '-B',  termIn: '13', termOut: '14', defState: false },
-  { kind: 'sensor_nc',    icon: '🌡️', name: 'תרמוסטט (NC)',           prefix: '-BT', termIn: '11', termOut: '12', defState: true  },
-  { kind: 'aux_no',       icon: '🔗', name: 'מגע עזר מגען (NO)',      prefix: '-K',  termIn: '13', termOut: '14', isAux: true       },
-  { kind: 'aux_nc',       icon: '⛓️', name: 'מגע עזר מגען (NC)',      prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
+  { kind: 'pb_no',          icon: '⏺', name: 'לחצן הפעלה (NO)',        prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'pb_nc',          icon: '⏹', name: 'לחצן עצירה (NC)',        prefix: '-S',  termIn: '11', termOut: '12', defState: true  },
+  { kind: 'estop_nc',       icon: '🛑', name: 'לחצן חירום פטרייה (NC)', prefix: '-SE', termIn: '11', termOut: '12', defState: true  },
+  { kind: 'sw_no',          icon: '🔘', name: 'מפסק הפעלה (NO)',       prefix: '-S',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'selector_hoa',   icon: '🎛️', name: 'בורר ידני/0/אוטו',       prefix: '-SA', termIn: '13', termOut: '14', defState: false, hoaPos: '0' },
+  { kind: 'mcb_nc',         icon: '⚡', name: 'מא״ז פיקוד (NC)',        prefix: '-F',  termIn: '1',  termOut: '2',  defState: true  },
+  { kind: 'overload_nc',    icon: '🔥', name: 'הגנה תרמית (NC)',        prefix: '-F',  termIn: '95', termOut: '96', defState: true  },
+  { kind: 'overload_no',    icon: '🚨', name: 'מגע תקלה תרמית (NO)',    prefix: '-F',  termIn: '97', termOut: '98', isOverloadNo: true },
+  { kind: 'timer_no',       icon: '⏱️', name: 'שעון שבת / טיימר ידני',  prefix: '-KT', termIn: '15', termOut: '18', defState: false },
+  { kind: 'timer_aux_no',   icon: '⏳', name: 'מגע טיימר מושהה (NO)',   prefix: '-KT', termIn: '15', termOut: '18', isTimerAux: true },
+  { kind: 'timer_aux_nc',   icon: '⌛', name: 'מגע טיימר מושהה (NC)',   prefix: '-KT', termIn: '15', termOut: '16', isTimerAux: true },
+  { kind: 'counter_aux_no', icon: '🔢', name: 'מגע מונה CTU/CTD (NO)',  prefix: '-KC', termIn: '15', termOut: '18', isCounterAux: true },
+  { kind: 'counter_aux_nc', icon: '🔢', name: 'מגע מונה CTU/CTD (NC)',  prefix: '-KC', termIn: '15', termOut: '16', isCounterAux: true },
+  { kind: 'sensor_no',      icon: '💧', name: 'חיישן / מצוף / פוטוצל',  prefix: '-B',  termIn: '13', termOut: '14', defState: false },
+  { kind: 'sensor_nc',      icon: '🌡️', name: 'תרמוסטט (NC)',           prefix: '-BT', termIn: '11', termOut: '12', defState: true  },
+  { kind: 'aux_no',         icon: '🔗', name: 'מגע עזר מגען (NO)',      prefix: '-K',  termIn: '13', termOut: '14', isAux: true       },
+  { kind: 'aux_nc',         icon: '⛓️', name: 'מגע עזר מגען (NC)',      prefix: '-K',  termIn: '21', termOut: '22', isAux: true       }
 ];
 
 function createEmptyControlScheme() {
@@ -100,11 +108,11 @@ function getAllParallelContacts(c) {
 }
 
 function isNormallyClosedKind(kind) {
-  return ['pb_nc', 'estop_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'timer_aux_nc', 'sensor_nc'].includes(kind);
+  return ['pb_nc', 'estop_nc', 'mcb_nc', 'overload_nc', 'aux_nc', 'timer_aux_nc', 'counter_aux_nc', 'sensor_nc'].includes(kind);
 }
 
 function isAutoControlledKind(kind) {
-  return ['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc', 'overload_no'].includes(kind);
+  return ['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc', 'counter_aux_no', 'counter_aux_nc', 'overload_no'].includes(kind);
 }
 
 function getContactsByTag(scheme, tag) {
@@ -137,10 +145,18 @@ function isOverloadTripped(scheme, tag) {
 
 function evalContactClosed(contact, scheme, coils) {
   if (!contact) return true;
+  // CODESYS Watch/Force Table override check
+  const normTag = String(contact.tag || '').trim().toUpperCase();
+  if (!isAutoControlledKind(contact.kind) && Object.prototype.hasOwnProperty.call(ctrlSimForces, normTag)) {
+    const forcedActuated = Boolean(ctrlSimForces[normTag]);
+    return isNormallyClosedKind(contact.kind) ? !forcedActuated : forcedActuated;
+  }
   if (contact.kind === 'aux_no') return Boolean(coils[contact.coilRef || contact.tag]);
   if (contact.kind === 'aux_nc') return !coils[contact.coilRef || contact.tag];
   if (contact.kind === 'timer_aux_no') return Boolean(ctrlSimTimerDone[contact.coilRef || contact.tag]);
   if (contact.kind === 'timer_aux_nc') return !ctrlSimTimerDone[contact.coilRef || contact.tag];
+  if (contact.kind === 'counter_aux_no') return Boolean(ctrlSimCounterQ[contact.coilRef || contact.tag]);
+  if (contact.kind === 'counter_aux_nc') return !ctrlSimCounterQ[contact.coilRef || contact.tag];
   if (contact.kind === 'overload_no') return isOverloadTripped(scheme, contact.linkTag || contact.tag);
   if (contact.kind === 'selector_hoa') return contact.hoaPos === 'M' || contact.hoaPos === 'A' || Boolean(contact.state);
   return Boolean(contact.state);
@@ -153,52 +169,107 @@ function stopControlTimerLoop() {
   }
 }
 
-function syncControlTimers(scheme, rungResults) {
+function syncControlTimersAndCounters(scheme, rungResults) {
   const now = Date.now();
   let anyCounting = false;
 
   (scheme.rungs || []).forEach((r, idx) => {
     const out = r.output;
-    if (!out || out.kind !== 'timer') return;
+    if (!out) return;
     const tag = out.tag;
-    const delayMs = Math.max(500, (Number(out.delaySec) || 3) * 1000);
-    const mode = out.timerMode === 'TOF' ? 'TOF' : 'TON';
     const energized = Boolean(rungResults[idx] && rungResults[idx].energized);
 
-    if (mode === 'TON') {
-      if (energized) {
-        if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
-        const elapsed = now - ctrlSimTimerStart[tag];
-        if (elapsed >= delayMs) {
-          ctrlSimTimerDone[tag] = true;
-          ctrlSimTimerRem[tag] = 0;
+    // IEC 61131-3 Timers: TON, TOF, TP (Pulse)
+    if (out.kind === 'timer') {
+      const delayMs = Math.max(500, (Number(out.delaySec) || 3) * 1000);
+      const mode = out.timerMode === 'TOF' ? 'TOF' : (out.timerMode === 'TP' ? 'TP' : 'TON');
+      const prevIn = Boolean(ctrlSimTimerPrevIn[tag]);
+      ctrlSimTimerPrevIn[tag] = energized;
+
+      if (mode === 'TON') {
+        if (energized) {
+          if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
+          const elapsed = now - ctrlSimTimerStart[tag];
+          ctrlSimTimerET[tag] = Math.min(delayMs, elapsed) / 1000;
+          if (elapsed >= delayMs) {
+            ctrlSimTimerDone[tag] = true;
+            ctrlSimTimerRem[tag] = 0;
+          } else {
+            ctrlSimTimerDone[tag] = false;
+            ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
+            anyCounting = true;
+          }
         } else {
+          delete ctrlSimTimerStart[tag];
           ctrlSimTimerDone[tag] = false;
-          ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
-          anyCounting = true;
+          ctrlSimTimerET[tag] = 0;
+          delete ctrlSimTimerRem[tag];
+        }
+      } else if (mode === 'TOF') {
+        if (energized) {
+          delete ctrlSimTimerStart[tag];
+          ctrlSimTimerDone[tag] = true;
+          ctrlSimTimerET[tag] = 0;
+          delete ctrlSimTimerRem[tag];
+        } else if (ctrlSimTimerDone[tag]) {
+          if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
+          const elapsed = now - ctrlSimTimerStart[tag];
+          ctrlSimTimerET[tag] = Math.min(delayMs, elapsed) / 1000;
+          if (elapsed >= delayMs) {
+            ctrlSimTimerDone[tag] = false;
+            delete ctrlSimTimerStart[tag];
+            delete ctrlSimTimerRem[tag];
+          } else {
+            ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
+            anyCounting = true;
+          }
         }
       } else {
-        delete ctrlSimTimerStart[tag];
-        ctrlSimTimerDone[tag] = false;
-        delete ctrlSimTimerRem[tag];
-      }
-    } else {
-      // TOF (Off-Delay): immediately ON when energized; counts down after power drops
-      if (energized) {
-        delete ctrlSimTimerStart[tag];
-        ctrlSimTimerDone[tag] = true;
-        delete ctrlSimTimerRem[tag];
-      } else if (ctrlSimTimerDone[tag]) {
-        if (!ctrlSimTimerStart[tag]) ctrlSimTimerStart[tag] = now;
-        const elapsed = now - ctrlSimTimerStart[tag];
-        if (elapsed >= delayMs) {
-          ctrlSimTimerDone[tag] = false;
-          delete ctrlSimTimerStart[tag];
-          delete ctrlSimTimerRem[tag];
-        } else {
-          ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
-          anyCounting = true;
+        // TP (Pulse Timer): rising edge starts a fixed PT pulse regardless of IN dropping
+        if (energized && !prevIn && !ctrlSimTimerStart[tag]) {
+          ctrlSimTimerStart[tag] = now;
+          ctrlSimTimerDone[tag] = true;
         }
+        if (ctrlSimTimerStart[tag]) {
+          const elapsed = now - ctrlSimTimerStart[tag];
+          ctrlSimTimerET[tag] = Math.min(delayMs, elapsed) / 1000;
+          if (elapsed >= delayMs) {
+            ctrlSimTimerDone[tag] = false;
+            delete ctrlSimTimerStart[tag];
+            delete ctrlSimTimerRem[tag];
+          } else {
+            ctrlSimTimerDone[tag] = true;
+            ctrlSimTimerRem[tag] = (delayMs - elapsed) / 1000;
+            anyCounting = true;
+          }
+        } else {
+          ctrlSimTimerDone[tag] = false;
+          ctrlSimTimerET[tag] = 0;
+        }
+      }
+    }
+
+    // IEC 61131-3 Counters: CTU (Count Up) & CTD (Count Down)
+    if (out.kind === 'counter') {
+      const pv = Math.max(1, Number(out.presetVal) || 5);
+      const isDown = out.counterMode === 'CTD';
+      if (typeof ctrlSimCounterCV[tag] !== 'number') ctrlSimCounterCV[tag] = isDown ? pv : 0;
+      const oNorm = String(tag || '').trim().toUpperCase();
+      const hasForce = Object.prototype.hasOwnProperty.call(ctrlSimForces, oNorm);
+      const hasContacts = Boolean(r.contacts && r.contacts.length);
+      const effIn = hasContacts ? energized : false;
+      const prevIn = Boolean(ctrlSimCounterPrevIn[tag]);
+      if (effIn && !prevIn) {
+        ctrlSimCounterCV[tag] = isDown ? Math.max(0, ctrlSimCounterCV[tag] - 1) : (ctrlSimCounterCV[tag] + 1);
+      }
+      ctrlSimCounterPrevIn[tag] = effIn;
+      ctrlSimCounterQ[tag] = hasForce ? Boolean(ctrlSimForces[oNorm]) : (isDown ? (ctrlSimCounterCV[tag] <= 0) : (ctrlSimCounterCV[tag] >= pv));
+    }
+
+    if (out.kind === 'timer') {
+      const oNorm = String(tag || '').trim().toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(ctrlSimForces, oNorm)) {
+        ctrlSimTimerDone[tag] = Boolean(ctrlSimForces[oNorm]);
       }
     }
   });
@@ -213,7 +284,7 @@ function syncControlTimers(scheme, rungResults) {
   }
 }
 
-// Evaluate ladder continuity with multi-pass fixpoint (self-hold, multi-parallel, nested series-in-parallel, timers!)
+// Evaluate ladder continuity with multi-pass fixpoint (self-hold, multi-parallel, nested series-in-parallel, timers, counters, force!)
 function evaluateControlScheme(scheme) {
   let coils = Object.assign({}, ctrlSimCoils);
   let rungResults = [];
@@ -242,16 +313,22 @@ function evaluateControlScheme(scheme) {
         segs.push({ inPower: power, mainClosed, chainResults, outPower });
         power = outPower;
       });
-      if (rung.output && (rung.output.kind === 'coil' || rung.output.kind === 'timer') && power) {
-        nextCoils[rung.output.tag] = true;
+      if (rung.output) {
+        const oNorm = String(rung.output.tag || '').trim().toUpperCase();
+        if (Object.prototype.hasOwnProperty.call(ctrlSimForces, oNorm)) {
+          power = Boolean(ctrlSimForces[oNorm]);
+        }
+        if ((rung.output.kind === 'coil' || rung.output.kind === 'timer') && power) {
+          nextCoils[rung.output.tag] = true;
+        }
       }
       return { rungId: rung.id, energized: power, segs };
     });
     coils = nextCoils;
   }
   ctrlSimCoils = coils;
-  syncControlTimers(scheme, rungResults);
-  return { coils, rungResults };
+  syncControlTimersAndCounters(scheme, rungResults);
+  return { coils, rungResults, timers: ctrlSimTimerDone, counters: ctrlSimCounterQ };
 }
 
 function setPhysicalDeviceActuated(scheme, tag, actuated) {
@@ -324,6 +401,12 @@ function resetControlSimulation() {
   ctrlSimTimerDone = {};
   ctrlSimTimerStart = {};
   ctrlSimTimerRem = {};
+  ctrlSimTimerET = {};
+  ctrlSimTimerPrevIn = {};
+  ctrlSimCounterCV = {};
+  ctrlSimCounterPrevIn = {};
+  ctrlSimCounterQ = {};
+  ctrlSimForces = {};
   const resetItem = (c) => {
     if (!c) return;
     if (c.kind === 'selector_hoa') { c.hoaPos = '0'; c.state = false; }
@@ -338,7 +421,7 @@ function resetControlSimulation() {
   });
   evaluateControlScheme(scheme);
   renderControlView();
-  showToast('↺ סימולציית הפיקוד אופסה');
+  showToast('↺ סימולציית הפיקוד, הטיימרים, המונים והאילוצים אופסו');
 }
 
 function addCustomControlRung(kind) {
@@ -351,7 +434,15 @@ function addCustomControlRung(kind) {
       id: idBase,
       title: `טיימר השהיה ${ktTag}`,
       contacts: [],
-      output: { tag: ktTag, label: `טיימר השהיה (3s)`, kind: 'timer', timerMode: 'TON', delaySec: 3, termIn: 'A1', termOut: 'A2', color: '#7c3aed' }
+      output: { tag: ktTag, label: `טיימר TON (3s)`, kind: 'timer', timerMode: 'TON', delaySec: 3, termIn: 'A1', termOut: 'A2', color: '#7c3aed' }
+    };
+  } else if (kind === 'counter') {
+    const kcTag = nextControlTag(scheme, '-KC');
+    newRung = {
+      id: idBase,
+      title: `מונה ${kcTag}`,
+      contacts: [],
+      output: { tag: kcTag, label: `מונה CTU (PV=5)`, kind: 'counter', counterMode: 'CTU', presetVal: 5, termIn: 'CU', termOut: 'R', color: '#0284c7' }
     };
   } else if (kind === 'lamp') {
     const hTag = nextControlTag(scheme, '-H');
@@ -527,11 +618,11 @@ function generateControlSchematicSVG(forExport) {
   const H = yN + 98;
   const needsScroll = !forExport && (maxStackH > 4 * STEP_Y + 4 || W > 1220);
 
-  // Build cross-reference map for coils & timers
+  // Build cross-reference map for coils, timers & counters
   const xref = {};
   rungs.forEach((r, rIdx) => {
     const addRef = (c) => {
-      if (['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc'].includes(c.kind)) {
+      if (['aux_no', 'aux_nc', 'timer_aux_no', 'timer_aux_nc', 'counter_aux_no', 'counter_aux_nc'].includes(c.kind)) {
         const k = c.coilRef || c.tag;
         (xref[k] = xref[k] || []).push(`${c.termIn}/${c.termOut} -> .${rIdx + 1}`);
       }
@@ -671,14 +762,15 @@ function generateControlSchematicSVG(forExport) {
     svg += `<line x1="${x}" y1="${yOut + 18}" x2="${x}" y2="${yN}" stroke="#2563eb" stroke-width="${rr.energized ? 2.4 : 1.6}"/>`;
     svg += `<circle cx="${x}" cy="${yN}" r="3.2" fill="#2563eb"/>`;
 
-    // Output symbol (Coil / Timer / Lamp / Horn) — clickable in Edit Mode!
+    // Output symbol (Coil / Timer / Counter / Lamp / Horn) — clickable in Edit Mode!
     const out = rung.output || { tag: '-K', label: '', kind: 'coil', termIn: 'A1', termOut: 'A2', color: '#2563eb' };
     const isEdit = !forExport && ctrlEditor.mode === 'edit';
     const outSelected = isEdit && ctrlEditor.selectedRungOutId === rung.id;
     const isTimerDone = out.kind === 'timer' && Boolean(ctrlSimTimerDone[out.tag]);
+    const isCounterDone = out.kind === 'counter' && Boolean(ctrlSimCounterQ[out.tag]);
     const timerRem = out.kind === 'timer' ? ctrlSimTimerRem[out.tag] : undefined;
-    const activeFill = (rr.energized || isTimerDone) ? (out.color || '#2563eb') : '#ffffff';
-    const activeStroke = (rr.energized || isTimerDone) ? (out.color || '#2563eb') : ink;
+    const activeFill = (rr.energized || isTimerDone || isCounterDone) ? (out.color || '#2563eb') : '#ffffff';
+    const activeStroke = (rr.energized || isTimerDone || isCounterDone) ? (out.color || '#2563eb') : ink;
 
     svg += `<g ${isEdit ? `class="ctrl-out-clickable" data-ctrl-out-rung="${esc(rung.id)}" style="cursor:pointer;"` : ''}>`;
     if (outSelected) svg += `<rect x="${x - 28}" y="${yOut - 24}" width="118" height="48" rx="7" class="ctrl-selected-ring"/>`;
@@ -692,8 +784,16 @@ function generateControlSchematicSVG(forExport) {
     } else if (out.kind === 'horn') {
       if (rr.energized) svg += `<circle cx="${x}" cy="${yOut}" r="24" fill="#dc2626" opacity="0.22"/>`;
       svg += `<polygon points="${x - 14},${yOut - 10} ${x + 2},${yOut - 10} ${x + 14},${yOut - 17} ${x + 14},${yOut + 17} ${x + 2},${yOut + 10} ${x - 14},${yOut + 10}" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2"/>`;
+    } else if (out.kind === 'counter') {
+      // IEC 61131-3 Counter Function Block (CTU / CTD)
+      const pv = Math.max(1, Number(out.presetVal) || 5);
+      const cv = typeof ctrlSimCounterCV[out.tag] === 'number' ? ctrlSimCounterCV[out.tag] : (out.counterMode === 'CTD' ? pv : 0);
+      if (isCounterDone) svg += `<rect x="${x - 28}" y="${yOut - 21}" width="56" height="42" rx="5" fill="${out.color || '#0284c7'}" opacity="0.2"/>`;
+      svg += `<rect x="${x - 23}" y="${yOut - 16}" width="46" height="32" rx="2" fill="${isCounterDone ? (out.color || '#0284c7') : '#ffffff'}" stroke="${activeStroke}" stroke-width="2.2"/>`;
+      svg += `<text x="${x}" y="${yOut - 4}" text-anchor="middle" font-size="7.5" font-weight="800" font-family="monospace" fill="${isCounterDone ? '#e0f2fe' : '#0284c7'}">${esc(out.counterMode || 'CTU')}</text>`;
+      svg += `<text x="${x}" y="${yOut + 9}" text-anchor="middle" font-size="9.5" font-weight="900" font-family="monospace" fill="${isCounterDone ? '#ffffff' : ink}">${cv}/${pv}</text>`;
     } else if (out.kind === 'timer') {
-      // IEC Timer Coil (rectangle with [X] compartment on left + live countdown)
+      // IEC Timer Coil (TON / TOF / TP with live countdown)
       if (rr.energized || isTimerDone) svg += `<rect x="${x - 26}" y="${yOut - 20}" width="52" height="40" rx="5" fill="${out.color || '#7c3aed'}" opacity="0.18"/>`;
       svg += `<rect x="${x - 21}" y="${yOut - 15}" width="42" height="30" rx="2" fill="${activeFill}" stroke="${activeStroke}" stroke-width="2.2"/>`;
       svg += `<line x1="${x - 9}" y1="${yOut - 15}" x2="${x - 9}" y2="${yOut + 15}" stroke="${(rr.energized || isTimerDone) ? '#ffffff' : activeStroke}" stroke-width="1.4"/>`;
@@ -709,7 +809,7 @@ function generateControlSchematicSVG(forExport) {
 
     svg += `<text x="${x + 7}" y="${yOut - 19}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termIn || 'A1')}</text>`;
     svg += `<text x="${x + 7}" y="${yOut + 28}" text-anchor="start" font-size="9" font-family="monospace" fill="${muted}">${esc(out.termOut || 'A2')}</text>`;
-    svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${(rr.energized || isTimerDone) ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
+    svg += `<text x="${x + 26}" y="${yOut - 2}" text-anchor="start" font-size="11.5" font-weight="800" font-family="monospace" fill="${(rr.energized || isTimerDone || isCounterDone) ? (out.color || '#2563eb') : ink}">${esc(out.tag)}</text>`;
     svg += ctrlHeText(x + 26, yOut + 11, 'right-of', `font-size="9.5" fill="${muted}"`, out.label || '');
     svg += `</g>`;
 
@@ -796,10 +896,11 @@ function findContactRefById(scheme, cid) {
 function makeNewContactFromDef(scheme, def) {
   const coils = getAvailableTagsByKind(scheme, ['coil'], '-K1');
   const timers = getAvailableTagsByKind(scheme, ['timer'], '-KT1');
+  const counters = getAvailableTagsByKind(scheme, ['counter'], '-KC1');
   const overloads = getAvailableTagsByKind(scheme, ['overload_nc'], '-F2');
   const newContact = {
     id: uid('cc'),
-    tag: def.isAux ? coils[0] : (def.isTimerAux ? timers[0] : (def.isOverloadNo ? overloads[0] : nextControlTag(scheme, def.prefix))),
+    tag: def.isAux ? coils[0] : (def.isTimerAux ? timers[0] : (def.isCounterAux ? counters[0] : (def.isOverloadNo ? overloads[0] : nextControlTag(scheme, def.prefix)))),
     label: def.name.replace(/\s*\([^)]*\)\s*/g, '').trim(),
     kind: def.kind,
     termIn: def.termIn,
@@ -807,6 +908,7 @@ function makeNewContactFromDef(scheme, def) {
   };
   if (def.isAux) newContact.coilRef = coils[0];
   else if (def.isTimerAux) newContact.coilRef = timers[0];
+  else if (def.isCounterAux) newContact.coilRef = counters[0];
   else if (def.isOverloadNo) newContact.linkTag = overloads[0];
   else {
     newContact.state = Boolean(def.defState);
@@ -1044,6 +1146,7 @@ function renderControlEditBox() {
         <label class="text-[10px] text-[var(--muted-foreground)]">סוג<select id="inp-oe-kind" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]">
           <option value="coil" ${out.kind === 'coil' ? 'selected' : ''}>מגען (Coil)</option>
           <option value="timer" ${out.kind === 'timer' ? 'selected' : ''}>טיימר (Timer)</option>
+          <option value="counter" ${out.kind === 'counter' ? 'selected' : ''}>מונה (Counter)</option>
           <option value="lamp" ${out.kind === 'lamp' ? 'selected' : ''}>נורית (Lamp)</option>
           <option value="horn" ${out.kind === 'horn' ? 'selected' : ''}>צופר (Horn)</option>
         </select></label>
@@ -1051,9 +1154,21 @@ function renderControlEditBox() {
       <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור יציאה<input id="inp-oe-label" type="text" value="${esc(out.label || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
       <label class="block text-[10px] text-[var(--muted-foreground)]">כותרת ענף<input id="inp-oe-title" type="text" value="${esc(rung.title || '')}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] text-[var(--foreground)]"/></label>
       ${out.kind === 'timer' ? `<div class="grid grid-cols-2 gap-1">
-        <label class="text-[10px] text-[var(--muted-foreground)]">השהיה (שניות)<input id="inp-oe-delay" type="number" min="1" max="60" value="${Number(out.delaySec) || 3}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
-        <label class="text-[10px] text-[var(--muted-foreground)]">מצב טיימר<select id="inp-oe-tmode" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px] text-[var(--foreground)]"><option value="TON" ${out.timerMode !== 'TOF' ? 'selected' : ''}>TON (השהיית הפעלה)</option><option value="TOF" ${out.timerMode === 'TOF' ? 'selected' : ''}>TOF (השהיית כיבוי)</option></select></label>
+        <label class="text-[10px] text-[var(--muted-foreground)]">השהיה PT (שנ׳)<input id="inp-oe-delay" type="number" min="1" max="60" value="${Number(out.delaySec) || 3}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
+        <label class="text-[10px] text-[var(--muted-foreground)]">מצב טיימר<select id="inp-oe-tmode" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px] text-[var(--foreground)]">
+          <option value="TON" ${(!out.timerMode || out.timerMode === 'TON') ? 'selected' : ''}>TON (השהיית הפעלה)</option>
+          <option value="TOF" ${out.timerMode === 'TOF' ? 'selected' : ''}>TOF (השהיית כיבוי)</option>
+          <option value="TP" ${out.timerMode === 'TP' ? 'selected' : ''}>TP (פולס קבוע)</option>
+        </select></label>
       </div>` : ''}
+      ${out.kind === 'counter' ? `<div class="grid grid-cols-2 gap-1">
+        <label class="text-[10px] text-[var(--muted-foreground)]">ערך יעד (PV)<input id="inp-oe-pv" type="number" min="1" max="999" value="${Number(out.presetVal) || 3}" class="w-full px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono ltr-num text-[11px] text-[var(--foreground)]"/></label>
+        <label class="text-[10px] text-[var(--muted-foreground)]">מצב מונה<select id="inp-oe-cmode" class="w-full px-1 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] font-mono text-[11px] text-[var(--foreground)]">
+          <option value="CTU" ${out.counterMode !== 'CTD' ? 'selected' : ''}>CTU (ספירה עולה)</option>
+          <option value="CTD" ${out.counterMode === 'CTD' ? 'selected' : ''}>CTD (ספירה יורדת)</option>
+        </select></label>
+      </div>
+      <button id="btn-oe-creset" type="button" class="w-full py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[10.5px] font-semibold">↺ אפס מונה (${esc(out.tag)})</button>` : ''}
       <div class="flex items-center gap-1 flex-wrap pt-0.5">
         ${colors.map(cl => `<button type="button" data-oe-col="${cl.v}" title="${cl.n}" style="width:18px;height:18px;border-radius:999px;background:${cl.v};border:${out.color === cl.v ? '2px solid #0f172a' : '1px solid #cbd5e1'};"></button>`).join('')}
       </div>
@@ -1069,12 +1184,20 @@ function renderControlEditBox() {
         if (dEl) out.delaySec = Math.max(1, Math.min(60, Number(dEl.value) || 3));
         if (mEl) out.timerMode = mEl.value;
       }
+      if (out.kind === 'counter') {
+        const pvEl = document.getElementById('inp-oe-pv');
+        const cmEl = document.getElementById('inp-oe-cmode');
+        if (pvEl) out.presetVal = Math.max(1, Math.min(999, Math.round(Number(pvEl.value) || 3)));
+        if (cmEl) out.counterMode = cmEl.value;
+      }
       renderControlView();
     };
-    ['inp-oe-tag', 'inp-oe-kind', 'inp-oe-label', 'inp-oe-title', 'inp-oe-delay', 'inp-oe-tmode'].forEach(id => {
+    ['inp-oe-tag', 'inp-oe-kind', 'inp-oe-label', 'inp-oe-title', 'inp-oe-delay', 'inp-oe-tmode', 'inp-oe-pv', 'inp-oe-cmode'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', applyOut);
     });
+    const btnCReset = document.getElementById('btn-oe-creset');
+    if (btnCReset) btnCReset.addEventListener('click', () => resetControlCounter(out.tag));
     box.querySelectorAll('[data-oe-col]').forEach(b => b.addEventListener('click', () => { out.color = b.getAttribute('data-oe-col'); renderControlView(); }));
     const bc = document.getElementById('btn-ctrl-edit-close');
     if (bc) bc.addEventListener('click', () => { ctrlEditor.selectedRungOutId = null; renderControlView(); });
@@ -1091,10 +1214,12 @@ function renderControlEditBox() {
   const c = ref.contact;
   const isAux = c.kind === 'aux_no' || c.kind === 'aux_nc';
   const isTimerAux = c.kind === 'timer_aux_no' || c.kind === 'timer_aux_nc';
+  const isCounterAux = c.kind === 'counter_aux_no' || c.kind === 'counter_aux_nc';
   const isOvNo = c.kind === 'overload_no';
   const refTags = isAux ? getAvailableTagsByKind(scheme, ['coil'], '-K1')
     : (isTimerAux ? getAvailableTagsByKind(scheme, ['timer'], '-KT1')
-    : (isOvNo ? getAvailableTagsByKind(scheme, ['overload_nc'], '-F2') : []));
+    : (isCounterAux ? getAvailableTagsByKind(scheme, ['counter'], '-KC1')
+    : (isOvNo ? getAvailableTagsByKind(scheme, ['overload_nc'], '-F2') : [])));
 
   box.classList.remove('hidden');
   box.innerHTML = `
@@ -1151,6 +1276,18 @@ function renderControlEditBox() {
   if (btnDel) btnDel.addEventListener('click', () => deleteControlContact(c.id));
 }
 
+function resetControlCounter(tag) {
+  const scheme = ensureControlScheme();
+  const rung = (scheme.rungs || []).find(r => r.output && r.output.tag === tag);
+  const mode = (rung && rung.output && rung.output.counterMode === 'CTD') ? 'CTD' : 'CTU';
+  const pv = Math.max(1, Number(rung && rung.output && rung.output.presetVal) || 3);
+  ctrlSimCounterCV[tag] = mode === 'CTD' ? pv : 0;
+  ctrlSimCounterQ[tag] = false;
+  ctrlSimCounterPrevIn[tag] = false;
+  renderControlView();
+  showToast(`↺ מונה ${tag} אופס`);
+}
+
 function renderControlView() {
   const host = document.getElementById('control-svg-host');
   if (!host) return;
@@ -1187,7 +1324,13 @@ function renderControlView() {
   host.querySelectorAll('.ctrl-out-clickable').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      ctrlEditor.selectedRungOutId = el.getAttribute('data-ctrl-out-rung');
+      const rid = el.getAttribute('data-ctrl-out-rung');
+      const rung = (scheme.rungs || []).find(r => r.id === rid);
+      if (ctrlEditor.mode === 'sim' && rung && rung.output && rung.output.kind === 'counter') {
+        resetControlCounter(rung.output.tag);
+        return;
+      }
+      ctrlEditor.selectedRungOutId = rid;
       ctrlEditor.selectedCid = null;
       const pal = document.getElementById('ctrl-palette');
       if (pal) pal.classList.remove('hidden');
@@ -1289,10 +1432,18 @@ function renderControlView() {
       const rr = sim.rungResults[i] || { energized: false };
       const out = r.output || {};
       const isT = out.kind === 'timer';
-      const done = isT ? Boolean(ctrlSimTimerDone[out.tag]) : rr.energized;
+      const isC = out.kind === 'counter';
+      const done = isT ? Boolean(ctrlSimTimerDone[out.tag])
+        : (isC ? Boolean(ctrlSimCounterQ[out.tag]) : rr.energized);
       const rem = isT ? ctrlSimTimerRem[out.tag] : undefined;
-      const badgeTxt = (typeof rem === 'number' && rem > 0) ? `${rem.toFixed(1)}s` : (done ? 'ON' : 'OFF');
-      const pillStyle = done ? 'background:#16a34a;color:#ffffff;' : ((typeof rem === 'number' && rem > 0) ? 'background:#7c3aed;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);');
+      const pv = isC ? Math.max(1, Number(out.presetVal) || 3) : 0;
+      const cv = isC ? (typeof ctrlSimCounterCV[out.tag] === 'number' ? ctrlSimCounterCV[out.tag] : (out.counterMode === 'CTD' ? pv : 0)) : 0;
+      const badgeTxt = isC
+        ? `${cv}/${pv} ${done ? 'Q' : ''}`.trim()
+        : ((typeof rem === 'number' && rem > 0) ? `${rem.toFixed(1)}s` : (done ? 'ON' : 'OFF'));
+      const pillStyle = done
+        ? 'background:#16a34a;color:#ffffff;'
+        : (isC ? 'background:#0284c7;color:#ffffff;' : ((typeof rem === 'number' && rem > 0) ? 'background:#7c3aed;color:#ffffff;' : 'background:var(--secondary);color:var(--muted-foreground);'));
       return `<div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${done ? (out.color || '#16a34a') : '#94a3b8'};"></span>
@@ -1309,6 +1460,7 @@ function renderControlView() {
   }
 
   renderControlPalette();
+  if (typeof refreshPlcCodesysModal === 'function') refreshPlcCodesysModal();
 }
 
 function initControlTab() {
@@ -1349,10 +1501,17 @@ function initControlTab() {
   if (addCoil) addCoil.addEventListener('click', () => addCustomControlRung('coil'));
   const addTimer = document.getElementById('btn-ctrl-add-timer');
   if (addTimer) addTimer.addEventListener('click', () => addCustomControlRung('timer'));
+  const addCounter = document.getElementById('btn-ctrl-add-counter');
+  if (addCounter) addCounter.addEventListener('click', () => addCustomControlRung('counter'));
   const addLamp = document.getElementById('btn-ctrl-add-lamp');
   if (addLamp) addLamp.addEventListener('click', () => addCustomControlRung('lamp'));
   const addHorn = document.getElementById('btn-ctrl-add-horn');
   if (addHorn) addHorn.addEventListener('click', () => addCustomControlRung('horn'));
+
+  const codesysBtn = document.getElementById('btn-ctrl-codesys');
+  if (codesysBtn) codesysBtn.addEventListener('click', () => {
+    if (typeof openPlcCodesysModal === 'function') openPlcCodesysModal('watch');
+  });
 
   const pwrBtn = document.getElementById('btn-ctrl-power');
   if (pwrBtn) pwrBtn.addEventListener('click', () => {

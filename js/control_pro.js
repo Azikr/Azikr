@@ -240,6 +240,7 @@ function computeControlBOQRows(targetBoard) {
     const out = r.output;
     if (out) {
       if (out.kind === 'timer') reg(out.tag, 'ctrl||timer');
+      else if (out.kind === 'counter') reg(out.tag, 'ctrl||counter');
       else if (out.kind === 'lamp') reg(out.tag, 'ctrl||lamp');
       else if (out.kind === 'horn') reg(out.tag, 'ctrl||horn');
       else reg(out.tag, 'ctrl||coil');
@@ -263,6 +264,7 @@ function computeControlBOQRows(targetBoard) {
   const labels = {
     'ctrl||coil':     'מגען פיקוד / כוח 230V AC (DIN)',
     'ctrl||timer':    'טיימר השהיה / שעון שבת (DIN)',
+    'ctrl||counter':  'מונה פולסים דיגיטלי CTU/CTD (DIN)',
     'ctrl||lamp':     'נורית חיווי LED ללוח פיקוד (22mm)',
     'ctrl||horn':     'צופר / זמזם התראה ללוח פיקוד',
     'ctrl||mcb':      'מא״ז פיקוד 1P 6A (DIN)',
