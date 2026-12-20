@@ -139,7 +139,10 @@ function setView(viewName) {
   else if (viewName === 'floorplan') setTimeout(refreshFpForViewport, 30);
   else if (viewName === 'boq') renderPricedBOQ();
   else if (viewName === 'ev') renderEvView();
-  else if (viewName === 'control' && typeof renderControlView === 'function') renderControlView();
+  else if (viewName === 'control') {
+    if (typeof closeInspector === 'function') closeInspector();
+    if (typeof renderControlView === 'function') renderControlView();
+  }
 }
 
 function addNewCircuit(preferredRcdId, count, keepSelection) {
