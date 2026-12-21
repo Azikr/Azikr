@@ -216,7 +216,7 @@ function renderRcdSymbol(cx, yTop) {
   `;
 }
 
-const SLD_MAX_SLOTS_PER_SHEET = 14;
+const SLD_MAX_SLOTS_PER_SHEET = 12;
 
 function buildSLDSheets() {
   const groupOrder = [];
@@ -359,22 +359,12 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
 
   const groupOrder = sheets[sheetIdx].groups;
 
-  // Order groups visually left-to-right on canvas (in RTL: F1 rightmost, F2 to its left, etc.)
+  // Fixed IEC 61082 Standard Form Sheet: always 12 uniform circuit columns aligned 1:1 with Title Block
+  const FIXED_SLOTS = SLD_MAX_SLOTS_PER_SHEET;
   const colW = isCompact ? 136 : 146;
-  const minRcdGroupW = 240;
-  const visualGroups = (flowRtl ? [...groupOrder].reverse() : [...groupOrder]).map(entry => {
-    const slotCount = Math.max(1, entry.items.length);
-    const gWidth = entry.kind === 'rcd' ? Math.max(minRcdGroupW, slotCount * colW) : (slotCount * colW);
-    return { ...entry, slotCount, gWidth };
-  });
-
-  const totalGroupsW = visualGroups.reduce((acc, g) => acc + g.gWidth, 0);
-  const actualCircuitsSpan = Math.max(minRcdGroupW, totalGroupsW);
   const headerColW = showTable ? 124 : 0;
-  const padSide = totalSheets > 1 ? 68 : 44;
-  const needsWideAux = isFirstSheet && state.meta.hasMeter && state.meta.hasPhaseRelay;
-  const innerCircuitsW = Math.max(needsWideAux ? 960 : 760, actualCircuitsSpan);
-  const baseW = Math.max(needsWideAux ? 1200 : 1060, innerCircuitsW + headerColW + padSide * 2 + 24);
+  const tbLeftFixed = 32;
+  const baseW = tbLeftFixed * 2 + headerColW + FIXED_SLOTS * colW;
 
   const topOff = isFirstSheet && state.meta.hasTransferSwitch ? 64 : 0;
   const mainRcdOff = isFirstSheet && state.meta.hasMainRcd ? 76 : 0;
@@ -439,44 +429,43 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     lastSvgHeight = H;
   }
 
-  // Compute X range for circuit area (leaving space for RTL/LTR row headers)
-  const circuitsAreaLeft = flowRtl ? padSide + 12 : padSide + 12 + headerColW;
-  const circuitsAreaRight = flowRtl ? W - padSide - 12 - headerColW : W - padSide - 12;
-  const extraSlack = Math.max(0, (circuitsAreaRight - circuitsAreaLeft) - actualCircuitsSpan);
-  const startEdgeX = circuitsAreaLeft + extraSlack / 2;
-  const centerX = startEdgeX + actualCircuitsSpan / 2;
+  // Exact 1:1 horizontal alignment with bottom ISO 7200 Title Block [tbLeftFixed .. W - tbLeftFixed]
+  const tbWFixed = W - tbLeftFixed * 2;
+  const circuitsAreaLeft = flowRtl ? tbLeftFixed : (tbLeftFixed + headerColW);
+  const circuitsAreaRight = flowRtl ? (tbLeftFixed + tbWFixed - headerColW) : (tbLeftFixed + tbWFixed);
+  const actualCircuitsSpan = circuitsAreaRight - circuitsAreaLeft;
+  const fixedSlotW = actualCircuitsSpan / FIXED_SLOTS;
+  const startEdgeX = circuitsAreaLeft;
+  const centerX = tbLeftFixed + tbWFixed / 2;
 
-  // Assign exact non-overlapping horizontal coordinates to every group & circuit slot
-  let curX = startEdgeX;
+  // Assign each group & circuit to its exact column on the fixed 12-slot sheet grid
   const groupGeo = [];
   const visualSlots = [];
+  let slotCursor = 0;
 
-  visualGroups.forEach(entry => {
-    const leftX = curX;
-    const rightX = curX + entry.gWidth;
-    curX = rightX;
+  groupOrder.forEach(entry => {
+    const slotCount = Math.max(1, entry.items.length);
+    const gWidth = slotCount * fixedSlotW;
+    const rightX = flowRtl ? (circuitsAreaRight - slotCursor * fixedSlotW) : (circuitsAreaLeft + (slotCursor + slotCount) * fixedSlotW);
+    const leftX = rightX - gWidth;
+    slotCursor += slotCount;
 
-    const slotW = entry.gWidth / entry.slotCount;
     const itemXs = [];
-
     if (entry.items.length === 0) {
       const cx = (leftX + rightX) / 2;
-      visualSlots.push({ cx, colLeft: leftX, colWidth: entry.gWidth, emptyForGroup: entry.group });
+      visualSlots.push({ cx, colLeft: leftX, colWidth: gWidth, emptyForGroup: entry.group });
     } else {
       entry.items.forEach((item, j) => {
-        const colLeft = flowRtl ? (rightX - (j + 1) * slotW) : (leftX + j * slotW);
-        const cx = colLeft + slotW / 2;
+        const colLeft = flowRtl ? (rightX - (j + 1) * fixedSlotW) : (leftX + j * fixedSlotW);
+        const cx = colLeft + fixedSlotW / 2;
         itemXs.push(cx);
-        visualSlots.push({ cx, colLeft, colWidth: slotW, c: item.c, origIdx: item.origIdx });
+        visualSlots.push({ cx, colLeft, colWidth: fixedSlotW, c: item.c, origIdx: item.origIdx });
       });
     }
 
     const midX = (leftX + rightX) / 2;
-    const rcdX = (visualGroups.length === 1 && entry.kind === 'rcd')
-      ? midX
-      : Math.max(leftX + 34, Math.min(midX, rightX - 188));
-
-    groupGeo.push({ ...entry, leftX, rightX, rcdX, itemXs });
+    const rcdX = Math.max(leftX + 34, Math.min(midX, rightX - 188));
+    groupGeo.push({ ...entry, slotCount, gWidth, leftX, rightX, rcdX, itemXs });
   });
 
   // Determine if single-RCD direct feed or multi-group upper busbar
@@ -1085,15 +1074,13 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   });
 
   // =====================================================================
-  // 5. STRUCTURED CIRCUIT DATA TABLE STRIP (ALIGNED WITH COLUMNS)
+  // 5. STRUCTURED CIRCUIT DATA TABLE STRIP (FIXED 12-SLOT GRID ALIGNED 1:1 TO TITLE BLOCK)
   // =====================================================================
   if (showTable) {
-    const tblLeft = startEdgeX;
-    const tblRight = startEdgeX + totalGroupsW;
-    const hdrX = flowRtl ? tblRight : (tblLeft - headerColW);
-    const fullLeft = Math.min(tblLeft, hdrX);
-    const fullRight = Math.max(tblRight, hdrX + headerColW);
-    const fullW = fullRight - fullLeft;
+    const fullLeft = tbLeftFixed;
+    const fullRight = tbLeftFixed + tbWFixed;
+    const fullW = tbWFixed;
+    const hdrX = flowRtl ? (fullRight - headerColW) : fullLeft;
 
     const rcdTagMap = new Map(state.rcdGroups.map((g, i) => [g.id, `F${i + 1}`]));
 
@@ -1119,11 +1106,16 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       ry += rd.h;
     });
 
+    // Draw all 12 fixed column dividers so unused slots remain clean empty grid cells
+    for (let si = 1; si < FIXED_SLOTS; si++) {
+      const gx = circuitsAreaLeft + si * fixedSlotW;
+      svg += `<line x1="${gx}" y1="${yTableTop}" x2="${gx}" y2="${yTableTop + tableH}" stroke="var(--cad-grid)" stroke-width="1"/>`;
+    }
+
     visualSlots.forEach((slot) => {
       const cx = slot.cx;
       const colLeft = slot.colLeft;
       const cellW = slot.colWidth;
-      svg += `<line x1="${colLeft}" y1="${yTableTop}" x2="${colLeft}" y2="${yTableTop + tableH}" stroke="var(--cad-grid)" stroke-width="1"/>`;
 
       if (slot.emptyForGroup) {
         svg += svgTextHe(cx, yTableTop + tableH / 2 + 4, 'center', 'font-size="12" fill="var(--cad-muted)"', '—');
