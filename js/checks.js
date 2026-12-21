@@ -1337,16 +1337,16 @@ function autoBalancePhases(silent) {
 
 // Israeli Standard Smart Auto Circuit & EV Load Presets
 const SMART_CIRCUIT_PRESETS = [
-  { id: 'lighting',  icon: 'lighting', label: '💡 תאורה / מאור',      defName: 'תאורה',              poles: '1P', amps: 10, curve: 'C', kw: 0.8,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
-  { id: 'sockets',   icon: 'socket',   label: '🔌 שקעים כללי',        defName: 'שקעים כללי',         poles: '1P', amps: 16, curve: 'C', kw: 2.2,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
-  { id: 'power',     icon: 'socket',   label: '🍳 שקע כוח (תנור/מדיח)', defName: 'שקע כוח מטבח',      poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 16, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
-  { id: 'boiler',    icon: 'boiler',   label: '🚿 דוד שמש / חימום',   defName: 'דוד שמש',            poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
-  { id: 'ac_1p',     icon: 'ac',       label: '❄️ מזגן עילי (1P)',    defName: 'מזגן עילי',          poles: '1P', amps: 16, curve: 'C', kw: 2.0,  len: 20, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
-  { id: 'ac_3p',     icon: 'ac',       label: '❄️ מזגן מיני מרכזי (3P)', defName: 'מזגן מיני מרכזי', poles: '3P', amps: 16, curve: 'C', kw: 5.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
-  { id: 'induction', icon: 'stove',    label: '🔥 כיריים אינדוקציה',  defName: 'כיריים אינדוקציה',   poles: '3P', amps: 16, curve: 'C', kw: 7.4,  len: 15, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
-  { id: 'ev_11',     icon: 'ev',       label: '🚗 עמדת EV 11kW',      defName: 'עמדת טעינה EV 11kW', poles: '3P', amps: 20, curve: 'C', kw: 11.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
-  { id: 'ev_22',     icon: 'ev',       label: '⚡ עמדת EV 22kW',      defName: 'עמדת טעינה EV 22kW', poles: '3P', amps: 32, curve: 'C', kw: 22.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
-  { id: 'shutter',   icon: 'shutter',  label: '🪟 תריסים / תקשורת',   defName: 'תריסים חשמליים',     poles: '1P', amps: 10, curve: 'C', kw: 0.6,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
+  { id: 'lighting',  icon: 'lighting', label: 'תאורה / מאור',          defName: 'תאורה',              poles: '1P', amps: 10, curve: 'C', kw: 0.8,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+  { id: 'sockets',   icon: 'socket',   label: 'שקעים כללי',            defName: 'שקעים כללי',         poles: '1P', amps: 16, curve: 'C', kw: 2.2,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+  { id: 'power',     icon: 'socket',   label: 'שקע כוח (תנור/מדיח)',   defName: 'שקע כוח מטבח',      poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 16, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'boiler',    icon: 'boiler',   label: 'דוד שמש / חימום',       defName: 'דוד שמש',            poles: '1P', amps: 16, curve: 'C', kw: 2.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'ac_1p',     icon: 'ac',       label: 'מזגן עילי (1P)',        defName: 'מזגן עילי',          poles: '1P', amps: 16, curve: 'C', kw: 2.0,  len: 20, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 3, is3P: false, ev: false },
+  { id: 'ac_3p',     icon: 'ac',       label: 'מזגן מיני מרכזי (3P)',  defName: 'מזגן מיני מרכזי',   poles: '3P', amps: 16, curve: 'C', kw: 5.5,  len: 22, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+  { id: 'induction', icon: 'stove',    label: 'כיריים אינדוקציה',      defName: 'כיריים אינדוקציה',   poles: '3P', amps: 16, curve: 'C', kw: 7.4,  len: 15, rcdType: 'A', cable: 'NYY (ירוק)',           cores: 5, is3P: true,  ev: false },
+  { id: 'ev_11',     icon: 'ev',       label: 'עמדת EV 11kW',          defName: 'עמדת טעינה EV 11kW', poles: '3P', amps: 20, curve: 'C', kw: 11.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+  { id: 'ev_22',     icon: 'ev',       label: 'עמדת EV 22kW',          defName: 'עמדת טעינה EV 22kW', poles: '3P', amps: 32, curve: 'C', kw: 22.0, len: 30, rcdType: 'B', cable: 'XLPE (שחור)',          cores: 5, is3P: true,  ev: true  },
+  { id: 'shutter',   icon: 'shutter',  label: 'תריסים / תקשורת',       defName: 'תריסים חשמליים',     poles: '1P', amps: 10, curve: 'C', kw: 0.6,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
 ];
 
 // Auto-select Israeli MCB, Cable Cross-Section, RCD Type, Phase & EV DLM recommendations!

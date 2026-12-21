@@ -10,16 +10,16 @@
 
 // Extra Israeli-standard load presets (same shape as SMART_CIRCUIT_PRESETS — also enrich the Smart Circuit panel)
 const LIB_EXTRA_PRESETS = [
-  { id: 'garden_light',   icon: 'lighting', label: '🌳 תאורת גינה IP65',        defName: 'תאורת גינה',           poles: '1P', amps: 10, curve: 'C', kw: 0.4, len: 30, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
-  { id: 'outdoor_socket', icon: 'socket',   label: '☔ שקע חוץ IP44',           defName: 'שקע חוץ מוגן',          poles: '1P', amps: 16, curve: 'C', kw: 2.0, len: 20, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
-  { id: 'laundry',        icon: 'socket',   label: '🧺 מכונת כביסה / מייבש',    defName: 'כביסה ומייבש',          poles: '1P', amps: 16, curve: 'C', kw: 2.5, len: 15, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
-  { id: 'heat_pump',      icon: 'ac',       label: '♨️ משאבת חום / VRF (3P)',   defName: 'משאבת חום VRF',         poles: '3P', amps: 20, curve: 'C', kw: 8.0, len: 25, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
-  { id: 'inst_heater',    icon: 'boiler',   label: '🔥 מחמם מים מיידי (3P)',    defName: 'מחמם מים מיידי',        poles: '3P', amps: 20, curve: 'C', kw: 9.0, len: 15, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
-  { id: 'water_pump',     icon: 'motor',    label: '💧 משאבת מים / ביוב',        defName: 'משאבת מים',             poles: '1P', amps: 16, curve: 'D', kw: 1.1, len: 25, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
-  { id: 'pool_pump',      icon: 'motor',    label: '🏊 משאבת בריכה (3P)',        defName: 'משאבת בריכה',           poles: '3P', amps: 16, curve: 'D', kw: 2.2, len: 30, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
-  { id: 'gate_motor',     icon: 'motor',    label: '🚪 מנוע שער חשמלי',          defName: 'מנוע שער',              poles: '1P', amps: 10, curve: 'C', kw: 0.5, len: 35, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
-  { id: 'jacuzzi',        icon: 'motor',    label: '🛁 ג׳קוזי / ספא',            defName: 'ג׳קוזי',                poles: '1P', amps: 20, curve: 'C', kw: 3.5, len: 20, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
-  { id: 'comm_rack',      icon: 'comm',     label: '📡 ארון תקשורת / ראוטר',     defName: 'ארון תקשורת',           poles: '1P', amps: 10, curve: 'C', kw: 0.3, len: 12, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
+  { id: 'garden_light',   icon: 'lighting', label: 'תאורת גינה IP65',        defName: 'תאורת גינה',           poles: '1P', amps: 10, curve: 'C', kw: 0.4, len: 30, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
+  { id: 'outdoor_socket', icon: 'socket',   label: 'שקע חוץ IP44',           defName: 'שקע חוץ מוגן',          poles: '1P', amps: 16, curve: 'C', kw: 2.0, len: 20, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
+  { id: 'laundry',        icon: 'socket',   label: 'מכונת כביסה / מייבש',    defName: 'כביסה ומייבש',          poles: '1P', amps: 16, curve: 'C', kw: 2.5, len: 15, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
+  { id: 'heat_pump',      icon: 'ac',       label: 'משאבת חום / VRF (3P)',   defName: 'משאבת חום VRF',         poles: '3P', amps: 20, curve: 'C', kw: 8.0, len: 25, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
+  { id: 'inst_heater',    icon: 'boiler',   label: 'מחמם מים מיידי (3P)',    defName: 'מחמם מים מיידי',        poles: '3P', amps: 20, curve: 'C', kw: 9.0, len: 15, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
+  { id: 'water_pump',     icon: 'motor',    label: 'משאבת מים / ביוב',        defName: 'משאבת מים',             poles: '1P', amps: 16, curve: 'D', kw: 1.1, len: 25, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
+  { id: 'pool_pump',      icon: 'motor',    label: 'משאבת בריכה (3P)',        defName: 'משאבת בריכה',           poles: '3P', amps: 16, curve: 'D', kw: 2.2, len: 30, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 5, is3P: true,  ev: false },
+  { id: 'gate_motor',     icon: 'motor',    label: 'מנוע שער חשמלי',          defName: 'מנוע שער',              poles: '1P', amps: 10, curve: 'C', kw: 0.5, len: 35, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
+  { id: 'jacuzzi',        icon: 'motor',    label: 'ג׳קוזי / ספא',            defName: 'ג׳קוזי',                poles: '1P', amps: 20, curve: 'C', kw: 3.5, len: 20, rcdType: 'A', cable: 'NYY (ירוק)',            cores: 3, is3P: false, ev: false },
+  { id: 'comm_rack',      icon: 'comm',     label: 'ארון תקשורת / ראוטר',     defName: 'ארון תקשורת',           poles: '1P', amps: 10, curve: 'C', kw: 0.3, len: 12, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false }
 ];
 if (typeof SMART_CIRCUIT_PRESETS !== 'undefined' && Array.isArray(SMART_CIRCUIT_PRESETS)) {
   LIB_EXTRA_PRESETS.forEach(p => { if (!SMART_CIRCUIT_PRESETS.some(x => x.id === p.id)) SMART_CIRCUIT_PRESETS.push(p); });
