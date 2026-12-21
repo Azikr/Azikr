@@ -15,42 +15,68 @@
   <link rel="stylesheet" href="./styles.css" />
   <style>
     * { box-sizing: border-box; }
-    /* Refined modern CAD light & dark surface tokens (honors OS prefers-color-scheme AND manual toggle) */
+    /* Pro Engineering CAD Graphite Palette (AutoCAD / EPLAN aesthetic — crisp, neutral, non-glossy) */
     :root,
     :root[data-theme="light"] {
       color-scheme: light;
-      --background: #f8fafc;
-      --border: #e2e8f0;
-      --secondary: #f1f5f9;
-      --muted-foreground: #64748b;
+      --background: #e8eaee;
+      --content: #f5f6f8;
+      --card: #f7f8fa;
+      --sidebar: #eff1f4;
+      --border: #c8cdd6;
+      --card-border: #c8cdd6;
+      --secondary: #e2e5eb;
+      --secondary-foreground: #181a1f;
+      --foreground: #181a1f;
+      --muted-foreground: #555c68;
+      --primary: #1d4ed8;
+      --primary-foreground: #ffffff;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         color-scheme: dark;
-        --background: #0f172a;
-        --content: #1e293b;
-        --card: #1e293b;
-        --sidebar: #111827;
-        --card-border: #334155;
-        --border: #334155;
-        --foreground: #f8fafc;
-        --muted-foreground: #94a3b8;
-        --secondary: #334155;
-        --secondary-foreground: #f8fafc;
+        --background: #1a1b1e;
+        --content: #222428;
+        --card: #24262b;
+        --sidebar: #1e2024;
+        --card-border: #363940;
+        --border: #363940;
+        --foreground: #e5e7eb;
+        --muted-foreground: #969ca8;
+        --secondary: #2e3138;
+        --secondary-foreground: #e5e7eb;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
       }
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --background: #0f172a;
-      --content: #1e293b;
-      --card: #1e293b;
-      --sidebar: #111827;
-      --card-border: #334155;
-      --border: #334155;
-      --foreground: #f8fafc;
-      --muted-foreground: #94a3b8;
-      --secondary: #334155;
-      --secondary-foreground: #f8fafc;
+      --background: #1a1b1e;
+      --content: #222428;
+      --card: #24262b;
+      --sidebar: #1e2024;
+      --card-border: #363940;
+      --border: #363940;
+      --foreground: #e5e7eb;
+      --muted-foreground: #969ca8;
+      --secondary: #2e3138;
+      --secondary-foreground: #e5e7eb;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+    }
+    /* Crisp Engineering CAD Geometry (sharp 3-4px corners, flat 1px borders, no web-app bubbles) */
+    button, input, select, textarea, .rounded-xl, .rounded-lg, .rounded-md {
+      border-radius: 4px !important;
+    }
+    .shadow-md, .shadow-lg, .shadow-xl {
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
+    }
+    #sld-sheet-bar {
+      background: var(--card) !important;
+      color: var(--foreground) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 4px !important;
+      opacity: 1 !important;
     }
     html, body {
       height: 100%;
@@ -69,21 +95,21 @@
     td.ltr-num, th.ltr-num {
       display: table-cell;
     }
-    /* Delicate drafting-desk CAD viewport dot grid */
+    /* Subtle CAD drafting-table background (clean neutral graphite / drafting grey) */
     .cad-viewport {
       touch-action: none;
       user-select: none;
       cursor: grab;
-      background-image: radial-gradient(rgba(148, 163, 184, 0.34) 1px, transparent 1px);
-      background-size: 20px 20px;
+      background-image: radial-gradient(rgba(100, 108, 120, 0.22) 1px, transparent 1px);
+      background-size: 24px 24px;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) .cad-viewport {
-        background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+        background-image: radial-gradient(rgba(160, 168, 180, 0.12) 1px, transparent 1px);
       }
     }
     :root[data-theme="dark"] .cad-viewport {
-      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(160, 168, 180, 0.12) 1px, transparent 1px);
     }
     .cad-viewport.grabbing { cursor: grabbing; }
     .cad-viewport.pan-locked { cursor: default; }
@@ -117,18 +143,18 @@
       .desk-only { display: inline; }
       .mob-only { display: none; }
     }
-    /* Sleek icon-btn & floating zoom pill */
+    /* Technical CAD toolbar button */
     .icon-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      height: 32px;
-      padding: 0 9px;
-      border-radius: 8px;
-      font-size: 12px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 4px;
+      font-size: 11.5px;
       font-weight: 500;
-      transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+      transition: background-color 110ms ease, border-color 110ms ease, opacity 110ms ease;
     }
     .icon-btn.hidden, .tool-ribbon.hidden, .ltr-num.hidden { display: none !important; }
     /* Unified responsive Pro-CAD header: 2 rows (85px) on mobile/tablet (<1340px), single 50px top bar on desktop (>=1340px) */
@@ -1017,7 +1043,8 @@
         <div id="project-boards-tabs" class="flex items-center gap-1.5"></div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="project-boards-cascade-note" class="hidden sm:inline text-[11px] text-[var(--muted-foreground)]"></span>
-          <button id="btn-boards-bar-add" type="button" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">+ לוח משנה</button>
+          <button id="btn-boards-bar-tree" type="button" title="תרשים עץ לוחות והזנות (Riser Diagram)" class="px-2 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">עץ לוחות (Riser)</button>
+          <button id="btn-boards-bar-add" type="button" title="הוסף לוח משנה או תת-לוח תחת הלוח הפעיל" class="px-2 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">+ תת-לוח</button>
         </div>
       </div>
 
@@ -1702,23 +1729,23 @@
 
       <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v85 Ultra-Clean Full-Viewport) -->
       <section id="view-control" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden p-2 gap-1.5 bg-[var(--background)]">
-        <div class="px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <div class="px-2.5 py-1 bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <strong class="text-xs sm:text-sm">🎛️ פיקוד IEC</strong>
-            <div class="inline-flex rounded-lg overflow-hidden border border-[var(--border)]" role="group" aria-label="מצב פיקוד">
+            <strong class="text-xs sm:text-sm tracking-tight">פיקוד IEC</strong>
+            <div class="inline-flex overflow-hidden border border-[var(--border)]" role="group" aria-label="מצב פיקוד">
               <button id="btn-ctrl-mode-sim" type="button" class="ctrl-seg-btn is-active" style="border:none;border-radius:0;padding:0 10px;">▶ סימולציה</button>
-              <button id="btn-ctrl-mode-edit" type="button" class="ctrl-seg-btn" style="border:none;border-radius:0;padding:0 10px;">✏️ עריכה</button>
+              <button id="btn-ctrl-mode-edit" type="button" class="ctrl-seg-btn" style="border:none;border-radius:0;padding:0 10px;">עריכה</button>
             </div>
-            <button id="btn-ctrl-palette" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold is-active">🧰 רכיבים</button>
+            <button id="btn-ctrl-palette" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold is-active">רכיבים</button>
           </div>
           <div class="flex items-center gap-1 flex-wrap">
-            <button id="btn-ctrl-codesys" type="button" title="סביבת PLC CODESYS — Watch & Force, קוד ST ומסך HMI" style="background:#0f172a;color:#38bdf8;border-color:#334155;" class="px-2.5 py-1 rounded-lg border font-bold">💻 CODESYS</button>
-            <button id="btn-ctrl-power" type="button" title="הצג/הסתר מעגל כוח תלת-פאזי (M 3~)" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">⚡ כוח 3~</button>
-            <button id="btn-ctrl-wirenums" type="button" title="הצג/הסתר מספרי חוטים על השרטוט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">🔢 חוטים</button>
-            <button id="btn-ctrl-wires" type="button" title="טבלת מהדקים (-X1) ורשימת חיווט" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">📋 מהדקים</button>
-            <button id="btn-ctrl-my-schemes" type="button" title="שמור וטען סכמות פיקוד אישיות" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">💾 הסכמות שלי</button>
-            <button id="btn-ctrl-reset" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
-            <button id="btn-ctrl-clear" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium" style="color:var(--error);">🗑️ נקה</button>
+            <button id="btn-ctrl-codesys" type="button" title="סביבת PLC CODESYS — Watch & Force, קוד ST ומסך HMI" style="background:#181a1f;color:#60a5fa;border-color:#3b3f47;" class="px-2.5 py-1 border font-mono font-bold">CODESYS PLC</button>
+            <button id="btn-ctrl-power" type="button" title="הצג/הסתר מעגל כוח תלת-פאזי (M 3~)" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">כוח 3~</button>
+            <button id="btn-ctrl-wirenums" type="button" title="הצג/הסתר מספרי חוטים על השרטוט" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">מספרי חוטים</button>
+            <button id="btn-ctrl-wires" type="button" title="טבלת מהדקים (-X1) ורשימת חיווט" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">מהדקים -X1</button>
+            <button id="btn-ctrl-my-schemes" type="button" title="שמור וטען סכמות פיקוד אישיות" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">הסכמות שלי</button>
+            <button id="btn-ctrl-reset" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
+            <button id="btn-ctrl-clear" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium" style="color:var(--error);">נקה דף</button>
           </div>
         </div>
 
@@ -2171,6 +2198,24 @@
         <button id="btn-bk-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
         <button id="btn-bk-dxf" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-semibold">📐 חד-קווית ל-DXF</button>
         <button id="btn-bk-print" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ הפק חוברת PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- v91: Project Distribution Tree & Riser Diagram Modal (MDB -> SDB -> SSDB) -->
+  <div id="riser-tree-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,17,20,0.68);">
+    <div class="bg-[var(--card)] border border-[var(--border)] flex flex-col overflow-hidden" style="width:min(940px, 95%); max-height:92%; border-radius:4px;">
+      <div class="px-3.5 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <strong class="text-xs sm:text-sm">עץ לוחות והזנות (Riser Diagram — MDB ← SDB ← SSDB)</strong>
+        <button id="btn-riser-close" type="button" class="px-2.5 py-1 border border-[var(--border)] bg-[var(--secondary)] font-semibold">✕ סגור</button>
+      </div>
+      <div id="riser-tree-body" class="flex-1 overflow-auto p-3.5 bg-[var(--background)] text-xs"></div>
+      <div class="px-3.5 py-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <span class="text-[10.5px] text-[var(--muted-foreground)]">לחיצה על כל לוח עוברת אליו • כפתור "+ תת-לוח" יוצר דרגת חלוקה חדשה עם קסקדת עומס אוטומטית</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-riser-cancel" type="button" class="px-3 py-1 border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
+          <button id="btn-riser-print" type="button" class="px-3.5 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">הדפס תרשים PDF</button>
+        </div>
       </div>
     </div>
   </div>

@@ -637,15 +637,55 @@ function ensureProjectBoards() {
     state.boards = [{
       id: mainId,
       isMain: true,
+      parentBoardId: null,
       linkedCircuitId: null,
       ...snapshotActiveBoardFields()
     }];
     state.activeBoardId = mainId;
   }
+  const mainBoard = state.boards.find(b => b.isMain) || state.boards[0];
+  state.boards.forEach(b => {
+    if (b.isMain) b.parentBoardId = null;
+    else if (!b.parentBoardId || !state.boards.some(p => p.id === b.parentBoardId)) b.parentBoardId = mainBoard.id;
+  });
   if (!state.activeBoardId || !state.boards.some(b => b.id === state.activeBoardId)) {
     state.activeBoardId = state.boards[0].id;
   }
   return state.boards;
+}
+
+function getBoardDepth(boardId, boards) {
+  let d = 0;
+  let cur = boards.find(b => b.id === boardId);
+  const seen = new Set();
+  while (cur && cur.parentBoardId && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    d++;
+    cur = boards.find(b => b.id === cur.parentBoardId);
+  }
+  return d;
+}
+
+function getBoardTierCode(depth) {
+  if (depth <= 0) return 'MDB';
+  if (depth === 1) return 'SDB';
+  return 'SSDB';
+}
+
+function getBoardsInTreeOrder(boards) {
+  const ordered = [];
+  const visited = new Set();
+  const visit = (parentId) => {
+    boards.filter(b => (b.parentBoardId || null) === parentId).forEach(b => {
+      if (visited.has(b.id)) return;
+      visited.add(b.id);
+      ordered.push(b);
+      visit(b.id);
+    });
+  };
+  visit(null);
+  boards.forEach(b => { if (!visited.has(b.id)) ordered.push(b); });
+  return ordered;
 }
 
 function syncActiveBoardIntoList() {
@@ -661,15 +701,16 @@ function syncActiveBoardIntoList() {
   }
 }
 
+// Bottom-up hierarchical load cascade: SSDB -> SDB -> MDB
 function syncSubPanelFeederLoads() {
   const boards = ensureProjectBoards();
-  const mainBoard = boards.find(b => b.isMain) || boards[0];
-  if (!mainBoard) return;
-  const mainCircs = (state.activeBoardId === mainBoard.id) ? state.circuits : mainBoard.circuits;
-  if (!Array.isArray(mainCircs)) return;
-  boards.forEach(b => {
-    if (b.isMain || !b.linkedCircuitId) return;
-    const feeder = mainCircs.find(c => c.id === b.linkedCircuitId);
+  const byDepthDesc = [...boards].sort((a, b) => getBoardDepth(b.id, boards) - getBoardDepth(a.id, boards));
+  byDepthDesc.forEach(b => {
+    if (b.isMain || !b.linkedCircuitId || !b.parentBoardId) return;
+    const parent = boards.find(p => p.id === b.parentBoardId);
+    if (!parent) return;
+    const parentCircs = (state.activeBoardId === parent.id) ? state.circuits : (parent.circuits || []);
+    const feeder = parentCircs.find(c => c.id === b.linkedCircuitId);
     if (!feeder) return;
     const subCircs = (state.activeBoardId === b.id) ? state.circuits : (b.circuits || []);
     const subMeta = (state.activeBoardId === b.id) ? state.meta : (b.meta || {});
@@ -689,7 +730,6 @@ function switchActiveBoard(boardId) {
   commitChange(() => {
     syncActiveBoardIntoList();
     syncSubPanelFeederLoads();
-    // Re-sync mainBoard if we just updated feeder loads
     const tgt = state.boards.find(b => b.id === boardId);
     state.activeBoardId = tgt.id;
     state.meta = JSON.parse(JSON.stringify(tgt.meta));
@@ -699,6 +739,7 @@ function switchActiveBoard(boardId) {
     state.inspection = tgt.inspection ? JSON.parse(JSON.stringify(tgt.inspection)) : undefined;
     ui.selection = { kind: 'panel', id: null };
     ui.selectedDinKey = '';
+    ui.sldSheet = 0;
     syncSubPanelFeederLoads();
   });
   setTimeout(() => {
@@ -708,30 +749,42 @@ function switchActiveBoard(boardId) {
   showToast(`עברת ל-${state.meta.panelName || 'לוח'}`);
 }
 
-function addSubPanel() {
+function addSubPanel(parentBoardIdOverride) {
+  let parentLabel = 'לוח ראשי';
   commitChange(() => {
     const boards = ensureProjectBoards();
     syncActiveBoardIntoList();
-    const mainBoard = boards.find(b => b.isMain) || boards[0];
-    const subIdx = boards.filter(b => !b.isMain).length + 1;
-    const is3P = (mainBoard.meta && mainBoard.meta.systemType) === '3P';
-    const subName = `לוח משנה ${subIdx}`;
+    const parentId = (typeof parentBoardIdOverride === 'string' && boards.some(b => b.id === parentBoardIdOverride))
+      ? parentBoardIdOverride
+      : state.activeBoardId;
+    const parentBoard = boards.find(b => b.id === parentId) || boards.find(b => b.isMain) || boards[0];
+    const parentDepth = getBoardDepth(parentBoard.id, boards);
+    const newDepth = parentDepth + 1;
+    const isSubSub = newDepth >= 2;
+    const siblingCount = boards.filter(b => b.parentBoardId === parentBoard.id).length + 1;
+    const is3P = (parentBoard.meta && parentBoard.meta.systemType) === '3P';
+    const subName = isSubSub ? `תת-לוח משנה ${siblingCount}` : `לוח משנה ${siblingCount}`;
     const subId = uid('board');
     const feederId = uid('c');
+    parentLabel = (parentBoard.meta && parentBoard.meta.panelName) || 'לוח ראשי';
 
-    // Create linked feeder circuit on Main Panel (icon: 'subpanel', no group RCD needed!)
+    const parentAmps = Number(parentBoard.meta && parentBoard.meta.mainBreaker && parentBoard.meta.mainBreaker.amps) || 40;
+    const feederAmps = isSubSub ? Math.min(20, parentAmps) : Math.min(25, parentAmps);
+    const feederSection = isSubSub ? 4 : 6;
+
+    // Create linked feeder circuit on Parent Board
     const feederCirc = {
       id: feederId,
       name: `הזנה — ${subName}`,
       rcdGroupId: 'none',
       device: 'MCB',
       poles: is3P ? '3P' : '1P',
-      amps: 25,
+      amps: feederAmps,
       curve: 'C',
       phase: is3P ? '3~' : 'L1',
       cableType: 'NYY',
       cores: is3P ? 5 : 3,
-      crossSection: 6,
+      crossSection: feederSection,
       install: 'צינור סמוי',
       kw: 3.5,
       lengthM: 20,
@@ -739,33 +792,34 @@ function addSubPanel() {
       hasSeriesRcd: false,
       linkedSubPanelId: subId
     };
-    if (state.activeBoardId === mainBoard.id) {
+    if (state.activeBoardId === parentBoard.id) {
       state.circuits.push(feederCirc);
-      mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+      parentBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
     } else {
-      mainBoard.circuits = [...(mainBoard.circuits || []), feederCirc];
+      parentBoard.circuits = [...(parentBoard.circuits || []), feederCirc];
     }
 
-    // Create starter Sub-Panel board with 1 RCD + 2 starter circuits
+    // Create starter Sub-Panel / Sub-Sub-Panel board
     const subRcdId = uid('rcd');
-    const today = (mainBoard.meta && mainBoard.meta.date) || new Date().toISOString().slice(0, 10);
+    const today = (parentBoard.meta && parentBoard.meta.date) || new Date().toISOString().slice(0, 10);
     const subBoard = {
       id: subId,
       isMain: false,
+      parentBoardId: parentBoard.id,
       linkedCircuitId: feederId,
       meta: {
-        ...JSON.parse(JSON.stringify(mainBoard.meta)),
+        ...JSON.parse(JSON.stringify(parentBoard.meta)),
         panelName: subName,
         date: today,
-        incomingCable: is3P ? 'NYY 5x6mm²' : 'NYY 3x6mm²',
-        mainBreaker: { type: 'MCB', poles: is3P ? '3P' : '1P', amps: 25, curve: 'C', ka: 10 },
+        incomingCable: is3P ? `NYY 5x${feederSection}mm²` : `NYY 3x${feederSection}mm²`,
+        mainBreaker: { type: 'MCB', poles: is3P ? '3P' : '1P', amps: feederAmps, curve: 'C', ka: 10 },
         hasMainRcd: false,
         hasTransferSwitch: false,
         hasSpd: false,
         hasPhaseRelay: false,
         hasMeter: false
       },
-      rcdGroups: [{ id: subRcdId, name: 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
+      rcdGroups: [{ id: subRcdId, name: isSubSub ? 'פחת תת-לוח' : 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
       circuits: [
         { id: uid('c'), name: 'תאורה אזורית', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 10, curve: 'C', phase: 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 1.5, install: 'צינור סמוי', kw: 1.0, lengthM: 12, icon: 'lighting', hasSeriesRcd: false },
         { id: uid('c'), name: 'שקעי שירות', rcdGroupId: subRcdId, device: 'MCB', poles: '1P', amps: 16, curve: 'C', phase: is3P ? 'L2' : 'L1', cableType: 'H07V-U (בצינור)', cores: 3, crossSection: 2.5, install: 'צינור סמוי', kw: 2.2, lengthM: 14, icon: 'socket', hasSeriesRcd: false }
@@ -774,7 +828,7 @@ function addSubPanel() {
     };
     boards.push(subBoard);
 
-    // Switch immediately into the newly created Sub-Panel
+    // Switch immediately into the newly created board
     state.activeBoardId = subId;
     state.meta = JSON.parse(JSON.stringify(subBoard.meta));
     state.rcdGroups = JSON.parse(JSON.stringify(subBoard.rcdGroups));
@@ -783,13 +837,14 @@ function addSubPanel() {
     state.inspection = undefined;
     ui.selection = { kind: 'panel', id: null };
     ui.selectedDinKey = '';
+    ui.sldSheet = 0;
     syncSubPanelFeederLoads();
   });
   setTimeout(() => {
     if (ui.view === 'panel') fitPanelToViewport();
     else if (ui.view === 'canvas') refreshSldForViewport();
   }, 35);
-  showToast(`נוסף ${state.meta.panelName} וחובר אוטומטית למעגל הזנה בלוח הראשי!`);
+  showToast(`נוסף ${state.meta.panelName} תחת ${parentLabel}`);
 }
 
 function deleteSubPanel(boardId) {
@@ -798,29 +853,207 @@ function deleteSubPanel(boardId) {
   if (!target || target.isMain) return;
   commitChange(() => {
     syncActiveBoardIntoList();
-    const mainBoard = boards.find(b => b.isMain) || boards[0];
-    // Remove linked feeder circuit from Main Panel
-    if (target.linkedCircuitId) {
-      if (state.activeBoardId === mainBoard.id) {
+    // Collect target + all descendant boards recursively
+    const toRemove = new Set([boardId]);
+    let added = true;
+    while (added) {
+      added = false;
+      boards.forEach(b => {
+        if (!toRemove.has(b.id) && b.parentBoardId && toRemove.has(b.parentBoardId)) {
+          toRemove.add(b.id);
+          added = true;
+        }
+      });
+    }
+    const parentBoard = boards.find(b => b.id === target.parentBoardId) || boards.find(b => b.isMain) || boards[0];
+    // Remove linked feeder circuit from parent board
+    if (target.linkedCircuitId && parentBoard) {
+      if (state.activeBoardId === parentBoard.id) {
         state.circuits = state.circuits.filter(c => c.id !== target.linkedCircuitId);
-        mainBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
+        parentBoard.circuits = JSON.parse(JSON.stringify(state.circuits));
       } else {
-        mainBoard.circuits = (mainBoard.circuits || []).filter(c => c.id !== target.linkedCircuitId);
+        parentBoard.circuits = (parentBoard.circuits || []).filter(c => c.id !== target.linkedCircuitId);
       }
     }
-    state.boards = boards.filter(b => b.id !== boardId);
-    if (state.activeBoardId === boardId) {
-      state.activeBoardId = mainBoard.id;
-      state.meta = JSON.parse(JSON.stringify(mainBoard.meta));
-      state.rcdGroups = JSON.parse(JSON.stringify(mainBoard.rcdGroups || []));
-      state.circuits = JSON.parse(JSON.stringify(mainBoard.circuits || []));
-      state.dinOrder = Array.isArray(mainBoard.dinOrder) ? [...mainBoard.dinOrder] : [];
-      state.inspection = mainBoard.inspection ? JSON.parse(JSON.stringify(mainBoard.inspection)) : undefined;
+    state.boards = boards.filter(b => !toRemove.has(b.id));
+    if (toRemove.has(state.activeBoardId)) {
+      const fallback = state.boards.find(b => b.id === parentBoard.id) || state.boards[0];
+      state.activeBoardId = fallback.id;
+      state.meta = JSON.parse(JSON.stringify(fallback.meta));
+      state.rcdGroups = JSON.parse(JSON.stringify(fallback.rcdGroups || []));
+      state.circuits = JSON.parse(JSON.stringify(fallback.circuits || []));
+      state.dinOrder = Array.isArray(fallback.dinOrder) ? [...fallback.dinOrder] : [];
+      state.inspection = fallback.inspection ? JSON.parse(JSON.stringify(fallback.inspection)) : undefined;
       ui.selection = { kind: 'panel', id: null };
       ui.selectedDinKey = '';
+      ui.sldSheet = 0;
+    }
+    syncSubPanelFeederLoads();
+  });
+  showToast('הלוח ומעגל ההזנה המקושר הוסרו');
+}
+
+function generateRiserDiagramSVG(forExport) {
+  const boards = ensureProjectBoards();
+  syncActiveBoardIntoList();
+  syncSubPanelFeederLoads();
+
+  // Build tree nodes with subtree widths for clean orthogonal CAD layout
+  const byId = new Map(boards.map(b => [b.id, b]));
+  const childrenOf = (pid) => boards.filter(b => (b.parentBoardId || null) === pid);
+  const root = boards.find(b => b.isMain) || boards[0];
+
+  const NODE_W = 210;
+  const NODE_H = 82;
+  const GAP_X = 36;
+  const GAP_Y = 74;
+
+  const measure = (id) => {
+    const kids = childrenOf(id);
+    if (!kids.length) return { id, w: NODE_W, kids: [] };
+    const measuredKids = kids.map(k => measure(k.id));
+    const totalW = measuredKids.reduce((s, k) => s + k.w, 0) + (measuredKids.length - 1) * GAP_X;
+    return { id, w: Math.max(NODE_W, totalW), kids: measuredKids };
+  };
+  const tree = measure(root.id);
+
+  const positions = [];
+  const edges = [];
+  let maxDepth = 0;
+  const place = (node, leftX, depth) => {
+    maxDepth = Math.max(maxDepth, depth);
+    const cx = leftX + node.w / 2;
+    const y = 62 + depth * (NODE_H + GAP_Y);
+    positions.push({ id: node.id, x: cx - NODE_W / 2, y, cx, depth });
+    let curX = leftX;
+    const kidsSpan = node.kids.reduce((s, k) => s + k.w, 0) + Math.max(0, node.kids.length - 1) * GAP_X;
+    if (kidsSpan < node.w) curX += (node.w - kidsSpan) / 2;
+    node.kids.forEach(k => {
+      const kCx = curX + k.w / 2;
+      const kY = 62 + (depth + 1) * (NODE_H + GAP_Y);
+      edges.push({ fromId: node.id, toId: k.id, x1: cx, y1: y + NODE_H, x2: kCx, y2: kY });
+      place(k, curX, depth + 1);
+      curX += k.w + GAP_X;
+    });
+  };
+  place(tree, 40, 0);
+
+  const W = Math.max(680, tree.w + 80);
+  const H = Math.max(300, 62 + (maxDepth + 1) * NODE_H + maxDepth * GAP_Y + 52);
+
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;direction:ltr;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`;
+  s += `<rect x="10" y="10" width="${W - 20}" height="${H - 20}" fill="none" stroke="#1f2937" stroke-width="1.4"/>`;
+  s += `<text x="${W - 22}" y="32" direction="rtl" unicode-bidi="embed" text-anchor="start" font-size="13" font-weight="800" fill="#111827">תרשים עץ הזנות לוחות (Riser Diagram) — ${esc(state.meta.projectName || 'פרויקט')}</text>`;
+  s += `<text x="22" y="32" font-size="10.5" font-family="monospace" fill="#475569">IEC 61082 • ${boards.length} BOARDS</text>`;
+
+  // Orthogonal feeder lines + cable/breaker spec
+  edges.forEach(e => {
+    const midY = (e.y1 + e.y2) / 2;
+    const child = byId.get(e.toId);
+    const parent = byId.get(e.fromId);
+    const pCircs = parent ? (state.activeBoardId === parent.id ? state.circuits : (parent.circuits || [])) : [];
+    const feeder = child && child.linkedCircuitId ? pCircs.find(c => c.id === child.linkedCircuitId) : null;
+    const spec = feeder ? `${feeder.poles} ${feeder.amps}A • ${feeder.cableType} ${feeder.cores}×${feeder.crossSection}mm²` : (child && child.meta ? child.meta.incomingCable : '');
+    s += `<polyline points="${e.x1},${e.y1} ${e.x1},${midY} ${e.x2},${midY} ${e.x2},${e.y2}" fill="none" stroke="#334155" stroke-width="2"/>`;
+    s += `<polygon points="${e.x2 - 4},${e.y2 - 7} ${e.x2 + 4},${e.y2 - 7} ${e.x2},${e.y2}" fill="#334155"/>`;
+    if (spec) {
+      s += `<rect x="${e.x2 - 76}" y="${midY + 4}" width="152" height="16" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8"/>`;
+      s += `<text x="${e.x2}" y="${midY + 15}" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#334155">${esc(spec)}</text>`;
     }
   });
-  showToast('לוח המשנה ומעגל ההזנה המקושר הוסרו');
+
+  // Board cards
+  positions.forEach(pos => {
+    const b = byId.get(pos.id);
+    if (!b) return;
+    const isAct = b.id === state.activeBoardId;
+    const bm = isAct ? state.meta : (b.meta || {});
+    const bc = isAct ? state.circuits : (b.circuits || []);
+    const mb = bm.mainBreaker || { poles: '3P', amps: 40 };
+    const kw = bc.filter(c => c.device !== 'Reserve').reduce((sum, c) => sum + Math.max(0, Number(c.kw) || 0), 0);
+    const tier = getBoardTierCode(pos.depth);
+    const hdrBg = pos.depth === 0 ? '#1e293b' : (pos.depth === 1 ? '#1d4ed8' : '#0f766e');
+    const borderCol = isAct ? '#2563eb' : '#475569';
+    const bw = isAct ? 2.4 : 1.3;
+    const clickAttr = !forExport ? `data-riser-board="${esc(b.id)}" style="cursor:pointer;"` : '';
+    s += `<g ${clickAttr}>`;
+    s += `<rect x="${pos.x}" y="${pos.y}" width="${NODE_W}" height="${NODE_H}" rx="3" fill="#ffffff" stroke="${borderCol}" stroke-width="${bw}"/>`;
+    s += `<rect x="${pos.x}" y="${pos.y}" width="${NODE_W}" height="22" rx="2" fill="${hdrBg}"/>`;
+    s += `<text x="${pos.x + 8}" y="${pos.y + 15}" font-size="10" font-family="monospace" font-weight="800" fill="#ffffff">${tier}</text>`;
+    s += `<text x="${pos.x + NODE_W - 8}" y="${pos.y + 15}" direction="rtl" unicode-bidi="embed" text-anchor="start" font-size="11" font-weight="700" fill="#ffffff">${esc(bm.panelName || tier)}</text>`;
+    s += `<text x="${pos.cx}" y="${pos.y + 42}" text-anchor="middle" font-size="11" font-family="monospace" font-weight="700" fill="#0f172a">-Q0 ${esc(mb.poles)} ${mb.amps}A • ${bc.length} מעגלים</text>`;
+    s += `<text x="${pos.cx}" y="${pos.y + 60}" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#475569">P=${kw.toFixed(1)}kW • ${esc(bm.earthing || 'TN-C-S')}</text>`;
+    if (isAct && !forExport) {
+      s += `<text x="${pos.cx}" y="${pos.y + 75}" text-anchor="middle" font-size="9" font-weight="700" fill="#2563eb">● פעיל כעת</text>`;
+    }
+    s += `</g>`;
+  });
+
+  s += `</svg>`;
+  return s;
+}
+
+function openRiserTreeModal() {
+  const modal = document.getElementById('riser-tree-modal');
+  const body = document.getElementById('riser-tree-body');
+  if (!modal || !body) return;
+  modal.classList.remove('hidden');
+  const boards = getBoardsInTreeOrder(ensureProjectBoards());
+  syncActiveBoardIntoList();
+  syncSubPanelFeederLoads();
+
+  const treeRows = boards.map(b => {
+    const depth = getBoardDepth(b.id, boards);
+    const tier = getBoardTierCode(depth);
+    const isAct = b.id === state.activeBoardId;
+    const bm = isAct ? state.meta : (b.meta || {});
+    const bc = isAct ? state.circuits : (b.circuits || []);
+    const mb = bm.mainBreaker || { poles: '3P', amps: 40 };
+    const padR = depth * 18;
+    return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[var(--border)] ${isAct ? 'bg-[var(--secondary)]' : ''}" style="padding-right:${10 + padR}px;">
+      <button type="button" data-riser-board="${esc(b.id)}" class="flex items-center gap-2 text-right min-w-0 flex-1">
+        <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)]">${depth > 0 ? '↳ ' : ''}${tier}</span>
+        <strong class="text-xs truncate">${esc(bm.panelName || tier)}</strong>
+        <span class="font-mono text-[10.5px] text-[var(--muted-foreground)] ltr-num">${esc(mb.poles)} ${mb.amps}A • ${bc.length} מעגלים</span>
+      </button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" data-riser-add-child="${esc(b.id)}" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[10.5px] font-semibold">+ תת-לוח</button>
+        ${!b.isMain ? `<button type="button" data-riser-del="${esc(b.id)}" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--error)] text-[10.5px]">✕</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="space-y-3">
+      <div class="rounded border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+        <div class="px-2.5 py-1.5 bg-[var(--secondary)] border-b border-[var(--border)] text-[11px] font-bold">היררכיית לוחות הפרויקט (MDB ← SDB ← SSDB)</div>
+        <div>${treeRows}</div>
+      </div>
+      <div class="overflow-auto rounded border border-[var(--border)] p-2" style="background:#ffffff;">
+        ${generateRiserDiagramSVG(false)}
+      </div>
+    </div>
+  `;
+
+  body.querySelectorAll('[data-riser-board]').forEach(el => {
+    el.addEventListener('click', () => {
+      switchActiveBoard(el.getAttribute('data-riser-board'));
+      modal.classList.add('hidden');
+    });
+  });
+  body.querySelectorAll('[data-riser-add-child]').forEach(el => {
+    el.addEventListener('click', () => {
+      addSubPanel(el.getAttribute('data-riser-add-child'));
+      openRiserTreeModal();
+    });
+  });
+  body.querySelectorAll('[data-riser-del]').forEach(el => {
+    el.addEventListener('click', () => {
+      deleteSubPanel(el.getAttribute('data-riser-del'));
+      openRiserTreeModal();
+    });
+  });
 }
 
 function renderProjectBoardsBar() {
@@ -835,25 +1068,30 @@ function renderProjectBoardsBar() {
     return;
   }
   bar.classList.remove('hidden');
-  tabsEl.innerHTML = boards.map(b => {
+  const ordered = getBoardsInTreeOrder(boards);
+  tabsEl.innerHTML = ordered.map(b => {
     const isCur = b.id === state.activeBoardId;
+    const depth = getBoardDepth(b.id, boards);
+    const tier = getBoardTierCode(depth);
+    const prefix = depth === 0 ? 'MDB' : (depth === 1 ? '↳ SDB' : '↳↳ SSDB');
     const bm = isCur ? state.meta : (b.meta || {});
     const mb = bm.mainBreaker || { amps: 40 };
     const sys = bm.systemType === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
     const cCnt = (isCur ? state.circuits : (b.circuits || [])).length;
     return `
-      <div class="inline-flex flex-nowrap items-center shrink-0 rounded-lg border ${isCur ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'} overflow-hidden" style="height:24px;">
-        <button type="button" data-switch-board="${esc(b.id)}" class="px-2.5 h-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:opacity-90">
-          <span>${b.isMain ? '⚡' : '🔌'} ${esc(bm.panelName || (b.isMain ? 'לוח ראשי' : 'לוח משנה'))}</span>
-          <span class="font-mono text-[10px] opacity-85 ltr-num">${esc(sys)} • ${cCnt}</span>
+      <div class="inline-flex flex-nowrap items-center shrink-0 border ${isCur ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'} overflow-hidden" style="height:24px;border-radius:3px;">
+        <button type="button" data-switch-board="${esc(b.id)}" class="px-2 h-full text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:opacity-90">
+          <span class="font-mono text-[9.5px] opacity-80">${prefix}</span>
+          <span>${esc(bm.panelName || tier)}</span>
+          <span class="font-mono text-[10px] opacity-85 ltr-num">${esc(sys)} · ${cCnt}</span>
         </button>
-        ${!b.isMain ? `<button type="button" data-del-board="${esc(b.id)}" title="מחק לוח משנה" class="px-1.5 h-full inline-flex items-center justify-center text-[10px] border-r border-black/15 hover:bg-black/15 shrink-0">✕</button>` : ''}
+        ${!b.isMain ? `<button type="button" data-del-board="${esc(b.id)}" title="מחק לוח" class="px-1.5 h-full inline-flex items-center justify-center text-[10px] border-r border-black/15 hover:bg-black/15 shrink-0">✕</button>` : ''}
       </div>
     `;
   }).join('');
 
   if (noteEl) {
-    noteEl.textContent = `${boards.length} לוחות בפרויקט (סנכרון עומס אוטומטי לראשי ✓)`;
+    noteEl.textContent = `${boards.length} לוחות בפרויקט (קסקדת עומס פעילה)`;
   }
 
   tabsEl.querySelectorAll('[data-switch-board]').forEach(btn => {

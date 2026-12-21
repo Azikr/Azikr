@@ -1125,6 +1125,25 @@ document.getElementById('btn-table-export-csv').addEventListener('click', export
 document.getElementById('btn-sld-add-subpanel').addEventListener('click', addSubPanel);
 document.getElementById('btn-panel-add-subpanel').addEventListener('click', addSubPanel);
 document.getElementById('btn-boards-bar-add').addEventListener('click', addSubPanel);
+const btnBoardsTree = document.getElementById('btn-boards-bar-tree');
+if (btnBoardsTree) btnBoardsTree.addEventListener('click', () => { if (typeof openRiserTreeModal === 'function') openRiserTreeModal(); });
+const riserModal = document.getElementById('riser-tree-modal');
+if (riserModal) {
+  const closeRiser = () => riserModal.classList.add('hidden');
+  const rc = document.getElementById('btn-riser-close');
+  const rcan = document.getElementById('btn-riser-cancel');
+  const rpr = document.getElementById('btn-riser-print');
+  if (rc) rc.addEventListener('click', closeRiser);
+  if (rcan) rcan.addEventListener('click', closeRiser);
+  riserModal.addEventListener('click', (e) => { if (e.target === riserModal) closeRiser(); });
+  if (rpr) rpr.addEventListener('click', () => {
+    setPrintPageOrientation('landscape');
+    const host = document.getElementById('print-sheet-host');
+    host.classList.remove('booklet-mode');
+    host.innerHTML = `<div class="print-page">${generateRiserDiagramSVG(true)}</div>`;
+    setTimeout(() => window.print(), 60);
+  });
+}
 document.getElementById('btn-panel-move-right').addEventListener('click', () => moveSelectedDinItem(1));
 document.getElementById('btn-panel-move-left').addEventListener('click', () => moveSelectedDinItem(-1));
 document.getElementById('btn-panel-reset-order').addEventListener('click', resetDinOrder);

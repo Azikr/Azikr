@@ -318,10 +318,10 @@ function renderSldSheetBar(sheets) {
   }).join('');
 
   bar.innerHTML = `
-    <span class="text-[11px] font-semibold text-[var(--muted-foreground)] shrink-0">📄 גיליון SLD:</span>
-    <button type="button" data-sld-sheet-nav="-1" ${cur <= 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">◀</button>
+    <span class="text-[11px] font-semibold text-[var(--muted-foreground)] shrink-0">גיליון SLD:</span>
+    <button type="button" data-sld-sheet-nav="-1" ${cur <= 0 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">◀</button>
     <div class="flex items-center gap-1">${btns}</div>
-    <button type="button" data-sld-sheet-nav="1" ${cur >= sheets.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">▶</button>
+    <button type="button" data-sld-sheet-nav="1" ${cur >= sheets.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">▶</button>
     <span class="text-[10.5px] font-mono ltr-num text-[var(--muted-foreground)] shrink-0">${cur + 1}/${sheets.length} (${state.circuits.length} מעגלים)</span>
   `;
 
