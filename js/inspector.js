@@ -1957,6 +1957,9 @@ function renderInspector(analysis) {
     badge.textContent = `F${gIdx + 1}`;
     title.textContent = g.name;
 
+    const is3pPanel = state.meta.systemType === '3P';
+    const rcdPhase = g.poles === '4P' ? '3~' : (g.phase && ['L1', 'L2', 'L3'].includes(g.phase) ? g.phase : 'L1');
+
     body.innerHTML = `
       <div class="space-y-3">
         <div>
@@ -1969,6 +1972,16 @@ function renderInspector(analysis) {
             <select id="inp-r-poles" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
               <option value="2P" ${g.poles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
               <option value="4P" ${g.poles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[var(--muted-foreground)] mb-1">פאזה מזינה</label>
+            <select id="inp-r-phase" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num" ${g.poles === '4P' || !is3pPanel ? 'disabled' : ''}>
+              ${g.poles === '4P'
+                ? `<option value="3~" selected>3~ (L1 + L2 + L3)</option>`
+                : (is3pPanel
+                  ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${rcdPhase === ph ? 'selected' : ''}>פאזה ${ph}</option>`).join('')
+                  : `<option value="L1" selected>פאזה L1 (חד-פאזי)</option>`)}
             </select>
           </div>
           <div>
@@ -1996,9 +2009,6 @@ function renderInspector(analysis) {
             <input id="inp-r-add-count" type="number" min="1" max="24" value="1" class="px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-center ltr-num" style="width:58px" />
             <button id="btn-r-add-circuit" class="flex-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">+ הוסף מעגלים</button>
           </div>
-          <div class="flex items-center gap-1.5">
-            ${[1, 3, 5, 8].map(n => `<button type="button" data-r-batch="${n}" class="flex-1 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-mono ltr-num font-semibold">+${n}</button>`).join('')}
-          </div>
           <button id="btn-r-del" class="w-full px-3 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק קבוצת פחת</button>
         </div>
       </div>
@@ -2006,19 +2016,31 @@ function renderInspector(analysis) {
 
     const updR = (fn) => commitChange(() => fn(state.rcdGroups[gIdx]));
     document.getElementById('inp-r-name').addEventListener('change', e => updR(x => x.name = e.target.value));
-    document.getElementById('inp-r-poles').addEventListener('change', e => updR(x => x.poles = e.target.value));
+    document.getElementById('inp-r-poles').addEventListener('change', e => updR(x => {
+      x.poles = e.target.value;
+      if (x.poles === '4P') {
+        x.phase = '3~';
+      } else {
+        if (!['L1', 'L2', 'L3'].includes(x.phase)) x.phase = 'L1';
+        state.circuits.forEach(c => {
+          if (c.rcdGroupId === x.id && c.poles !== '3P' && c.poles !== '4P' && c.device !== 'RCBO') c.phase = x.phase;
+        });
+      }
+    }));
+    document.getElementById('inp-r-phase').addEventListener('change', e => updR(x => {
+      x.phase = e.target.value;
+      if (x.poles === '2P' && ['L1', 'L2', 'L3'].includes(x.phase)) {
+        state.circuits.forEach(c => {
+          if (c.rcdGroupId === x.id && c.poles !== '3P' && c.poles !== '4P' && c.device !== 'RCBO') c.phase = x.phase;
+        });
+      }
+    }));
     document.getElementById('inp-r-amps').addEventListener('change', e => updR(x => x.amps = Number(e.target.value)));
     document.getElementById('inp-r-ma').addEventListener('change', e => updR(x => x.ma = Number(e.target.value)));
     document.getElementById('inp-r-type').addEventListener('change', e => updR(x => x.type = e.target.value));
     document.getElementById('btn-r-add-circuit').addEventListener('click', () => {
       const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-r-add-count').value, 10) || 1));
       addNewCircuit(g.id, cnt, true);
-    });
-    body.querySelectorAll('button[data-r-batch]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const cnt = parseInt(btn.getAttribute('data-r-batch'), 10) || 1;
-        addNewCircuit(g.id, cnt, true);
-      });
     });
     document.getElementById('btn-r-del').addEventListener('click', () => {
       closeInspector();

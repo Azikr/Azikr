@@ -824,8 +824,9 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       svg += `<line x1="${rcdX}" y1="${yRcdTop + 54}" x2="${rcdX}" y2="${ySubBus}" stroke="var(--cad-rcd-stroke)" stroke-width="2.3"/>`;
 
       // RCD Labels cleanly to the right of RCD symbol, strictly inside group bounds (IEC 81346-2: -F1)
+      const rcdPhaseNote = (state.meta.systemType === '3P' && g.group.poles === '2P' && ['L1', 'L2', 'L3'].includes(g.group.phase)) ? ` • ${g.group.phase}` : '';
       svg += svgTextHe(lx, yRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', `-F${g.rcdIndex} — ${esc(dispName)}`);
-      svg += svgTextLtr(lx, yRcdTop + 34, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(g.group.poles)} ${g.group.amps}A / ${g.group.ma}mA`);
+      svg += svgTextLtr(lx, yRcdTop + 34, 'right-of', 'font-size="11.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(g.group.poles)} ${g.group.amps}A / ${g.group.ma}mA${rcdPhaseNote}`);
       if (!isCompact) {
         svg += svgTextLtr(lx, yRcdTop + 49, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `RCD Type ${esc(g.group.type)}`);
       }

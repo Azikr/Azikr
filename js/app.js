@@ -148,12 +148,14 @@ function setView(viewName) {
 function addNewCircuit(preferredRcdId, count, keepSelection) {
   const n = Math.max(1, Math.min(24, parseInt(count, 10) || 1));
   const defaultRcd = preferredRcdId || (state.rcdGroups[0] ? state.rcdGroups[0].id : 'none');
+  const rcdObj = state.rcdGroups.find(g => g.id === defaultRcd);
+  const fixedRcdPhase = (rcdObj && rcdObj.poles === '2P' && ['L1', 'L2', 'L3'].includes(rcdObj.phase)) ? rcdObj.phase : null;
   const startNum = state.circuits.length + 1;
   const phases = ['L1', 'L2', 'L3'];
   const created = [];
   for (let i = 0; i < n; i++) {
     const num = startNum + i;
-    const nextPhase = state.meta.systemType === '3P' ? phases[(num - 1) % 3] : 'L1';
+    const nextPhase = fixedRcdPhase || (state.meta.systemType === '3P' ? phases[(num - 1) % 3] : 'L1');
     created.push({
       id: uid('c'),
       name: `מעגל כוח ${num}`,
