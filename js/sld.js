@@ -318,11 +318,15 @@ function renderSldSheetBar(sheets) {
   }).join('');
 
   bar.innerHTML = `
-    <span class="text-[11px] font-semibold text-[var(--muted-foreground)] shrink-0">גיליון SLD:</span>
-    <button type="button" data-sld-sheet-nav="-1" ${cur <= 0 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">◀</button>
-    <div class="flex items-center gap-1">${btns}</div>
-    <button type="button" data-sld-sheet-nav="1" ${cur >= sheets.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">▶</button>
-    <span class="text-[10.5px] font-mono ltr-num text-[var(--muted-foreground)] shrink-0">${cur + 1}/${sheets.length} (${state.circuits.length} מעגלים)</span>
+    <div class="flex items-center justify-between text-[10.5px]">
+      <span class="font-semibold text-[var(--muted-foreground)]">גיליון SLD</span>
+      <span class="font-mono ltr-num text-[var(--muted-foreground)]">${cur + 1}/${sheets.length}</span>
+    </div>
+    <div class="flex items-center gap-1 flex-wrap">
+      <button type="button" data-sld-sheet-nav="-1" ${cur <= 0 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10.5px] disabled:opacity-35">◀</button>
+      ${btns}
+      <button type="button" data-sld-sheet-nav="1" ${cur >= sheets.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10.5px] disabled:opacity-35">▶</button>
+    </div>
   `;
 
   bar.querySelectorAll('[data-sld-sheet-btn]').forEach(b => {

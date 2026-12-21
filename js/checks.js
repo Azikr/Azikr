@@ -1774,11 +1774,140 @@ function renderInlineSmartCircuit() {
 function toggleInlineSmartCircuit(forceOpen) {
   const host = document.getElementById('sld-smart-inline');
   if (!host) { openSmartCircuitModal(); return; }
-  const open = typeof forceOpen === 'boolean' ? forceOpen : host.classList.contains('hidden');
+  const isSameMode = host.getAttribute('data-inline-mode') === 'smart' && !host.classList.contains('hidden');
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !isSameMode;
   host.classList.toggle('hidden', !open);
   if (open) {
+    host.setAttribute('data-inline-mode', 'smart');
     renderInlineSmartCircuit();
+  } else {
+    host.removeAttribute('data-inline-mode');
   }
+}
+
+// v97: Inline RCD Group Editor in SLD right sidebar (opens when selecting or adding an RCD on SLD)
+function renderInlineRcdEditor(rcdId) {
+  const host = document.getElementById('sld-smart-inline');
+  if (!host) return;
+  const gIdx = state.rcdGroups.findIndex(g => g.id === rcdId);
+  if (gIdx === -1) {
+    if (host.getAttribute('data-inline-mode') === 'rcd') {
+      host.classList.add('hidden');
+      host.removeAttribute('data-inline-mode');
+    }
+    return;
+  }
+  const g = state.rcdGroups[gIdx];
+  const is3pPanel = state.meta.systemType === '3P';
+  const rcdPhase = g.poles === '4P' ? '3~' : (g.phase && ['L1', 'L2', 'L3'].includes(g.phase) ? g.phase : 'L1');
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'rcd');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">F${gIdx + 1}</span>
+        <strong class="text-[11px] truncate">${esc(g.name)}</strong>
+      </div>
+      <button id="btn-ri-close" type="button" title="סגור" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם קבוצת פחת</label>
+      <input id="inp-ri-name" type="text" value="${esc(g.name)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+        <select id="inp-ri-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          <option value="2P" ${g.poles === '2P' ? 'selected' : ''}>2P</option>
+          <option value="4P" ${g.poles === '4P' ? 'selected' : ''}>4P</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
+        <select id="inp-ri-phase" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" ${g.poles === '4P' || !is3pPanel ? 'disabled' : ''}>
+          ${g.poles === '4P'
+            ? `<option value="3~" selected>3~</option>`
+            : (is3pPanel
+              ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${rcdPhase === ph ? 'selected' : ''}>${ph}</option>`).join('')
+              : `<option value="L1" selected>L1</option>`)}
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (In)</label>
+        <select id="inp-ri-amps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${[25, 40, 63, 80, 100].map(a => `<option value="${a}" ${Number(g.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
+        <select id="inp-ri-ma" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${[10, 30, 100, 300].map(m => `<option value="${m}" ${Number(g.ma) === m ? 'selected' : ''}>${m}mA</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div>
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
+      <select id="inp-ri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
+      </select>
+    </div>
+    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+      <div class="text-[10px] text-[var(--muted-foreground)]">הוספת מעגלים לקבוצה זו</div>
+      <div class="flex items-center gap-1">
+        <input id="inp-ri-add-count" type="number" min="1" max="24" value="1" class="px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-center font-mono ltr-num text-[11px]" style="width:44px;" />
+        <button id="btn-ri-add-circ" type="button" class="flex-1 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף</button>
+      </div>
+      <button id="btn-ri-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק קבוצת פחת</button>
+    </div>
+  `;
+
+  const updR = (fn) => commitChange(() => fn(state.rcdGroups[gIdx]));
+  document.getElementById('btn-ri-close').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    ui.selection = { kind: 'none', id: null };
+    renderAll();
+  });
+  document.getElementById('inp-ri-name').addEventListener('change', e => updR(x => x.name = e.target.value));
+  document.getElementById('inp-ri-poles').addEventListener('change', e => updR(x => {
+    x.poles = e.target.value;
+    if (x.poles === '4P') {
+      x.phase = '3~';
+    } else {
+      if (!['L1', 'L2', 'L3'].includes(x.phase)) x.phase = 'L1';
+      state.circuits.forEach(c => {
+        if (c.rcdGroupId === x.id && c.poles !== '3P' && c.poles !== '4P' && c.device !== 'RCBO') c.phase = x.phase;
+      });
+    }
+  }));
+  document.getElementById('inp-ri-phase').addEventListener('change', e => updR(x => {
+    x.phase = e.target.value;
+    if (x.poles === '2P' && ['L1', 'L2', 'L3'].includes(x.phase)) {
+      state.circuits.forEach(c => {
+        if (c.rcdGroupId === x.id && c.poles !== '3P' && c.poles !== '4P' && c.device !== 'RCBO') c.phase = x.phase;
+      });
+    }
+  }));
+  document.getElementById('inp-ri-amps').addEventListener('change', e => updR(x => x.amps = Number(e.target.value)));
+  document.getElementById('inp-ri-ma').addEventListener('change', e => updR(x => x.ma = Number(e.target.value)));
+  document.getElementById('inp-ri-type').addEventListener('change', e => updR(x => x.type = e.target.value));
+  document.getElementById('btn-ri-add-circ').addEventListener('click', () => {
+    const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-ri-add-count').value, 10) || 1));
+    addNewCircuit(g.id, cnt, true);
+  });
+  document.getElementById('btn-ri-del').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    commitChange(() => {
+      state.rcdGroups.splice(gIdx, 1);
+      const fallback = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
+      state.circuits.forEach(c => { if (c.rcdGroupId === g.id) c.rcdGroupId = fallback; });
+      ui.selection = { kind: 'none', id: null };
+    });
+    showToast('קבוצת הפחת נמחקה');
+  });
 }
 
 function renderChecksAndBOM(analysis) {

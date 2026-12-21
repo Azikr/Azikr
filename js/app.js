@@ -101,7 +101,10 @@ function closeInspector() {
 
 function selectEntity(kind, id, shouldOpenInspector) {
   ui.selection = { kind, id };
-  if (shouldOpenInspector) {
+  if (kind === 'rcd' && ui.view === 'canvas' && typeof renderInlineRcdEditor === 'function') {
+    closeInspector();
+    renderInlineRcdEditor(id);
+  } else if (shouldOpenInspector) {
     openInspector();
   }
   syncRightSidebarActiveState();

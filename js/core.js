@@ -1348,6 +1348,10 @@ function renderAll() {
     });
   });
 
+  if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
+    renderInlineRcdEditor(ui.selection.id);
+  }
+
   // Update bottom status bar
   document.getElementById('stat-count').textContent = state.circuits.length;
   document.getElementById('stat-kw').textContent = `${analysis.totalKw.toFixed(1)} kW`;

@@ -1103,12 +1103,14 @@
               <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה כולל טבלת נתונים מתחת לשרטוט" class="fp-grid-btn is-active">מלא</button>
               <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה ללא טבלה" class="fp-grid-btn">קומפקטי</button>
             </div>
+            <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->
+            <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>
             <div class="sld-sidebar-sep"></div>
             <div class="fp-tool-grid">
               <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
               <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
             </div>
-            <!-- v96: Inline Smart Circuit Panel docked in right sidebar empty space (no left panel squeeze!) -->
+            <!-- v96/v97: Inline Context Panel (Smart Circuit / Selected RCD) docked in right sidebar empty space -->
             <div id="sld-smart-inline" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] space-y-1.5 text-[11px]"></div>
           </aside>
 
@@ -1117,8 +1119,6 @@
             <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
             </div>
-            <!-- v89: Auto Multi-Sheet SLD Navigation Bar (IEC 61082 — shown only when >1 sheet) -->
-            <div id="sld-sheet-bar" class="hidden absolute top-2.5 left-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--card)]/95 border border-[var(--border)] shadow-md text-xs"></div>
             <!-- Quick hint floating chip (Desktop) -->
             <div class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
               לחץ על כל רכיב לעריכה • גרור להזזה • גלגלת לזום
