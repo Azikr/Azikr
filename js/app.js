@@ -627,7 +627,10 @@ document.getElementById('btn-table-add').addEventListener('click', () => {
   const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-table-add-count').value, 10) || 1));
   addNewCircuit(null, cnt, false);
 });
-document.getElementById('btn-smart-circuit-canvas').addEventListener('click', openSmartCircuitModal);
+document.getElementById('btn-smart-circuit-canvas').addEventListener('click', () => {
+  if (typeof toggleInlineSmartCircuit === 'function') toggleInlineSmartCircuit();
+  else openSmartCircuitModal();
+});
 document.getElementById('btn-smart-circuit-table').addEventListener('click', openSmartCircuitModal);
 document.getElementById('btn-add-rcd').addEventListener('click', addNewRcdGroup);
 document.getElementById('btn-sel-panel').addEventListener('click', () => selectEntity('panel', null, true));

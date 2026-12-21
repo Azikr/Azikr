@@ -1655,6 +1655,132 @@ function openSmartCircuitModal() {
   syncRightSidebarActiveState();
 }
 
+// v96: Compact Inline Smart Circuit Panel inside the empty lower area of #sld-tools-sidebar
+function renderInlineSmartPreview() {
+  const presEl = document.getElementById('inp-sci-preset');
+  const nameEl = document.getElementById('inp-sci-name');
+  const kwEl = document.getElementById('inp-sci-kw');
+  const lenEl = document.getElementById('inp-sci-len');
+  const condEl = document.getElementById('inp-sci-cond');
+  const prevEl = document.getElementById('sci-preview');
+  if (!presEl || !nameEl || !kwEl || !lenEl || !condEl || !prevEl) return null;
+  const spec = computeSmartCircuitSpec(presEl.value, kwEl.value, lenEl.value, condEl.value, nameEl.value);
+  const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+  prevEl.innerHTML = `
+    <div class="flex items-center justify-between text-[10px] font-mono ltr-num">
+      <strong>${spec.poles} ${spec.amps}A ${spec.curve}</strong>
+      <span style="color:${vdCol};font-weight:700;">ΔU ${spec.vd.duPct.toFixed(2)}%</span>
+    </div>
+    <div class="flex items-center justify-between text-[10px] font-mono ltr-num text-[var(--muted-foreground)]">
+      <span>${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</span>
+      <span>${esc(spec.phase)}</span>
+    </div>
+  `;
+  return spec;
+}
+
+function addInlineSmartCircuit() {
+  const spec = renderInlineSmartPreview();
+  if (!spec) return;
+  const newCirc = {
+    id: uid('c'),
+    name: spec.name,
+    icon: spec.icon,
+    device: spec.device,
+    poles: spec.poles,
+    amps: spec.amps,
+    curve: spec.curve,
+    ka: 6,
+    rcdGroupId: spec.rcdGroupId,
+    hasSeriesRcd: spec.hasSeriesRcd,
+    seriesRcd: spec.seriesRcd || undefined,
+    phase: spec.phase,
+    kw: spec.kw,
+    lengthM: spec.lengthM,
+    conductor: spec.conductor,
+    cableType: spec.cableType,
+    cores: spec.cores,
+    crossSection: spec.crossSection,
+    install: spec.install
+  };
+  commitChange(() => {
+    state.circuits.push(newCirc);
+  });
+  setTimeout(fitToViewport, 30);
+  renderInlineSmartPreview();
+  showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A`);
+}
+
+function renderInlineSmartCircuit() {
+  const host = document.getElementById('sld-smart-inline');
+  if (!host) return;
+  const curPr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
+  host.innerHTML = `
+    <div class="flex items-center justify-between">
+      <strong class="text-[11px] text-[var(--foreground)]">הוספת מעגל חכם</strong>
+      <button id="btn-sci-close" type="button" title="סגור" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold">✕</button>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג צרכן</label>
+      <select id="inp-sci-preset" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        ${SMART_CIRCUIT_PRESETS.map(p => `<option value="${esc(p.id)}" ${p.id === curPr.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם המעגל</label>
+      <input id="inp-sci-name" type="text" value="${esc(curPr.defName)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
+        <input id="inp-sci-kw" type="number" step="0.1" min="0.1" max="50" value="${curPr.kw}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
+        <input id="inp-sci-len" type="number" step="1" min="1" max="200" value="${curPr.len}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
+      </div>
+    </div>
+    <div>
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מוליך</label>
+      <select id="inp-sci-cond" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        <option value="Cu" selected>נחושת (Cu)</option>
+        <option value="Al">אלומיניום (Al)</option>
+      </select>
+    </div>
+    <div id="sci-preview" class="p-1.5 bg-[var(--background)] border border-[var(--border)] space-y-0.5"></div>
+    <button id="btn-sci-add" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף מעגל ללוח</button>
+  `;
+
+  document.getElementById('btn-sci-close').addEventListener('click', () => toggleInlineSmartCircuit(false));
+  document.getElementById('inp-sci-preset').addEventListener('change', (e) => {
+    activeSmartPresetId = e.target.value;
+    const pr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
+    document.getElementById('inp-sci-name').value = pr.defName;
+    document.getElementById('inp-sci-kw').value = pr.kw;
+    document.getElementById('inp-sci-len').value = pr.len;
+    renderInlineSmartPreview();
+  });
+  ['inp-sci-name', 'inp-sci-kw', 'inp-sci-len', 'inp-sci-cond'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', renderInlineSmartPreview);
+      el.addEventListener('change', renderInlineSmartPreview);
+    }
+  });
+  document.getElementById('btn-sci-add').addEventListener('click', addInlineSmartCircuit);
+  renderInlineSmartPreview();
+}
+
+function toggleInlineSmartCircuit(forceOpen) {
+  const host = document.getElementById('sld-smart-inline');
+  if (!host) { openSmartCircuitModal(); return; }
+  const open = typeof forceOpen === 'boolean' ? forceOpen : host.classList.contains('hidden');
+  host.classList.toggle('hidden', !open);
+  if (open) {
+    renderInlineSmartCircuit();
+  }
+}
+
 function renderChecksAndBOM(analysis) {
   // Mission 4: Field Installation & Commissioning Progress Summary Card
   const fieldCard = document.getElementById('checks-field-progress-card');
