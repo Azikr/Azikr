@@ -216,13 +216,9 @@ function renderRcdSymbol(cx, yTop) {
   `;
 }
 
-function generateSLDSVG(analysis, forExport) {
-  const isCompact = Boolean(ui.sldCompact);
-  const showTable = !isCompact && ui.showTable && state.circuits.length > 0;
-  const flowRtl = state.meta.flowDir !== 'ltr';
-  const sc = (analysis && analysis.shortCircuit) || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
+const SLD_MAX_SLOTS_PER_SHEET = 14;
 
-  // Group circuits visually by rcdGroupId so sub-busbars are clean & non-overlapping
+function buildSLDSheets() {
   const groupOrder = [];
   const validRcdIds = new Set(state.rcdGroups.map(g => g.id));
 
@@ -240,6 +236,129 @@ function generateSLDSVG(analysis, forExport) {
     groupOrder.push({ kind: 'direct', group: null, rcdIndex: 0, items: directItems });
   }
 
+  // Split any single oversized group (> SLD_MAX_SLOTS_PER_SHEET) into clean chunks
+  const chunkedGroups = [];
+  groupOrder.forEach(entry => {
+    if (entry.items.length <= SLD_MAX_SLOTS_PER_SHEET) {
+      chunkedGroups.push({ ...entry, isContinued: false });
+    } else {
+      for (let i = 0; i < entry.items.length; i += SLD_MAX_SLOTS_PER_SHEET) {
+        chunkedGroups.push({
+          ...entry,
+          items: entry.items.slice(i, i + SLD_MAX_SLOTS_PER_SHEET),
+          isContinued: i > 0
+        });
+      }
+    }
+  });
+
+  if (chunkedGroups.length === 0) {
+    return [{ sheetIdx: 0, totalSheets: 1, groups: [], circuitCount: 0, firstNum: 0, lastNum: 0 }];
+  }
+
+  const sheets = [];
+  let curGroups = [];
+  let curSlots = 0;
+
+  chunkedGroups.forEach(entry => {
+    const need = Math.max(1, entry.items.length);
+    if (curGroups.length > 0 && (curSlots + need) > SLD_MAX_SLOTS_PER_SHEET) {
+      sheets.push({ groups: curGroups });
+      curGroups = [];
+      curSlots = 0;
+    }
+    curGroups.push(entry);
+    curSlots += need;
+  });
+  if (curGroups.length > 0) sheets.push({ groups: curGroups });
+
+  const totalSheets = sheets.length;
+  return sheets.map((sh, idx) => {
+    const nums = [];
+    sh.groups.forEach(g => g.items.forEach(it => nums.push(it.origIdx + 1)));
+    return {
+      sheetIdx: idx,
+      totalSheets,
+      groups: sh.groups,
+      circuitCount: nums.length,
+      firstNum: nums.length ? Math.min(...nums) : 0,
+      lastNum: nums.length ? Math.max(...nums) : 0
+    };
+  });
+}
+
+function setSldSheet(idx) {
+  const sheets = buildSLDSheets();
+  const next = Math.max(0, Math.min(sheets.length - 1, Number(idx) || 0));
+  ui.sldSheet = next;
+  if (typeof refreshSldForViewport === 'function') {
+    refreshSldForViewport();
+  } else if (typeof renderAll === 'function') {
+    renderAll();
+  }
+}
+
+function renderSldSheetBar(sheets) {
+  const bar = document.getElementById('sld-sheet-bar');
+  if (!bar) return;
+  if (!sheets || sheets.length <= 1) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const cur = Math.max(0, Math.min(sheets.length - 1, Number(ui.sldSheet) || 0));
+  bar.classList.remove('hidden');
+  const btns = sheets.map((sh, i) => {
+    const active = i === cur;
+    const st = active
+      ? 'background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);font-weight:700;'
+      : 'background:var(--card);color:var(--foreground);border-color:var(--border);';
+    const rangeHint = sh.circuitCount > 0 ? `מעגלים ${sh.firstNum}–${sh.lastNum}` : 'ריק';
+    return `<button type="button" data-sld-sheet-btn="${i}" title="גיליון ${i + 1} (${rangeHint})" style="${st}" class="px-2 py-0.5 rounded-md border text-[11px] font-mono ltr-num transition-opacity hover:opacity-90">${i + 1}</button>`;
+  }).join('');
+
+  bar.innerHTML = `
+    <span class="text-[11px] font-semibold text-[var(--muted-foreground)] shrink-0">📄 גיליון SLD:</span>
+    <button type="button" data-sld-sheet-nav="-1" ${cur <= 0 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">◀</button>
+    <div class="flex items-center gap-1">${btns}</div>
+    <button type="button" data-sld-sheet-nav="1" ${cur >= sheets.length - 1 ? 'disabled' : ''} class="px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] disabled:opacity-35">▶</button>
+    <span class="text-[10.5px] font-mono ltr-num text-[var(--muted-foreground)] shrink-0">${cur + 1}/${sheets.length} (${state.circuits.length} מעגלים)</span>
+  `;
+
+  bar.querySelectorAll('[data-sld-sheet-btn]').forEach(b => {
+    b.addEventListener('click', () => setSldSheet(Number(b.getAttribute('data-sld-sheet-btn'))));
+  });
+  bar.querySelectorAll('[data-sld-sheet-nav]').forEach(b => {
+    b.addEventListener('click', () => setSldSheet(cur + Number(b.getAttribute('data-sld-sheet-nav'))));
+  });
+}
+
+function generateAllSLDSheetsSVG(analysis) {
+  const sheets = buildSLDSheets();
+  return sheets.map((_, idx) => generateSLDSVG(analysis, true, idx));
+}
+
+function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
+  const isCompact = Boolean(ui.sldCompact);
+  const showTable = !isCompact && ui.showTable && state.circuits.length > 0;
+  const flowRtl = state.meta.flowDir !== 'ltr';
+  const sc = (analysis && analysis.shortCircuit) || (typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null);
+
+  const sheets = buildSLDSheets();
+  const validRcdIds = new Set(state.rcdGroups.map(g => g.id));
+  const totalSheets = sheets.length;
+  if (typeof ui.sldSheet !== 'number' || isNaN(ui.sldSheet)) ui.sldSheet = 0;
+  if (ui.sldSheet >= totalSheets) ui.sldSheet = Math.max(0, totalSheets - 1);
+  const sheetIdx = (typeof sheetIdxOverride === 'number')
+    ? Math.max(0, Math.min(totalSheets - 1, sheetIdxOverride))
+    : ui.sldSheet;
+  const isFirstSheet = sheetIdx === 0;
+  const hasPrevSheet = sheetIdx > 0;
+  const hasNextSheet = sheetIdx < totalSheets - 1;
+  if (!forExport) renderSldSheetBar(sheets);
+
+  const groupOrder = sheets[sheetIdx].groups;
+
   // Order groups visually left-to-right on canvas (in RTL: F1 rightmost, F2 to its left, etc.)
   const colW = isCompact ? 136 : 146;
   const minRcdGroupW = 240;
@@ -252,13 +371,14 @@ function generateSLDSVG(analysis, forExport) {
   const totalGroupsW = visualGroups.reduce((acc, g) => acc + g.gWidth, 0);
   const actualCircuitsSpan = Math.max(minRcdGroupW, totalGroupsW);
   const headerColW = showTable ? 124 : 0;
-  const padSide = 44;
-  const needsWideAux = state.meta.hasMeter && state.meta.hasPhaseRelay;
+  const padSide = totalSheets > 1 ? 68 : 44;
+  const needsWideAux = isFirstSheet && state.meta.hasMeter && state.meta.hasPhaseRelay;
   const innerCircuitsW = Math.max(needsWideAux ? 960 : 760, actualCircuitsSpan);
   const baseW = Math.max(needsWideAux ? 1200 : 1060, innerCircuitsW + headerColW + padSide * 2 + 24);
 
-  const topOff = state.meta.hasTransferSwitch ? 64 : 0;
-  const mainRcdOff = state.meta.hasMainRcd ? 76 : 0;
+  const topOff = isFirstSheet && state.meta.hasTransferSwitch ? 64 : 0;
+  const mainRcdOff = isFirstSheet && state.meta.hasMainRcd ? 76 : 0;
+  const contYOff = isFirstSheet ? 0 : -82; // Continuation sheets start cleanly at main busbar without empty top gap
   const hasAnySeriesRcd = state.circuits.some(c => c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd);
   const circRcdOff = hasAnySeriesRcd ? 68 : 0;
   const tableH = showTable ? 192 : 0;
@@ -267,7 +387,7 @@ function generateSLDSVG(analysis, forExport) {
   const isShortLandscape = !forExport && vpEl && vpEl.clientHeight > 0 && vpEl.clientHeight < 500 && vpEl.clientWidth > vpEl.clientHeight;
   const baseYTableTop = (state.circuits.length === 0 && isShortLandscape)
     ? (368 + topOff + mainRcdOff)
-    : ((showTable ? 516 : 570) + topOff + mainRcdOff + circRcdOff);
+    : ((showTable ? 516 : 570) + topOff + mainRcdOff + circRcdOff + contYOff);
   const frameBottomPad = 24;
 
   // Base content height before adapting sheet aspect ratio to viewport
@@ -305,12 +425,12 @@ function generateSLDSVG(analysis, forExport) {
   const yMainBrkTop = 104 + topOff + vShift;
   const yAuxBranch = 178 + topOff + vShift;
   const yMainRcdTop = yAuxBranch + 14;
-  const yMainBus = 194 + topOff + mainRcdOff + vShift; // Upper distribution busbar
-  const yRcdTop = 216 + topOff + mainRcdOff + vShift;
-  const ySubBus = 294 + topOff + mainRcdOff + vShift;  // Circuit busbar
-  const yCircBrkTop = 322 + topOff + mainRcdOff + vShift;
-  const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff + vShift;
-  const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff + vShift;
+  const yMainBus = 194 + topOff + mainRcdOff + contYOff + vShift; // Upper distribution busbar
+  const yRcdTop = 216 + topOff + mainRcdOff + contYOff + vShift;
+  const ySubBus = 294 + topOff + mainRcdOff + contYOff + vShift;  // Circuit busbar
+  const yCircBrkTop = 322 + topOff + mainRcdOff + contYOff + vShift;
+  const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff + contYOff + vShift;
+  const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff + contYOff + vShift;
   const yTableTop = baseYTableTop + vShift;
   const yTitleTop = H - frameBottomPad - titleBlockH - 8;
 
@@ -440,156 +560,163 @@ function generateSLDSVG(analysis, forExport) {
 
   // =====================================================================
   // 1. INCOMING SUPPLY (+ OPTIONAL 1-0-2 TRANSFER SWITCH) + MAIN BREAKER -Q0
+  //    (Rendered on Sheet 1; continuation sheets receive busbar from prev sheet)
   // =====================================================================
   const panelSel = !forExport && ui.selection.kind === 'panel';
   const mb = state.meta.mainBreaker;
   const sysVoltage = state.meta.systemType === '3P' ? '3×400/230V 50Hz' : '1×230V 50Hz';
 
-  svg += `<g class="svg-clickable ${panelSel ? 'is-selected' : ''}" data-kind="panel">`;
-  const selTopH = 146 + topOff + mainRcdOff;
-  svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-  svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="var(--cad-sel)" opacity="0"/>`;
+  if (isFirstSheet) {
+    svg += `<g class="svg-clickable ${panelSel ? 'is-selected' : ''}" data-kind="panel">`;
+    const selTopH = 146 + topOff + mainRcdOff;
+    svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
+    svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="var(--cad-sel)" opacity="0"/>`;
 
-  // Supply source header & arrow
-  svg += `<polygon points="${centerX - 6},${yFeedTop} ${centerX + 6},${yFeedTop} ${centerX},${yFeedTop + 10}" fill="var(--cad-ink)"/>`;
+    // Supply source header & arrow
+    svg += `<polygon points="${centerX - 6},${yFeedTop} ${centerX + 6},${yFeedTop} ${centerX},${yFeedTop + 10}" fill="var(--cad-ink)"/>`;
 
-  if (state.meta.hasTransferSwitch) {
-    // Grid (I) drops to Transfer Switch (y=102..144)
-    const yTsTop = 102;
-    const yTsBot = 144;
-    svg += `<line x1="${centerX}" y1="${yFeedTop + 8}" x2="${centerX}" y2="${yTsTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
-    svg += renderPoleSlashes(centerX, yFeedTop + 30, state.meta.systemType === '3P' ? '4P' : '2P');
+    if (state.meta.hasTransferSwitch) {
+      // Grid (I) drops to Transfer Switch (y=102..144)
+      const yTsTop = 102;
+      const yTsBot = 144;
+      svg += `<line x1="${centerX}" y1="${yFeedTop + 8}" x2="${centerX}" y2="${yTsTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
+      svg += renderPoleSlashes(centerX, yFeedTop + 30, state.meta.systemType === '3P' ? '4P' : '2P');
 
-    // Generator (G) source feeding horizontally from left into terminal II
-    const genX = centerX - 140;
-    const genY = yTsTop + 8;
-    svg += `<circle cx="${genX}" cy="${genY}" r="16" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
-    svg += `<text x="${genX}" y="${genY + 5}" font-size="13" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">G</text>`;
-    svg += svgTextHe(genX - 22, genY + 4, 'left-of', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', 'גנרטור (II)');
-    svg += `<polyline points="${genX + 16},${genY} ${centerX - 18},${genY}" fill="none" stroke="var(--cad-ink)" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+      // Generator (G) source feeding horizontally from left into terminal II
+      const genX = centerX - 140;
+      const genY = yTsTop + 8;
+      svg += `<circle cx="${genX}" cy="${genY}" r="16" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
+      svg += `<text x="${genX}" y="${genY + 5}" font-size="13" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">G</text>`;
+      svg += svgTextHe(genX - 22, genY + 4, 'left-of', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', 'גנרטור (II)');
+      svg += `<polyline points="${genX + 16},${genY} ${centerX - 18},${genY}" fill="none" stroke="var(--cad-ink)" stroke-width="1.8" stroke-dasharray="5,3"/>`;
 
-    // IEC 1-0-2 Changeover Switch symbol
-    svg += `<circle cx="${centerX}" cy="${yTsTop}" r="2.6" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
-    svg += `<circle cx="${centerX - 18}" cy="${genY}" r="2.6" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
-    svg += `<circle cx="${centerX}" cy="${yTsBot}" r="2.8" fill="var(--cad-ink)"/>`;
-    svg += `<line x1="${centerX - 6}" y1="${yTsTop + 2}" x2="${centerX}" y2="${yTsBot}" stroke="var(--cad-ink)" stroke-width="2.1" stroke-linecap="round"/>`;
-    svg += `<path d="M ${centerX - 15} ${yTsTop + 14} A 18 18 0 0 1 ${centerX - 2} ${yTsTop + 9}" fill="none" stroke="var(--cad-muted)" stroke-width="1.1" stroke-dasharray="2,2"/>`;
-    svg += `<line x1="${centerX}" y1="${yTsBot}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
+      // IEC 1-0-2 Changeover Switch symbol
+      svg += `<circle cx="${centerX}" cy="${yTsTop}" r="2.6" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
+      svg += `<circle cx="${centerX - 18}" cy="${genY}" r="2.6" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
+      svg += `<circle cx="${centerX}" cy="${yTsBot}" r="2.8" fill="var(--cad-ink)"/>`;
+      svg += `<line x1="${centerX - 6}" y1="${yTsTop + 2}" x2="${centerX}" y2="${yTsBot}" stroke="var(--cad-ink)" stroke-width="2.1" stroke-linecap="round"/>`;
+      svg += `<path d="M ${centerX - 15} ${yTsTop + 14} A 18 18 0 0 1 ${centerX - 2} ${yTsTop + 9}" fill="none" stroke="var(--cad-muted)" stroke-width="1.1" stroke-dasharray="2,2"/>`;
+      svg += `<line x1="${centerX}" y1="${yTsBot}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
 
-    // Labels for Transfer Switch (IEC 81346-2: -QS1)
-    svg += svgTextHe(centerX + 18, yTsTop + 14, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-QS1 — מפסק מחליף 1-0-2');
-    svg += svgTextLtr(centerX + 18, yTsTop + 30, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.transferSwitchSpec));
-  } else {
-    svg += `<line x1="${centerX}" y1="${yFeedTop + 8}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
-    svg += renderPoleSlashes(centerX, yFeedTop + 34, state.meta.systemType === '3P' ? '4P' : '2P');
-  }
+      // Labels for Transfer Switch (IEC 81346-2: -QS1)
+      svg += svgTextHe(centerX + 18, yTsTop + 14, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-QS1 — מפסק מחליף 1-0-2');
+      svg += svgTextLtr(centerX + 18, yTsTop + 30, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.transferSwitchSpec));
+    } else {
+      svg += `<line x1="${centerX}" y1="${yFeedTop + 8}" x2="${centerX}" y2="${yMainBrkTop}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
+      svg += renderPoleSlashes(centerX, yFeedTop + 34, state.meta.systemType === '3P' ? '4P' : '2P');
+    }
 
-  // Incoming supply labels (placed cleanly to the right of trunk)
-  svg += svgTextHe(centerX + 18, yFeedTop + 10, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', `הזנה ראשית (${esc(state.meta.earthing)})`);
-  svg += svgTextLtr(centerX + 18, yFeedTop + 26, 'right-of', 'font-size="12" fill="var(--cad-muted)"', esc(sysVoltage));
-  if (!isCompact) {
-    svg += svgTextLtr(centerX + 18, yFeedTop + 42, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', esc(state.meta.incomingCable));
-  }
-
-  // Main Breaker / Isolator Symbol (IEC 81346-2: -Q0)
-  svg += renderBreakerSymbol(centerX, yMainBrkTop, mb.type, mb.poles);
-  const q0Title = mb.type === 'Isolator' ? '-Q0 — מפסק מנתק ראשי' : '-Q0 — מפסק ראשי';
-  const mainKa = Number(mb.ka) || 10;
-  const mainIcuFail = Boolean(sc && !sc.mainIcuOk && mb.type !== 'Isolator');
-  svg += svgTextHe(centerX + 18, yMainBrkTop + 18, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', q0Title);
-  if (mb.type === 'Isolator') {
-    svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `Isolator ${esc(mb.poles)} ${mb.amps}A`);
+    // Incoming supply labels (placed cleanly to the right of trunk)
+    svg += svgTextHe(centerX + 18, yFeedTop + 10, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', `הזנה ראשית (${esc(state.meta.earthing)})`);
+    svg += svgTextLtr(centerX + 18, yFeedTop + 26, 'right-of', 'font-size="12" fill="var(--cad-muted)"', esc(sysVoltage));
     if (!isCompact) {
-      svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
-      if (sc) svg += svgTextLtr(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
-    } else if (sc) {
-      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
+      svg += svgTextLtr(centerX + 18, yFeedTop + 42, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', esc(state.meta.incomingCable));
+    }
+
+    // Main Breaker / Isolator Symbol (IEC 81346-2: -Q0)
+    svg += renderBreakerSymbol(centerX, yMainBrkTop, mb.type, mb.poles);
+    const q0Title = mb.type === 'Isolator' ? '-Q0 — מפסק מנתק ראשי' : '-Q0 — מפסק ראשי';
+    const mainKa = Number(mb.ka) || 10;
+    const mainIcuFail = Boolean(sc && !sc.mainIcuOk && mb.type !== 'Isolator');
+    svg += svgTextHe(centerX + 18, yMainBrkTop + 18, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', q0Title);
+    if (mb.type === 'Isolator') {
+      svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `Isolator ${esc(mb.poles)} ${mb.amps}A`);
+      if (!isCompact) {
+        svg += svgTextHe(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="11" fill="var(--cad-muted)"', 'ללא הגנת זרם');
+        if (sc) svg += svgTextLtr(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
+      } else if (sc) {
+        svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.5" font-family="monospace" fill="var(--cad-muted)"', `Ik=${sc.busMaxIkKa.toFixed(1)}kA`);
+      }
+    } else {
+      svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(mb.type)} ${esc(mb.poles)} ${mb.amps}A ${esc(mb.curve)}`);
+      const ikTxt = sc ? ` • Ik=${sc.busMaxIkKa.toFixed(1)}kA` : '';
+      if (!isCompact || mainIcuFail) {
+        const icuAttrs = mainIcuFail
+          ? 'font-size="11.5" font-family="monospace" font-weight="700" fill="#dc2626"'
+          : 'font-size="11.5" font-family="monospace" fill="var(--cad-muted)"';
+        svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', icuAttrs, `Icu = ${mainKa}kA${ikTxt}`);
+      } else if (sc) {
+        svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.8" font-family="monospace" fill="var(--cad-muted)"', `Icu=${mainKa}kA${ikTxt}`);
+      }
+      if (mainIcuFail) {
+        svg += svgTextHe(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="10.8" font-weight="700" fill="#dc2626"', `⚠ נדרש ${sc.requiredMainKa}kA`);
+      }
+    }
+
+    // Trunk from main breaker bottom down to optional Main Selective RCD and main distribution bus
+    if (state.meta.hasMainRcd) {
+      const mr = getMainRcd();
+      svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainRcdTop}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      svg += renderRcdSymbol(centerX, yMainRcdTop);
+      svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      const f0Title = mr.type === 'S' ? '-F0 — פחת ראשי סלקטיבי' : '-F0 — פחת ראשי';
+      svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
+      svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
+      if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
+    } else {
+      svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+    }
+    svg += `</g>`;
+
+    // =====================================================================
+    // 2. OPTIONAL AUXILIARY BRANCHES OFF MAIN TRUNK (SPD, METER, PHASE RELAY)
+    // =====================================================================
+    if (state.meta.hasSpd) {
+      const spdX = Math.max(195, centerX - 185);
+      svg += `<g class="svg-clickable" data-kind="panel">`;
+      svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
+      svg += `<polyline points="${centerX},${yAuxBranch} ${spdX},${yAuxBranch} ${spdX},${yAuxBranch - 52}" fill="none" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
+      svg += `<rect x="${spdX - 18}" y="${yAuxBranch - 84}" width="36" height="32" rx="2" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
+      svg += `<path d="M ${spdX} ${yAuxBranch - 78} L ${spdX - 5} ${yAuxBranch - 68} L ${spdX + 1} ${yAuxBranch - 68} L ${spdX - 2} ${yAuxBranch - 58}" fill="none" stroke="var(--cad-warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svg += `<line x1="${spdX}" y1="${yAuxBranch - 84}" x2="${spdX}" y2="${yAuxBranch - 98}" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
+      svg += `<line x1="${spdX - 11}" y1="${yAuxBranch - 98}" x2="${spdX + 11}" y2="${yAuxBranch - 98}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
+      svg += `<line x1="${spdX - 7}" y1="${yAuxBranch - 103}" x2="${spdX + 7}" y2="${yAuxBranch - 103}" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
+      svg += `<line x1="${spdX - 3}" y1="${yAuxBranch - 108}" x2="${spdX + 3}" y2="${yAuxBranch - 108}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
+      svg += svgTextHe(spdX - 24, yAuxBranch - 71, 'left-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-FA1 — מגן נחשולים SPD');
+      svg += svgTextLtr(spdX - 24, yAuxBranch - 56, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.spdSpec));
+      svg += `</g>`;
+    }
+
+    if (state.meta.hasMeter) {
+      const mX = Math.min(W - 165, centerX + 235);
+      svg += `<g class="svg-clickable" data-kind="panel">`;
+      svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
+      svg += `<polyline points="${centerX},${yAuxBranch} ${mX},${yAuxBranch} ${mX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
+      svg += `<circle cx="${mX}" cy="${yAuxBranch - 66}" r="18" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
+      svg += `<text x="${mX}" y="${yAuxBranch - 62}" font-size="12" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">kWh</text>`;
+      svg += svgTextHe(mX + 24, yAuxBranch - 62, 'right-of', 'font-size="12" fill="var(--cad-muted)"', '-P1 — רב-מודד / מונה');
+      svg += `</g>`;
+    }
+
+    if (state.meta.hasPhaseRelay) {
+      // Place neatly on left if SPD is off, otherwise on right clear of Meter
+      const putLeft = !state.meta.hasSpd;
+      const prX = putLeft
+        ? Math.max(195, centerX - 185)
+        : Math.min(W - 175, centerX + (state.meta.hasMeter ? 395 : 235));
+      const prSide = putLeft ? 'left-of' : 'right-of';
+      const prLx = putLeft ? (prX - 24) : (prX + 24);
+      svg += `<g class="svg-clickable" data-kind="panel">`;
+      svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
+      svg += `<polyline points="${centerX},${yAuxBranch} ${prX},${yAuxBranch} ${prX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
+      svg += `<rect x="${prX - 18}" y="${yAuxBranch - 80}" width="36" height="32" rx="3" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
+      svg += `<text x="${prX}" y="${yAuxBranch - 60}" font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">U&lt;&gt;</text>`;
+      svg += svgTextHe(prLx, yAuxBranch - 69, prSide, 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-KF1 — ממסר חוסר פאזה');
+      svg += svgTextLtr(prLx, yAuxBranch - 54, prSide, 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.phaseRelaySpec));
+      svg += `</g>`;
     }
   } else {
-    svg += svgTextLtr(centerX + 18, yMainBrkTop + 34, 'right-of', 'font-size="12" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${esc(mb.type)} ${esc(mb.poles)} ${mb.amps}A ${esc(mb.curve)}`);
-    const ikTxt = sc ? ` • Ik=${sc.busMaxIkKa.toFixed(1)}kA` : '';
-    if (!isCompact || mainIcuFail) {
-      const icuAttrs = mainIcuFail
-        ? 'font-size="11.5" font-family="monospace" font-weight="700" fill="#dc2626"'
-        : 'font-size="11.5" font-family="monospace" fill="var(--cad-muted)"';
-      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', icuAttrs, `Icu = ${mainKa}kA${ikTxt}`);
-    } else if (sc) {
-      svg += svgTextLtr(centerX + 18, yMainBrkTop + 49, 'right-of', 'font-size="10.8" font-family="monospace" fill="var(--cad-muted)"', `Icu=${mainKa}kA${ikTxt}`);
-    }
-    if (mainIcuFail) {
-      svg += svgTextHe(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="10.8" font-weight="700" fill="#dc2626"', `⚠ נדרש ${sc.requiredMainKa}kA`);
-    }
-  }
-
-  // Trunk from main breaker bottom down to optional Main Selective RCD and main distribution bus
-  if (state.meta.hasMainRcd) {
-    const mr = getMainRcd();
-    svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainRcdTop}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
-    svg += renderRcdSymbol(centerX, yMainRcdTop);
-    svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
-    const f0Title = mr.type === 'S' ? '-F0 — פחת ראשי סלקטיבי' : '-F0 — פחת ראשי';
-    svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
-    svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
-    if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
-  } else {
-    svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
-  }
-  svg += `</g>`;
-
-  // =====================================================================
-  // 2. OPTIONAL AUXILIARY BRANCHES OFF MAIN TRUNK (SPD, METER, PHASE RELAY)
-  // =====================================================================
-  if (state.meta.hasSpd) {
-    const spdX = Math.max(195, centerX - 185);
-    svg += `<g class="svg-clickable" data-kind="panel">`;
-    svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
-    svg += `<polyline points="${centerX},${yAuxBranch} ${spdX},${yAuxBranch} ${spdX},${yAuxBranch - 52}" fill="none" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
-    svg += `<rect x="${spdX - 18}" y="${yAuxBranch - 84}" width="36" height="32" rx="2" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
-    svg += `<path d="M ${spdX} ${yAuxBranch - 78} L ${spdX - 5} ${yAuxBranch - 68} L ${spdX + 1} ${yAuxBranch - 68} L ${spdX - 2} ${yAuxBranch - 58}" fill="none" stroke="var(--cad-warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-    svg += `<line x1="${spdX}" y1="${yAuxBranch - 84}" x2="${spdX}" y2="${yAuxBranch - 98}" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
-    svg += `<line x1="${spdX - 11}" y1="${yAuxBranch - 98}" x2="${spdX + 11}" y2="${yAuxBranch - 98}" stroke="var(--cad-ink)" stroke-width="1.8"/>`;
-    svg += `<line x1="${spdX - 7}" y1="${yAuxBranch - 103}" x2="${spdX + 7}" y2="${yAuxBranch - 103}" stroke="var(--cad-ink)" stroke-width="1.5"/>`;
-    svg += `<line x1="${spdX - 3}" y1="${yAuxBranch - 108}" x2="${spdX + 3}" y2="${yAuxBranch - 108}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
-    svg += svgTextHe(spdX - 24, yAuxBranch - 71, 'left-of', 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-FA1 — מגן נחשולים SPD');
-    svg += svgTextLtr(spdX - 24, yAuxBranch - 56, 'left-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.spdSpec));
-    svg += `</g>`;
-  }
-
-  if (state.meta.hasMeter) {
-    const mX = Math.min(W - 165, centerX + 235);
-    svg += `<g class="svg-clickable" data-kind="panel">`;
-    svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
-    svg += `<polyline points="${centerX},${yAuxBranch} ${mX},${yAuxBranch} ${mX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
-    svg += `<circle cx="${mX}" cy="${yAuxBranch - 66}" r="18" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
-    svg += `<text x="${mX}" y="${yAuxBranch - 62}" font-size="12" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">kWh</text>`;
-    svg += svgTextHe(mX + 24, yAuxBranch - 62, 'right-of', 'font-size="12" fill="var(--cad-muted)"', '-P1 — רב-מודד / מונה');
-    svg += `</g>`;
-  }
-
-  if (state.meta.hasPhaseRelay) {
-    // Place neatly on left if SPD is off, otherwise on right clear of Meter
-    const putLeft = !state.meta.hasSpd;
-    const prX = putLeft
-      ? Math.max(195, centerX - 185)
-      : Math.min(W - 175, centerX + (state.meta.hasMeter ? 395 : 235));
-    const prSide = putLeft ? 'left-of' : 'right-of';
-    const prLx = putLeft ? (prX - 24) : (prX + 24);
-    svg += `<g class="svg-clickable" data-kind="panel">`;
-    svg += `<circle cx="${centerX}" cy="${yAuxBranch}" r="3" fill="var(--cad-ink)"/>`;
-    svg += `<polyline points="${centerX},${yAuxBranch} ${prX},${yAuxBranch} ${prX},${yAuxBranch - 48}" fill="none" stroke="var(--cad-ink)" stroke-width="1.5" stroke-dasharray="4,2"/>`;
-    svg += `<rect x="${prX - 18}" y="${yAuxBranch - 80}" width="36" height="32" rx="3" fill="var(--cad-bg)" stroke="var(--cad-ink)" stroke-width="1.6"/>`;
-    svg += `<text x="${prX}" y="${yAuxBranch - 60}" font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)" text-anchor="middle">U&lt;&gt;</text>`;
-    svg += svgTextHe(prLx, yAuxBranch - 69, prSide, 'font-size="12" font-weight="700" fill="var(--cad-ink)"', '-KF1 — ממסר חוסר פאזה');
-    svg += svgTextLtr(prLx, yAuxBranch - 54, prSide, 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', esc(state.meta.phaseRelaySpec));
-    svg += `</g>`;
+    // Continuation Sheet Header Banner (IEC 61082 cross-reference)
+    svg += svgTextHe(centerX, yMainBus - 42, 'center', 'font-size="13" font-weight="800" fill="var(--cad-ink)"', `${esc(state.meta.panelName)} — המשך פס חלוקה ראשי (גיליון ${sheetIdx + 1} מתוך ${totalSheets})`);
+    svg += svgTextLtr(centerX, yMainBus - 25, 'center', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `-Q0 ${esc(mb.poles)} ${mb.amps}A • ${esc(sysVoltage)} • ${esc(state.meta.earthing)}`);
   }
 
   // =====================================================================
-  // 3. UPPER DISTRIBUTION BUSBAR & RCD GROUPS
+  // 3. UPPER DISTRIBUTION BUSBAR & RCD GROUPS (+ IEC 61082 SHEET ARROWS)
   // =====================================================================
   const busPhaseTag = state.meta.systemType === '3P' ? 'L1 • L2 • L3 • N • PE' : 'L1 • N • PE';
-  if (hasMultipleFeeds) {
-    const dropXs = [centerX];
+  if (hasMultipleFeeds || totalSheets > 1) {
+    const dropXs = isFirstSheet ? [centerX] : [];
     groupGeo.forEach(g => {
       if (g.kind === 'rcd') {
         dropXs.push(g.rcdX);
@@ -597,17 +724,55 @@ function generateSLDSVG(analysis, forExport) {
         g.itemXs.forEach(x => dropXs.push(x));
       }
     });
-    const busMinX = Math.min(...dropXs) - 18;
-    const busMaxX = Math.max(...dropXs) + 18;
+    if (!dropXs.length) dropXs.push(centerX);
+    const busMinX = Math.max(fIn + 22, Math.min(...dropXs, startEdgeX + 8) - 24);
+    const busMaxX = Math.min(W - fIn - 22, Math.max(...dropXs, startEdgeX + actualCircuitsSpan - 8) + 24);
     svg += `<line x1="${busMinX}" y1="${yMainBus}" x2="${busMaxX}" y2="${yMainBus}" stroke="var(--cad-bus)" stroke-width="4" stroke-linecap="round"/>`;
-    svg += `<circle cx="${centerX}" cy="${yMainBus}" r="3.8" fill="var(--cad-bus)"/>`;
-    svg += svgTextHe(busMinX + 4, yMainBus - 10, 'right-of', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
-    if (!isCompact) {
+    if (isFirstSheet) {
+      svg += `<circle cx="${centerX}" cy="${yMainBus}" r="3.8" fill="var(--cad-bus)"/>`;
+    }
+    const leftHasBadge = (flowRtl && hasNextSheet) || (!flowRtl && hasPrevSheet);
+    const rightHasBadge = (flowRtl && hasPrevSheet) || (!flowRtl && hasNextSheet);
+    if (!leftHasBadge) {
+      svg += svgTextHe(busMinX + 4, yMainBus - 10, 'right-of', 'font-size="11.5" font-weight="600" fill="var(--cad-muted)"', 'פס חלוקה ראשי');
+    }
+    if (!isCompact && !rightHasBadge) {
       if ((busMaxX - centerX) >= 150) {
         svg += svgTextLtr(busMaxX - 4, yMainBus - 10, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', busPhaseTag);
       } else if ((centerX - busMinX) >= 245) {
         svg += svgTextLtr(centerX - 18, yMainBus - 10, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', busPhaseTag);
       }
+    }
+
+    // IEC 61082 Continuation Arrows (clickable in interactive mode!)
+    const drawContBadge = (edgeX, dir, targetIdx, label) => {
+      const isLeft = dir === 'left';
+      const tipX = isLeft ? (edgeX - 14) : (edgeX + 14);
+      const pts = isLeft
+        ? `${edgeX},${yMainBus - 7} ${tipX},${yMainBus} ${edgeX},${yMainBus + 7}`
+        : `${edgeX},${yMainBus - 7} ${tipX},${yMainBus} ${edgeX},${yMainBus + 7}`;
+      const cursor = !forExport ? 'style="cursor:pointer;"' : '';
+      const gotoAttr = !forExport ? `data-goto-sheet="${targetIdx}"` : '';
+      const txtX = isLeft ? (edgeX + 2) : (edgeX - 2);
+      const txtSide = isLeft ? 'right-of' : 'left-of';
+      return `<g class="sld-sheet-arrow" ${gotoAttr} ${cursor}>
+        <polygon points="${pts}" fill="var(--cad-rcd-stroke)"/>
+        <rect x="${isLeft ? edgeX - 18 : edgeX - 142}" y="${yMainBus - 34}" width="160" height="22" rx="5" fill="var(--cad-rcd-bg)" stroke="var(--cad-rcd-stroke)" stroke-width="1.1"/>
+        ${svgTextHe(isLeft ? edgeX + 62 : edgeX - 62, yMainBus - 19, 'center', 'font-size="10.5" font-weight="700" fill="var(--cad-rcd-stroke)"', label)}
+      </g>`;
+    };
+
+    if (hasPrevSheet) {
+      // Incoming from previous sheet: on right edge in RTL, on left edge in LTR
+      svg += flowRtl
+        ? drawContBadge(busMaxX, 'right', sheetIdx - 1, `המשך מגיליון ${sheetIdx} ◄`)
+        : drawContBadge(busMinX, 'left', sheetIdx - 1, `◄ המשך מגיליון ${sheetIdx}`);
+    }
+    if (hasNextSheet) {
+      // Outgoing to next sheet: on left edge in RTL, on right edge in LTR
+      svg += flowRtl
+        ? drawContBadge(busMinX, 'left', sheetIdx + 1, `◄ המשך לגיליון ${sheetIdx + 2}`)
+        : drawContBadge(busMaxX, 'right', sheetIdx + 1, `המשך לגיליון ${sheetIdx + 2} ►`);
     }
   } else if (groupGeo.length === 1 && groupGeo[0].kind === 'rcd') {
     svg += `<line x1="${centerX}" y1="${yMainBus}" x2="${groupGeo[0].rcdX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.2"/>`;
@@ -636,8 +801,8 @@ function generateSLDSVG(analysis, forExport) {
       const ringL = Math.max(g.leftX + 6, rcdX - 24);
       const ringR = (groupGeo.length === 1) ? (rcdX + 188) : Math.min(g.rightX - 6, rcdX + 184);
       const ringW = Math.max(170, ringR - ringL);
-      const rawName = String(g.group.name || `פחת ${g.rcdIndex}`);
-      const dispName = rawName.length > 20 ? (rawName.slice(0, 19) + '…') : rawName;
+      const rawName = String(g.group.name || `פחת ${g.rcdIndex}`) + (g.isContinued ? ' (המשך)' : '');
+      const dispName = rawName.length > 22 ? (rawName.slice(0, 21) + '…') : rawName;
 
       // Subtle tinted Group RCD protection zone framing the RCD + its sub-busbar
       const zoneL = g.leftX + 8;
@@ -1070,10 +1235,11 @@ function generateSLDSVG(analysis, forExport) {
     : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A (1~)`;
   svg += svgTextLtr(c2 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', phText);
 
-  // Box 1 (Leftmost): ISO 7200 Designer, Standard, Date, Rev & Sheet 1/1
+  // Box 1 (Leftmost): ISO 7200 Designer, Standard, Date, Rev & Sheet X/Y
+  const sldSheetNum = String(sheetIdx + 1).padStart(2, '0');
   svg += svgTextHe(c1 - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', `מתכנן: ${esc(state.meta.designer || '—')} • ${esc(state.meta.date)}`);
   svg += svgTextLtr(c1 - 12, yTitleTop + 42, 'left-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', 'IEC 60617 / 81346 / SI 61439');
-  svg += svgTextLtr(c1 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-01 • Sheet 1/1`);
+  svg += svgTextLtr(c1 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', `REV ${esc(state.meta.rev)} • SLD-${sldSheetNum} • Sheet ${sheetIdx + 1}/${totalSheets}`);
   svg += `</g>`;
 
   svg += `</svg>`;
@@ -1143,6 +1309,13 @@ function refreshSldForViewport() {
         const id = el.getAttribute('data-id') || null;
         if (typeof handleSimulationClick === 'function' && handleSimulationClick(kind, id)) return;
         selectEntity(kind, id, true);
+      });
+    });
+    svgHost.querySelectorAll('[data-goto-sheet]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        if (isDraggingMoved) return;
+        e.stopPropagation();
+        setSldSheet(Number(el.getAttribute('data-goto-sheet')));
       });
     });
   }

@@ -1102,6 +1102,13 @@ function renderAll() {
       selectEntity(kind, id, true);
     });
   });
+  svgHost.querySelectorAll('[data-goto-sheet]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (isDraggingMoved) return;
+      e.stopPropagation();
+      if (typeof setSldSheet === 'function') setSldSheet(Number(el.getAttribute('data-goto-sheet')));
+    });
+  });
 
   // Update bottom status bar
   document.getElementById('stat-count').textContent = state.circuits.length;

@@ -402,7 +402,14 @@ function printDiagram() {
   const isPanel = ui.view === 'panel';
   const an = analyzePanel();
   const host = document.getElementById('print-sheet-host');
-  host.innerHTML = isEv ? generateEvSLDSVG(calculateEvPlan(), true) : (isPanel ? generatePanelDinSVG(buildPanelDinLayout(an), an, true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(an, true)));
+  if (!isEv && !isPanel && !isFp && typeof generateAllSLDSheetsSVG === 'function') {
+    const sldSvgs = generateAllSLDSheetsSVG(an);
+    host.innerHTML = sldSvgs.length > 1
+      ? sldSvgs.map(s => `<div class="print-page">${s}</div>`).join('')
+      : sldSvgs[0];
+  } else {
+    host.innerHTML = isEv ? generateEvSLDSVG(calculateEvPlan(), true) : (isPanel ? generatePanelDinSVG(buildPanelDinLayout(an), an, true) : (isFp ? generateFloorPlanSVG(true) : generateSLDSVG(an, true)));
+  }
   setTimeout(() => window.print(), 60);
 }
 
@@ -436,15 +443,21 @@ function buildFullDossierPagesHTML() {
   let pageNum = 0;
   let pages = '';
 
-  // Page 1: Single-Line Diagram (SLD)
-  pageNum += 1;
-  pages += `<div class="print-page">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
-      <strong>עמוד ${pageNum} — סכמה חד-קווית (SLD): ${esc(state.meta.panelName)} (${esc(state.meta.projectName)})</strong>
-      <span style="font-family:monospace;">${esc(sysTxt)} • ${esc(state.meta.earthing)} • מהדורה ${esc(state.meta.rev)} • ${esc(state.meta.date)}</span>
-    </div>
-    ${generateSLDSVG(analysis, true)}
-  </div>`;
+  // Page 1..N: Single-Line Diagram (SLD — auto multi-sheet IEC 61082)
+  const sldSheetsSvg = typeof generateAllSLDSheetsSVG === 'function'
+    ? generateAllSLDSheetsSVG(analysis)
+    : [generateSLDSVG(analysis, true)];
+  sldSheetsSvg.forEach((sldSvg, sIdx) => {
+    pageNum += 1;
+    const sheetSuffix = sldSheetsSvg.length > 1 ? ` (גיליון ${sIdx + 1}/${sldSheetsSvg.length})` : '';
+    pages += `<div class="print-page">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;direction:rtl;font-size:12px;">
+        <strong>עמוד ${pageNum} — סכמה חד-קווית (SLD)${sheetSuffix}: ${esc(state.meta.panelName)} (${esc(state.meta.projectName)})</strong>
+        <span style="font-family:monospace;">${esc(sysTxt)} • ${esc(state.meta.earthing)} • מהדורה ${esc(state.meta.rev)} • ${esc(state.meta.date)}</span>
+      </div>
+      ${sldSvg}
+    </div>`;
+  });
 
   // Page 2: Physical DIN Panel Front-View (SI 61439)
   pageNum += 1;
