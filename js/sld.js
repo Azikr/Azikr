@@ -429,10 +429,10 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   const yRcdTop = 216 + topOff + mainRcdOff + contYOff + vShift;
   const ySubBus = 294 + topOff + mainRcdOff + contYOff + vShift;  // Circuit busbar
   const yCircBrkTop = 322 + topOff + mainRcdOff + contYOff + vShift;
-  const yCableEnd = 446 + topOff + mainRcdOff + circRcdOff + contYOff + vShift;
-  const yLoadTop = 450 + topOff + mainRcdOff + circRcdOff + contYOff + vShift;
-  const yTableTop = baseYTableTop + vShift;
   const yTitleTop = H - frameBottomPad - titleBlockH - 8;
+  const yTableTop = showTable ? (yTitleTop - tableH - 8) : (baseYTableTop + vShift);
+  const yLoadTop = showTable ? Math.max(450 + topOff + mainRcdOff + circRcdOff + contYOff + vShift, yTableTop - 48) : (450 + topOff + mainRcdOff + circRcdOff + contYOff + vShift);
+  const yCableEnd = yLoadTop - 4;
 
   if (!forExport) {
     lastSvgWidth = W;
