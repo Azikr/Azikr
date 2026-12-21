@@ -773,7 +773,8 @@ const saveQuoteModalInputs = () => {
   renderPricedBOQ();
 };
 
-document.getElementById('btn-quote-header').addEventListener('click', openQuoteModal);
+const btnQuoteHeader = document.getElementById('btn-quote-header');
+if (btnQuoteHeader) btnQuoteHeader.addEventListener('click', openQuoteModal);
 document.getElementById('btn-open-quote-modal').addEventListener('click', openQuoteModal);
 document.getElementById('btn-quote-close').addEventListener('click', closeQuoteModal);
 document.getElementById('btn-quote-cancel').addEventListener('click', closeQuoteModal);
