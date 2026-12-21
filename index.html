@@ -1743,7 +1743,10 @@
             <div class="space-y-1.5 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
               <div>
                 <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">ענף יעד להוספה:</label>
-                <select id="inp-ctrl-target-rung" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-medium"></select>
+                <div class="flex items-center gap-1">
+                  <select id="inp-ctrl-target-rung" class="min-w-0 flex-1 px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-medium"></select>
+                  <button id="btn-ctrl-del-target-rung" type="button" title="מחק ענף נבחר" class="px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] shrink-0" style="color:var(--error);">🗑️</button>
+                </div>
               </div>
               <div>
                 <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">אופן חיבור:</label>
@@ -1771,8 +1774,6 @@
 
           <div id="control-svg-host" dir="ltr" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-auto flex items-start justify-start p-1" style="background:#ffffff;"></div>
         </div>
-
-        <div id="ctrl-live-status" class="flex items-center gap-2 flex-wrap shrink-0"></div>
       </section>
 
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->

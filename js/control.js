@@ -1169,8 +1169,11 @@ function renderControlEditBox() {
         </select></label>
       </div>
       <button id="btn-oe-creset" type="button" class="w-full py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[10.5px] font-semibold">↺ אפס מונה (${esc(out.tag)})</button>` : ''}
-      <div class="flex items-center gap-1 flex-wrap pt-0.5">
-        ${colors.map(cl => `<button type="button" data-oe-col="${cl.v}" title="${cl.n}" style="width:18px;height:18px;border-radius:999px;background:${cl.v};border:${out.color === cl.v ? '2px solid #0f172a' : '1px solid #cbd5e1'};"></button>`).join('')}
+      <div class="flex items-center justify-between gap-1 flex-wrap pt-0.5">
+        <div class="flex items-center gap-1 flex-wrap">
+          ${colors.map(cl => `<button type="button" data-oe-col="${cl.v}" title="${cl.n}" style="width:18px;height:18px;border-radius:999px;background:${cl.v};border:${out.color === cl.v ? '2px solid #0f172a' : '1px solid #cbd5e1'};"></button>`).join('')}
+        </div>
+        <button id="btn-oe-del-rung" type="button" class="px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)] bg-[var(--card)] text-[10.5px] font-bold">🗑️ מחק ענף</button>
       </div>
     `;
     const applyOut = () => {
@@ -1198,6 +1201,8 @@ function renderControlEditBox() {
     });
     const btnCReset = document.getElementById('btn-oe-creset');
     if (btnCReset) btnCReset.addEventListener('click', () => resetControlCounter(out.tag));
+    const btnDelRung = document.getElementById('btn-oe-del-rung');
+    if (btnDelRung) btnDelRung.addEventListener('click', () => deleteControlRung(rung.id));
     box.querySelectorAll('[data-oe-col]').forEach(b => b.addEventListener('click', () => { out.color = b.getAttribute('data-oe-col'); renderControlView(); }));
     const bc = document.getElementById('btn-ctrl-edit-close');
     if (bc) bc.addEventListener('click', () => { ctrlEditor.selectedRungOutId = null; renderControlView(); });
@@ -1487,6 +1492,13 @@ function initControlTab() {
     ctrlEditor.seriesPos = -1;
     ctrlEditor.parContactId = '';
     renderControlView();
+  });
+  const delTargetBtn = document.getElementById('btn-ctrl-del-target-rung');
+  if (delTargetBtn) delTargetBtn.addEventListener('click', () => {
+    const sc = ensureControlScheme();
+    const r = (sc.rungs || [])[ctrlEditor.targetRungIdx];
+    if (r) deleteControlRung(r.id);
+    else showToast('אין ענף למחיקה');
   });
   const btnSer = document.getElementById('btn-ctrl-place-series');
   if (btnSer) btnSer.addEventListener('click', () => setControlPlacement('series'));
