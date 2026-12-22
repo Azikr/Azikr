@@ -277,31 +277,11 @@ function isForceLandscapeRotated() {
 }
 
 function syncForceLandscapeMode() {
-  const vv = window.visualViewport;
-  const vw = Math.round(Math.min(
-    window.innerWidth || Infinity,
-    document.documentElement.clientWidth || Infinity,
-    (vv && vv.width > 0 && (vv.scale || 1) <= 1.05) ? vv.width : Infinity
-  ));
-  const vh = Math.round(Math.min(
-    window.innerHeight || Infinity,
-    document.documentElement.clientHeight || Infinity,
-    (vv && vv.height > 0 && (vv.scale || 1) <= 1.05) ? vv.height : Infinity
-  ));
-  const activeTag = document.activeElement && document.activeElement.tagName;
-  const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
   const root = document.documentElement;
-  const wasRotated = root.classList.contains('force-landscape-rot');
-  const shouldRotate = (isTyping && wasRotated && vw <= 640) ? true : (vw <= 640 && vh > vw);
-  root.classList.toggle('force-landscape-rot', shouldRotate);
-  if (shouldRotate && Number.isFinite(vw) && Number.isFinite(vh) && vw > 0 && vh > 0) {
-    root.style.setProperty('--fl-vw', `${vw}px`);
-    if (!isTyping) root.style.setProperty('--fl-vh', `${vh}px`);
-  } else if (!shouldRotate) {
-    root.style.removeProperty('--fl-vw');
-    root.style.removeProperty('--fl-vh');
-  }
-  return shouldRotate;
+  root.classList.remove('force-landscape-rot');
+  root.style.removeProperty('--fl-vw');
+  root.style.removeProperty('--fl-vh');
+  return false;
 }
 
 function toLocalDelta(dx, dy) {

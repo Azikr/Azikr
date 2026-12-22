@@ -45,6 +45,8 @@ function syncMobileDrawerBackdrop() {
 }
 
 function closeMobileToolsDrawer() {
+  const sb = getActiveToolsSidebar();
+  if (sb && window.innerWidth < 768) sb.classList.add('is-collapsed');
   syncToolsToggleBtn();
 }
 
@@ -103,6 +105,9 @@ function selectEntity(kind, id, shouldOpenInspector) {
   ui.selection = { kind, id };
   if (kind === 'rcd' && ui.view === 'canvas' && typeof renderInlineRcdEditor === 'function') {
     closeInspector();
+    const sb = document.getElementById('sld-tools-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    syncToolsToggleBtn();
     renderInlineRcdEditor(id);
   } else if (shouldOpenInspector) {
     openInspector();
@@ -201,7 +206,13 @@ function addNewRcdGroup() {
     state.rcdGroups.push(newG);
     ui.selection = { kind: 'rcd', id: newG.id };
   });
-  if (!isDockedDesktopLayout()) {
+  if (ui.view === 'canvas' && typeof renderInlineRcdEditor === 'function') {
+    closeInspector();
+    const sb = document.getElementById('sld-tools-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    syncToolsToggleBtn();
+    renderInlineRcdEditor(newG.id);
+  } else if (!isDockedDesktopLayout()) {
     openInspector();
   }
   showToast(`נוספה קבוצת ${newG.name}`);
@@ -1707,30 +1718,20 @@ document.querySelectorAll('[data-sub-panel]').forEach(btn => {
   });
 });
 
-// Initial boot — automatically enter landscape mode on portrait phones without asking
+// Initial boot — native upright responsive layout across mobile, tablet, and desktop
 syncForceLandscapeMode();
 updateUndoRedoButtons();
-if (!isDockedDesktopLayout()) {
+if (window.innerWidth < 768) {
   document.querySelectorAll('.sld-sidebar').forEach(el => el.classList.add('is-collapsed'));
+  const cPal = document.getElementById('ctrl-palette');
+  if (cPal) cPal.classList.add('hidden');
 }
 setView('canvas');
-if (isDockedDesktopLayout()) openInspector();
-else syncInspectorToggleBtn();
+syncInspectorToggleBtn();
 renderAll();
 setTimeout(handleViewportResize, 60);
 setTimeout(handleViewportResize, 250);
 
-// Try native OS landscape lock (succeeds in installed PWA/fullscreen); CSS 90deg rotation covers regular portrait tabs automatically
-function tryNativeLandscapeLock() {
-  if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
-    const isSmallTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 640;
-    if (isSmallTouch) {
-      window.screen.orientation.lock('landscape').catch(() => {});
-    }
-  }
-}
-tryNativeLandscapeLock();
-window.addEventListener('pointerdown', tryNativeLandscapeLock, { once: true, passive: true });
 window.addEventListener('orientationchange', () => {
   setTimeout(() => {
     handleViewportResize();

@@ -878,6 +878,77 @@
       font-size: 13px !important;
       padding: 4px 8px !important;
     }
+    /* v98: Native Responsive Mobile (Portrait & Landscape) + Tablet CAD Layout */
+    @media (max-width: 767px) {
+      .header-brand { height: 42px; padding-inline-start: 8px; padding-inline-end: 4px; gap: 6px; }
+      .header-actions { height: 42px; padding-inline-end: 8px; gap: 4px; }
+      .header-nav { padding: 0 4px; }
+      .header-nav .view-tab { padding: 7px 8px; font-size: 11px; gap: 4px; }
+      .header-nav .view-tab .tab-icon { width: 13px; height: 13px; }
+      .sld-sidebar {
+        position: absolute !important;
+        top: 0; bottom: 0; right: 0;
+        z-index: 38;
+        width: min(244px, 82vw) !important;
+        background: var(--card);
+        box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important;
+        padding: 8px 8px 24px 8px;
+      }
+      .sld-mobile-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid var(--border);
+      }
+      #inspector-panel {
+        position: absolute !important;
+        top: 0; bottom: 0; left: 0;
+        z-index: 39;
+        width: min(296px, 88vw) !important;
+        box-shadow: 4px 0 18px rgba(0, 0, 0, 0.45) !important;
+      }
+      #view-control { padding: 4px !important; gap: 4px !important; }
+      #view-control > div:first-child {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        white-space: nowrap;
+        scrollbar-width: none;
+        padding: 4px 6px !important;
+        gap: 6px !important;
+      }
+      #view-control > div:first-child::-webkit-scrollbar { display: none; }
+      #view-control > div:first-child > div { flex-wrap: nowrap !important; flex-shrink: 0; }
+      #view-control > div:nth-child(2) { position: relative; }
+      #ctrl-palette {
+        position: absolute !important;
+        top: 0; bottom: 0; right: 0;
+        z-index: 38;
+        width: min(260px, 86vw) !important;
+        box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important;
+      }
+      #view-canvas > footer, #view-panel > footer, #view-floorplan > footer {
+        height: 28px !important;
+        font-size: 10.5px !important;
+        padding: 0 8px !important;
+      }
+      .cad-hint-chip { display: none !important; }
+    }
+    @media (max-height: 480px) and (max-width: 960px) {
+      .header-shell { flex-wrap: nowrap !important; height: 38px !important; padding: 0 6px !important; gap: 4px !important; }
+      .header-brand { flex: 0 0 auto !important; height: 38px !important; padding: 0 !important; }
+      .header-brand h1, #header-subtitle { display: none !important; }
+      .header-nav { width: auto !important; flex: 1 1 auto !important; border-top: none !important; height: 38px !important; padding: 0 2px !important; }
+      .header-nav .view-tab { height: 100%; padding: 0 7px !important; font-size: 11px !important; }
+      .header-actions { height: 38px !important; padding: 0 !important; gap: 3px !important; }
+      #view-canvas > footer, #view-panel > footer, #view-floorplan > footer { height: 26px !important; font-size: 10px !important; }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .sld-sidebar { width: 152px; padding: 8px 8px 18px 8px; }
+      #inspector-panel { width: 276px; }
+      #ctrl-palette { width: 224px; }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">

@@ -393,8 +393,9 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   let isPortraitVp = false;
   if (!forExport) {
     if (vpEl && vpEl.clientWidth > 120 && vpEl.clientHeight > 120) {
-      const vpAspect = vpEl.clientWidth / vpEl.clientHeight;
-      isPortraitVp = vpAspect < 1;
+      const rawVpAspect = vpEl.clientWidth / vpEl.clientHeight;
+      isPortraitVp = rawVpAspect < 1;
+      const vpAspect = Math.max(1.38, rawVpAspect);
       if (W / H > vpAspect) {
         H = Math.ceil(W / vpAspect);
         extraV = Math.max(0, H - baseH);
