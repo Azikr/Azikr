@@ -1241,6 +1241,10 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   svg += `</g>`;
 
   svg += `</svg>`;
+  const sldFontScale = (typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1;
+  if (Math.abs(sldFontScale - 1) > 0.001) {
+    svg = svg.replace(/font-size="([0-9]+(?:\.[0-9]+)?)"/g, (_, sz) => `font-size="${(parseFloat(sz) * sldFontScale).toFixed(2)}"`);
+  }
   return svg;
 }
 

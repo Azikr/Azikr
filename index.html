@@ -949,6 +949,17 @@
       #inspector-panel { width: 276px; }
       #ctrl-palette { width: 224px; }
     }
+    /* v99: Global UI Font Scale (- / 100% / +) */
+    :root { --ui-font-scale: 1; }
+    html { font-size: calc(16px * var(--ui-font-scale, 1)); }
+    .icon-btn { font-size: calc(11.5px * var(--ui-font-scale, 1)); }
+    .header-nav .view-tab { font-size: calc(12px * var(--ui-font-scale, 1)); }
+    .sld-sidebar-title { font-size: calc(10px * var(--ui-font-scale, 1)); }
+    .fp-grid-btn { font-size: calc(11px * var(--ui-font-scale, 1)); }
+    @media (max-width: 460px) {
+      #btn-ui-font-reset { display: none; }
+      .header-font-group button { padding: 0 5px !important; }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
@@ -1021,6 +1032,12 @@
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
+      <!-- v99: UI Font Scale (A- / 100% / A+) -->
+      <div class="header-font-group flex items-center border border-[var(--border)] bg-[var(--card)] overflow-hidden shrink-0" style="height:30px; border-radius:4px;" role="group" aria-label="גודל גופן ממשק">
+        <button id="btn-ui-font-dec" type="button" title="הקטן גופן ממשק" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A-</button>
+        <button id="btn-ui-font-reset" type="button" title="אפס גודל גופן ממשק ל-100%" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors" style="font-size:10px; min-width:34px;">100%</button>
+        <button id="btn-ui-font-inc" type="button" title="הגדל גופן ממשק" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A+</button>
+      </div>
       <div class="header-undo-group hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
         <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
         <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
@@ -1173,6 +1190,15 @@
             <div class="fp-tool-grid" role="group" aria-label="מצב תצוגת SLD">
               <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה כולל טבלת נתונים מתחת לשרטוט" class="fp-grid-btn is-active">מלא</button>
               <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה ללא טבלה" class="fp-grid-btn">קומפקטי</button>
+            </div>
+            <!-- v99: SLD Drawing Text Font Scale (- / 100% / +) -->
+            <div class="flex items-center justify-between gap-1 mt-1.5" role="group" aria-label="גודל גופן בשרטוט SLD">
+              <span class="text-[10.5px] text-[var(--muted-foreground)] font-semibold">גופן שרטוט</span>
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:24px; border-radius:4px;">
+                <button id="btn-sld-font-dec" type="button" title="הקטן גופן בשרטוט SLD" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
+                <button id="btn-sld-font-reset" type="button" title="אפס גודל גופן שרטוט ל-100%" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:34px;">100%</button>
+                <button id="btn-sld-font-inc" type="button" title="הגדל גופן בשרטוט SLD" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
+              </div>
             </div>
             <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->
             <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>

@@ -1761,6 +1761,66 @@ if (themeBtn) {
   });
 }
 
+// v99: Dual Font Scale Controls — Global UI (85%–130%) & SLD Drawing Text (80%–125%)
+const UI_FONT_KEY = 'sld_ui_font_scale';
+const SLD_FONT_KEY = 'sld_svg_font_scale';
+function clampFontScale(val, min, max) {
+  return Math.round(Math.max(min, Math.min(max, val)) * 100) / 100;
+}
+function applyUiFontScale(scale, persist) {
+  const s = clampFontScale(scale, 0.85, 1.30);
+  document.documentElement.style.setProperty('--ui-font-scale', String(s));
+  const lbl = document.getElementById('btn-ui-font-reset');
+  if (lbl) lbl.textContent = `${Math.round(s * 100)}%`;
+  if (persist) {
+    try { localStorage.setItem(UI_FONT_KEY, String(s)); } catch (_) {}
+  }
+  return s;
+}
+function applySldFontScale(scale, persist, rerender) {
+  const s = clampFontScale(scale, 0.80, 1.25);
+  window._sldFontScale = s;
+  const lbl = document.getElementById('btn-sld-font-reset');
+  if (lbl) lbl.textContent = `${Math.round(s * 100)}%`;
+  if (persist) {
+    try { localStorage.setItem(SLD_FONT_KEY, String(s)); } catch (_) {}
+  }
+  if (rerender && typeof renderAll === 'function') renderAll();
+  return s;
+}
+(function initFontScaleControls() {
+  let savedUi = 1;
+  let savedSld = 1;
+  try {
+    const u = parseFloat(localStorage.getItem(UI_FONT_KEY));
+    if (isFinite(u) && u >= 0.85 && u <= 1.30) savedUi = u;
+    const d = parseFloat(localStorage.getItem(SLD_FONT_KEY));
+    if (isFinite(d) && d >= 0.80 && d <= 1.25) savedSld = d;
+  } catch (_) {}
+  let curUi = applyUiFontScale(savedUi, false);
+  let curSld = applySldFontScale(savedSld, false, Math.abs(savedSld - 1) > 0.001);
+
+  document.getElementById('btn-ui-font-dec')?.addEventListener('click', () => {
+    curUi = applyUiFontScale(curUi - 0.05, true);
+  });
+  document.getElementById('btn-ui-font-inc')?.addEventListener('click', () => {
+    curUi = applyUiFontScale(curUi + 0.05, true);
+  });
+  document.getElementById('btn-ui-font-reset')?.addEventListener('click', () => {
+    curUi = applyUiFontScale(1, true);
+  });
+
+  document.getElementById('btn-sld-font-dec')?.addEventListener('click', () => {
+    curSld = applySldFontScale(curSld - 0.05, true, true);
+  });
+  document.getElementById('btn-sld-font-inc')?.addEventListener('click', () => {
+    curSld = applySldFontScale(curSld + 0.05, true, true);
+  });
+  document.getElementById('btn-sld-font-reset')?.addEventListener('click', () => {
+    curSld = applySldFontScale(1, true, true);
+  });
+})();
+
 let deferredInstallPrompt = null;
 const installBtn = document.getElementById('btn-install-pwa');
 window.addEventListener('beforeinstallprompt', (e) => {
