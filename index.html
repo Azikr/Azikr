@@ -595,7 +595,6 @@
     html.force-landscape-rot #view-checks,
     html.force-landscape-rot #view-boq,
     html.force-landscape-rot #view-ev,
-    html.force-landscape-rot #view-control,
     html.force-landscape-rot #view-table .overflow-auto,
     html.force-landscape-rot #checks-list,
     html.force-landscape-rot #fp-checks-list,
@@ -748,58 +747,6 @@
     }
     .sim-hud-btn:hover { background: var(--secondary); }
     .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-    .ctrl-clickable:hover { filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.55)); }
-    #control-svg-host svg.ctrl-svg-fit {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    #control-svg-host svg.ctrl-svg-scroll {
-      display: block;
-      margin: 0 auto;
-      flex-shrink: 0;
-    }
-    #ctrl-palette {
-      width: 248px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      padding: 8px;
-      border-radius: 12px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      font-size: 11.5px;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-    #ctrl-palette.hidden { display: none; }
-    .ctrl-comp-btn {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      width: 100%; text-align: right; padding: 5px 8px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--background); color: var(--foreground);
-      cursor: grab; font-size: 11px; transition: background .12s, border-color .12s;
-    }
-    .ctrl-comp-btn:hover { background: var(--secondary); border-color: var(--primary); }
-    .ctrl-comp-btn:active { cursor: grabbing; transform: scale(0.99); }
-    .ctrl-seg-btn {
-      flex: 1; height: 26px; border-radius: 7px; font-size: 11px; font-weight: 700;
-      border: 1px solid var(--border); background: var(--background); color: var(--foreground); cursor: pointer;
-    }
-    .ctrl-seg-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-    svg .ctrl-rung-drop { fill: transparent; transition: fill .12s, stroke .12s; }
-    svg .ctrl-rung-drop.is-dragover { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; stroke-width: 1.5; stroke-dasharray: 6,4; }
-    svg .ctrl-rung-drop.is-target { fill: rgba(37, 99, 235, 0.03); }
-    svg .ctrl-selected-ring { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; stroke-width: 1.8; stroke-dasharray: 4,3; }
-    svg .ctrl-slots-layer { opacity: 0; pointer-events: none; transition: opacity .12s; }
-    html.ctrl-dragging svg .ctrl-slots-layer { opacity: 1; pointer-events: all; }
-    svg .ctrl-slot rect { fill: rgba(37, 99, 235, 0.12); stroke: #2563eb; stroke-width: 1.4; stroke-dasharray: 3,2; transition: fill .1s, stroke-width .1s; }
-    svg .ctrl-slot[data-drop-mode="parallel"] rect { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; }
-    svg .ctrl-slot.is-over rect { fill: rgba(37, 99, 235, 0.32); stroke-width: 2.2; stroke-dasharray: none; }
-    svg .ctrl-slot[data-drop-mode="parallel"].is-over rect { fill: rgba(22, 163, 74, 0.32); }
-    @media (max-width: 960px) {
-      #ctrl-palette { width: 215px; padding: 6px; gap: 5px; }
-    }
 
     /* Print Stylesheet for crisp A4/A3 landscape PDF output & Multi-Page Dossier */
     @media print {
@@ -909,25 +856,6 @@
         width: min(296px, 88vw) !important;
         box-shadow: 4px 0 18px rgba(0, 0, 0, 0.45) !important;
       }
-      #view-control { padding: 4px !important; gap: 4px !important; }
-      #view-control > div:first-child {
-        flex-wrap: nowrap !important;
-        overflow-x: auto;
-        white-space: nowrap;
-        scrollbar-width: none;
-        padding: 4px 6px !important;
-        gap: 6px !important;
-      }
-      #view-control > div:first-child::-webkit-scrollbar { display: none; }
-      #view-control > div:first-child > div { flex-wrap: nowrap !important; flex-shrink: 0; }
-      #view-control > div:nth-child(2) { position: relative; }
-      #ctrl-palette {
-        position: absolute !important;
-        top: 0; bottom: 0; right: 0;
-        z-index: 38;
-        width: min(260px, 86vw) !important;
-        box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important;
-      }
       #view-canvas > footer, #view-panel > footer, #view-floorplan > footer {
         height: 28px !important;
         font-size: 10.5px !important;
@@ -947,7 +875,6 @@
     @media (min-width: 768px) and (max-width: 1023px) {
       .sld-sidebar { width: 152px; padding: 8px 8px 18px 8px; }
       #inspector-panel { width: 276px; }
-      #ctrl-palette { width: 224px; }
     }
     /* v99: Global UI Font Scale (- / 100% / +) */
     :root { --ui-font-scale: 1; }
@@ -1019,10 +946,6 @@
       <button data-view="ev" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v6"/><path d="M17 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>
         <span>עמדות EV</span>
-      </button>
-      <button data-view="control" class="view-tab">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><rect x="8" y="14" width="8" height="6" rx="1"/><line x1="6" y1="8.5" x2="6" y2="12"/><line x1="18" y1="8.5" x2="18" y2="12"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="12" y1="12" x2="12" y2="14"/></svg>
-        <span>פיקוד IEC</span>
       </button>
     </nav>
 
@@ -1811,80 +1734,6 @@
         </div>
       </section>
 
-      <!-- VIEW 9: IEC 60617 CONTROL SCHEMATICS (v85 Ultra-Clean Full-Viewport) -->
-      <section id="view-control" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden p-2 gap-1.5 bg-[var(--background)]">
-        <div class="px-2.5 py-1 bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <strong class="text-xs sm:text-sm tracking-tight">פיקוד IEC</strong>
-            <div class="inline-flex overflow-hidden border border-[var(--border)]" role="group" aria-label="מצב פיקוד">
-              <button id="btn-ctrl-mode-sim" type="button" class="ctrl-seg-btn is-active" style="border:none;border-radius:0;padding:0 10px;">▶ סימולציה</button>
-              <button id="btn-ctrl-mode-edit" type="button" class="ctrl-seg-btn" style="border:none;border-radius:0;padding:0 10px;">עריכה</button>
-            </div>
-            <button id="btn-ctrl-palette" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold is-active">רכיבים</button>
-          </div>
-          <div class="flex items-center gap-1 flex-wrap">
-            <button id="btn-ctrl-codesys" type="button" title="סביבת PLC CODESYS — Watch & Force, קוד ST ומסך HMI" style="background:#181a1f;color:#60a5fa;border-color:#3b3f47;" class="px-2.5 py-1 border font-mono font-bold">CODESYS PLC</button>
-            <button id="btn-ctrl-power" type="button" title="הצג/הסתר מעגל כוח תלת-פאזי (M 3~)" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">כוח 3~</button>
-            <button id="btn-ctrl-wirenums" type="button" title="הצג/הסתר מספרי חוטים על השרטוט" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">מספרי חוטים</button>
-            <button id="btn-ctrl-wires" type="button" title="טבלת מהדקים (-X1) ורשימת חיווט" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">מהדקים -X1</button>
-            <button id="btn-ctrl-my-schemes" type="button" title="שמור וטען סכמות פיקוד אישיות" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium">הסכמות שלי</button>
-            <button id="btn-ctrl-reset" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold">↺ איפוס</button>
-            <button id="btn-ctrl-clear" type="button" class="px-2 py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-medium" style="color:var(--error);">נקה דף</button>
-          </div>
-        </div>
-
-        <div class="flex-1 min-h-0 flex gap-2 overflow-hidden">
-          <!-- Control Component Palette (New Rung + Target Rung + Series/Parallel + Drag & Drop + Inline Editor) -->
-          <aside id="ctrl-palette" class="no-scrollbar" aria-label="ספריית רכיבי פיקוד">
-            <div class="flex items-center justify-between">
-              <strong class="text-xs">🧰 כלי פיקוד</strong>
-              <button id="btn-ctrl-palette-close" type="button" class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[10px] font-bold">✕</button>
-            </div>
-
-            <div class="grid grid-cols-2 gap-1">
-              <button id="btn-ctrl-add-coil" type="button" class="py-1 px-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90">+ מגען</button>
-              <button id="btn-ctrl-add-timer" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ טיימר</button>
-              <button id="btn-ctrl-add-counter" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ מונה CTU</button>
-              <button id="btn-ctrl-add-lamp" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium">+ נורית</button>
-              <button id="btn-ctrl-add-horn" type="button" class="py-1 px-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-medium" style="grid-column:span 2;">+ צופר התראה</button>
-            </div>
-
-            <div class="space-y-1.5 p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
-              <div>
-                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">ענף יעד להוספה:</label>
-                <div class="flex items-center gap-1">
-                  <select id="inp-ctrl-target-rung" class="min-w-0 flex-1 px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-medium"></select>
-                  <button id="btn-ctrl-del-target-rung" type="button" title="מחק ענף נבחר" class="px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[11px] shrink-0" style="color:var(--error);">🗑️</button>
-                </div>
-              </div>
-              <div>
-                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">אופן חיבור:</label>
-                <div class="flex gap-1">
-                  <button id="btn-ctrl-place-series" type="button" class="ctrl-seg-btn is-active">↓ בטור</button>
-                  <button id="btn-ctrl-place-parallel" type="button" class="ctrl-seg-btn">⇄ במקביל</button>
-                </div>
-              </div>
-              <div id="ctrl-ser-wrap">
-                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">מיקום בטור בענף:</label>
-                <select id="inp-ctrl-ser-pos" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-medium"></select>
-              </div>
-              <div id="ctrl-par-wrap" class="hidden">
-                <label class="block text-[10px] text-[var(--muted-foreground)] mb-0.5">במקביל לאיזה מגע:</label>
-                <select id="inp-ctrl-par-contact" class="w-full px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] font-mono"></select>
-              </div>
-            </div>
-
-            <div class="text-[10px] text-[var(--muted-foreground)]">לחץ להוספה במיקום הנבחר, או <strong>גרור</strong> לנקודת בטור/במקביל בשרטוט:</div>
-            <div id="ctrl-comp-list" class="space-y-1"></div>
-
-            <!-- Inline Editor for Selected Contact / Output (Edit Mode) -->
-            <div id="ctrl-edit-box" class="hidden p-2 rounded-lg bg-[var(--background)] border border-[var(--primary)] space-y-1.5"></div>
-          </aside>
-
-          <div id="control-svg-host" dir="ltr" class="flex-1 min-h-0 w-full rounded-xl border border-[var(--border)] overflow-auto flex items-start justify-start p-1" style="background:#ffffff;"></div>
-        </div>
-      </section>
-
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->
       <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
         <!-- Main Panel Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
@@ -2315,67 +2164,7 @@
   <script src="js/table.js"></script>
   <script src="js/inspector.js"></script>
   <script src="js/app.js"></script>
-  <!-- v84: Control Terminal Strip (-X1) & Wire List Modal -->
-  <div id="ctrl-wires-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(860px, 95%); max-height:90%;">
-      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
-        <strong class="text-xs">📋 פס מהדקים (-X1) ורשימת חיווט פיקוד (Wire List)</strong>
-        <button id="btn-ctrl-wires-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
-      </div>
-      <div id="ctrl-wires-body" class="flex-1 overflow-auto p-3 bg-[var(--background)]"></div>
-      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs shrink-0">
-        <button id="btn-ctrl-wires-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
-        <button id="btn-ctrl-wires-print" type="button" class="px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">🖨️ הדפס טבלת חיווט PDF</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- v84: Personal Saved Control Schemes Modal -->
-  <div id="ctrl-schemes-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.58);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(540px, 95%); max-height:88%;">
-      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
-        <strong class="text-xs">💾 הסכמות שלי — שמירת סכמות פיקוד אישיות</strong>
-        <button id="btn-ctrl-schemes-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
-      </div>
-      <div class="flex-1 overflow-auto p-3 space-y-3 bg-[var(--background)] text-xs">
-        <div class="flex gap-2">
-          <input id="inp-ctrl-save-name" type="text" placeholder="שם הסכמה לשמירה (למשל: משאבת ביוב + מצוף)..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs" />
-          <button id="btn-ctrl-save-scheme" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shrink-0">💾 שמור נוכחית</button>
-        </div>
-        <div id="ctrl-schemes-list" class="space-y-2"></div>
-      </div>
-      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-end gap-2 text-xs shrink-0">
-        <button id="btn-ctrl-schemes-cancel" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- v86: CODESYS / IEC 61131-3 PLC Suite Modal (Watch & Force, Structured Text ST, HMI Panel) -->
-  <div id="plc-codesys-modal" class="no-print modal-backdrop hidden fixed z-50 flex items-center justify-center p-2.5 sm:p-4" style="top:0; right:0; bottom:0; left:0; background:rgba(15,23,42,0.62);">
-    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xl flex flex-col overflow-hidden" style="width:min(960px, 96%); max-height:92%;">
-      <div class="px-3.5 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <strong class="text-xs sm:text-sm">💻 סביבת PLC — CODESYS / IEC 61131-3</strong>
-          <div class="flex items-center gap-1">
-            <button type="button" data-plc-tab="watch" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">👁️ Watch &amp; Force</button>
-            <button type="button" data-plc-tab="st" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">📝 קוד ST (CODESYS)</button>
-            <button type="button" data-plc-tab="hmi" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold">🖥️ מסך HMI</button>
-          </div>
-        </div>
-        <button id="btn-plc-codesys-close" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] font-semibold">✕ סגור</button>
-      </div>
-      <div id="plc-codesys-body" class="flex-1 overflow-auto p-3.5 bg-[var(--background)] text-xs"></div>
-      <div class="px-3.5 py-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs shrink-0">
-        <span class="text-[10.5px] text-[var(--muted-foreground)]">מסונכרן בזמן אמת עם סימולציית סכמת הפיקוד (IEC 61131-3)</span>
-        <button id="btn-plc-codesys-cancel" type="button" class="px-3 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] font-medium">סגור</button>
-      </div>
-    </div>
-  </div>
-
   <script src="js/cadpro.js"></script>
-  <script src="js/control.js"></script>
-  <script src="js/control_pro.js"></script>
-  <script src="js/plc_codesys.js"></script>
   <script src="js/simulate.js"></script>
 </body>
 </html>

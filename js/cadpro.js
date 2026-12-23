@@ -650,7 +650,6 @@ function getViewSchematicSVG(view) {
   const an = analyzePanel();
   if (view === 'panel') return { svg: generatePanelDinSVG(buildPanelDinLayout(an), an, true), prefix: 'PANEL', label: 'חזית לוח DIN' };
   if (view === 'ev' && typeof generateEvSLDSVG === 'function') return { svg: generateEvSLDSVG(calculateEvPlan(), true), prefix: 'EV', label: 'סכמת עמדת EV' };
-  if (view === 'control' && typeof generateControlSchematicSVG === 'function') return { svg: generateControlSchematicSVG(true), prefix: 'CTRL', label: 'סכמת פיקוד IEC' };
   return { svg: generateSLDSVG(an, true), prefix: 'SLD', label: 'סכמה חד-קווית' };
 }
 

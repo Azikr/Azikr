@@ -1394,7 +1394,6 @@ function renderAll() {
   renderFloorPlan();
   renderPanelView(analysis);
   renderEvView();
-  if (typeof renderControlView === 'function') renderControlView();
   renderInspector(analysis);
   applyTransform();
   if (typeof syncSimulationUI === 'function') syncSimulationUI();
