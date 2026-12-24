@@ -1968,6 +1968,46 @@ document.querySelectorAll('[data-cad-fullscreen="1"]').forEach(b => b.addEventLi
 }));
 document.getElementById('btn-exit-fullscreen')?.addEventListener('click', () => setCadFullscreen(false));
 
+// v116: 3-Mode Mobile Tab Navigation Toggle on App Logo (#btn-logo-tab-mode)
+const MOBILE_TAB_MODES = ['short', 'active-label', 'icons'];
+const MOBILE_TAB_MODE_LABELS = {
+  short: 'סמל + כיתוב קצר',
+  'active-label': 'סמלים + שם ללשונית הפעילה',
+  icons: 'סמלים בלבד'
+};
+const MOBILE_TAB_MODE_KEY = 'azikr_mobile_tab_mode';
+let currentMobileTabMode = (() => {
+  try {
+    const saved = localStorage.getItem(MOBILE_TAB_MODE_KEY);
+    if (MOBILE_TAB_MODES.includes(saved)) return saved;
+  } catch (_) {}
+  return 'short';
+})();
+
+function applyMobileTabMode(mode, silent) {
+  const next = MOBILE_TAB_MODES.includes(mode) ? mode : 'short';
+  currentMobileTabMode = next;
+  const root = document.documentElement;
+  MOBILE_TAB_MODES.forEach(m => root.classList.remove('mob-tabs-' + m));
+  root.classList.add('mob-tabs-' + next);
+  try { localStorage.setItem(MOBILE_TAB_MODE_KEY, next); } catch (_) {}
+  if (!silent) {
+    const idx = MOBILE_TAB_MODES.indexOf(next) + 1;
+    const note = window.innerWidth >= 768 ? ' (פעיל במסכים קטנים)' : '';
+    showToast(`תצוגת לשוניות (${idx}/3): ${MOBILE_TAB_MODE_LABELS[next]}${note}`);
+    setTimeout(() => {
+      if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
+      else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
+      else if (ui.view === 'floorplan' && typeof refreshFpForViewport === 'function') refreshFpForViewport();
+    }, 35);
+  }
+}
+applyMobileTabMode(currentMobileTabMode, true);
+document.getElementById('btn-logo-tab-mode')?.addEventListener('click', () => {
+  const nextIdx = (MOBILE_TAB_MODES.indexOf(currentMobileTabMode) + 1) % MOBILE_TAB_MODES.length;
+  applyMobileTabMode(MOBILE_TAB_MODES[nextIdx], false);
+});
+
 // v106/v110: Engineering CAD Keyboard Shortcuts (Esc = exit fullscreen/close/deselect, Delete = delete selected, Ctrl+0 = Fit to screen)
 window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';

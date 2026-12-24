@@ -407,7 +407,7 @@
         gap: 4px;
       }
       .header-brand #btn-toggle-tools { height: 28px; padding: 0 6px !important; }
-      .header-brand > div.rounded-lg { width: 26px !important; height: 26px !important; }
+      .header-brand #btn-logo-tab-mode { width: 26px !important; height: 26px !important; }
       #header-subtitle { display: none; }
       .header-nav {
         order: 2;
@@ -848,6 +848,121 @@
       cursor: pointer;
     }
     html.cad-fullscreen #btn-exit-fullscreen { display: inline-flex; }
+    /* v116: 3-Mode Mobile Tab Navigation toggled via App Logo (#btn-logo-tab-mode) */
+    .tab-lbl-short { display: none; }
+    #btn-logo-tab-mode {
+      cursor: pointer;
+      border: none;
+      transition: transform 110ms ease, box-shadow 110ms ease;
+    }
+    #btn-logo-tab-mode:active { transform: scale(0.92); }
+    @media (max-width: 767px) {
+      /* Mode 1 (default): Icon + short 1-word label below — all 7 tabs fit with zero scroll */
+      html.mob-tabs-short .header-nav {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        padding: 0 2px;
+        gap: 0;
+        overflow-x: hidden;
+      }
+      html.mob-tabs-short .header-nav .view-tab {
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 2px;
+        padding: 5px 1px 4px;
+        min-width: 0;
+        position: relative;
+      }
+      html.mob-tabs-short .header-nav .view-tab .tab-icon { width: 16px; height: 16px; }
+      html.mob-tabs-short .header-nav .view-tab .tab-lbl-full { display: none; }
+      html.mob-tabs-short .header-nav .view-tab .tab-lbl-short {
+        display: block;
+        font-size: 9.5px;
+        line-height: 1.05;
+        font-weight: 600;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html.mob-tabs-short .header-nav .view-tab > [id^="nav-"] {
+        position: absolute;
+        top: 2px;
+        left: 3px;
+        padding: 0 3px;
+        font-size: 8.5px;
+        line-height: 13px;
+        min-width: 13px;
+        text-align: center;
+      }
+
+      /* Mode 2: Icons only + active tab expands with full label */
+      html.mob-tabs-active-label .header-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: stretch;
+        padding: 0 3px;
+        gap: 1px;
+        overflow-x: hidden;
+      }
+      html.mob-tabs-active-label .header-nav .view-tab {
+        flex: 1 1 0%;
+        justify-content: center;
+        align-items: center;
+        padding: 7px 2px;
+        min-width: 0;
+        position: relative;
+      }
+      html.mob-tabs-active-label .header-nav .view-tab .tab-icon { width: 16px; height: 16px; }
+      html.mob-tabs-active-label .header-nav .view-tab .tab-lbl-full,
+      html.mob-tabs-active-label .header-nav .view-tab .tab-lbl-short { display: none; }
+      html.mob-tabs-active-label .header-nav .view-tab.is-active {
+        flex: 0 0 auto;
+        padding: 7px 8px;
+        gap: 4px;
+      }
+      html.mob-tabs-active-label .header-nav .view-tab.is-active .tab-lbl-full {
+        display: inline;
+        font-size: 11px;
+      }
+      html.mob-tabs-active-label .header-nav .view-tab:not(.is-active) > [id^="nav-"] {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        padding: 0 3px;
+        font-size: 8.5px;
+        line-height: 13px;
+      }
+
+      /* Mode 3: Clean icons only — maximum vertical space for drawing */
+      html.mob-tabs-icons .header-nav {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        padding: 0 2px;
+        gap: 0;
+        overflow-x: hidden;
+      }
+      html.mob-tabs-icons .header-nav .view-tab {
+        justify-content: center;
+        align-items: center;
+        padding: 8px 2px;
+        min-width: 0;
+        position: relative;
+      }
+      html.mob-tabs-icons .header-nav .view-tab .tab-icon { width: 18px; height: 18px; }
+      html.mob-tabs-icons .header-nav .view-tab .tab-lbl-full,
+      html.mob-tabs-icons .header-nav .view-tab .tab-lbl-short { display: none; }
+      html.mob-tabs-icons .header-nav .view-tab > [id^="nav-"] {
+        position: absolute;
+        top: 2px;
+        left: 5px;
+        padding: 0 3.5px;
+        font-size: 8.5px;
+        line-height: 13px;
+        min-width: 13px;
+        text-align: center;
+      }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
@@ -864,11 +979,11 @@
       <button id="btn-toggle-tools" type="button" title="תפריט כלים (צד ימין)" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] shrink-0" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="18" y1="12" x2="18.01" y2="12"/><line x1="18" y1="16" x2="18.01" y2="16"/></svg>
       </button>
-      <div class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:30px; height:30px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
+      <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת תצוגת לשוניות בנייד (סמל + טקסט / פעילה בלבד / סמלים)" class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:30px; height:30px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
         <svg style="width:17px; height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
         </svg>
-      </div>
+      </button>
       <div class="min-w-0">
         <h1 class="font-bold leading-tight truncate" style="font-size:13.5px;">Azikr CAD</h1>
         <p id="header-subtitle" class="text-[var(--muted-foreground)] truncate" style="font-size:10.5px; line-height:1.15;">לוח ראשי • 3×40A</p>
@@ -877,36 +992,36 @@
 
     <!-- Sleek Underline 7-Topic Navigation Strip (Unified in Top Bar on Desktop, Row 2 on Mobile) -->
     <nav class="header-nav no-scrollbar bg-[var(--card)] flex items-center gap-0.5 overflow-x-auto whitespace-nowrap">
-      <button data-view="canvas" class="view-tab is-active">
+      <button data-view="canvas" title="שרטוט SLD" class="view-tab is-active">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-        <span>שרטוט SLD</span>
+        <span class="tab-lbl-full">שרטוט SLD</span><span class="tab-lbl-short">SLD</span>
       </button>
-      <button data-view="panel" class="view-tab">
+      <button data-view="panel" title="לוח חשמל" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="15"/><line x1="15" y1="9" x2="15" y2="15"/></svg>
-        <span>לוח חשמל</span>
+        <span class="tab-lbl-full">לוח חשמל</span><span class="tab-lbl-short">לוח</span>
         <span id="nav-panel-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
       </button>
-      <button data-view="floorplan" class="view-tab">
+      <button data-view="floorplan" title="תכנית בית" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        <span>תכנית בית</span>
+        <span class="tab-lbl-full">תכנית בית</span><span class="tab-lbl-short">תכנית</span>
       </button>
-      <button data-view="table" class="view-tab">
+      <button data-view="table" title="מעגלים" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-        <span>מעגלים</span>
+        <span class="tab-lbl-full">מעגלים</span><span class="tab-lbl-short">מעגלים</span>
       </button>
-      <button data-view="checks" class="view-tab">
+      <button data-view="checks" title="בדיקות ותקן" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        <span>בדיקות ותקן</span>
+        <span class="tab-lbl-full">בדיקות ותקן</span><span class="tab-lbl-short">תקן</span>
         <span id="nav-alert-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-bold"></span>
       </button>
-      <button data-view="boq" class="view-tab">
+      <button data-view="boq" title="כמויות ומחיר" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-        <span>כמויות ומחיר</span>
+        <span class="tab-lbl-full">כמויות ומחיר</span><span class="tab-lbl-short">כמויות</span>
         <span id="nav-boq-badge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
       </button>
-      <button data-view="ev" class="view-tab">
+      <button data-view="ev" title="עמדות EV" class="view-tab">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v6"/><path d="M17 2v6"/><path d="M5 8h14v4a7 7 0 0 1-14 0V8z"/><path d="M12 19v3"/></svg>
-        <span>עמדות EV</span>
+        <span class="tab-lbl-full">עמדות EV</span><span class="tab-lbl-short">EV</span>
       </button>
     </nav>
 
