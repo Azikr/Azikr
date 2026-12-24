@@ -1195,9 +1195,9 @@ document.getElementById('act-export-boq-csv').addEventListener('click', exportBo
 document.getElementById('act-export-sched-csv').addEventListener('click', exportScheduleCSV);
 document.getElementById('btn-boq-export-csv').addEventListener('click', exportBoqCSV);
 document.getElementById('btn-table-export-csv').addEventListener('click', exportScheduleCSV);
-document.getElementById('btn-sld-add-subpanel').addEventListener('click', addSubPanel);
-document.getElementById('btn-panel-add-subpanel').addEventListener('click', addSubPanel);
-document.getElementById('btn-boards-bar-add').addEventListener('click', addSubPanel);
+document.getElementById('btn-sld-add-subpanel')?.addEventListener('click', addSubPanel);
+document.getElementById('btn-panel-add-subpanel')?.addEventListener('click', addSubPanel);
+document.getElementById('btn-boards-bar-add')?.addEventListener('click', addSubPanel);
 const btnBoardsTree = document.getElementById('btn-boards-bar-tree');
 if (btnBoardsTree) btnBoardsTree.addEventListener('click', () => { if (typeof openRiserTreeModal === 'function') openRiserTreeModal(); });
 const riserModal = document.getElementById('riser-tree-modal');

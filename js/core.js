@@ -1068,11 +1068,9 @@ function renderProjectBoardsBar() {
   if (!bar || !tabsEl) return;
   const boards = ensureProjectBoards();
   syncActiveBoardIntoList();
-  if (boards.length <= 1) {
-    bar.classList.add('hidden');
-    return;
-  }
   bar.classList.remove('hidden');
+  const treeBtn = document.getElementById('btn-boards-bar-tree');
+  if (treeBtn) treeBtn.classList.toggle('hidden', boards.length <= 1);
   const ordered = getBoardsInTreeOrder(boards);
   tabsEl.innerHTML = ordered.map(b => {
     const isCur = b.id === state.activeBoardId;

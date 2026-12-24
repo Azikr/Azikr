@@ -1008,12 +1008,12 @@
 
     <!-- Main Left/Center Area -->
     <main class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-      <!-- Priority 3: Compact Multi-Board Switcher Bar (auto-shown when Sub-Panels exist) -->
-      <div id="project-boards-bar" class="hidden no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto whitespace-nowrap" style="height:34px;">
+      <!-- Top Multi-Board Switcher Bar (always visible with + תת-לוח button at top) -->
+      <div id="project-boards-bar" class="no-scrollbar bg-[var(--card)] border-b border-[var(--border)] px-3 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto whitespace-nowrap" style="height:34px;">
         <div id="project-boards-tabs" class="flex items-center gap-1.5"></div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span id="project-boards-cascade-note" class="hidden sm:inline text-[11px] text-[var(--muted-foreground)]"></span>
-          <button id="btn-boards-bar-tree" type="button" title="תרשים עץ לוחות והזנות (Riser Diagram)" class="px-2 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">עץ לוחות (Riser)</button>
+          <button id="btn-boards-bar-tree" type="button" title="תרשים עץ לוחות והזנות (Riser Diagram)" class="hidden px-2 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">עץ לוחות (Riser)</button>
           <button id="btn-boards-bar-add" type="button" title="הוסף לוח משנה או תת-לוח תחת הלוח הפעיל" class="px-2 py-0.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[11px]">+ תת-לוח</button>
         </div>
       </div>
@@ -1058,10 +1058,6 @@
             <button id="btn-auto-balance" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
               <span>איזון פאזות</span>
-            </button>
-            <button id="btn-sld-add-subpanel" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-              <span>+ לוח משנה</span>
             </button>
             <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -1722,10 +1718,6 @@
             <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
               <span>+ פחת</span>
-            </button>
-            <button id="btn-panel-add-subpanel" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-              <span>+ לוח משנה</span>
             </button>
             <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">סידור מודולים (DIN)</div>
