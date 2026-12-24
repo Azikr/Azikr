@@ -760,7 +760,7 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     if (hasPrevSheet) {
       // Incoming from previous sheet: on right edge in RTL, on left edge in LTR
       svg += flowRtl
-        ? drawContBadge(busMaxX, 'right', sheetIdx - 1, `המשך מגיליון ${sheetIdx} ◄`)
+        ? drawContBadge(busMaxX, 'right', sheetIdx - 1, `► המשך מגיליון ${sheetIdx}`)
         : drawContBadge(busMinX, 'left', sheetIdx - 1, `◄ המשך מגיליון ${sheetIdx}`);
     }
     if (hasNextSheet) {
@@ -915,22 +915,19 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       svg += svgTextLtr(phBoxX + 13, yCircBrkTop + 29, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
     }
 
-    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) + Unified Rating (e.g. 1P C16 6kA)
+    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) + Compact 2-line Rating (fits strictly inside column box even at 3.8mm)
     const iecTag = (ui.showIecTags === false) ? `C${slot.origIdx + 1}` : getIecDeviceTag(c, slot.origIdx);
-    const rLblX = isRcbo ? (cx + 27) : (cx + 16);
-    svg += svgTextLtr(rLblX, yCircBrkTop + 14, 'right-of', 'font-size="10.6" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
+    const rLblX = isRcbo ? (cx + 24) : (cx + 14);
+    const ratingLine = `${esc(c.poles)} ${esc(c.curve || 'C')}${c.amps}`;
+    svg += svgTextLtr(rLblX, yCircBrkTop + 13, 'right-of', 'font-size="10.2" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
     if (c.device !== 'Reserve') {
-      const unifiedSpec = `${esc(c.poles)} ${esc(c.curve || 'C')}${c.amps} ${cKa}kA`;
-      svg += svgTextLtr(rLblX, yCircBrkTop + 30, 'right-of', `font-size="${unifiedSpec.length > 11 ? '9.2' : '10'}" font-family="monospace" font-weight="700" fill="${icuFail ? '#dc2626' : 'var(--cad-ink)'}"`, unifiedSpec);
-      if (isRcbo) {
-        const rcboTxt = isCompact ? `${rcboMa}mA` : `${rcboMa}mA ${esc(rcboType)}`;
-        svg += svgTextLtr(rLblX, yCircBrkTop + 44, 'right-of', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
-      }
+      svg += svgTextLtr(rLblX, yCircBrkTop + 27, 'right-of', `font-size="${ratingLine.length > 7 ? '9.0' : '9.8'}" font-family="monospace" font-weight="700" fill="${icuFail ? '#dc2626' : 'var(--cad-ink)'}"`, ratingLine);
+      const kaSub = isRcbo ? `${cKa}kA ${rcboMa}mA` : `${cKa}kA`;
+      svg += svgTextLtr(rLblX, yCircBrkTop + 40, 'right-of', `font-size="8.6" font-family="monospace" font-weight="600" fill="${icuFail ? '#dc2626' : (isRcbo ? 'var(--cad-rcd-stroke)' : 'var(--cad-muted)')}"`, kaSub);
       if (selNone) {
-        const selNoteY = isRcbo ? (yCircBrkTop + 57) : (yCircBrkTop + 45);
-        const selNoteFs = isRcbo ? '7.8' : '8.4';
+        const selNoteY = yCircBrkTop + 53;
         svg += `<g><title>${esc(scC.selectivity.detail || scC.selectivity.shortLabel || 'חוסר סלקטיביות')}</title>`;
-        svg += svgTextHe(rLblX, selNoteY, 'right-of', `font-size="${selNoteFs}" font-weight="700" fill="var(--cad-warn)"`, '⚠ סלקטיביות');
+        svg += svgTextHe(rLblX, selNoteY, 'right-of', 'font-size="8.0" font-weight="700" fill="var(--cad-warn)"', '⚠ סלקטיביות');
         svg += `</g>`;
       }
     }
