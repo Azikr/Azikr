@@ -1034,7 +1034,10 @@ function exportPanelDinSvg() {
   downloadBlob(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }), 'electrical_panel_din_front.svg');
   showToast('חזית לוח החשמל (SVG) הורדה בהצלחה');
 }
-document.getElementById('btn-panel-smart-circuit').addEventListener('click', () => openSmartCircuitModal());
+document.getElementById('btn-panel-smart-circuit').addEventListener('click', () => {
+  if (typeof toggleInlineSmartCircuit === 'function') toggleInlineSmartCircuit();
+  else openSmartCircuitModal();
+});
 document.getElementById('btn-panel-add-rcd').addEventListener('click', addNewRcdGroup);
 
 // Panel CAD Viewport Pan, Pinch-Zoom & Wheel Zoom
@@ -1453,7 +1456,15 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
+let lastViewportWasMobile = window.innerWidth < 768;
 function handleViewportResize() {
+  const isMobileNow = window.innerWidth < 768;
+  if (isMobileNow !== lastViewportWasMobile) {
+    lastViewportWasMobile = isMobileNow;
+    document.querySelectorAll('.sld-sidebar').forEach(sb => {
+      sb.classList.toggle('is-collapsed', isMobileNow);
+    });
+  }
   syncForceLandscapeMode();
   syncToolsToggleBtn();
   syncInspectorToggleBtn();
@@ -1971,11 +1982,16 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Escape') {
+    const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+    if (openModal) {
+      openModal.classList.add('hidden');
+      return;
+    }
     if (document.documentElement.classList.contains('cad-fullscreen')) {
       setCadFullscreen(false);
       return;
     }
-    const inlineHost = document.getElementById('sld-smart-inline');
+    const inlineHost = typeof getActiveInlineHost === 'function' ? getActiveInlineHost() : document.getElementById('sld-smart-inline');
     let closedSomething = false;
     if (inlineHost && !inlineHost.classList.contains('hidden')) {
       inlineHost.classList.add('hidden');
@@ -2000,7 +2016,7 @@ window.addEventListener('keydown', (e) => {
       const idx = state.circuits.findIndex(c => c.id === ui.selection.id);
       if (idx !== -1) {
         e.preventDefault();
-        const inlineHost = document.getElementById('sld-smart-inline');
+        const inlineHost = typeof getActiveInlineHost === 'function' ? getActiveInlineHost() : document.getElementById('sld-smart-inline');
         if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'circuit') {
           inlineHost.classList.add('hidden');
           inlineHost.removeAttribute('data-inline-mode');
@@ -2016,7 +2032,7 @@ window.addEventListener('keydown', (e) => {
       if (idx !== -1) {
         e.preventDefault();
         const delId = state.rcdGroups[idx].id;
-        const inlineHost = document.getElementById('sld-smart-inline');
+        const inlineHost = typeof getActiveInlineHost === 'function' ? getActiveInlineHost() : document.getElementById('sld-smart-inline');
         if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'rcd') {
           inlineHost.classList.add('hidden');
           inlineHost.removeAttribute('data-inline-mode');

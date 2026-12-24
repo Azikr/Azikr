@@ -1351,19 +1351,21 @@ function renderAll() {
     });
   });
 
-  if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
-    renderInlineRcdEditor(ui.selection.id);
-  } else if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'circuit' && typeof renderInlineCircuitEditor === 'function') {
-    renderInlineCircuitEditor(ui.selection.id);
-  } else if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'panel' && typeof renderInlinePanelEditor === 'function') {
+  if (ui.view === 'canvas' || ui.view === 'panel') {
     const inlineHost = document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
-    if (inlineHost && !inlineHost.classList.contains('hidden') && inlineHost.getAttribute('data-inline-mode') === 'panel') {
+    const inlineOpen = Boolean(inlineHost && !inlineHost.classList.contains('hidden'));
+    const inlineMode = inlineOpen ? (inlineHost.getAttribute('data-inline-mode') || '') : '';
+    if (inlineMode === 'phase-balance' && typeof renderInlinePhaseBalance === 'function') {
+      renderInlinePhaseBalance();
+    } else if (inlineMode === 'smart') {
+      if (typeof renderInlineSmartPreview === 'function') renderInlineSmartPreview();
+    } else if (ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
+      renderInlineRcdEditor(ui.selection.id);
+    } else if (ui.selection && ui.selection.kind === 'circuit' && typeof renderInlineCircuitEditor === 'function') {
+      renderInlineCircuitEditor(ui.selection.id);
+    } else if (ui.selection && ui.selection.kind === 'panel' && inlineMode === 'panel' && typeof renderInlinePanelEditor === 'function') {
       renderInlinePanelEditor();
     }
-  }
-  const pbInlineHost = document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
-  if ((ui.view === 'canvas' || ui.view === 'panel') && pbInlineHost && !pbInlineHost.classList.contains('hidden') && pbInlineHost.getAttribute('data-inline-mode') === 'phase-balance' && typeof renderInlinePhaseBalance === 'function') {
-    renderInlinePhaseBalance();
   }
 
   // Update bottom status bar (100% real-time sync: circuits, kW, RDF demand Imax, L1/L2/L3)

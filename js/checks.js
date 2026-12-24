@@ -1344,6 +1344,14 @@ function renderInlinePhaseBalance() {
   const host = getActiveInlineHost();
   if (!host) return;
   if (typeof closeInspector === 'function') closeInspector();
+  if (ui.selection && ui.selection.kind !== 'none') {
+    ui.selection = { kind: 'none', id: null };
+    const sldSvg = document.querySelector('#svg-host svg');
+    if (sldSvg) {
+      sldSvg.classList.remove('sld-has-selection');
+      sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
+    }
+  }
   const sb = host.closest('.sld-sidebar');
   if (sb) sb.classList.remove('is-collapsed');
   if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
@@ -1889,6 +1897,14 @@ function toggleInlineSmartCircuit(forceOpen) {
   const open = typeof forceOpen === 'boolean' ? forceOpen : !isSameMode;
   host.classList.toggle('hidden', !open);
   if (open) {
+    if (ui.selection && ui.selection.kind !== 'none') {
+      ui.selection = { kind: 'none', id: null };
+      const sldSvg = document.querySelector('#svg-host svg');
+      if (sldSvg) {
+        sldSvg.classList.remove('sld-has-selection');
+        sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
+      }
+    }
     const sb = host.closest('.sld-sidebar');
     if (sb) sb.classList.remove('is-collapsed');
     if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
