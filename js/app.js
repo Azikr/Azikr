@@ -1316,8 +1316,8 @@ document.querySelectorAll('.sld-sidebar .sld-tool-btn').forEach(btn => {
   });
 });
 
-// Inspector toggle (always opens on right side: inline dock on SLD/Panel/Floor Plan, right-aligned panel on Table/Checks/BOQ/EV)
-document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
+// Inspector toggle (removed from top header in v121; guarded for safety)
+document.getElementById('btn-toggle-inspector')?.addEventListener('click', () => {
   if (ui.view === 'canvas') {
     const inlineHost = document.getElementById('sld-smart-inline');
     if (inlineHost && !inlineHost.classList.contains('hidden')) {
