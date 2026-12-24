@@ -1067,11 +1067,10 @@ function renderProjectBoardsBar() {
   const noteEl = document.getElementById('project-boards-cascade-note');
   const boards = ensureProjectBoards();
   syncActiveBoardIntoList();
-  const riserBadge = document.getElementById('header-riser-badge');
-  if (riserBadge) {
-    riserBadge.textContent = String(boards.length);
-    riserBadge.classList.toggle('hidden', boards.length <= 1);
-  }
+  document.querySelectorAll('[data-riser-badge="1"]').forEach(badge => {
+    badge.textContent = String(boards.length);
+    badge.classList.toggle('hidden', boards.length <= 1);
+  });
   if (!bar || !tabsEl) return;
   bar.classList.add('hidden');
   return;
@@ -1361,6 +1360,8 @@ function renderAll() {
     const inlineMode = inlineOpen ? (inlineHost.getAttribute('data-inline-mode') || '') : '';
     if (inlineMode === 'phase-balance' && typeof renderInlinePhaseBalance === 'function') {
       renderInlinePhaseBalance();
+    } else if (inlineMode === 'board-tree' && typeof renderInlineBoardTree === 'function') {
+      renderInlineBoardTree();
     } else if (inlineMode === 'smart') {
       if (typeof renderInlineSmartPreview === 'function') renderInlineSmartPreview();
     } else if (ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {

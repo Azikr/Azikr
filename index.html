@@ -1028,11 +1028,6 @@
     <!-- Compact Single-Line Actions (Never Wraps!) -->
     <div class="header-actions">
       <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">התקן</button>
-      <button id="btn-header-riser-tree" type="button" title="עץ לוחות והזנות (Riser Diagram)" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
-        <span class="desk-only">עץ לוחות</span>
-        <span id="header-riser-badge" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
-      </button>
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -1182,6 +1177,11 @@
             <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
               <span>תבניות / פרויקטים</span>
+            </button>
+            <button id="btn-sld-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
+              <span class="flex-1 text-right">עץ לוחות</span>
+              <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
             </button>
             <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->
             <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>
@@ -1838,6 +1838,11 @@
             <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
               <span>+ פחת</span>
+            </button>
+            <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
+              <span class="flex-1 text-right">עץ לוחות</span>
+              <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
             </button>
             <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">סידור מודולים (DIN)</div>

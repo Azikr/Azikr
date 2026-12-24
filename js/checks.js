@@ -1436,6 +1436,104 @@ function renderInlinePhaseBalance() {
   setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
 }
 
+// v118: Live Inline Board Tree (MDB <- SDB <- SSDB) docked in right sidebar for SLD & DIN Panel
+function renderInlineBoardTree() {
+  const host = getActiveInlineHost();
+  if (!host) return;
+  if (typeof closeInspector === 'function') closeInspector();
+  if (ui.selection && ui.selection.kind !== 'none') {
+    ui.selection = { kind: 'none', id: null };
+    const sldSvg = document.querySelector('#svg-host svg');
+    if (sldSvg) {
+      sldSvg.classList.remove('sld-has-selection');
+      sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
+    }
+  }
+  const sb = host.closest('.sld-sidebar');
+  if (sb) sb.classList.remove('is-collapsed');
+  if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+
+  const boards = getBoardsInTreeOrder(ensureProjectBoards());
+  syncActiveBoardIntoList();
+  syncSubPanelFeederLoads();
+
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'board-tree');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">${boards.length}</span>
+        <strong class="text-[11px] truncate">עץ לוחות והזנות</strong>
+      </div>
+      <button id="btn-bti-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="space-y-1 max-h-56 overflow-y-auto no-scrollbar">
+      ${boards.map(b => {
+        const depth = getBoardDepth(b.id, boards);
+        const tier = getBoardTierCode(depth);
+        const isAct = b.id === state.activeBoardId;
+        const bm = isAct ? state.meta : (b.meta || {});
+        const bc = isAct ? state.circuits : (b.circuits || []);
+        const mb = bm.mainBreaker || { poles: '3P', amps: 40 };
+        const indentR = Math.min(24, depth * 10);
+        return `
+          <div class="border ${isAct ? 'border-[var(--primary)] bg-[var(--secondary)]' : 'border-[var(--border)] bg-[var(--background)]'} p-1 space-y-1" style="margin-right:${indentR}px;">
+            <div class="flex items-center justify-between gap-1">
+              <button type="button" data-bti-switch="${esc(b.id)}" class="flex items-center gap-1 min-w-0 flex-1 text-right">
+                <span class="font-mono text-[9.5px] font-bold px-1 py-0.2 border border-[var(--border)] bg-[var(--card)] shrink-0">${depth > 0 ? '↳' : ''}${tier}</span>
+                <strong class="text-[10.5px] truncate">${esc(bm.panelName || tier)}</strong>
+              </button>
+              ${!b.isMain ? `<button type="button" data-bti-del="${esc(b.id)}" title="מחק לוח" class="px-1 text-[10px] text-[var(--error)] hover:bg-[var(--card)] shrink-0">✕</button>` : ''}
+            </div>
+            <div class="flex items-center justify-between gap-1 text-[9.5px] text-[var(--muted-foreground)] font-mono ltr-num">
+              <span>${esc(mb.poles)} ${mb.amps}A • ${bc.length} מעגלים</span>
+              <button type="button" data-bti-add="${esc(b.id)}" class="px-1.5 py-0.2 border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] font-sans font-semibold text-[9.5px]">+ תת-לוח</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+    <button id="btn-bti-riser-modal" type="button" class="w-full py-1.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">תרשים עץ והדפסה (Riser PDF)</button>
+  `;
+
+  document.getElementById('btn-bti-close')?.addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+  });
+  host.querySelectorAll('[data-bti-switch]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchActiveBoard(btn.getAttribute('data-bti-switch'));
+    });
+  });
+  host.querySelectorAll('[data-bti-add]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      addSubPanel(btn.getAttribute('data-bti-add'));
+    });
+  });
+  host.querySelectorAll('[data-bti-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      deleteSubPanel(btn.getAttribute('data-bti-del'));
+    });
+  });
+  document.getElementById('btn-bti-riser-modal')?.addEventListener('click', () => {
+    if (typeof openRiserTreeModal === 'function') openRiserTreeModal();
+  });
+}
+
+function toggleInlineBoardTree(forceOpen) {
+  const host = getActiveInlineHost();
+  if (!host) { if (typeof openRiserTreeModal === 'function') openRiserTreeModal(); return; }
+  const isSameMode = host.getAttribute('data-inline-mode') === 'board-tree' && !host.classList.contains('hidden');
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !isSameMode;
+  if (open) {
+    renderInlineBoardTree();
+    setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+  }
+}
+
 // Israeli Standard Smart Auto Circuit & EV Load Presets
 const SMART_CIRCUIT_PRESETS = [
   { id: 'lighting',  icon: 'lighting', label: 'תאורה / מאור',          defName: 'תאורה',              poles: '1P', amps: 10, curve: 'C', kw: 0.8,  len: 18, rcdType: 'A', cable: 'H07V-U (גידים בצינור)', cores: 3, is3P: false, ev: false },
