@@ -1200,6 +1200,7 @@ document.getElementById('btn-panel-add-subpanel')?.addEventListener('click', add
 document.getElementById('btn-boards-bar-add')?.addEventListener('click', addSubPanel);
 const btnBoardsTree = document.getElementById('btn-boards-bar-tree');
 if (btnBoardsTree) btnBoardsTree.addEventListener('click', () => { if (typeof openRiserTreeModal === 'function') openRiserTreeModal(); });
+document.getElementById('btn-header-riser-tree')?.addEventListener('click', () => { if (typeof openRiserTreeModal === 'function') openRiserTreeModal(); });
 const riserModal = document.getElementById('riser-tree-modal');
 if (riserModal) {
   const closeRiser = () => riserModal.classList.add('hidden');
