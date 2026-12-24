@@ -30,11 +30,25 @@ function syncToolsToggleBtn() {
   btn.style.color = isOpen ? 'var(--primary)' : '';
 }
 
+function getInlineDockForView(viewName) {
+  const v = viewName || ui.view;
+  if (v === 'panel') return document.getElementById('panel-inline-dock');
+  if (v === 'floorplan') return document.getElementById('fp-inline-dock');
+  return null;
+}
+
+function isInspectorOpen() {
+  const p = document.getElementById('inspector-panel');
+  if (p && !p.classList.contains('hidden')) return true;
+  const dock = getInlineDockForView();
+  if (dock && !dock.classList.contains('hidden')) return true;
+  return false;
+}
+
 function syncInspectorToggleBtn() {
   const btn = document.getElementById('btn-toggle-inspector');
-  const p = document.getElementById('inspector-panel');
-  if (!btn || !p) return;
-  const isOpen = !p.classList.contains('hidden');
+  if (!btn) return;
+  const isOpen = isInspectorOpen();
   btn.style.borderColor = isOpen ? 'var(--primary)' : '';
   btn.style.color = isOpen ? 'var(--primary)' : '';
 }
@@ -61,8 +75,7 @@ function toggleToolsSidebar() {
 }
 
 function syncRightSidebarActiveState() {
-  const p = document.getElementById('inspector-panel');
-  const isOpen = Boolean(p && !p.classList.contains('hidden'));
+  const isOpen = isInspectorOpen();
   const activeSub = (isOpen && ui.selection && ui.selection.kind === 'tool-sub') ? ui.selection.id : '';
   document.querySelectorAll('[data-sub-panel]').forEach(btn => {
     btn.classList.toggle('is-active', btn.getAttribute('data-sub-panel') === activeSub);
@@ -78,8 +91,38 @@ function openToolSubPanel(panelId) {
 
 function openInspector() {
   const p = document.getElementById('inspector-panel');
-  p.classList.remove('hidden');
-  p.classList.add('flex');
+  const content = document.getElementById('inspector-dock-content');
+  const dock = getInlineDockForView();
+
+  // Hide any other inline dock first
+  ['panel-inline-dock', 'fp-inline-dock'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el !== dock) {
+      el.classList.add('hidden');
+      el.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
+    }
+  });
+
+  if (dock && content) {
+    // Dock inside right-side tools sidebar (Panel / Floor Plan) — never open left panel!
+    if (p) {
+      p.classList.add('hidden');
+      p.classList.remove('flex', 'lg:flex');
+    }
+    if (content.parentElement !== dock) dock.appendChild(content);
+    dock.classList.remove('hidden');
+    const sb = dock.closest('.sld-sidebar');
+    if (sb) {
+      sb.classList.add('has-inline-dock');
+      sb.classList.remove('is-collapsed');
+    }
+    syncToolsToggleBtn();
+    setTimeout(() => { try { dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else if (p) {
+    if (content && content.parentElement !== p) p.appendChild(content);
+    p.classList.remove('hidden');
+    p.classList.add('flex');
+  }
   syncInspectorToggleBtn();
   syncRightSidebarActiveState();
   if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
@@ -89,8 +132,17 @@ function openInspector() {
 
 function closeInspector() {
   const p = document.getElementById('inspector-panel');
-  p.classList.add('hidden');
-  p.classList.remove('flex', 'lg:flex');
+  if (p) {
+    p.classList.add('hidden');
+    p.classList.remove('flex', 'lg:flex');
+  }
+  ['panel-inline-dock', 'fp-inline-dock'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.add('hidden');
+      el.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
+    }
+  });
   if (ui.selection && (ui.selection.kind === 'smart-circuit' || ui.selection.kind === 'tool-sub')) {
     ui.selection = { kind: 'none', id: null };
   }
@@ -130,7 +182,7 @@ function selectEntity(kind, id, shouldOpenInspector) {
 
 function setView(viewName) {
   ui.view = viewName;
-  if (ui.selection && ui.selection.kind === 'tool-sub') {
+  if (isInspectorOpen()) {
     closeInspector();
   }
   ['canvas', 'panel', 'floorplan', 'table', 'checks', 'boq', 'ev'].forEach(v => {
@@ -1230,16 +1282,30 @@ document.getElementById('tools-drawer-backdrop').addEventListener('click', () =>
   if (!isDockedDesktopLayout()) closeInspector();
 });
 document.querySelectorAll('.btn-close-tools-drawer').forEach(btn => btn.addEventListener('click', closeMobileToolsDrawer));
+const INLINE_DOCK_BTN_IDS = new Set([
+  'btn-smart-circuit-canvas', 'btn-add-rcd', 'btn-sel-panel',
+  'btn-panel-smart-circuit', 'btn-panel-add-rcd'
+]);
 document.querySelectorAll('.sld-sidebar .sld-tool-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    if (btn.hasAttribute('data-sub-panel') || INLINE_DOCK_BTN_IDS.has(btn.id)) return;
     if (!isDockedDesktopLayout()) closeMobileToolsDrawer();
   });
 });
 
-// Inspector toggle
+// Inspector toggle (always opens on right side: inline dock on SLD/Panel/Floor Plan, right-aligned panel on Table/Checks/BOQ/EV)
 document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
-  const p = document.getElementById('inspector-panel');
-  if (p.classList.contains('hidden')) {
+  if (ui.view === 'canvas') {
+    const inlineHost = document.getElementById('sld-smart-inline');
+    if (inlineHost && !inlineHost.classList.contains('hidden')) {
+      inlineHost.classList.add('hidden');
+      inlineHost.removeAttribute('data-inline-mode');
+    } else if (typeof renderInlinePanelEditor === 'function') {
+      selectEntity('panel', null, true);
+    }
+    return;
+  }
+  if (!isInspectorOpen()) {
     if (ui.selection.kind === 'none') {
       ui.selection = { kind: 'panel', id: null };
       renderAll();
@@ -1879,8 +1945,7 @@ window.addEventListener('keydown', (e) => {
       inlineHost.removeAttribute('data-inline-mode');
       closedSomething = true;
     }
-    const insp = document.getElementById('inspector-panel');
-    if (insp && !insp.classList.contains('hidden')) {
+    if (isInspectorOpen()) {
       closeInspector();
       closedSomething = true;
     }

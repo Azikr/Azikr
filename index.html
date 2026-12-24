@@ -732,9 +732,29 @@
     .header-nav .view-tab { font-size: calc(12px * var(--ui-font-scale, 1)); }
     .sld-sidebar-title { font-size: calc(10px * var(--ui-font-scale, 1)); }
     .fp-grid-btn { font-size: calc(11px * var(--ui-font-scale, 1)); }
-    @media (max-width: 460px) {
-      #btn-ui-font-reset { display: none; }
-      .header-font-group button { padding: 0 5px !important; }
+    /* v107: Unified Right-Side Inline Dock across ALL tabs (Panel, Floor Plan, and Right-Aligned fallback Inspector) */
+    #inspector-panel { order: -1; border-right: none !important; border-left: 1px solid var(--border); }
+    @media (min-width: 768px) {
+      .sld-sidebar.has-inline-dock { width: 248px !important; }
+    }
+    #panel-inline-dock #inspector-dock-content > div:first-child,
+    #fp-inline-dock #inspector-dock-content > div:first-child {
+      height: 30px !important;
+      padding: 0 2px !important;
+      margin-bottom: 6px;
+    }
+    #panel-inline-dock #inspector-body,
+    #fp-inline-dock #inspector-body {
+      padding: 2px 0 8px 0 !important;
+      overflow: visible !important;
+      font-size: 11px;
+    }
+    #panel-inline-dock #inspector-footer,
+    #fp-inline-dock #inspector-footer {
+      padding: 6px 0 0 0 !important;
+    }
+    @media (max-width: 767px) {
+      #inspector-panel { left: auto !important; right: 0 !important; box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important; }
     }
   </style>
 </head>
@@ -1464,6 +1484,8 @@
               <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
             </div>
             <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
+            <!-- v107: Inline Context Inspector Dock inside Floor Plan right sidebar -->
+            <div id="fp-inline-dock" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] flex flex-col min-h-0"></div>
           </aside>
 
           <!-- Floor Plan SVG Pan/Zoom Viewport -->
@@ -1632,6 +1654,8 @@
               <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
               <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
             </div>
+            <!-- v107: Inline Context Inspector Dock inside DIN Panel right sidebar -->
+            <div id="panel-inline-dock" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] flex flex-col min-h-0"></div>
           </aside>
 
           <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
@@ -1684,20 +1708,22 @@
       </section>
     </main>
 
-    <!-- Left-side (in RTL) Context Inspector Sidebar (exact mirror of right-side .sld-sidebar) -->
-    <aside id="inspector-panel" class="hidden flex-col shrink-0 bg-[var(--card)] border-r border-[var(--border)] overflow-hidden z-30">
-      <div class="px-3 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--card)]" style="height:44px;">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="inspector-badge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-semibold shrink-0">לוח</span>
-          <h2 id="inspector-title" class="text-xs font-bold truncate">מאפייני הלוח</h2>
+    <!-- Right-Aligned Context Inspector Sidebar (fallback for tabs without a right tools sidebar; docked into right sidebar on Panel & Floor Plan) -->
+    <aside id="inspector-panel" class="hidden flex-col shrink-0 bg-[var(--card)] border-l border-[var(--border)] overflow-hidden z-30">
+      <div id="inspector-dock-content" class="flex flex-col flex-1 min-h-0">
+        <div class="px-3 border-b border-[var(--border)] flex items-center justify-between shrink-0 bg-[var(--card)]" style="height:44px;">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="inspector-badge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-semibold shrink-0">לוח</span>
+            <h2 id="inspector-title" class="text-xs font-bold truncate">מאפייני הלוח</h2>
+          </div>
+          <button id="btn-close-inspector" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:28px; padding:0 10px;">
+            <span class="mob-only">✓ סיום</span>
+            <span class="desk-only">✕</span>
+          </button>
         </div>
-        <button id="btn-close-inspector" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:28px; padding:0 10px;">
-          <span class="mob-only">✓ סיום</span>
-          <span class="desk-only">✕</span>
-        </button>
+        <div id="inspector-body" class="flex-1 overflow-y-auto no-scrollbar space-y-3.5 text-xs"></div>
+        <div id="inspector-footer" class="hidden px-2.5 py-2 border-t border-[var(--border)] bg-[var(--card)] shrink-0"></div>
       </div>
-      <div id="inspector-body" class="flex-1 overflow-y-auto no-scrollbar space-y-3.5 text-xs"></div>
-      <div id="inspector-footer" class="hidden px-2.5 py-2 border-t border-[var(--border)] bg-[var(--card)] shrink-0"></div>
     </aside>
   </div>
 
