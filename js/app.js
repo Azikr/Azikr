@@ -109,6 +109,12 @@ function selectEntity(kind, id, shouldOpenInspector) {
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineRcdEditor(id);
+  } else if (kind === 'panel' && ui.view === 'canvas' && typeof renderInlinePanelEditor === 'function') {
+    closeInspector();
+    const sb = document.getElementById('sld-tools-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    syncToolsToggleBtn();
+    renderInlinePanelEditor();
   } else if (shouldOpenInspector) {
     openInspector();
   }

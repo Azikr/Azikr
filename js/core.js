@@ -1352,6 +1352,11 @@ function renderAll() {
 
   if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
     renderInlineRcdEditor(ui.selection.id);
+  } else if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'panel' && typeof renderInlinePanelEditor === 'function') {
+    const inlineHost = document.getElementById('sld-smart-inline');
+    if (inlineHost && !inlineHost.classList.contains('hidden') && inlineHost.getAttribute('data-inline-mode') === 'panel') {
+      renderInlinePanelEditor();
+    }
   }
 
   // Update bottom status bar

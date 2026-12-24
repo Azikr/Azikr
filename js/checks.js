@@ -1910,6 +1910,146 @@ function renderInlineRcdEditor(rcdId) {
   });
 }
 
+// v104: Inline Main Panel & Main Breaker Editor in SLD right sidebar (opens on 'לוח וראשי' or clicking -Q0 on SLD)
+function renderInlinePanelEditor() {
+  const host = document.getElementById('sld-smart-inline');
+  if (!host) return;
+  const m = state.meta;
+  const mb = m.mainBreaker;
+  const mr = m.mainRcd || (typeof getMainRcd === 'function' ? getMainRcd() : { poles: m.systemType === '3P' ? '4P' : '2P', amps: mb.amps, ma: 300, type: 'S' });
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'panel');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">Q0</span>
+        <strong class="text-[11px] truncate">לוח וראשי</strong>
+      </div>
+      <button id="btn-pi-close" type="button" title="סגור" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם הלוח</label>
+      <input id="inp-pi-panel" type="text" value="${esc(m.panelName)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם פרויקט / לקוח</label>
+      <input id="inp-pi-proj" type="text" value="${esc(m.projectName || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">שיטת הזנה</label>
+        <select id="inp-pi-sys" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          <option value="3P" ${m.systemType === '3P' ? 'selected' : ''}>3×400V</option>
+          <option value="1P" ${m.systemType === '1P' ? 'selected' : ''}>1×230V</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">הארקה</label>
+        <select id="inp-pi-earth" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+          ${['TN-C-S', 'TN-S', 'TT', 'IT'].map(e => `<option value="${e}" ${m.earthing === e ? 'selected' : ''}>${e}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">כבל הזנה ראשי</label>
+      <input id="inp-pi-cable" type="text" value="${esc(m.incomingCable || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
+    </div>
+    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+      <div class="text-[10px] font-bold text-[var(--muted-foreground)]">מפסק ראשי (-Q0)</div>
+      <div class="grid grid-cols-2 gap-1">
+        <div>
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג</label>
+          <select id="inp-pi-mbtype" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+            ${['MCB', 'MCCB', 'Isolator'].map(t => `<option value="${t}" ${mb.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">קטבים</label>
+          <select id="inp-pi-mbpoles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+            ${['1P', '2P', '3P', '4P'].map(p => `<option value="${p}" ${mb.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-1">
+        <div>
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">זרם (In)</label>
+          <select id="inp-pi-mbamps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+            ${[25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 400].map(a => `<option value="${a}" ${Number(mb.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">Icu (kA)</label>
+          <select id="inp-pi-mbka" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+            ${[6, 10, 16, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka || 10) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+      <label class="flex items-center gap-1.5 cursor-pointer text-[10.5px] font-semibold">
+        <input id="inp-pi-mainrcd" type="checkbox" class="accent-[var(--primary)]" ${m.hasMainRcd ? 'checked' : ''} />
+        <span>פחת ראשי (-F0)</span>
+      </label>
+      ${m.hasMainRcd ? `
+        <div class="grid grid-cols-3 gap-1">
+          <select id="inp-pi-mramps" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10px]">
+            ${[40, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(mr.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+          </select>
+          <select id="inp-pi-mrma" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10px]">
+            ${[30, 100, 300, 500].map(v => `<option value="${v}" ${Number(mr.ma) === v ? 'selected' : ''}>${v}mA</option>`).join('')}
+          </select>
+          <select id="inp-pi-mrtype" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono text-[10px]">
+            ${['S', 'A', 'AC', 'B'].map(t => `<option value="${t}" ${mr.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+        </div>
+      ` : ''}
+      <div class="grid grid-cols-2 gap-1 pt-0.5 text-[10.5px]">
+        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-spd" type="checkbox" class="accent-[var(--primary)]" ${m.hasSpd ? 'checked' : ''} /><span>SPD</span></label>
+        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-meter" type="checkbox" class="accent-[var(--primary)]" ${m.hasMeter ? 'checked' : ''} /><span>מונה kWh</span></label>
+        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-pr" type="checkbox" class="accent-[var(--primary)]" ${m.hasPhaseRelay ? 'checked' : ''} /><span>ממסר פאזה</span></label>
+        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-ts" type="checkbox" class="accent-[var(--primary)]" ${m.hasTransferSwitch ? 'checked' : ''} /><span>מחליף 1-0-2</span></label>
+      </div>
+    </div>
+    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מתכנן</label>
+      <input id="inp-pi-designer" type="text" value="${esc(m.designer || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+  `;
+
+  const updM = (fn) => commitChange(() => fn(state.meta));
+  document.getElementById('btn-pi-close').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    ui.selection = { kind: 'none', id: null };
+    renderAll();
+  });
+  document.getElementById('inp-pi-panel').addEventListener('change', e => updM(x => x.panelName = e.target.value));
+  document.getElementById('inp-pi-proj').addEventListener('change', e => updM(x => x.projectName = e.target.value));
+  document.getElementById('inp-pi-sys').addEventListener('change', e => updM(x => {
+    x.systemType = e.target.value;
+    x.mainBreaker.poles = x.systemType === '3P' ? '3P' : '1P';
+    if (x.mainRcd) x.mainRcd.poles = x.systemType === '3P' ? '4P' : '2P';
+  }));
+  document.getElementById('inp-pi-earth').addEventListener('change', e => updM(x => x.earthing = e.target.value));
+  document.getElementById('inp-pi-cable').addEventListener('change', e => updM(x => x.incomingCable = e.target.value));
+  document.getElementById('inp-pi-mbtype').addEventListener('change', e => updM(x => x.mainBreaker.type = e.target.value));
+  document.getElementById('inp-pi-mbpoles').addEventListener('change', e => updM(x => x.mainBreaker.poles = e.target.value));
+  document.getElementById('inp-pi-mbamps').addEventListener('change', e => updM(x => x.mainBreaker.amps = Number(e.target.value)));
+  document.getElementById('inp-pi-mbka').addEventListener('change', e => updM(x => x.mainBreaker.ka = Number(e.target.value)));
+  document.getElementById('inp-pi-mainrcd').addEventListener('change', e => updM(x => {
+    x.hasMainRcd = e.target.checked;
+    if (x.hasMainRcd && !x.mainRcd && typeof getMainRcd === 'function') x.mainRcd = getMainRcd();
+  }));
+  document.getElementById('inp-pi-mramps')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), amps: Number(e.target.value) }; }));
+  document.getElementById('inp-pi-mrma')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), ma: Number(e.target.value) }; }));
+  document.getElementById('inp-pi-mrtype')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), type: e.target.value }; }));
+  document.getElementById('inp-pi-spd').addEventListener('change', e => updM(x => x.hasSpd = e.target.checked));
+  document.getElementById('inp-pi-meter').addEventListener('change', e => updM(x => x.hasMeter = e.target.checked));
+  document.getElementById('inp-pi-pr').addEventListener('change', e => updM(x => x.hasPhaseRelay = e.target.checked));
+  document.getElementById('inp-pi-ts').addEventListener('change', e => updM(x => x.hasTransferSwitch = e.target.checked));
+  document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
+}
+
 function renderChecksAndBOM(analysis) {
   // Mission 4: Field Installation & Commissioning Progress Summary Card
   const fieldCard = document.getElementById('checks-field-progress-card');
