@@ -1041,22 +1041,23 @@
     html.mob-tabs-icons #right-rail-nav .view-tab .tab-lbl-full,
     html.mob-tabs-icons #right-rail-nav .view-tab .tab-lbl-short { display: none; }
 
-    /* v126: Desktop PWA Window Controls Overlay (merges header directly into OS title bar like VS Code / Figma) */
+    /* v126/v129: Desktop PWA Window Controls Overlay — keep reopen chip & right-rail brand cleanly below OS — □ ✕ buttons */
     @media (display-mode: window-controls-overlay) {
-      .header-shell {
+      #btn-rail-reopen {
+        top: calc(env(titlebar-area-height, 34px) + 6px) !important;
+        right: 10px !important;
+      }
+      #right-rail-brand {
+        padding-top: calc(env(titlebar-area-height, 34px) + 6px) !important;
         -webkit-app-region: drag;
         app-region: drag;
-        height: max(42px, env(titlebar-area-height, 42px)) !important;
-        padding-left: calc(env(titlebar-area-x, 0px) + 8px) !important;
-        padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px) !important;
       }
-      .header-shell button,
-      .header-shell input,
-      .header-shell select,
-      .header-shell a,
-      #export-dropdown {
+      #right-rail-brand button {
         -webkit-app-region: no-drag;
         app-region: no-drag;
+      }
+      #btn-exit-fullscreen {
+        top: calc(env(titlebar-area-height, 34px) + 6px) !important;
       }
     }
   </style>
