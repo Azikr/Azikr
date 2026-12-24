@@ -316,23 +316,23 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const m = state.meta;
   const showWires = ui.panelShowWires !== false;
   const termSpec = buildPanelTerminalBarsSpec();
-  const multiNeutralRow = termSpec.neutralBars.length >= 3;
   const MOD_W = 42;
-  const PAD_X = 44;
-  const HEADER_H = 62;
-  const WIRE_TOP_H = showWires ? 36 : 6;
+  const PAD_X = 52;
+  const HEADER_H = 54;
+  const TOP_N_H = showWires ? 58 : 0;
+  const WIRE_TOP_H = showWires ? 34 : 6;
   const BREAKER_H = 158;
-  const WIRE_BOT_H = showWires ? 31 : 0;
+  const WIRE_BOT_H = showWires ? 30 : 0;
   const LABEL_H = ui.panelShowLabels ? 48 : 0;
-  const ROW_GAP = showWires ? 14 : 20;
+  const ROW_GAP = showWires ? 14 : 18;
   const ROW_TOTAL_H = WIRE_TOP_H + BREAKER_H + WIRE_BOT_H + LABEL_H + ROW_GAP;
-  const TERM_BAR_H = showWires ? (multiNeutralRow ? 104 : 58) : 0;
+  const BOT_PE_H = showWires ? 54 : 0;
   const FOOTER_H = 26;
 
   const railW = layout.cols * MOD_W;
   const svgW = Math.max(700, railW + PAD_X * 2);
   const railX0 = Math.round((svgW - railW) / 2);
-  const svgH = HEADER_H + layout.rows.length * ROW_TOTAL_H + TERM_BAR_H + FOOTER_H;
+  const svgH = HEADER_H + TOP_N_H + layout.rows.length * ROW_TOTAL_H + BOT_PE_H + FOOTER_H;
   if (!forExport) {
     lastPanelSvgW = svgW;
     lastPanelSvgH = svgH;
@@ -344,35 +344,41 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" direction="ltr" viewBox="0 0 ${svgW} ${svgH}" ${sizeAttrs} direction:ltr; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">`);
   parts.push(`<defs>
     <linearGradient id="dinMetal" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6b7280"/>
-      <stop offset="22%" stop-color="#d1d5db"/>
-      <stop offset="50%" stop-color="#f3f4f6"/>
-      <stop offset="78%" stop-color="#9ca3af"/>
-      <stop offset="100%" stop-color="#4b5563"/>
+      <stop offset="0%" stop-color="#8b95a3"/>
+      <stop offset="20%" stop-color="#e2e8f0"/>
+      <stop offset="50%" stop-color="#f8fafc"/>
+      <stop offset="80%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
     </linearGradient>
     <linearGradient id="cabShell" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e5e8ec"/>
-      <stop offset="100%" stop-color="#cfd5dd"/>
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
     </linearGradient>
     <linearGradient id="cabInterior" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#d4d8de"/>
-      <stop offset="50%" stop-color="#c9ced6"/>
-      <stop offset="100%" stop-color="#bfc5ce"/>
+      <stop offset="0%" stop-color="#f1f4f8"/>
+      <stop offset="50%" stop-color="#e9edf3"/>
+      <stop offset="100%" stop-color="#dfe5ed"/>
+    </linearGradient>
+    <linearGradient id="voltaRailVert" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="45%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
     </linearGradient>
     <linearGradient id="abbBodyTop" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e6e8e3"/>
-      <stop offset="55%" stop-color="#f2f3ef"/>
-      <stop offset="100%" stop-color="#dcdfd8"/>
+      <stop offset="0%" stop-color="#e8ebee"/>
+      <stop offset="55%" stop-color="#f4f6f8"/>
+      <stop offset="100%" stop-color="#dde2e7"/>
     </linearGradient>
     <linearGradient id="abbBodyBot" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#dbded7"/>
-      <stop offset="38%" stop-color="#eff0ec"/>
-      <stop offset="100%" stop-color="#d2d6ce"/>
+      <stop offset="0%" stop-color="#dfe3e8"/>
+      <stop offset="38%" stop-color="#f1f4f7"/>
+      <stop offset="100%" stop-color="#d5dbe2"/>
     </linearGradient>
     <linearGradient id="abbFace" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fdfdfb"/>
-      <stop offset="68%" stop-color="#f5f6f2"/>
-      <stop offset="100%" stop-color="#e8ebe4"/>
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#edf1f5"/>
     </linearGradient>
     <linearGradient id="abbSideShadow" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#0f172a" stop-opacity="0.14"/>
@@ -548,45 +554,102 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     return out.join('');
   };
 
-  // 1. Outer Industrial Cabinet Frame + Brushed Steel Backplate
-  parts.push(`<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="10" fill="url(#cabShell)" stroke="#475569" stroke-width="2"/>`);
-  parts.push(`<rect x="10" y="10" width="${svgW - 20}" height="${svgH - 20}" rx="6" fill="url(#cabInterior)" stroke="#94a3b8" stroke-width="1"/>`);
+  // 1. Hager Volta Style White Flush-Mount Cabinet Frame + Bright Recessed Cavity
+  parts.push(`<rect x="2" y="2" width="${svgW - 4}" height="${svgH - 4}" rx="8" fill="url(#cabShell)" stroke="#cbd5e1" stroke-width="2"/>`);
+  parts.push(`<rect x="18" y="14" width="${svgW - 36}" height="${svgH - 28}" rx="4" fill="url(#cabInterior)" stroke="#cbd5e1" stroke-width="1.2"/>`);
+  // Subtle inner recessed depth shadow around white flush frame
+  parts.push(`<rect x="19" y="15" width="${svgW - 38}" height="5" rx="2" fill="#0f172a" fill-opacity="0.06"/>`);
 
-  // Perforated vertical galvanized steel chassis uprights (left & right, just like real enclosure)
-  [14, svgW - 25].forEach((ux) => {
-    parts.push(`<rect x="${ux}" y="60" width="11" height="${svgH - 82}" rx="2" fill="#b8c0ca" stroke="#8b94a0" stroke-width="0.7"/>`);
-    for (let hy = 72; hy < svgH - 30; hy += 16) {
-      parts.push(`<circle cx="${ux + 5.5}" cy="${hy}" r="2" fill="#4b5563" opacity="0.65"/>`);
+  // Galvanized vertical side chassis rails + authentic Hager black cover-locking clips
+  const leftRailX = 24;
+  const rightRailX = svgW - 36;
+  [leftRailX, rightRailX].forEach((ux) => {
+    parts.push(`<rect x="${ux}" y="${HEADER_H + 6}" width="12" height="${svgH - HEADER_H - FOOTER_H - 18}" rx="1.5" fill="url(#voltaRailVert)" stroke="#94a3b8" stroke-width="0.7"/>`);
+    for (let hy = HEADER_H + 18; hy < svgH - FOOTER_H - 20; hy += 22) {
+      parts.push(`<circle cx="${ux + 6}" cy="${hy}" r="1.8" fill="#64748b" opacity="0.55"/>`);
     }
   });
 
-  // 4 Corner Cabinet Mounting Screws
-  [[20, 20], [svgW - 20, 20], [20, svgH - 20], [svgW - 20, svgH - 20]].forEach(([sx, sy]) => {
-    parts.push(`<circle cx="${sx}" cy="${sy}" r="4.2" fill="url(#screwHead)" stroke="#64748b" stroke-width="0.9"/>`);
-    parts.push(`<line x1="${sx - 2.5}" y1="${sy - 2.5}" x2="${sx + 2.5}" y2="${sy + 2.5}" stroke="#475569" stroke-width="1"/>`);
+  // 4 Corner Flush-Frame Mounting Screws
+  [[10, 10], [svgW - 10, 10], [10, svgH - 10], [svgW - 10, svgH - 10]].forEach(([sx, sy]) => {
+    parts.push(`<circle cx="${sx}" cy="${sy}" r="3.4" fill="url(#screwHead)" stroke="#94a3b8" stroke-width="0.7"/>`);
+    parts.push(`<line x1="${sx - 2}" y1="${sy - 2}" x2="${sx + 2}" y2="${sy + 2}" stroke="#64748b" stroke-width="0.8"/>`);
   });
 
-  // Engraved Dark Cabinet Nameplate Header
-  parts.push(`<rect x="${railX0}" y="16" width="${railW}" height="38" rx="6" fill="#111827" stroke="#374151" stroke-width="0.8"/>`);
-  parts.push(`<text x="${railX0 + railW - 14}" y="33" text-anchor="end" fill="#ffffff" font-size="13" font-weight="700">${esc(m.panelName)} — ${esc(m.projectName)}</text>`);
-  parts.push(`<text x="${railX0 + railW - 14}" y="47" text-anchor="end" fill="#9ca3af" font-size="10">ת"י 61439 • ארון ${layout.totalSlots} מודולים (${layout.rows.length}×${layout.cols}) • ${layout.usedModules} בשימוש / ${layout.spareModules} פנויים</text>`);
-  parts.push(`<text x="${railX0 + 14}" y="34" text-anchor="start" fill="#60a5fa" font-size="12" font-weight="700" font-family="monospace">${esc(sysTxt)} • ${esc(m.earthing)}</text>`);
-  parts.push(`<text x="${railX0 + 14}" y="47" text-anchor="start" fill="#d1d5db" font-size="9.5" font-family="monospace">${esc(m.incomingCable)} • IP40</text>`);
+  // Clean White/Slate Hager Technical Nameplate Header
+  parts.push(`<rect x="${railX0}" y="18" width="${railW}" height="32" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>`);
+  parts.push(`<rect x="${railX0}" y="18" width="4" height="32" rx="1.5" fill="#2563eb"/>`);
+  parts.push(`<text x="${railX0 + railW - 12}" y="32" text-anchor="end" fill="#0f172a" font-size="12.2" font-weight="800">${esc(m.panelName)} — ${esc(m.projectName)}</text>`);
+  parts.push(`<text x="${railX0 + railW - 12}" y="44" text-anchor="end" fill="#64748b" font-size="9.2">ת"י 61439 • ארון ${layout.totalSlots} מודולים (${layout.rows.length}×${layout.cols}) • ${layout.usedModules} בשימוש / ${layout.spareModules} פנויים</text>`);
+  parts.push(`<text x="${railX0 + 12}" y="32" text-anchor="start" fill="#2563eb" font-size="11.2" font-weight="800" font-family="monospace">${esc(sysTxt)} • ${esc(m.earthing)}</text>`);
+  parts.push(`<text x="${railX0 + 12}" y="44" text-anchor="start" fill="#475569" font-size="9" font-family="monospace">${esc(m.incomingCable)} • IP30/40</text>`);
+
+  // 1b. TOP Hager QuickConnect Isolated Blue Neutral Blocks (-XN0, -XN1, -XN2...) + Curved Blue Feeder Wires!
+  if (showWires && TOP_N_H > 0) {
+    const topCarrierY = HEADER_H + 5;
+    const nBars = termSpec.neutralBars;
+    // White carrier bar across top
+    parts.push(`<rect x="${railX0 - 4}" y="${topCarrierY + 4}" width="${railW + 8}" height="14" rx="2" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="0.8"/>`);
+    const gap = 14;
+    const usableW = railW - gap * Math.max(0, nBars.length - 1);
+    const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
+    const centerTrunkX = railX0 + railW / 2;
+    let curX = railX0;
+    nBars.forEach((nb, idx) => {
+      const weight = Math.max(4, nb.terminals);
+      const wBar = idx === nBars.length - 1
+        ? Math.max(88, (railX0 + railW) - curX)
+        : Math.max(88, Math.floor((usableW * weight) / totalWeight));
+      const bxN = curX;
+      const midN = bxN + wBar / 2;
+      const tip = nb.role === 'main-n'
+        ? `פס אפס ראשי QuickConnect (${nb.code}) — חלוקת אפס לפני הפחתים`
+        : `פס אפסים מבודד QuickConnect (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים)`;
+      parts.push(`<g><title>${esc(tip)}</title>`);
+      // Curved blue neutral trunk wire sweeping neatly along the top wiring duct into the right chassis channel
+      const ductY = topCarrierY + 38 + (idx % 2) * 4;
+      const wireStartX = Math.min(bxN + wBar - 16, Math.max(bxN + 16, midN));
+      const wireEndX = railX0 + railW + 6;
+      const wireD = `M ${wireStartX} ${topCarrierY + 28} C ${wireStartX} ${ductY}, ${wireStartX + 24} ${ductY}, ${wireEndX} ${ductY}`;
+      parts.push(renderWire(wireD, '#2563eb', '#93c5fd', 3.6));
+      // Blue Hager QuickConnect upper housing
+      parts.push(`<rect x="${bxN}" y="${topCarrierY}" width="${wBar}" height="18" rx="3" fill="#2563eb" stroke="#1d4ed8" stroke-width="0.9"/>`);
+      parts.push(`<rect x="${bxN + 3}" y="${topCarrierY + 2}" width="${wBar - 6}" height="4" rx="1" fill="#60a5fa" fill-opacity="0.45"/>`);
+      // Lower white QuickConnect push-in terminal ports strip
+      parts.push(`<rect x="${bxN + 2}" y="${topCarrierY + 17}" width="${wBar - 4}" height="11" rx="2" fill="#f8fafc" stroke="#93c5fd" stroke-width="0.8"/>`);
+      const ports = Math.max(4, Math.min(nb.terminals, Math.floor((wBar - 16) / 9)));
+      const pStep = ports > 1 ? Math.min(11, (wBar - 20) / (ports - 1)) : 0;
+      for (let i = 0; i < ports; i++) {
+        const px = bxN + 10 + i * pStep;
+        parts.push(`<rect x="${px - 2}" y="${topCarrierY + 19.5}" width="4" height="6" rx="1" fill="#cbd5e1" stroke="#64748b" stroke-width="0.45"/>`);
+        parts.push(`<circle cx="${px}" cy="${topCarrierY + 11}" r="2.2" fill="#1e3a8a"/>`);
+      }
+      // Crisp white label badge on right end of blue block
+      parts.push(`<text x="${bxN + wBar - 5}" y="${topCarrierY + 12}" text-anchor="end" fill="#ffffff" font-size="7.2" font-weight="800" font-family="monospace">${esc(nb.code)}</text>`);
+      parts.push(`</g>`);
+      curX += wBar + gap;
+    });
+  }
 
   const trunc = (s, n) => {
     const str = String(s || '');
     return str.length > n ? str.slice(0, n - 1) + '…' : str;
   };
 
-  // 2. Render DIN Rows (with realistic insulated wiring harnesses above & below!)
+  // 2. Render DIN Rows (Hager Volta Open-Enclosure Style!)
   layout.rows.forEach((row, rIdx) => {
-    const rowTopY = HEADER_H + rIdx * ROW_TOTAL_H;
+    const rowTopY = HEADER_H + TOP_N_H + rIdx * ROW_TOTAL_H;
     const ry = rowTopY + WIRE_TOP_H;
+
+    // Authentic Hager black snap-on side clips flanking each DIN row
+    [leftRailX - 1, rightRailX - 1].forEach((cxClip) => {
+      parts.push(`<rect x="${cxClip}" y="${ry + 62}" width="14" height="32" rx="2" fill="#18181b" stroke="#3f3f46" stroke-width="0.7"/>`);
+    });
 
     const is3PBoard = m.systemType === '3P';
     const topRailY = is3PBoard
       ? { L1: rowTopY + 5, L2: rowTopY + 11, L3: rowTopY + 17, N: rowTopY + 23 }
-      : { L1: rowTopY + 11, N: rowTopY + 19 };
+      : { L1: rowTopY + 10, N: rowTopY + 18 };
     const botRailY = is3PBoard
       ? { L1: ry + BREAKER_H + 8, L2: ry + BREAKER_H + 13.5, L3: ry + BREAKER_H + 19, N: ry + BREAKER_H + 24.5 }
       : { L1: ry + BREAKER_H + 10, N: ry + BREAKER_H + 18 };
@@ -601,23 +664,21 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const hx1 = Math.max(railX0 - 2, Math.min(...xs.map(a => a[0])) + 4);
       const hx2 = Math.min(railX0 + railW + 2, Math.max(...xs.map(a => a[1])) - 4);
       railKeys.forEach((pk) => {
-        parts.push(renderPhaseWire(`M ${hx1} ${topRailY[pk]} L ${hx2} ${topRailY[pk]}`, pk, 4.2, false));
-        parts.push(renderPhaseWire(`M ${hx1} ${botRailY[pk]} L ${hx2} ${botRailY[pk]}`, pk, 3.8, false));
+        parts.push(renderPhaseWire(`M ${hx1} ${topRailY[pk]} L ${hx2} ${topRailY[pk]}`, pk, 4.0, false));
+        parts.push(renderPhaseWire(`M ${hx1} ${botRailY[pk]} L ${hx2} ${botRailY[pk]}`, pk, 3.6, false));
       });
     }
 
-    // Deep Recessed DIN Bay + Brushed Steel 35mm DIN Rail Bar
-    parts.push(`<rect x="${railX0 - 5}" y="${ry}" width="${railW + 10}" height="${BREAKER_H}" rx="4" fill="#9ca3af" stroke="#64748b" stroke-width="1"/>`);
-    parts.push(`<rect x="${railX0 - 3}" y="${ry + 2}" width="${railW + 6}" height="${BREAKER_H - 4}" rx="3" fill="#b7bec8"/>`);
-    parts.push(`<rect x="${railX0 - 2}" y="${ry + 58}" width="${railW + 4}" height="42" fill="url(#dinMetal)"/>`);
-    parts.push(`<line x1="${railX0 - 2}" y1="${ry + 64}" x2="${railX0 + railW + 2}" y2="${ry + 64}" stroke="#475569" stroke-width="0.9" opacity="0.6"/>`);
-    parts.push(`<line x1="${railX0 - 2}" y1="${ry + 94}" x2="${railX0 + railW + 2}" y2="${ry + 94}" stroke="#475569" stroke-width="0.9" opacity="0.6"/>`);
+    // Open Volta Backplane + Brushed Steel 35mm Slotted DIN Rail Bar (clean & airy like Hager Volta!)
+    parts.push(`<rect x="${railX0 - 8}" y="${ry + 58}" width="${railW + 16}" height="42" rx="2" fill="url(#dinMetal)" stroke="#94a3b8" stroke-width="0.9"/>`);
+    parts.push(`<line x1="${railX0 - 8}" y1="${ry + 64}" x2="${railX0 + railW + 8}" y2="${ry + 64}" stroke="#64748b" stroke-width="0.85" opacity="0.55"/>`);
+    parts.push(`<line x1="${railX0 - 8}" y1="${ry + 94}" x2="${railX0 + railW + 8}" y2="${ry + 94}" stroke="#64748b" stroke-width="0.85" opacity="0.55"/>`);
     for (let sx = railX0 + 12; sx < railX0 + railW - 16; sx += 34) {
-      parts.push(`<rect x="${sx}" y="${ry + 76}" width="14" height="6" rx="3" fill="#64748b" opacity="0.55"/>`);
+      parts.push(`<rect x="${sx}" y="${ry + 76}" width="14" height="6" rx="3" fill="#64748b" opacity="0.45"/>`);
     }
 
     // Row Number tag on outer left margin
-    parts.push(`<text x="${railX0 - 11}" y="${ry + 83}" text-anchor="end" fill="#475569" font-size="9.5" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
+    parts.push(`<text x="${railX0 - 12}" y="${ry + 83}" text-anchor="end" fill="#64748b" font-size="9" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
 
     const occupied = new Array(layout.cols).fill(false);
 
@@ -717,7 +778,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       } else if (item.role === 'meter') {
         // Industrial Digital MID kWh Energy Meter
-        parts.push(`<rect x="${bx + 1.5}" y="${ry + 37}" width="${bw - 3}" height="4" fill="#dc2626"/>`);
+        parts.push(`<rect x="${bx + 1.5}" y="${ry + 37}" width="${bw - 3}" height="4" fill="#2563eb"/>`);
         parts.push(`<text x="${bx + 9}" y="${ry + 35}" fill="#374151" font-size="7.5" font-weight="800" font-family="monospace">MID kWh</text>`);
         parts.push(`<text x="${bx + bw - 9}" y="${ry + 35}" text-anchor="end" fill="#6b7280" font-size="6.8" font-family="monospace">3×230/400V</text>`);
         parts.push(`<rect x="${bx + 10}" y="${ry + 47}" width="${bw - 20}" height="42" rx="3" fill="url(#lcdGlass)" stroke="#475569" stroke-width="1.2"/>`);
@@ -728,118 +789,115 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<rect x="${bx + bw - 34}" y="${ry + 97}" width="22" height="14" rx="3" fill="url(#abbTestWhite)" stroke="#9ca3af" stroke-width="0.8"/>`);
         parts.push(`<text x="${bx + bw - 23}" y="${ry + 106.5}" text-anchor="middle" fill="#374151" font-size="7" font-weight="700">SET</text>`);
       } else if (item.role === 'rcbo') {
-        // Authentic ABB 2M RCBO (like the 4 units on bottom row of reference photo!)
+        // Authentic Hager-Style 2M RCBO with blue accent stripe & blue T test button
         const leftX = bx + 6;
-        // Crisp full-width ABB red accent stripe
-        parts.push(`<rect x="${bx + 1.5}" y="${ry + 42}" width="${bw - 3}" height="5" fill="#dc2626"/>`);
-        parts.push(`<text x="${leftX}" y="${ry + 38.5}" fill="#374151" font-size="6.8" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+        parts.push(`<rect x="${bx + 1.5}" y="${ry + 42}" width="${bw - 3}" height="4.5" fill="#2563eb"/>`);
+        parts.push(`<text x="${leftX}" y="${ry + 38.5}" fill="#1e293b" font-size="6.8" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
         const rcboShortSub = item.width <= 2 ? String(item.sub || '').split('•').pop().trim() : item.sub;
-        parts.push(`<text x="${bx + bw - 5}" y="${ry + 38.5}" text-anchor="end" fill="#6b7280" font-size="6.1" font-family="monospace">${esc(rcboShortSub)}</text>`);
+        parts.push(`<text x="${bx + bw - 5}" y="${ry + 38.5}" text-anchor="end" fill="#64748b" font-size="6.1" font-family="monospace">${esc(rcboShortSub)}</text>`);
 
-        // Left pole: molded white recessed square T (TEST) pushbutton
+        // Left pole: Hager blue recessed square T (TEST) pushbutton
         const tbX = bx + 8;
         const tbY = ry + 54;
-        parts.push(`<rect x="${tbX - 1}" y="${tbY - 1}" width="24" height="22" rx="2.5" fill="#d5d9d2" stroke="#b0b5ac" stroke-width="0.7"/>`);
-        parts.push(`<rect x="${tbX + 1}" y="${tbY + 1}" width="20" height="18" rx="2" fill="url(#abbTestWhite)" stroke="#9ca3af" stroke-width="0.75"/>`);
-        parts.push(`<text x="${tbX + 11}" y="${tbY + 13.5}" text-anchor="middle" fill="#4b5563" font-size="10.5" font-weight="800">T</text>`);
-        parts.push(`<text x="${tbX + 11}" y="${tbY + 28}" text-anchor="middle" fill="#6b7280" font-size="5.6" font-family="monospace">TEST</text>`);
+        parts.push(`<rect x="${tbX - 1}" y="${tbY - 1}" width="24" height="22" rx="2.5" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.7"/>`);
+        parts.push(`<rect x="${tbX + 1}" y="${tbY + 1}" width="20" height="18" rx="2" fill="#2563eb" stroke="#1d4ed8" stroke-width="0.75"/>`);
+        parts.push(`<text x="${tbX + 11}" y="${tbY + 13.5}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800">T</text>`);
+        parts.push(`<text x="${tbX + 11}" y="${tbY + 28}" text-anchor="middle" fill="#475569" font-size="5.6" font-family="monospace">TEST</text>`);
 
         // Subtle IEC Type A waveform mark on lower-left
         const icoX = bx + 9;
         const icoY = ry + 93;
-        parts.push(`<rect x="${icoX}" y="${icoY}" width="20" height="11" rx="1" fill="#ffffff" stroke="#6b7280" stroke-width="0.7"/>`);
+        parts.push(`<rect x="${icoX}" y="${icoY}" width="20" height="11" rx="1" fill="#ffffff" stroke="#64748b" stroke-width="0.7"/>`);
         parts.push(`<path d="M${icoX + 2.5} ${icoY + 5.5} Q${icoX + 5.5} ${icoY + 1.5} ${icoX + 8.5} ${icoY + 5.5} T${icoX + 14.5} ${icoY + 5.5}" fill="none" stroke="#1f2937" stroke-width="0.9"/>`);
         parts.push(`<path d="M${icoX + 14.5} ${icoY + 8.5} Q${icoX + 16.5} ${icoY + 4.5} ${icoX + 18.5} ${icoY + 8.5}" fill="none" stroke="#4b5563" stroke-width="0.8"/>`);
 
-        // Right pole: Real IEC breaking capacity stamp + ABB charcoal-black toggle lever + red I-ON window
+        // Right pole: Real IEC breaking capacity stamp + toggle lever + red I-ON window
         const rightPoleX = bx + bw - MOD_W;
         const rcboKaNum = Math.round((Number(item.ka) || 6) * 1000);
         const rcboIcuFail = item.icuOk === false;
-        parts.push(`<rect x="${rightPoleX + 8.5}" y="${ry + 55}" width="25" height="9.5" fill="${rcboIcuFail ? '#fee2e2' : '#ffffff'}" stroke="${rcboIcuFail ? '#dc2626' : '#6b7280'}" stroke-width="${rcboIcuFail ? '1.1' : '0.65'}"/>`);
+        parts.push(`<rect x="${rightPoleX + 8.5}" y="${ry + 55}" width="25" height="9.5" fill="${rcboIcuFail ? '#fee2e2' : '#ffffff'}" stroke="${rcboIcuFail ? '#dc2626' : '#64748b'}" stroke-width="${rcboIcuFail ? '1.1' : '0.65'}"/>`);
         parts.push(`<text x="${rightPoleX + 21}" y="${ry + 62.2}" text-anchor="middle" fill="${rcboIcuFail ? '#b91c1c' : '#1f2937'}" font-size="6.4" font-weight="700" font-family="monospace">${rcboKaNum}</text>`);
         parts.push(renderAbbToggle(rightPoleX, ry + 75, MOD_W, 1, true));
       } else if (item.role === 'rcd') {
-        // Authentic ABB 2M / 4M RCD (like the wide unit on bottom-right of reference photo!)
+        // Authentic Hager-Style 2M / 4M RCD with blue accent stripe & blue T test button
         const leftX = bx + 8;
         const isWide = item.width >= 3;
-        // Crisp full-width ABB red accent stripe
-        parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5.5" fill="#dc2626"/>`);
-        parts.push(`<text x="${leftX}" y="${ry + 39}" fill="#1f2937" font-size="8.2" font-weight="800" font-family="monospace">${esc(item.code)} • ${esc(item.rating)}</text>`);
-        parts.push(`<text x="${bx + bw - 8}" y="${ry + 39}" text-anchor="end" fill="#6b7280" font-size="7" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
+        parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5" fill="#2563eb"/>`);
+        parts.push(`<text x="${leftX}" y="${ry + 39}" fill="#1e293b" font-size="8.2" font-weight="800" font-family="monospace">${esc(item.code)} • ${esc(item.rating)}</text>`);
+        parts.push(`<text x="${bx + bw - 8}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="7" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
 
-        // Recessed white oval/pill TEST button (just like right RCD in photo!)
+        // Hager blue pill TEST button
         const tbX = isWide ? (bx + bw - 74) : (bx + 10);
         const tbY = ry + 57;
-        parts.push(`<rect x="${tbX - 1.5}" y="${tbY - 1.5}" width="25" height="14" rx="7" fill="#cfd4cc" stroke="#9ca3af" stroke-width="0.7"/>`);
-        parts.push(`<rect x="${tbX}" y="${tbY}" width="22" height="11" rx="5.5" fill="url(#abbTestWhite)" stroke="#9ca3af" stroke-width="0.7"/>`);
-        parts.push(`<text x="${tbX + 11}" y="${tbY + 8}" text-anchor="middle" fill="#4b5563" font-size="7.2" font-weight="800">T</text>`);
-        parts.push(`<text x="${tbX + 11}" y="${tbY + 19.5}" text-anchor="middle" fill="#6b7280" font-size="5.5" font-family="monospace">TEST</text>`);
+        parts.push(`<rect x="${tbX - 1.5}" y="${tbY - 1.5}" width="25" height="14" rx="7" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.7"/>`);
+        parts.push(`<rect x="${tbX}" y="${tbY}" width="22" height="11" rx="5.5" fill="#2563eb" stroke="#1d4ed8" stroke-width="0.7"/>`);
+        parts.push(`<text x="${tbX + 11}" y="${tbY + 8}" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800">T</text>`);
+        parts.push(`<text x="${tbX + 11}" y="${tbY + 19.5}" text-anchor="middle" fill="#475569" font-size="5.5" font-family="monospace">TEST</text>`);
 
         // Subtle IEC Type A/B waveform box & differential markings on clean white left area
         const icoX = leftX;
         const icoY = ry + 61;
         if (isWide) {
-          parts.push(`<rect x="${icoX}" y="${icoY}" width="22" height="12" rx="1" fill="#ffffff" stroke="#6b7280" stroke-width="0.75"/>`);
+          parts.push(`<rect x="${icoX}" y="${icoY}" width="22" height="12" rx="1" fill="#ffffff" stroke="#64748b" stroke-width="0.75"/>`);
           parts.push(`<path d="M${icoX + 2.5} ${icoY + 6} Q${icoX + 5.5} ${icoY + 1.5} ${icoX + 8.5} ${icoY + 6} T${icoX + 15} ${icoY + 6}" fill="none" stroke="#1f2937" stroke-width="0.95"/>`);
           parts.push(`<path d="M${icoX + 15.5} ${icoY + 9.5} Q${icoX + 17.5} ${icoY + 5} ${icoX + 19.5} ${icoY + 9.5}" fill="none" stroke="#4b5563" stroke-width="0.85"/>`);
-          parts.push(`<text x="${icoX + 28}" y="${icoY + 9.5}" fill="#4b5563" font-size="7.2" font-family="monospace">400V~ 50Hz</text>`);
+          parts.push(`<text x="${icoX + 28}" y="${icoY + 9.5}" fill="#475569" font-size="7.2" font-family="monospace">400V~ 50Hz</text>`);
         } else {
-          parts.push(`<text x="${leftX}" y="${ry + 92}" fill="#6b7280" font-size="6.4" font-family="monospace">230V~</text>`);
+          parts.push(`<text x="${leftX}" y="${ry + 92}" fill="#64748b" font-size="6.4" font-family="monospace">230V~</text>`);
         }
 
-        // Subtle lower horizontal molded ridge line on RCD body (like photo)
-        parts.push(`<line x1="${bx + 2}" y1="${ry + 113}" x2="${bx + bw - 2}" y2="${ry + 113}" stroke="#cfd4cc" stroke-width="1"/>`);
+        // Subtle lower horizontal molded ridge line on RCD body
+        parts.push(`<line x1="${bx + 2}" y1="${ry + 113}" x2="${bx + bw - 2}" y2="${ry + 113}" stroke="#cbd5e1" stroke-width="1"/>`);
 
         // Right-side charcoal-black toggle switch + red I-ON indicator
         const togW = isWide ? Math.round(MOD_W * 1.15) : MOD_W;
         const togX = bx + bw - togW - (isWide ? 4 : 0);
         parts.push(renderAbbToggle(togX, ry + 75, togW, 1, true));
       } else {
-        // Authentic ABB System Pro M Compact 1P / 2P / 3P / 4P MCB & Main Breaker
+        // Authentic Hager-Style 1P / 2P / 3P / 4P MCB & Main Breaker
         const isMain = item.role === 'main';
         const isMulti = item.width >= 2;
-        const hasRedStripe = isMain || isMulti;
+        const hasBlueStripe = isMain || isMulti;
         const defaultKa = isMain ? (Number(m.mainBreaker.ka) || 10) : 6;
         const kaNum = Math.round((Number(item.ka) || defaultKa) * 1000);
         const icuFail = item.icuOk === false;
         const kaBoxFill = icuFail ? '#fee2e2' : '#ffffff';
-        const kaBoxStroke = icuFail ? '#dc2626' : '#6b7280';
+        const kaBoxStroke = icuFail ? '#dc2626' : '#64748b';
         const kaBoxSw = icuFail ? '1.1' : '0.65';
         const kaTxtFill = icuFail ? '#b91c1c' : '#1f2937';
 
-        if (hasRedStripe) {
-          // Iconic ABB horizontal red accent stripe on Main & Multi-pole breakers (Row 2 left of photo!)
-          parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5" fill="#dc2626"/>`);
+        if (hasBlueStripe) {
+          // Crisp Hager horizontal blue accent stripe on Main & Multi-pole breakers
+          parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="4.5" fill="#2563eb"/>`);
           const shortSub = item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub;
-          parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1f2937" font-size="7.6" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+          parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1e293b" font-size="7.6" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
           if (item.width >= 2) {
-            parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#6b7280" font-size="6.4" font-family="monospace">${esc(shortSub)}</text>`);
+            parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${esc(shortSub)}</text>`);
           }
-          // Crisp subtle IEC [10000] / [6000] rating below red stripe
+          // Crisp subtle IEC [10000] / [6000] rating below blue stripe
           parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
           parts.push(`<text x="${bx + 19}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
-          parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#6b7280" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
+          parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
         } else {
-          // Clean Classic Matte-White ABB 1P MCB (Row 1 of reference photo!)
-          // Subtle top micro phase dot for instant electrician identification
+          // Clean Crisp White Hager 1P MCB
           parts.push(`<circle cx="${bx + bw - 6.5}" cy="${ry + 35}" r="2.3" fill="${item.accent}"/>`);
-          parts.push(`<text x="${bx + 4.5}" y="${ry + 38}" fill="#6b7280" font-size="6.5" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
-          parts.push(`<text x="${bx + 4.5}" y="${ry + 50}" fill="#111827" font-size="10.2" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
+          parts.push(`<text x="${bx + 4.5}" y="${ry + 38}" fill="#64748b" font-size="6.5" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
+          parts.push(`<text x="${bx + 4.5}" y="${ry + 50}" fill="#0f172a" font-size="10.2" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
           // Authentic micro IEC [6000] + Class [3] print with clean spacing
           parts.push(`<rect x="${bx + 4}" y="${ry + 53.5}" width="22" height="8.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
           parts.push(`<text x="${bx + 15}" y="${ry + 60}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.0" font-weight="700" font-family="monospace">${kaNum}</text>`);
-          parts.push(`<rect x="${bx + 28}" y="${ry + 53.5}" width="8.5" height="8.5" fill="#ffffff" stroke="#6b7280" stroke-width="0.65"/>`);
+          parts.push(`<rect x="${bx + 28}" y="${ry + 53.5}" width="8.5" height="8.5" fill="#ffffff" stroke="#64748b" stroke-width="0.65"/>`);
           parts.push(`<text x="${bx + 32.25}" y="${ry + 60}" text-anchor="middle" fill="#1f2937" font-size="6.1" font-weight="700" font-family="monospace">3</text>`);
         }
 
         // Molded horizontal ridge line right above toggle pocket
-        parts.push(`<line x1="${bx + 2}" y1="${ry + 69}" x2="${bx + bw - 2}" y2="${ry + 69}" stroke="#d5d9d2" stroke-width="0.8"/>`);
+        parts.push(`<line x1="${bx + 2}" y1="${ry + 69}" x2="${bx + bw - 2}" y2="${ry + 69}" stroke="#cbd5e1" stroke-width="0.8"/>`);
 
-        // Photorealistic Charcoal-Black ABB Toggle Lever (+ linked tie-bar for multi-pole!) + Red I-ON window
+        // Photorealistic Charcoal-Black Toggle Lever (+ linked tie-bar for multi-pole!) + Red I-ON window
         parts.push(renderAbbToggle(bx, ry + 75, bw, item.width, true));
 
         // Micro phase code on bottom edge of faceplate
-        parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#6b7280" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
+        parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#64748b" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
       }
 
       // Short-Circuit Icu Violation Badge on upper-left corner of breaker face (clear of Field Done checkmark)
@@ -906,119 +964,80 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
     });
 
-    // Realistic Matte Off-White DIN Blank Cover Plates (clickable to add new circuit)
+    // Open Hager Volta DIN Rail Vacant Slots + Yellow Comb-Busbar Touch-Protection Safety Caps (clickable to add circuit)
+    const rowHasDevices = row.items && row.items.length > 0;
     for (let s = 0; s < layout.cols; s++) {
       if (occupied[s]) continue;
       const visualCol = layout.rtl ? (layout.cols - 1 - s) : s;
       const sx = railX0 + visualCol * MOD_W;
       parts.push(`<g class="panel-spare-slot" data-panel-add="1" style="cursor:pointer;">`);
-      parts.push(`<rect x="${sx + 1.2}" y="${ry + 28}" width="${MOD_W - 2.4}" height="97.5" rx="1.8" fill="#ecefe9" fill-opacity="0.92" stroke="#a3a9a0" stroke-width="0.7"/>`);
-      parts.push(`<line x1="${sx + 2.5}" y1="${ry + 29.2}" x2="${sx + MOD_W - 2.5}" y2="${ry + 29.2}" stroke="#ffffff" stroke-width="1"/>`);
-      parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 76}" text-anchor="middle" fill="#9ca3af" font-size="14" font-weight="500">+</text>`);
-      parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 90}" text-anchor="middle" fill="#9ca3af" font-size="7.5">פנוי</text>`);
+      // Transparent interactive hit area over the open metallic DIN rail
+      parts.push(`<rect x="${sx + 1.5}" y="${ry + 24}" width="${MOD_W - 3}" height="114" rx="2" fill="#ffffff" fill-opacity="0.18" stroke="#cbd5e1" stroke-width="0.6" stroke-dasharray="2.5,2.5"/>`);
+      parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 73}" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">+</text>`);
+      parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 86}" text-anchor="middle" fill="#94a3b8" font-size="7.2">פנוי</text>`);
+      // Authentic Hager yellow comb-busbar safety cap on vacant slots of populated rows
+      if (showWires && rowHasDevices) {
+        const capMidX = sx + MOD_W / 2;
+        parts.push(`<rect x="${sx + 4}" y="${ry + 127}" width="${MOD_W - 8}" height="15" rx="2" fill="#facc15" stroke="#ca8a04" stroke-width="0.8"/>`);
+        parts.push(`<rect x="${sx + 6}" y="${ry + 129}" width="${MOD_W - 12}" height="3" rx="0.8" fill="#fef08a" fill-opacity="0.7"/>`);
+        parts.push(`<path d="M ${capMidX + 1.2} ${ry + 130.5} L ${capMidX - 2.4} ${ry + 135.2} L ${capMidX + 0.2} ${ry + 135.2} L ${capMidX - 1.2} ${ry + 140} L ${capMidX + 2.4} ${ry + 134.8} L ${capMidX - 0.1} ${ry + 134.8} Z" fill="#713f12"/>`);
+      }
       parts.push(`</g>`);
       if (ui.panelShowLabels) {
         const ly = ry + BREAKER_H + WIRE_BOT_H + 3;
-        parts.push(`<rect x="${sx + 1.2}" y="${ly}" width="${MOD_W - 2.4}" height="${LABEL_H - 5}" rx="3" fill="#f8fafc" stroke="#d1d5db" stroke-width="0.8" stroke-dasharray="2,2"/>`);
-        parts.push(`<text x="${sx + MOD_W / 2}" y="${ly + 24}" text-anchor="middle" fill="#9ca3af" font-size="7.4">רזרבה</text>`);
+        parts.push(`<rect x="${sx + 1.2}" y="${ly}" width="${MOD_W - 2.4}" height="${LABEL_H - 5}" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" stroke-dasharray="2,2"/>`);
+        parts.push(`<text x="${sx + MOD_W / 2}" y="${ly + 24}" text-anchor="middle" fill="#94a3b8" font-size="7.4">רזרבה</text>`);
       }
     }
   });
 
-  // 3. Authentic Bottom DIN Isolated Neutral Bars per RCD (-XN0, -XN1, -XN2...) + Shared Earth Bar (-XPE)
-  if (showWires) {
-    const tbTop = HEADER_H + layout.rows.length * ROW_TOTAL_H + 4;
-    const nBars = termSpec.neutralBars;
+  // 3. Bottom Hager QuickConnect Green-Yellow PE Earth Bar (-XPE) + Curved PE Earth Wires
+  if (showWires && BOT_PE_H > 0) {
+    const tbTop = HEADER_H + TOP_N_H + layout.rows.length * ROW_TOTAL_H + 6;
     const peBar = termSpec.earthBar;
+    const barY = tbTop + 16;
+    const barH = 26;
+    const peW = Math.min(railW, Math.max(260, Math.round(railW * 0.86)));
+    const peX = railX0 + Math.round((railW - peW) / 2);
+    const pillW = 86;
+    const pillX = peX + peW - pillW - 8;
+    const portsStart = peX + 14;
+    const portsEnd = pillX - 10;
+    const availW = Math.max(40, portsEnd - portsStart);
+    const drawCount = Math.max(6, Math.min(peBar.terminals, Math.floor(availW / 14)));
+    const stepX = drawCount > 1 ? Math.min(18, (availW - 8) / (drawCount - 1)) : 0;
 
-    const renderBottomTermBar = (x0, rowTopY, wBar, labelText, labelColor, isPe, reqCount, tipText) => {
-      const barY = rowTopY + 17;
-      const barH = 26;
-      const clipW = 10;
-      const pillW = Math.min(isPe ? 78 : 66, Math.max(48, Math.floor(wBar * 0.42)));
-      const pillX = x0 + wBar - clipW - 4 - pillW;
-      const screwsStart = x0 + clipW + 6;
-      const screwsEnd = pillX - 6;
-      const availW = Math.max(16, screwsEnd - screwsStart);
-      const drawCount = Math.max(2, Math.min(reqCount, Math.floor(availW / 12)));
-      const stepX = drawCount > 1 ? Math.min(18, (availW - 8) / (drawCount - 1)) : 0;
+    parts.push(`<g><title>פס הארקה ראשי QuickConnect (-XPE) — משותף לכל הלוח (${peBar.terminals} הדקים)</title>`);
+    // White-gray bottom carrier rail
+    parts.push(`<rect x="${railX0 - 4}" y="${barY + 6}" width="${railW + 8}" height="14" rx="2" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="0.8"/>`);
 
-      parts.push(`<g><title>${esc(tipText || labelText)}</title>`);
-      // Separate rear horizontal loom directly above THIS isolated block only (no bridge across RCD groups!)
-      const loomX1 = x0 + 4;
-      const loomX2 = x0 + wBar - 4;
-      parts.push(isPe
-        ? renderPeWire(`M ${loomX1} ${rowTopY + 4} L ${loomX2} ${rowTopY + 4}`, 4.8)
-        : renderWire(`M ${loomX1} ${rowTopY + 4} L ${loomX2} ${rowTopY + 4}`, '#2563eb', '#93c5fd', 4.8));
-
-      // Incoming curved wires landing into each screw well
-      for (let i = 0; i < drawCount; i++) {
-        const sx = screwsStart + 4 + i * stepX;
-        const wd = `M ${sx + (i % 2 ? 4 : -4)} ${rowTopY + 4} C ${sx + (i % 2 ? 3 : -3)} ${rowTopY + 11}, ${sx} ${rowTopY + 12}, ${sx} ${barY + 3}`;
-        parts.push(isPe ? renderPeWire(wd, 3.1) : renderWire(wd, '#2563eb', '#93c5fd', 3.1));
-      }
-
-      // Insulated DIN mounting end-clips (Blue for isolated Neutral bars, Green for shared PE Earth bar)
-      const clipFill = isPe ? '#1f8f55' : '#2563eb';
-      const clipStroke = isPe ? '#14532d' : '#1e40af';
-      parts.push(`<rect x="${x0}" y="${barY - 2}" width="${clipW}" height="${barH + 4}" rx="2.5" fill="${clipFill}" stroke="${clipStroke}" stroke-width="0.9"/>`);
-      parts.push(`<rect x="${x0 + wBar - clipW}" y="${barY - 2}" width="${clipW}" height="${barH + 4}" rx="2.5" fill="${clipFill}" stroke="${clipStroke}" stroke-width="0.9"/>`);
-
-      // Light-gray modular polyamide terminal block body
-      parts.push(`<rect x="${x0 + clipW - 1}" y="${barY}" width="${wBar - (clipW - 1) * 2}" height="${barH}" rx="2.5" fill="url(#termBlockBody)" stroke="#7b828a" stroke-width="0.9"/>`);
-      parts.push(`<line x1="${x0 + clipW}" y1="${barY + 13}" x2="${x0 + wBar - clipW}" y2="${barY + 13}" stroke="#a3a9a0" stroke-width="0.7"/>`);
-
-      // Individual recessed steel screw wells
-      for (let i = 0; i < drawCount; i++) {
-        const sx = screwsStart + 4 + i * stepX;
-        parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="3.4" fill="url(#screwWell)"/>`);
-        parts.push(`<circle cx="${sx}" cy="${barY + 7}" r="2.0" fill="url(#screwHead)"/>`);
-        parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="3.4" fill="url(#screwWell)"/>`);
-        parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="2.0" fill="url(#screwHead)"/>`);
-      }
-
-      // Crisp bar label pill on right edge
-      const hasHeb = /[\u0590-\u05FF]/.test(labelText);
-      const partsLbl = String(labelText).split('•').map(s => s.trim());
-      const pillContent = (hasHeb && partsLbl.length === 2)
-        ? `<tspan direction="ltr" unicode-bidi="isolate">${esc(partsLbl[0])}</tspan> • ${esc(partsLbl[1])}`
-        : esc(labelText);
-      parts.push(`<rect x="${pillX}" y="${barY + 5}" width="${pillW}" height="16" rx="3" fill="#ffffff" stroke="${labelColor}" stroke-width="0.9"/>`);
-      parts.push(`<text x="${pillX + pillW / 2}" y="${barY + 15.8}" direction="${hasHeb ? 'rtl' : 'ltr'}" unicode-bidi="embed" text-anchor="middle" fill="${labelColor}" font-size="${pillW < 56 ? 7.2 : 7.8}" font-weight="800">${pillContent}</text>`);
-      parts.push(`</g>`);
-    };
-
-    const distributeNeutralBars = (startX, totalW, rowTopY) => {
-      const gap = 12;
-      const usableW = totalW - gap * Math.max(0, nBars.length - 1);
-      const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
-      let curX = startX;
-      nBars.forEach((nb, idx) => {
-        const weight = Math.max(4, nb.terminals);
-        const wBar = idx === nBars.length - 1
-          ? Math.max(92, (startX + totalW) - curX)
-          : Math.max(92, Math.floor((usableW * weight) / totalWeight));
-        const tip = nb.role === 'main-n'
-          ? `פס אפס ראשי (${nb.code}) — חלוקת אפס לפני הפחתים ולמעגלים ישירים/RCBO`
-          : `פס אפסים מבודד (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים) — מופרד משאר הפחתים`;
-        renderBottomTermBar(curX, rowTopY, wBar, nb.label, '#1d4ed8', false, nb.terminals, tip);
-        curX += wBar + gap;
-      });
-    };
-
-    if (multiNeutralRow) {
-      // Row A: All isolated per-RCD Neutral blocks (-XN0, -XN1, -XN2...) across full width
-      distributeNeutralBars(railX0, railW, tbTop);
-      // Row B: Single shared Earth bar (-XPE) across full width
-      renderBottomTermBar(railX0, tbTop + 48, railW, '-XPE • הארקה', '#15803d', true, peBar.terminals, 'פס הארקה ראשי משותף לכל הלוח (-XPE)');
-    } else {
-      // Compact 1-row layout: 1-2 isolated Neutral blocks on left, shared Earth bar on right
-      const peGap = 18;
-      const nZoneW = nBars.length === 2 ? Math.floor((railW - peGap) * 0.58) : Math.floor((railW - peGap) * 0.5);
-      const peZoneW = railW - peGap - nZoneW;
-      distributeNeutralBars(railX0, nZoneW, tbTop);
-      renderBottomTermBar(railX0 + nZoneW + peGap, tbTop, peZoneW, '-XPE • הארקה', '#15803d', true, peBar.terminals, 'פס הארקה ראשי משותף לכל הלוח (-XPE)');
+    // Rear horizontal PE earth loom & curved yellow-green wires rising from push-in ports
+    parts.push(renderPeWire(`M ${peX + 8} ${tbTop + 3} L ${peX + peW - 8} ${tbTop + 3}`, 4.4));
+    for (let i = 0; i < drawCount; i++) {
+      const sx = portsStart + 4 + i * stepX;
+      const wd = `M ${sx + (i % 2 ? 3 : -3)} ${tbTop + 3} C ${sx + (i % 2 ? 2 : -2)} ${tbTop + 10}, ${sx} ${tbTop + 11}, ${sx} ${barY + 2}`;
+      parts.push(renderPeWire(wd, 2.9));
     }
+
+    // Hager QuickConnect Green main housing
+    parts.push(`<rect x="${peX}" y="${barY}" width="${peW}" height="${barH}" rx="3.5" fill="#16a34a" stroke="#15803d" stroke-width="0.95"/>`);
+    // Top vivid yellow QuickConnect push-in strip (signature green-yellow Hager PE bar!)
+    parts.push(`<rect x="${peX + 2}" y="${barY + 1.5}" width="${peW - 4}" height="10" rx="2" fill="#facc15" stroke="#ca8a04" stroke-width="0.65"/>`);
+    // Subtle specular highlight on green lower body
+    parts.push(`<line x1="${peX + 4}" y1="${barY + 13}" x2="${peX + peW - 4}" y2="${barY + 13}" stroke="#86efac" stroke-opacity="0.55" stroke-width="0.9"/>`);
+
+    // Individual QuickConnect push-in slots (top yellow strip) + recessed brass/steel clamp holes (green body)
+    for (let i = 0; i < drawCount; i++) {
+      const sx = portsStart + 4 + i * stepX;
+      parts.push(`<rect x="${sx - 2.2}" y="${barY + 3.5}" width="4.4" height="6" rx="1" fill="#fef9c3" stroke="#a16207" stroke-width="0.55"/>`);
+      parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="2.7" fill="#14532d" stroke="#86efac" stroke-width="0.5"/>`);
+      parts.push(`<circle cx="${sx}" cy="${barY + 19}" r="1.2" fill="#cbd5e1"/>`);
+    }
+
+    // Crisp -XPE • הארקה badge on right side
+    parts.push(`<rect x="${pillX}" y="${barY + 5}" width="${pillW}" height="16" rx="3" fill="#ffffff" stroke="#15803d" stroke-width="0.9"/>`);
+    parts.push(`<text x="${pillX + pillW / 2}" y="${barY + 15.8}" text-anchor="middle" fill="#15803d" font-size="7.8" font-weight="800">&#x2066;-XPE&#x2069; • הארקה</text>`);
+    parts.push(`</g>`);
   }
 
   // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal)
