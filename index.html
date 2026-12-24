@@ -732,29 +732,78 @@
     .header-nav .view-tab { font-size: calc(12px * var(--ui-font-scale, 1)); }
     .sld-sidebar-title { font-size: calc(10px * var(--ui-font-scale, 1)); }
     .fp-grid-btn { font-size: calc(11px * var(--ui-font-scale, 1)); }
-    /* v107: Unified Right-Side Inline Dock across ALL tabs (Panel, Floor Plan, and Right-Aligned fallback Inspector) */
-    #inspector-panel { order: -1; border-right: none !important; border-left: 1px solid var(--border); }
-    @media (min-width: 768px) {
-      .sld-sidebar.has-inline-dock { width: 248px !important; }
+    /* v108: 100% Unified Right Sidebar & Inline Dock across ALL tabs (identical width, zero jump, identical CAD look) */
+    .sld-sidebar,
+    #fp-tools-sidebar,
+    #sld-tools-sidebar,
+    #panel-tools-sidebar,
+    #inspector-panel {
+      width: 228px !important;
+      padding: 10px 8px 18px 8px !important;
+      gap: 5px !important;
+      border-right: none !important;
+      border-left: 1px solid var(--border) !important;
     }
-    #panel-inline-dock #inspector-dock-content > div:first-child,
-    #fp-inline-dock #inspector-dock-content > div:first-child {
-      height: 30px !important;
-      padding: 0 2px !important;
-      margin-bottom: 6px;
+    #inspector-panel {
+      order: -1;
+      overflow-y: auto !important;
     }
-    #panel-inline-dock #inspector-body,
-    #fp-inline-dock #inspector-body {
-      padding: 2px 0 8px 0 !important;
-      overflow: visible !important;
-      font-size: 11px;
-    }
-    #panel-inline-dock #inspector-footer,
-    #fp-inline-dock #inspector-footer {
-      padding: 6px 0 0 0 !important;
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .sld-sidebar, #fp-tools-sidebar, #sld-tools-sidebar, #panel-tools-sidebar, #inspector-panel {
+        width: 210px !important;
+        padding: 8px 7px 16px 7px !important;
+      }
     }
     @media (max-width: 767px) {
-      #inspector-panel { left: auto !important; right: 0 !important; box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important; }
+      .sld-sidebar, #fp-tools-sidebar, #sld-tools-sidebar, #panel-tools-sidebar, #inspector-panel {
+        width: min(264px, 84vw) !important;
+        left: auto !important;
+        right: 0 !important;
+        box-shadow: -4px 0 18px rgba(0, 0, 0, 0.45) !important;
+      }
+    }
+    /* Uniform compact Graphite CAD dock header & form density inside SLD, Panel, Floor Plan & Inspector */
+    #inspector-dock-content > div:first-child {
+      height: 28px !important;
+      padding: 0 2px !important;
+      margin-bottom: 6px !important;
+      border-bottom: 1px solid var(--border);
+    }
+    #inspector-dock-content #inspector-badge {
+      padding: 1px 5px !important;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      border-radius: 3px !important;
+    }
+    #inspector-dock-content #inspector-title {
+      font-size: 11px !important;
+      font-weight: 700 !important;
+    }
+    #inspector-dock-content #btn-close-inspector {
+      height: 20px !important;
+      padding: 0 6px !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+    }
+    #inspector-body {
+      padding: 2px 0 8px 0 !important;
+      overflow: visible !important;
+      font-size: 11px !important;
+      line-height: 1.3;
+    }
+    #inspector-body > * + * {
+      margin-top: 6px !important;
+    }
+    #inspector-body input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+    #inspector-body select,
+    #inspector-body textarea {
+      padding: 3px 6px !important;
+      font-size: 11px !important;
+      min-height: 24px;
+    }
+    #inspector-footer {
+      padding: 6px 0 0 0 !important;
     }
   </style>
 </head>
@@ -1716,10 +1765,7 @@
             <span id="inspector-badge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-semibold shrink-0">לוח</span>
             <h2 id="inspector-title" class="text-xs font-bold truncate">מאפייני הלוח</h2>
           </div>
-          <button id="btn-close-inspector" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-semibold shrink-0" style="height:28px; padding:0 10px;">
-            <span class="mob-only">✓ סיום</span>
-            <span class="desk-only">✕</span>
-          </button>
+          <button id="btn-close-inspector" type="button" title="סגור (Esc)" class="icon-btn bg-[var(--secondary)] hover:opacity-85 font-bold shrink-0">✕</button>
         </div>
         <div id="inspector-body" class="flex-1 overflow-y-auto no-scrollbar space-y-3.5 text-xs"></div>
         <div id="inspector-footer" class="hidden px-2.5 py-2 border-t border-[var(--border)] bg-[var(--card)] shrink-0"></div>

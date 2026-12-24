@@ -161,18 +161,21 @@ function selectEntity(kind, id, shouldOpenInspector) {
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineRcdEditor(id);
+    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'circuit' && ui.view === 'canvas' && typeof renderInlineCircuitEditor === 'function') {
     closeInspector();
     const sb = document.getElementById('sld-tools-sidebar');
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineCircuitEditor(id);
+    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'panel' && ui.view === 'canvas' && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
     const sb = document.getElementById('sld-tools-sidebar');
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlinePanelEditor();
+    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (shouldOpenInspector) {
     openInspector();
   }
