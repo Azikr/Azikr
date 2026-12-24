@@ -1364,6 +1364,8 @@ function renderAll() {
       renderInlineBoardTree();
     } else if (inlineMode === 'smart') {
       if (typeof renderInlineSmartPreview === 'function') renderInlineSmartPreview();
+    } else if (inlineMode === 'new-rcd') {
+      // Keep inline New RCD form open until user closes or selects another component
     } else if (ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
       renderInlineRcdEditor(ui.selection.id);
     } else if (ui.selection && ui.selection.kind === 'circuit' && typeof renderInlineCircuitEditor === 'function') {

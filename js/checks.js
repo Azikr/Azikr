@@ -2055,6 +2055,126 @@ function toggleInlineSmartCircuit(forceOpen) {
   }
 }
 
+// v122: Inline New RCD Group Form in right sidebar (opens on '+ פחת' — configures before adding!)
+function renderInlineNewRcd() {
+  const host = getActiveInlineHost();
+  if (!host) return;
+  const nextIdx = state.rcdGroups.length + 1;
+  const is3pPanel = state.meta.systemType === '3P';
+  const defPoles = is3pPanel ? '4P' : '2P';
+  const defAmps = Math.max(40, Number(state.meta.mainBreaker?.amps) || 40);
+  const ampOpts = [25, 40, 63, 80, 100];
+  const selAmps = ampOpts.includes(defAmps) ? defAmps : (ampOpts.find(a => a >= defAmps) || 63);
+
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <strong class="text-[11px] text-[var(--foreground)]">הוספת קבוצת פחת</strong>
+      <button id="btn-nri-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם קבוצת פחת</label>
+      <input id="inp-nri-name" type="text" value="פחת ${nextIdx}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+        <select id="inp-nri-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          <option value="4P" ${defPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
+          <option value="2P" ${defPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
+        <select id="inp-nri-phase" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]" ${defPoles === '4P' ? 'disabled' : ''}>
+          ${defPoles === '4P'
+            ? '<option value="3~" selected>3~</option>'
+            : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>'}
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (A)</label>
+        <select id="inp-nri-amps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          ${ampOpts.map(a => `<option value="${a}" ${selAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
+        <select id="inp-nri-ma" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          ${[10, 30, 100, 300].map(m => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${m}mA</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">סוג</label>
+        <select id="inp-nri-type" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          ${['A', 'AC', 'B', 'F', 'S'].map(t => `<option value="${t}" ${t === 'A' ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-1.5">
+      <label class="text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
+      <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="w-14 px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px] text-center" />
+    </div>
+    <button id="btn-nri-add" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף פחת ללוח</button>
+  `;
+
+  document.getElementById('btn-nri-close')?.addEventListener('click', () => toggleInlineNewRcd(false));
+  const polesEl = document.getElementById('inp-nri-poles');
+  const phaseEl = document.getElementById('inp-nri-phase');
+  polesEl?.addEventListener('change', () => {
+    const is4p = polesEl.value === '4P';
+    phaseEl.disabled = is4p;
+    phaseEl.innerHTML = is4p
+      ? '<option value="3~" selected>3~</option>'
+      : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>';
+  });
+  document.getElementById('btn-nri-add')?.addEventListener('click', () => {
+    const name = (document.getElementById('inp-nri-name')?.value || '').trim() || `פחת ${state.rcdGroups.length + 1}`;
+    const poles = polesEl?.value || defPoles;
+    const phase = poles === '4P' ? '3~' : (phaseEl?.value || 'L1');
+    const amps = Number(document.getElementById('inp-nri-amps')?.value) || 40;
+    const ma = Number(document.getElementById('inp-nri-ma')?.value) || 30;
+    const type = document.getElementById('inp-nri-type')?.value || 'A';
+    const initCircs = Math.max(0, Math.min(12, parseInt(document.getElementById('inp-nri-circs')?.value, 10) || 0));
+    const newG = { id: uid('rcd'), name, poles, phase, amps, ma, type };
+    commitChange(() => {
+      state.rcdGroups.push(newG);
+    });
+    if (initCircs > 0 && typeof addNewCircuit === 'function') {
+      addNewCircuit(newG.id, initCircs, true);
+    }
+    showToast(`נוספה קבוצת ${newG.name} (${poles} ${amps}A ${ma}mA ${type})`);
+    renderInlineNewRcd();
+  });
+}
+
+function toggleInlineNewRcd(forceOpen) {
+  const host = getActiveInlineHost();
+  if (!host) { if (typeof addNewRcdGroup === 'function') addNewRcdGroup(); return; }
+  const isSameMode = host.getAttribute('data-inline-mode') === 'new-rcd' && !host.classList.contains('hidden');
+  const open = typeof forceOpen === 'boolean' ? forceOpen : !isSameMode;
+  host.classList.toggle('hidden', !open);
+  if (open) {
+    if (ui.selection && ui.selection.kind !== 'none') {
+      ui.selection = { kind: 'none', id: null };
+      const sldSvg = document.querySelector('#svg-host svg');
+      if (sldSvg) {
+        sldSvg.classList.remove('sld-has-selection');
+        sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
+      }
+    }
+    const sb = host.closest('.sld-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+    host.setAttribute('data-inline-mode', 'new-rcd');
+    renderInlineNewRcd();
+    setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else {
+    host.removeAttribute('data-inline-mode');
+  }
+}
+
 // v97: Inline RCD Group Editor in SLD right sidebar (opens when selecting or adding an RCD on SLD)
 function renderInlineRcdEditor(rcdId) {
   const host = getActiveInlineHost();

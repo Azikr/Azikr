@@ -697,7 +697,10 @@ document.getElementById('btn-smart-circuit-canvas').addEventListener('click', ()
   else openSmartCircuitModal();
 });
 document.getElementById('btn-smart-circuit-table').addEventListener('click', openSmartCircuitModal);
-document.getElementById('btn-add-rcd').addEventListener('click', addNewRcdGroup);
+document.getElementById('btn-add-rcd').addEventListener('click', () => {
+  if (typeof toggleInlineNewRcd === 'function') toggleInlineNewRcd();
+  else addNewRcdGroup();
+});
 document.getElementById('btn-sel-panel').addEventListener('click', () => selectEntity('panel', null, true));
 document.getElementById('btn-auto-balance').addEventListener('click', () => autoBalancePhases(false));
 document.getElementById('btn-checks-autobalance').addEventListener('click', () => autoBalancePhases(false));
@@ -1038,7 +1041,10 @@ document.getElementById('btn-panel-smart-circuit').addEventListener('click', () 
   if (typeof toggleInlineSmartCircuit === 'function') toggleInlineSmartCircuit();
   else openSmartCircuitModal();
 });
-document.getElementById('btn-panel-add-rcd').addEventListener('click', addNewRcdGroup);
+document.getElementById('btn-panel-add-rcd').addEventListener('click', () => {
+  if (typeof toggleInlineNewRcd === 'function') toggleInlineNewRcd();
+  else addNewRcdGroup();
+});
 
 // Panel CAD Viewport Pan, Pinch-Zoom & Wheel Zoom
 const panelVp = document.getElementById('panel-viewport');
@@ -1307,7 +1313,7 @@ document.getElementById('tools-drawer-backdrop').addEventListener('click', () =>
 document.querySelectorAll('.btn-close-tools-drawer').forEach(btn => btn.addEventListener('click', closeMobileToolsDrawer));
 const INLINE_DOCK_BTN_IDS = new Set([
   'btn-smart-circuit-canvas', 'btn-add-rcd', 'btn-sel-panel', 'btn-auto-balance',
-  'btn-panel-smart-circuit', 'btn-panel-add-rcd'
+  'btn-sld-riser-tree', 'btn-panel-smart-circuit', 'btn-panel-add-rcd', 'btn-panel-riser-tree'
 ]);
 document.querySelectorAll('.sld-sidebar .sld-tool-btn').forEach(btn => {
   btn.addEventListener('click', () => {
