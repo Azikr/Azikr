@@ -1834,7 +1834,7 @@ if (themeBtn) {
 const UI_FONT_MM_KEY = 'sld_ui_font_mm';
 const SLD_FONT_MM_KEY = 'sld_svg_font_mm';
 const UI_FONT_MM_STEPS = [2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.4, 3.6];
-const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5, 3.8, 4.0];
+const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5, 3.8];
 const FONT_MM_DEFAULT = 2.5;
 
 function nearestFontStep(val, steps) {
