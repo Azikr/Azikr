@@ -1649,10 +1649,28 @@ function addSmartCircuitFromSidebar() {
 }
 
 function openSmartCircuitModal() {
+  if ((ui.view === 'canvas' || ui.view === 'panel') && typeof toggleInlineSmartCircuit === 'function') {
+    toggleInlineSmartCircuit(true);
+    return;
+  }
   ui.selection = { kind: 'smart-circuit', id: null };
   openInspector();
   renderInspector(analyzePanel());
   syncRightSidebarActiveState();
+}
+
+// v109: Shared compact inline host for BOTH SLD (#sld-smart-inline) and DIN Panel (#panel-inline-dock)
+function getActiveInlineHost() {
+  if (ui && ui.view === 'panel') {
+    const dock = document.getElementById('panel-inline-dock');
+    const content = document.getElementById('inspector-dock-content');
+    const inspPanel = document.getElementById('inspector-panel');
+    if (dock && content && content.parentElement === dock && inspPanel) {
+      inspPanel.appendChild(content);
+    }
+    return dock;
+  }
+  return document.getElementById('sld-smart-inline');
 }
 
 // v96: Compact Inline Smart Circuit Panel inside the empty lower area of #sld-tools-sidebar
@@ -1712,7 +1730,7 @@ function addInlineSmartCircuit() {
 }
 
 function renderInlineSmartCircuit() {
-  const host = document.getElementById('sld-smart-inline');
+  const host = getActiveInlineHost();
   if (!host) return;
   const curPr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
   host.innerHTML = `
@@ -1772,14 +1790,18 @@ function renderInlineSmartCircuit() {
 }
 
 function toggleInlineSmartCircuit(forceOpen) {
-  const host = document.getElementById('sld-smart-inline');
+  const host = getActiveInlineHost();
   if (!host) { openSmartCircuitModal(); return; }
   const isSameMode = host.getAttribute('data-inline-mode') === 'smart' && !host.classList.contains('hidden');
   const open = typeof forceOpen === 'boolean' ? forceOpen : !isSameMode;
   host.classList.toggle('hidden', !open);
   if (open) {
+    const sb = host.closest('.sld-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
     host.setAttribute('data-inline-mode', 'smart');
     renderInlineSmartCircuit();
+    setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else {
     host.removeAttribute('data-inline-mode');
   }
@@ -1787,7 +1809,7 @@ function toggleInlineSmartCircuit(forceOpen) {
 
 // v97: Inline RCD Group Editor in SLD right sidebar (opens when selecting or adding an RCD on SLD)
 function renderInlineRcdEditor(rcdId) {
-  const host = document.getElementById('sld-smart-inline');
+  const host = getActiveInlineHost();
   if (!host) return;
   const gIdx = state.rcdGroups.findIndex(g => g.id === rcdId);
   if (gIdx === -1) {
@@ -1912,7 +1934,7 @@ function renderInlineRcdEditor(rcdId) {
 
 // v104: Inline Main Panel & Main Breaker Editor in SLD right sidebar (opens on 'לוח וראשי' or clicking -Q0 on SLD)
 function renderInlinePanelEditor() {
-  const host = document.getElementById('sld-smart-inline');
+  const host = getActiveInlineHost();
   if (!host) return;
   const m = state.meta;
   const mb = m.mainBreaker;
@@ -2052,7 +2074,7 @@ function renderInlinePanelEditor() {
 
 // v106: Inline Circuit Editor in SLD right sidebar (opens when clicking any circuit on SLD — zero left-inspector needed!)
 function renderInlineCircuitEditor(circuitId) {
-  const host = document.getElementById('sld-smart-inline');
+  const host = getActiveInlineHost();
   if (!host) return;
   const cIdx = state.circuits.findIndex(c => c.id === circuitId);
   if (cIdx === -1) {

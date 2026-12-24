@@ -1350,12 +1350,12 @@ function renderAll() {
     });
   });
 
-  if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
+  if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'rcd' && typeof renderInlineRcdEditor === 'function') {
     renderInlineRcdEditor(ui.selection.id);
-  } else if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'circuit' && typeof renderInlineCircuitEditor === 'function') {
+  } else if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'circuit' && typeof renderInlineCircuitEditor === 'function') {
     renderInlineCircuitEditor(ui.selection.id);
-  } else if (ui.view === 'canvas' && ui.selection && ui.selection.kind === 'panel' && typeof renderInlinePanelEditor === 'function') {
-    const inlineHost = document.getElementById('sld-smart-inline');
+  } else if ((ui.view === 'canvas' || ui.view === 'panel') && ui.selection && ui.selection.kind === 'panel' && typeof renderInlinePanelEditor === 'function') {
+    const inlineHost = document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
     if (inlineHost && !inlineHost.classList.contains('hidden') && inlineHost.getAttribute('data-inline-mode') === 'panel') {
       renderInlinePanelEditor();
     }

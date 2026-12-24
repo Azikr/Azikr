@@ -109,6 +109,10 @@ function openInspector() {
       p.classList.add('hidden');
       p.classList.remove('flex', 'lg:flex');
     }
+    if (dock.getAttribute('data-inline-mode')) {
+      dock.innerHTML = '';
+      dock.removeAttribute('data-inline-mode');
+    }
     if (content.parentElement !== dock) dock.appendChild(content);
     dock.classList.remove('hidden');
     const sb = dock.closest('.sld-sidebar');
@@ -140,6 +144,7 @@ function closeInspector() {
     const el = document.getElementById(id);
     if (el) {
       el.classList.add('hidden');
+      el.removeAttribute('data-inline-mode');
       el.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
     }
   });
@@ -155,27 +160,30 @@ function closeInspector() {
 
 function selectEntity(kind, id, shouldOpenInspector) {
   ui.selection = { kind, id };
-  if (kind === 'rcd' && ui.view === 'canvas' && typeof renderInlineRcdEditor === 'function') {
+  const isInlineBoardView = ui.view === 'canvas' || ui.view === 'panel';
+  const activeSbId = ui.view === 'panel' ? 'panel-tools-sidebar' : 'sld-tools-sidebar';
+  const activeHostId = ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline';
+  if (kind === 'rcd' && isInlineBoardView && typeof renderInlineRcdEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById('sld-tools-sidebar');
+    const sb = document.getElementById(activeSbId);
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineRcdEditor(id);
-    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
-  } else if (kind === 'circuit' && ui.view === 'canvas' && typeof renderInlineCircuitEditor === 'function') {
+    setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else if (kind === 'circuit' && isInlineBoardView && typeof renderInlineCircuitEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById('sld-tools-sidebar');
+    const sb = document.getElementById(activeSbId);
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineCircuitEditor(id);
-    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
-  } else if (kind === 'panel' && ui.view === 'canvas' && typeof renderInlinePanelEditor === 'function') {
+    setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else if (kind === 'panel' && isInlineBoardView && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById('sld-tools-sidebar');
+    const sb = document.getElementById(activeSbId);
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlinePanelEditor();
-    setTimeout(() => { try { document.getElementById('sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+    setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (shouldOpenInspector) {
     openInspector();
   }
@@ -269,12 +277,13 @@ function addNewRcdGroup() {
     state.rcdGroups.push(newG);
     ui.selection = { kind: 'rcd', id: newG.id };
   });
-  if (ui.view === 'canvas' && typeof renderInlineRcdEditor === 'function') {
+  if ((ui.view === 'canvas' || ui.view === 'panel') && typeof renderInlineRcdEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById('sld-tools-sidebar');
+    const sb = document.getElementById(ui.view === 'panel' ? 'panel-tools-sidebar' : 'sld-tools-sidebar');
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineRcdEditor(newG.id);
+    setTimeout(() => { try { document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (!isDockedDesktopLayout()) {
     openInspector();
   }
