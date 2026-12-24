@@ -1994,8 +1994,7 @@ function applyMobileTabMode(mode, silent) {
   try { localStorage.setItem(MOBILE_TAB_MODE_KEY, next); } catch (_) {}
   if (!silent) {
     const idx = MOBILE_TAB_MODES.indexOf(next) + 1;
-    const note = window.innerWidth >= 768 ? ' (פעיל במסכים קטנים)' : '';
-    showToast(`תצוגת לשוניות (${idx}/3): ${MOBILE_TAB_MODE_LABELS[next]}${note}`);
+    showToast(`תצוגת לשוניות (${idx}/3): ${MOBILE_TAB_MODE_LABELS[next]}`);
     setTimeout(() => {
       if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
       else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
