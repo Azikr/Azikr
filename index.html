@@ -1110,23 +1110,14 @@
             </button>
             <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">תצוגת שרטוט</div>
-            <div class="fp-tool-grid" role="group" aria-label="מצב תצוגת SLD">
-              <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה כולל טבלת נתונים מתחת לשרטוט" class="fp-grid-btn is-active">מלא</button>
-              <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה ללא טבלה" class="fp-grid-btn">קומפקטי</button>
-            </div>
-            <!-- v101: SLD Drawing Text Height in ISO 3098 mm (- / 2.5mm / +) -->
-            <div class="flex items-center justify-between gap-1 mt-1.5" role="group" aria-label="גובה גופן בשרטוט SLD (מ״מ)">
+            <!-- v103: SLD Drawing Text Height in ISO 3098 mm (- / 2.5mm / +) — Full mode & IEC labels locked ON -->
+            <div class="flex items-center justify-between gap-1" role="group" aria-label="גובה גופן בשרטוט SLD (מ״מ)">
               <span class="text-[10.5px] text-[var(--muted-foreground)] font-semibold">גופן שרטוט</span>
               <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:24px; border-radius:4px;">
                 <button id="btn-sld-font-dec" type="button" title="הקטן גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
                 <button id="btn-sld-font-reset" type="button" title="אפס גובה גופן שרטוט לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:42px;">2.5mm</button>
                 <button id="btn-sld-font-inc" type="button" title="הגדל גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
               </div>
-            </div>
-            <!-- v102: Component & Circuit Lettering Toggles (IEC Tags / Cable Labels) -->
-            <div class="fp-tool-grid mt-1" role="group" aria-label="כיתוב רכיבים בשרטוט">
-              <button type="button" id="btn-sld-lbl-iec" title="הצג/הסתר סימוני תקן IEC (-Q1, -F1) או מספור פשוט (C1, F1)" class="fp-grid-btn is-active">IEC (-Q1)</button>
-              <button type="button" id="btn-sld-lbl-cables" title="הצג/הסתר כיתוב כבל וחתך על קווי המעגלים" class="fp-grid-btn is-active">כיתוב כבל</button>
             </div>
             <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->
             <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>
@@ -1779,10 +1770,6 @@
                 <button id="btn-panel-font-reset" type="button" title="אפס גובה גופן תוויות לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:42px;">2.5mm</button>
                 <button id="btn-panel-font-inc" type="button" title="הגדל גובה גופן תוויות (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
               </div>
-            </div>
-            <div class="fp-tool-grid mt-1" role="group" aria-label="תצוגת תוויות לוח">
-              <button type="button" id="btn-panel-lbl-show" title="הצג/הסתר פס תוויות מתחת לפס DIN" class="fp-grid-btn is-active">תוויות</button>
-              <button type="button" id="btn-panel-lbl-iec" title="הצג סימוני תקן IEC (-Q1, -F1) או מספור פשוט (C1, F1)" class="fp-grid-btn is-active">IEC (-Q1)</button>
             </div>
             <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">אפשרויות</div>

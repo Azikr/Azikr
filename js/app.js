@@ -1773,16 +1773,11 @@ function applySldFontMm(mmVal, persist, rerender) {
   if (rerender && typeof renderAll === 'function') renderAll();
   return mm;
 }
-function syncLetteringButtons() {
-  const iecOn = ui.showIecTags !== false;
-  const cabOn = ui.showCableLabels !== false;
-  const pnlOn = ui.panelShowLabels !== false;
-  document.getElementById('btn-sld-lbl-iec')?.classList.toggle('is-active', iecOn);
-  document.getElementById('btn-sld-lbl-cables')?.classList.toggle('is-active', cabOn);
-  document.getElementById('btn-panel-lbl-iec')?.classList.toggle('is-active', iecOn);
-  document.getElementById('btn-panel-lbl-show')?.classList.toggle('is-active', pnlOn);
-}
 (function initFontScaleControls() {
+  ui.sldCompact = false;
+  ui.showTable = true;
+  ui.showIecTags = true;
+  ui.showCableLabels = true;
   let savedUi = FONT_MM_DEFAULT;
   let savedSld = FONT_MM_DEFAULT;
   try {
@@ -1790,12 +1785,9 @@ function syncLetteringButtons() {
     if (isFinite(u) && u >= 1.5 && u <= 4.0) savedUi = u;
     const d = parseFloat(localStorage.getItem(SLD_FONT_MM_KEY));
     if (isFinite(d) && d >= 1.5 && d <= 4.0) savedSld = d;
-    if (localStorage.getItem('sld_show_iec_tags') === '0') ui.showIecTags = false;
-    if (localStorage.getItem('sld_show_cable_labels') === '0') ui.showCableLabels = false;
   } catch (_) {}
   let curUi = applyUiFontMm(savedUi, false);
   let curSld = applySldFontMm(savedSld, false, Math.abs(savedSld - FONT_MM_DEFAULT) > 0.01);
-  syncLetteringButtons();
 
   document.getElementById('btn-ui-font-dec')?.addEventListener('click', () => {
     const idx = UI_FONT_MM_STEPS.indexOf(curUi);
@@ -1825,28 +1817,6 @@ function syncLetteringButtons() {
   document.getElementById('btn-panel-font-dec')?.addEventListener('click', decSld);
   document.getElementById('btn-panel-font-inc')?.addEventListener('click', incSld);
   document.getElementById('btn-panel-font-reset')?.addEventListener('click', rstSld);
-
-  const toggleIec = () => {
-    ui.showIecTags = !(ui.showIecTags !== false);
-    try { localStorage.setItem('sld_show_iec_tags', ui.showIecTags ? '1' : '0'); } catch (_) {}
-    syncLetteringButtons();
-    if (typeof renderAll === 'function') renderAll();
-  };
-  document.getElementById('btn-sld-lbl-iec')?.addEventListener('click', toggleIec);
-  document.getElementById('btn-panel-lbl-iec')?.addEventListener('click', toggleIec);
-
-  document.getElementById('btn-sld-lbl-cables')?.addEventListener('click', () => {
-    ui.showCableLabels = !(ui.showCableLabels !== false);
-    try { localStorage.setItem('sld_show_cable_labels', ui.showCableLabels ? '1' : '0'); } catch (_) {}
-    syncLetteringButtons();
-    if (typeof renderAll === 'function') renderAll();
-  });
-
-  document.getElementById('btn-panel-lbl-show')?.addEventListener('click', () => {
-    ui.panelShowLabels = !(ui.panelShowLabels !== false);
-    syncLetteringButtons();
-    if (typeof renderPanelView === 'function') renderPanelView();
-  });
 })();
 
 let deferredInstallPrompt = null;
