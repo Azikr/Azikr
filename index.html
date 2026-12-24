@@ -825,33 +825,9 @@
       scrollbar-width: none;
     }
     #project-boards-tabs::-webkit-scrollbar { display: none; }
-    #btn-sidebar-edge-tab {
-      position: fixed;
-      top: 50%;
-      right: 0;
-      transform: translateY(-50%);
-      z-index: 37;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      width: 24px;
-      height: 76px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-right: none;
-      border-radius: 6px 0 0 6px !important;
-      color: var(--foreground);
-      box-shadow: -2px 0 10px rgba(0, 0, 0, 0.25);
-      cursor: pointer;
-    }
-    #btn-sidebar-edge-tab:hover { background: var(--secondary); color: var(--primary); }
-    #btn-sidebar-edge-tab.hidden { display: none !important; }
     html.cad-fullscreen header,
     html.cad-fullscreen #project-boards-bar,
-    html.cad-fullscreen .sld-sidebar,
-    html.cad-fullscreen #btn-sidebar-edge-tab {
+    html.cad-fullscreen .sld-sidebar {
       display: none !important;
     }
     #btn-exit-fullscreen {
@@ -1024,11 +1000,7 @@
     </div>
   </header>
 
-  <!-- v110: Tactile Right-Edge Grip Handle (shown when right tools sidebar is collapsed) & Exit Fullscreen Chip -->
-  <button id="btn-sidebar-edge-tab" type="button" class="no-print hidden" title="פתח פאנל כלים ומאפיינים" aria-label="פתח פאנל כלים">
-    <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-    <span style="width:3px;height:18px;border-radius:2px;background:currentColor;opacity:0.45;"></span>
-  </button>
+  <!-- v110: Exit Fullscreen Floating Chip -->
   <button id="btn-exit-fullscreen" type="button" class="no-print" title="צא ממסך מלא (Esc)">✕ יציאה ממסך מלא</button>
 
   <!-- Main Workspace -->

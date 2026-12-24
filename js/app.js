@@ -28,8 +28,6 @@ function syncToolsToggleBtn() {
   const isOpen = !sb.classList.contains('is-collapsed');
   btn.style.borderColor = isOpen ? 'var(--primary)' : '';
   btn.style.color = isOpen ? 'var(--primary)' : '';
-  const edgeTab = document.getElementById('btn-sidebar-edge-tab');
-  if (edgeTab) edgeTab.classList.toggle('hidden', isOpen || !sb);
 }
 
 function getInlineDockForView(viewName) {
@@ -1295,9 +1293,8 @@ document.getElementById('btn-copy-fp-boq').addEventListener('click', () => {
   navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('כתב הכמויות הועתק ללוח')).catch(() => showToast('לא ניתן להעתיק אוטומטית'));
 });
 
-// Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer + Tactile Edge Handle)
+// Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer)
 document.getElementById('btn-toggle-tools').addEventListener('click', toggleToolsSidebar);
-document.getElementById('btn-sidebar-edge-tab')?.addEventListener('click', toggleToolsSidebar);
 document.getElementById('tools-drawer-backdrop').addEventListener('click', () => {
   closeMobileToolsDrawer();
   if (!isDockedDesktopLayout()) closeInspector();
