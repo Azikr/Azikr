@@ -763,9 +763,12 @@ function addSubPanel(parentBoardIdOverride) {
     const parentDepth = getBoardDepth(parentBoard.id, boards);
     const newDepth = parentDepth + 1;
     const isSubSub = newDepth >= 2;
-    const siblingCount = boards.filter(b => b.parentBoardId === parentBoard.id).length + 1;
+    const basePrefix = isSubSub ? 'תת-לוח משנה' : 'לוח משנה';
+    const usedNames = new Set(boards.map(b => String((b.meta && b.meta.panelName) || '').trim()));
+    let nextNum = 1;
+    while (usedNames.has(`${basePrefix} ${nextNum}`)) nextNum++;
     const is3P = (parentBoard.meta && parentBoard.meta.systemType) === '3P';
-    const subName = isSubSub ? `תת-לוח משנה ${siblingCount}` : `לוח משנה ${siblingCount}`;
+    const subName = `${basePrefix} ${nextNum}`;
     const subId = uid('board');
     const feederId = uid('c');
     parentLabel = (parentBoard.meta && parentBoard.meta.panelName) || 'לוח ראשי';
@@ -1360,12 +1363,16 @@ function renderAll() {
       renderInlinePanelEditor();
     }
   }
+  const pbInlineHost = document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
+  if ((ui.view === 'canvas' || ui.view === 'panel') && pbInlineHost && !pbInlineHost.classList.contains('hidden') && pbInlineHost.getAttribute('data-inline-mode') === 'phase-balance' && typeof renderInlinePhaseBalance === 'function') {
+    renderInlinePhaseBalance();
+  }
 
-  // Update bottom status bar
+  // Update bottom status bar (100% real-time sync: circuits, kW, RDF demand Imax, L1/L2/L3)
   document.getElementById('stat-count').textContent = state.circuits.length;
   document.getElementById('stat-kw').textContent = `${analysis.totalKw.toFixed(1)} kW`;
   document.getElementById('stat-df').textContent = state.meta.diversityFactor;
-  document.getElementById('stat-demand').textContent = `${analysis.maxPhaseDemand.toFixed(1)} A`;
+  document.getElementById('stat-demand').textContent = `Imax ${analysis.maxPhaseDemand.toFixed(1)}A`;
 
   const phEl = document.getElementById('stat-phases');
   if (state.meta.systemType === '3P') {

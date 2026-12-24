@@ -416,7 +416,8 @@ function generateQuotePrintHTML(targetBoard) {
   const p = boq.profile;
   const today = new Date().toLocaleDateString('he-IL');
   const workDesc = (q.workDescription && q.workDescription.trim()) ? q.workDescription.trim() : defaultWorkDescription(b);
-  const splitCols = Boolean(q.showSplitToClient);
+  // v110: Client Quote Pack strictly hides internal/wholesale material vs. labor cost breakdown
+  const splitCols = false;
   const mf = 1 + (boq.markupPct / 100);
   const hasSig = Boolean(p.signatureDataUrl);
 

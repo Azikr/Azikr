@@ -28,6 +28,8 @@ function syncToolsToggleBtn() {
   const isOpen = !sb.classList.contains('is-collapsed');
   btn.style.borderColor = isOpen ? 'var(--primary)' : '';
   btn.style.color = isOpen ? 'var(--primary)' : '';
+  const edgeTab = document.getElementById('btn-sidebar-edge-tab');
+  if (edgeTab) edgeTab.classList.toggle('hidden', isOpen || !sb);
 }
 
 function getInlineDockForView(viewName) {
@@ -48,6 +50,8 @@ function isInspectorOpen() {
 function syncInspectorToggleBtn() {
   const btn = document.getElementById('btn-toggle-inspector');
   if (!btn) return;
+  const hasDockedSidebar = ui.view === 'canvas' || ui.view === 'panel' || ui.view === 'floorplan';
+  btn.classList.toggle('hidden', hasDockedSidebar);
   const isOpen = isInspectorOpen();
   btn.style.borderColor = isOpen ? 'var(--primary)' : '';
   btn.style.color = isOpen ? 'var(--primary)' : '';
@@ -204,6 +208,7 @@ function setView(viewName) {
     }
   });
   syncToolsToggleBtn();
+  syncInspectorToggleBtn();
   syncRightSidebarActiveState();
   document.querySelectorAll('.view-tab').forEach(btn => {
     const active = btn.getAttribute('data-view') === viewName;
@@ -1111,8 +1116,8 @@ if (panelVp) {
   }, { passive: false });
 }
 
-document.getElementById('btn-undo').addEventListener('click', undo);
-document.getElementById('btn-redo').addEventListener('click', redo);
+document.getElementById('btn-undo')?.addEventListener('click', undo);
+document.getElementById('btn-redo')?.addEventListener('click', redo);
 
 // Export dropdown
 const exportBtn = document.getElementById('btn-export-menu');
@@ -1167,6 +1172,9 @@ document.getElementById('act-export-dxf').addEventListener('click', () => {
 document.getElementById('act-export-png').addEventListener('click', exportPNG);
 document.getElementById('act-share-png').addEventListener('click', sharePNG);
 document.getElementById('act-print').addEventListener('click', printDiagram);
+document.getElementById('act-print-stickers')?.addEventListener('click', () => {
+  if (typeof openPanelStickersPrint === 'function') openPanelStickersPrint();
+});
 document.getElementById('act-print-dossier').addEventListener('click', printFullDossier);
 document.getElementById('act-open-inspection').addEventListener('click', openInspectionModal);
 document.getElementById('act-print-quote').addEventListener('click', openQuoteModal);
@@ -1287,15 +1295,16 @@ document.getElementById('btn-copy-fp-boq').addEventListener('click', () => {
   navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('כתב הכמויות הועתק ללוח')).catch(() => showToast('לא ניתן להעתיק אוטומטית'));
 });
 
-// Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer)
+// Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer + Tactile Edge Handle)
 document.getElementById('btn-toggle-tools').addEventListener('click', toggleToolsSidebar);
+document.getElementById('btn-sidebar-edge-tab')?.addEventListener('click', toggleToolsSidebar);
 document.getElementById('tools-drawer-backdrop').addEventListener('click', () => {
   closeMobileToolsDrawer();
   if (!isDockedDesktopLayout()) closeInspector();
 });
 document.querySelectorAll('.btn-close-tools-drawer').forEach(btn => btn.addEventListener('click', closeMobileToolsDrawer));
 const INLINE_DOCK_BTN_IDS = new Set([
-  'btn-smart-circuit-canvas', 'btn-add-rcd', 'btn-sel-panel',
+  'btn-smart-circuit-canvas', 'btn-add-rcd', 'btn-sel-panel', 'btn-auto-balance',
   'btn-panel-smart-circuit', 'btn-panel-add-rcd'
 ]);
 document.querySelectorAll('.sld-sidebar .sld-tool-btn').forEach(btn => {
@@ -1824,8 +1833,8 @@ if (themeBtn) {
 // v101: Dual CAD Font Height Controls in ISO 3098 mm (2.5mm standard = 1.00x)
 const UI_FONT_MM_KEY = 'sld_ui_font_mm';
 const SLD_FONT_MM_KEY = 'sld_svg_font_mm';
-const UI_FONT_MM_STEPS = [2.0, 2.2, 2.5, 2.8, 3.0, 3.2];
-const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5];
+const UI_FONT_MM_STEPS = [2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.4, 3.6];
+const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5, 3.8, 4.0];
 const FONT_MM_DEFAULT = 2.5;
 
 function nearestFontStep(val, steps) {
@@ -1936,7 +1945,21 @@ document.querySelectorAll('[data-panel-zoom="in"]').forEach(b => b.addEventListe
 document.querySelectorAll('[data-panel-zoom="out"]').forEach(b => b.addEventListener('click', () => zoomPanelBy(1 / 1.2)));
 document.querySelectorAll('[data-panel-zoom="fit"]').forEach(b => b.addEventListener('click', () => { if (typeof fitPanelToViewport === 'function') fitPanelToViewport(); }));
 
-// v106: Engineering CAD Keyboard Shortcuts (Esc = close/deselect, Delete = delete selected, Ctrl+0 = Fit to screen)
+// v110: Immersive Full-Screen Canvas Toggle (maximizes drawing space on mobile & tablet)
+function setCadFullscreen(on) {
+  document.documentElement.classList.toggle('cad-fullscreen', Boolean(on));
+  setTimeout(() => {
+    if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
+    else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
+    else if (ui.view === 'floorplan' && typeof refreshFpForViewport === 'function') refreshFpForViewport();
+  }, 40);
+}
+document.querySelectorAll('[data-cad-fullscreen="1"]').forEach(b => b.addEventListener('click', () => {
+  setCadFullscreen(!document.documentElement.classList.contains('cad-fullscreen'));
+}));
+document.getElementById('btn-exit-fullscreen')?.addEventListener('click', () => setCadFullscreen(false));
+
+// v106/v110: Engineering CAD Keyboard Shortcuts (Esc = exit fullscreen/close/deselect, Delete = delete selected, Ctrl+0 = Fit to screen)
 window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
   const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
@@ -1950,6 +1973,10 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Escape') {
+    if (document.documentElement.classList.contains('cad-fullscreen')) {
+      setCadFullscreen(false);
+      return;
+    }
     const inlineHost = document.getElementById('sld-smart-inline');
     let closedSomething = false;
     if (inlineHost && !inlineHost.classList.contains('hidden')) {

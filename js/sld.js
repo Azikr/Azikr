@@ -512,7 +512,8 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     return `<text x="${x}" y="${y}" direction="ltr" unicode-bidi="embed" text-anchor="${anchor}" ${attrs}>${content}</text>`;
   }
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block; direction:ltr; background:var(--cad-bg);">`;
+  const hasCircSel = !forExport && ui.selection && ui.selection.kind === 'circuit' && Boolean(ui.selection.id);
+  let svg = `<svg class="${hasCircSel ? 'sld-has-selection' : ''}" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block; direction:ltr; background:var(--cad-bg);">`;
   svg += exportStyle;
 
   // Sheet background
@@ -879,7 +880,7 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       if (selNone && scC.selectivity.detail) titleExtras.push(scC.selectivity.detail);
     }
 
-    svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
+    svg += `<g class="svg-clickable sld-circ-group ${isSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
     svg += `<title>${esc(circCode)} — ${esc(c.name)}${titleExtras.length ? ' | ' + esc(titleExtras.join(' | ')) : ''}</title>`;
     const selTopY = isRcbo ? (yCircBrkTop - 22) : (yCircBrkTop - 14);
     const selBotY = showTable ? (yTableTop + tableH + 6) : (yLoadTop + 116);
@@ -909,25 +910,24 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
 
     // LEFT of breaker: crisp Phase badge (offset wider for RCBO housing block)
     if (c.device !== 'Reserve') {
-      const phBoxX = isRcbo ? (cx - 52) : (cx - 46);
+      const phBoxX = isRcbo ? (cx - 54) : (cx - 48);
       svg += `<rect x="${phBoxX}" y="${yCircBrkTop + 17}" width="26" height="16" rx="4" fill="var(--cad-bg)" stroke="${phColor}" stroke-width="1.3"/>`;
       svg += svgTextLtr(phBoxX + 13, yCircBrkTop + 29, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
     }
 
-    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) or simple C# + Protection Rating
+    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) + Unified Rating (e.g. 1P C16 6kA)
     const iecTag = (ui.showIecTags === false) ? `C${slot.origIdx + 1}` : getIecDeviceTag(c, slot.origIdx);
-    const rLblX = isRcbo ? (cx + 25) : (cx + 13);
-    svg += svgTextLtr(rLblX, yCircBrkTop + 15, 'right-of', 'font-size="10.8" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
+    const rLblX = isRcbo ? (cx + 27) : (cx + 16);
+    svg += svgTextLtr(rLblX, yCircBrkTop + 14, 'right-of', 'font-size="10.6" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
     if (c.device !== 'Reserve') {
-      svg += svgTextLtr(rLblX, yCircBrkTop + 31, 'right-of', 'font-size="11" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${c.amps}A ${esc(c.curve)}`);
+      const unifiedSpec = `${esc(c.poles)} ${esc(c.curve || 'C')}${c.amps} ${cKa}kA`;
+      svg += svgTextLtr(rLblX, yCircBrkTop + 30, 'right-of', `font-size="${unifiedSpec.length > 11 ? '9.2' : '10'}" font-family="monospace" font-weight="700" fill="${icuFail ? '#dc2626' : 'var(--cad-ink)'}"`, unifiedSpec);
       if (isRcbo) {
         const rcboTxt = isCompact ? `${rcboMa}mA` : `${rcboMa}mA ${esc(rcboType)}`;
-        svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
-      } else if (!isCompact && cIs3P) {
-        svg += svgTextLtr(rLblX, yCircBrkTop + 45, 'right-of', 'font-size="9.8" font-family="monospace" fill="var(--cad-muted)"', esc(c.poles));
+        svg += svgTextLtr(rLblX, yCircBrkTop + 44, 'right-of', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-rcd-stroke)"', rcboTxt);
       }
       if (selNone) {
-        const selNoteY = (isRcbo || (!isCompact && cIs3P)) ? (yCircBrkTop + 58) : (yCircBrkTop + 46);
+        const selNoteY = isRcbo ? (yCircBrkTop + 57) : (yCircBrkTop + 45);
         const selNoteFs = isRcbo ? '7.8' : '8.4';
         svg += `<g><title>${esc(scC.selectivity.detail || scC.selectivity.shortLabel || 'חוסר סלקטיביות')}</title>`;
         svg += svgTextHe(rLblX, selNoteY, 'right-of', `font-size="${selNoteFs}" font-weight="700" fill="var(--cad-warn)"`, '⚠ סלקטיביות');
@@ -1134,32 +1134,35 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       const phLabel = cIs3P ? '3~' : (state.meta.systemType === '3P' ? c.phase : 'L1');
       const phColor = phaseColorVar(phLabel, cIs3P);
 
-      svg += `<g class="svg-clickable" data-kind="circuit" data-id="${esc(c.id)}">`;
+      const isTblSel = !forExport && ui.selection && ui.selection.kind === 'circuit' && ui.selection.id === c.id;
+      svg += `<g class="svg-clickable sld-circ-group ${isTblSel ? 'is-selected' : ''}" data-kind="circuit" data-id="${esc(c.id)}">`;
       svg += `<rect x="${colLeft}" y="${yTableTop}" width="${cellW}" height="${tableH}" fill="transparent"/>`;
 
       let cy = yTableTop;
       svg += svgTextLtr(cx, cy + 16, 'center', 'font-size="12" font-weight="700" font-family="monospace" fill="var(--cad-ink)"', `${cNum}`);
       cy += rowsDef[0].h;
 
-      const nameLines = wrapHebrew(c.name, 14);
+      const curFontScale = (typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1;
+      const descMaxChars = Math.max(8, Math.round(14 / Math.max(1, curFontScale)));
+      const nameLines = wrapHebrew(c.name, descMaxChars);
       if (nameLines.length === 1) {
-        svg += svgTextHe(cx, cy + 25, 'center', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[0]));
+        svg += svgTextHe(cx, cy + 25, 'center', 'font-size="11.5" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[0]));
       } else {
-        svg += svgTextHe(cx, cy + 17, 'center', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[0]));
-        svg += svgTextHe(cx, cy + 33, 'center', 'font-size="12" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[1]));
+        svg += svgTextHe(cx, cy + 16, 'center', 'font-size="11" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[0]));
+        svg += svgTextHe(cx, cy + 33, 'center', 'font-size="11" font-weight="600" fill="var(--cad-ink)"', esc(nameLines[1]));
       }
       cy += rowsDef[1].h;
 
       if (c.device === 'Reserve') {
-        svg += svgTextHe(cx, cy + 17, 'center', 'font-size="12" fill="var(--cad-muted)"', `עתודה ${esc(c.poles)}`);
+        svg += svgTextHe(cx, cy + 17, 'center', 'font-size="11.5" fill="var(--cad-muted)"', `עתודה ${esc(c.poles)}`);
       } else {
         const devMap = { MCB: '', RCBO: 'RCBO ', MCCB: 'MCCB ', Contactor: 'KM ', Timer: 'T ', TimerContactor: 'T+KM ' };
         const devPrefix = devMap[c.device] ?? '';
         const tScC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
         const tIcuFail = Boolean(tScC && !tScC.icuOk);
         const tKa = Number(c.ka) || 6;
-        const tSpec = `${esc(devPrefix)}${esc(c.poles)} ${c.amps}A ${tKa}kA`;
-        const tFs = tSpec.length > 16 ? '10.5' : '11.5';
+        const tSpec = `${esc(devPrefix)}${esc(c.poles)} ${esc(c.curve || 'C')}${c.amps} ${tKa}kA`;
+        const tFs = tSpec.length > 15 ? '9.8' : '11';
         const tStyle = tIcuFail
           ? `font-size="${tFs}" font-family="monospace" font-weight="700" fill="#dc2626"`
           : `font-size="${tFs}" font-family="monospace" fill="var(--cad-ink)"`;
@@ -1264,7 +1267,8 @@ let pinchStartDist = 0, pinchStartZoom = 1;
 let pinchMidX = 0, pinchMidY = 0, pinchPanX = 0, pinchPanY = 0;
 
 function applyTransform() {
-  const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, 0);
+  const pad = viewport && viewport.clientWidth < 640 ? 6 : 10;
+  const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, pad);
   if (baseZ > 0) sldBaseZoom = baseZ;
   ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, ui.zoom));
   const clamped = clampViewportPan(viewport, lastSvgWidth, lastSvgHeight, ui.zoom, ui.panX, ui.panY);
@@ -1273,14 +1277,8 @@ function applyTransform() {
   if (viewport) viewport.classList.toggle('pan-locked', !clamped.canPan);
   const svg = document.querySelector('#svg-host svg');
   if (svg) {
-    let sw = Math.round(lastSvgWidth * ui.zoom);
-    let sh = Math.round(lastSvgHeight * ui.zoom);
-    if (viewport && !clamped.canPan && Math.abs(viewport.clientWidth - sw) <= 3 && Math.abs(viewport.clientHeight - sh) <= 3) {
-      sw = viewport.clientWidth;
-      sh = viewport.clientHeight;
-      ui.panX = 0;
-      ui.panY = 0;
-    }
+    const sw = Math.round(lastSvgWidth * ui.zoom);
+    const sh = Math.round(lastSvgHeight * ui.zoom);
     svg.style.width = `${sw}px`;
     svg.style.height = `${sh}px`;
   }
@@ -1293,12 +1291,13 @@ function fitToViewport() {
   const vw = viewport.clientWidth;
   const vh = viewport.clientHeight;
   if (vw <= 0 || vh <= 0) return;
-  const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, 0);
+  const pad = vw < 640 ? 6 : 10;
+  const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, pad);
   if (baseZ <= 0) return;
   sldBaseZoom = baseZ;
   ui.zoom = baseZ;
-  ui.panX = Math.max(0, (vw - lastSvgWidth * ui.zoom) / 2);
-  ui.panY = Math.max(0, (vh - lastSvgHeight * ui.zoom) / 2);
+  ui.panX = Math.max(pad, (vw - lastSvgWidth * ui.zoom) / 2);
+  ui.panY = Math.max(pad, (vh - lastSvgHeight * ui.zoom) / 2);
   applyTransform();
 }
 

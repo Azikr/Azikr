@@ -1332,7 +1332,100 @@ function autoBalancePhases(silent) {
     return;
   }
   pendingPhasePlan = plan;
-  openPhaseBalanceModal(plan);
+  if (typeof renderInlinePhaseBalance === 'function' && (ui.view === 'canvas' || ui.view === 'panel')) {
+    renderInlinePhaseBalance();
+  } else {
+    openPhaseBalanceModal(plan);
+  }
+}
+
+// v110: Live Inline Phase Balance tool inside SLD / DIN Panel right sidebar (replaces full-screen modal so SLD stays visible!)
+function renderInlinePhaseBalance() {
+  const host = getActiveInlineHost();
+  if (!host) return;
+  if (typeof closeInspector === 'function') closeInspector();
+  const sb = host.closest('.sld-sidebar');
+  if (sb) sb.classList.remove('is-collapsed');
+  if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+
+  const an = analyzePanel();
+  const l1 = an.phaseAmpsDemand.L1 || 0;
+  const l2 = an.phaseAmpsDemand.L2 || 0;
+  const l3 = an.phaseAmpsDemand.L3 || 0;
+  const maxPh = Math.max(l1, l2, l3, 1);
+  const minPh = Math.min(l1, l2, l3);
+  const imbPct = maxPh > 0.1 ? Math.round(((maxPh - minPh) / maxPh) * 100) : 0;
+  const imbCol = imbPct <= 15 ? 'var(--success)' : (imbPct <= 25 ? 'var(--warning)' : 'var(--error)');
+
+  const barRow = (lbl, val, col) => `
+    <div class="space-y-0.5">
+      <div class="flex items-center justify-between text-[10px] font-mono ltr-num">
+        <strong style="color:${col};">${lbl}</strong>
+        <span>${val.toFixed(1)}A</span>
+      </div>
+      <div class="w-full h-1.5 bg-[var(--secondary)] overflow-hidden" style="border-radius:2px;">
+        <div style="width:${Math.min(100, Math.round((val / maxPh) * 100))}%; height:100%; background:${col};"></div>
+      </div>
+    </div>
+  `;
+
+  const singlePhaseCircs = state.circuits
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => c.device !== 'Reserve' && !isThreePhasePoles(c.poles));
+
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'phase-balance');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">3~</span>
+        <strong class="text-[11px] truncate">איזון פאזות חי</strong>
+      </div>
+      <button id="btn-pbi-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="p-1.5 bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+      ${barRow('L1', l1, '#b45309')}
+      ${barRow('L2', l2, '#ea580c')}
+      ${barRow('L3', l3, '#64748b')}
+      <div class="flex items-center justify-between pt-1 border-t border-[var(--border)] text-[10px]">
+        <span class="text-[var(--muted-foreground)]">אי-איזון:</span>
+        <strong class="font-mono ltr-num" style="color:${imbCol};">${imbPct}%</strong>
+      </div>
+    </div>
+    <button id="btn-pbi-auto" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">⚡ אזן פאזות אוטומטית</button>
+    <div class="space-y-1 max-h-48 overflow-y-auto no-scrollbar">
+      ${singlePhaseCircs.length ? singlePhaseCircs.map(({ c, idx }) => `
+        <div class="flex items-center justify-between gap-1 px-1 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10px]">
+          <span class="truncate flex-1" title="${esc(c.name)}"><strong class="font-mono">Q${idx + 1}</strong> ${esc(c.name)}</span>
+          <div class="flex items-center gap-0.5 shrink-0 font-mono ltr-num">
+            ${['L1', 'L2', 'L3'].map(ph => `
+              <button type="button" data-pbi-cid="${esc(c.id)}" data-pbi-ph="${ph}" class="px-1 py-0.2 text-[9.5px] font-bold border ${c.phase === ph ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--card)] border-[var(--border)] hover:bg-[var(--secondary)]'}">${ph}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') : '<div class="text-[10px] text-[var(--muted-foreground)] text-center py-2">אין מעגלים חד-פאזיים לאיזון</div>'}
+    </div>
+  `;
+
+  document.getElementById('btn-pbi-close')?.addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+  });
+  document.getElementById('btn-pbi-auto')?.addEventListener('click', () => {
+    autoBalancePhases(true);
+    renderInlinePhaseBalance();
+  });
+  host.querySelectorAll('[data-pbi-cid]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cid = btn.getAttribute('data-pbi-cid');
+      const ph = btn.getAttribute('data-pbi-ph');
+      commitChange(() => {
+        const circ = state.circuits.find(x => x.id === cid);
+        if (circ) circ.phase = ph;
+      });
+    });
+  });
+  setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
 }
 
 // Israeli Standard Smart Auto Circuit & EV Load Presets
@@ -2414,14 +2507,39 @@ function renderChecksAndBOM(analysis) {
     autoFixAllBtn.classList.toggle('hidden', fixableCount === 0);
     autoFixAllBtn.textContent = `⚡ תקן הכל (${fixableCount})`;
   }
+
+  // v110: Current Board vs. Total Project alert summary banner
+  const boardsArr = Array.isArray(state.boards) ? state.boards : [];
+  let projTotalIssues = analysis.issues.length;
+  if (boardsArr.length > 1) {
+    boardsArr.forEach(b => {
+      if (!b || b.id === state.activeBoardId) return;
+      const bCircs = Array.isArray(b.circuits) ? b.circuits : [];
+      const bRcds = Array.isArray(b.rcdGroups) ? b.rcdGroups : [];
+      const validIds = new Set(bRcds.map(g => g.id));
+      bCircs.forEach(c => {
+        if (c.device === 'Reserve') return;
+        const maxA = ({ 1.5: 10, 2.5: 16, 4: 20, 6: 25, 10: 40, 16: 63 })[Number(c.crossSection)] || 63;
+        if (Number(c.amps) > maxA) projTotalIssues++;
+        if (c.device !== 'RCBO' && !validIds.has(c.rcdGroupId) && !(b.meta && b.meta.hasMainRcd)) projTotalIssues++;
+      });
+    });
+  }
+  const scopeBannerHtml = boardsArr.length > 1
+    ? `<div class="mb-2 px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[11px] flex items-center justify-between flex-wrap gap-2">
+        <span>לוח נוכחי (<strong>${esc(state.meta.panelName)}</strong>): <strong class="font-mono ltr-num">${analysis.issues.length}</strong> התראות</span>
+        <span class="text-[var(--muted-foreground)]">סה״כ בפרויקט (${boardsArr.length} לוחות): <strong class="font-mono ltr-num text-[var(--foreground)]">${projTotalIssues}</strong> התראות</span>
+      </div>`
+    : '';
+
   if (analysis.issues.length === 0) {
     pill.textContent = 'הלוח תקין ✓';
     pill.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--success)]';
-    listEl.innerHTML = `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)]">✓ כל חתכי המוליכים (Iz), המא"זים/מאמ"תים, הסלקטיביות, ממסרי הפחת ואיזון הפאזות תקינים.</div>`;
+    listEl.innerHTML = scopeBannerHtml + `<div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--success)]">✓ כל חתכי המוליכים (Iz), המא"זים/מאמ"תים, הסלקטיביות, ממסרי הפחת ואיזון הפאזות תקינים.</div>`;
   } else {
     pill.textContent = `${analysis.errorCount} שגיאות • ${analysis.warnCount} אזהרות`;
     pill.className = `text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] ${analysis.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
-    listEl.innerHTML = analysis.issues.map((iss, i) => `
+    listEl.innerHTML = scopeBannerHtml + analysis.issues.map((iss, i) => `
       <div class="w-full text-right p-2.5 rounded-lg border text-xs flex items-center gap-2 ${iss.severity === 'error'
         ? 'border-[var(--error)]/60 text-[var(--error)]'
         : 'border-[var(--warning)]/60 text-[var(--warning)]'}">
@@ -2429,7 +2547,7 @@ function renderChecksAndBOM(analysis) {
         <span class="flex-1 text-[var(--foreground)] leading-snug">${esc(iss.msg)}</span>
         <div class="flex items-center gap-1.5 shrink-0">
           ${iss.fix ? `<button type="button" data-autofix-idx="${i}" class="px-2 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">⚡ ${esc(iss.fix.label || 'תקן')}</button>` : ''}
-          <button type="button" data-issue-idx="${i}" class="px-2 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] text-[11px]">ערוך</button>
+          ${iss.target ? `<button type="button" data-issue-idx="${i}" title="הדגש רכיב זה בשרטוט ה-SLD" class="px-2 py-1 rounded-md border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)] text-[11px] font-medium">הדגש ב-SLD</button>` : ''}
         </div>
       </div>
     `).join('');
@@ -2444,6 +2562,11 @@ function renderChecksAndBOM(analysis) {
       btn.addEventListener('click', () => {
         const iss = analysis.issues[Number(btn.getAttribute('data-issue-idx'))];
         if (iss && iss.target) {
+          if (iss.target.kind === 'circuit' && typeof buildSLDSheets === 'function') {
+            const sheets = buildSLDSheets();
+            const foundIdx = sheets.findIndex(sh => sh.visualSlots.some(s => s.c && s.c.id === iss.target.id));
+            if (foundIdx >= 0) ui.sldSheetIndex = foundIdx;
+          }
           setView('canvas');
           selectEntity(iss.target.kind, iss.target.id, true);
         }

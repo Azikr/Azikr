@@ -805,6 +805,73 @@
     #inspector-footer {
       padding: 6px 0 0 0 !important;
     }
+    /* v110: Circuit Path Highlighting, Full-Screen Canvas Mode, Tactile Edge Handle & Scrollable Board Tabs */
+    svg.sld-has-selection .sld-circ-group:not(.is-selected) {
+      opacity: 0.36;
+      transition: opacity 140ms ease;
+    }
+    svg.sld-has-selection .sld-circ-group.is-selected {
+      opacity: 1;
+    }
+    svg.sld-has-selection .sld-circ-group.is-selected line,
+    svg.sld-has-selection .sld-circ-group.is-selected path,
+    svg.sld-has-selection .sld-circ-group.is-selected circle {
+      stroke: #2563eb;
+    }
+    #project-boards-tabs {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #project-boards-tabs::-webkit-scrollbar { display: none; }
+    #btn-sidebar-edge-tab {
+      position: fixed;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      z-index: 37;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 24px;
+      height: 76px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-right: none;
+      border-radius: 6px 0 0 6px !important;
+      color: var(--foreground);
+      box-shadow: -2px 0 10px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+    }
+    #btn-sidebar-edge-tab:hover { background: var(--secondary); color: var(--primary); }
+    #btn-sidebar-edge-tab.hidden { display: none !important; }
+    html.cad-fullscreen header,
+    html.cad-fullscreen #project-boards-bar,
+    html.cad-fullscreen .sld-sidebar,
+    html.cad-fullscreen #btn-sidebar-edge-tab {
+      display: none !important;
+    }
+    #btn-exit-fullscreen {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--primary);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    html.cad-fullscreen #btn-exit-fullscreen { display: inline-flex; }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
@@ -873,10 +940,6 @@
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <div class="header-undo-group hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
-        <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
-        <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
-      </div>
 
       <!-- Export Dropdown -->
       <div class="relative">
@@ -885,7 +948,7 @@
           <span class="desk-only">קובץ / ייצוא</span>
           <span class="text-[10px]">▾</span>
         </button>
-        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:236px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
+        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:252px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
           <button id="act-open-projects" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
             <span>📂 פרויקטים ותבניות לוח</span>
             <span id="export-saved-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] font-mono ltr-num">0</span>
@@ -916,8 +979,13 @@
             <span>הדפסה / PDF (מסך נוכחי)</span>
             <span class="text-[var(--muted-foreground)] font-mono">A4</span>
           </button>
+          <div class="my-1 border-t border-[var(--border)]"></div>
+          <button id="act-print-stickers" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
+            <span>🏷️ מדבקות לוח 1:1 (17.5 מ״מ)</span>
+            <span class="text-[var(--muted-foreground)] font-mono">PDF</span>
+          </button>
           <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-            <span>תיק תכנון מלא</span>
+            <span>תיק הגשה לבודק (SI 61439)</span>
             <span class="font-mono">PDF</span>
           </button>
           <button id="act-print-booklet" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
@@ -929,7 +997,7 @@
             <span class="text-[var(--muted-foreground)] font-mono">בודק</span>
           </button>
           <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
-            <span>הצעת מחיר ללקוח</span>
+            <span>הצעת מחיר ללקוח (ללא עלויות)</span>
             <span class="font-mono">PDF</span>
           </button>
           <div class="my-1 border-t border-[var(--border)]"></div>
@@ -948,13 +1016,20 @@
         <input id="input-load-json" type="file" accept=".json" class="hidden" />
       </div>
 
-      <!-- Inspector Toggle -->
+      <!-- Inspector Toggle (auto-hidden on tabs with docked right sidebar) -->
       <button id="btn-toggle-inspector" title="מאפיינים ועריכה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         <span class="desk-only">מאפיינים</span>
       </button>
     </div>
   </header>
+
+  <!-- v110: Tactile Right-Edge Grip Handle (shown when right tools sidebar is collapsed) & Exit Fullscreen Chip -->
+  <button id="btn-sidebar-edge-tab" type="button" class="no-print hidden" title="פתח פאנל כלים ומאפיינים" aria-label="פתח פאנל כלים">
+    <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    <span style="width:3px;height:18px;border-radius:2px;background:currentColor;opacity:0.45;"></span>
+  </button>
+  <button id="btn-exit-fullscreen" type="button" class="no-print" title="צא ממסך מלא (Esc)">✕ יציאה ממסך מלא</button>
 
   <!-- Main Workspace -->
   <div class="no-print flex-1 flex min-h-0 overflow-hidden relative">
@@ -1036,8 +1111,8 @@
             <div id="cad-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="svg-host" class="cad-paper-mode shadow-md rounded-sm overflow-hidden"></div>
             </div>
-            <!-- Quick hint floating chip (Desktop) -->
-            <div class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            <!-- Quick hint floating chip (Desktop — top-left, never overlaps Title Block!) -->
+            <div class="cad-hint-chip pointer-events-none absolute top-2.5 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
               לחץ על כל רכיב לעריכה • גרור להזזה • גלגלת לזום
             </div>
           </div>
@@ -1076,6 +1151,7 @@
                 <button type="button" data-sld-zoom="fit" title="התאם גיליון למסך (Ctrl+0)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:36px;">100%</button>
                 <button type="button" data-sld-zoom="in" title="קרב זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
               </div>
+              <button type="button" data-cad-fullscreen="1" title="מסך מלא לשרטוט (Esc ליציאה)" class="px-1.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-bold" style="height:22px; font-size:11px; border-radius:4px;">⛶</button>
             </div>
           </div>
         </footer>
@@ -1712,8 +1788,8 @@
             <div id="panel-stage" class="origin-top-left" style="position:absolute; top:0; left:0;">
               <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
             </div>
-            <!-- Quick hint floating chip (Desktop) -->
-            <div class="cad-hint-chip pointer-events-none absolute bottom-3 right-4 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
+            <!-- Quick hint floating chip (Desktop — top-left) -->
+            <div class="cad-hint-chip pointer-events-none absolute top-2.5 left-3 bg-[var(--card)]/90 border border-[var(--border)] rounded-lg px-2.5 py-1 text-xs text-[var(--muted-foreground)] hidden sm:block">
               לחץ על רכיב לעריכה • לחץ על + להוספת מעגל • גרור להזזה • גלגלת לזום
             </div>
           </div>
@@ -1751,6 +1827,7 @@
                 <button type="button" data-panel-zoom="fit" title="התאם לוח למסך (Ctrl+0)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:36px;">100%</button>
                 <button type="button" data-panel-zoom="in" title="קרב זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
               </div>
+              <button type="button" data-cad-fullscreen="1" title="מסך מלא ללוח (Esc ליציאה)" class="px-1.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-bold" style="height:22px; font-size:11px; border-radius:4px;">⛶</button>
             </div>
           </div>
         </footer>
