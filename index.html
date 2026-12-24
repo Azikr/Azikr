@@ -955,12 +955,6 @@
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <!-- v101: UI Font Height in ISO 3098 mm (A- / 2.5mm / A+) -->
-      <div class="header-font-group flex items-center border border-[var(--border)] bg-[var(--card)] overflow-hidden shrink-0" style="height:30px; border-radius:4px;" role="group" aria-label="גובה גופן ממשק (מ״מ)">
-        <button id="btn-ui-font-dec" type="button" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A-</button>
-        <button id="btn-ui-font-reset" type="button" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors" style="font-size:10px; min-width:42px;">2.5mm</button>
-        <button id="btn-ui-font-inc" type="button" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A+</button>
-      </div>
       <div class="header-undo-group hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
         <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
         <button id="btn-redo" title="בצע שוב (Ctrl+Y)" class="px-2 h-full text-xs border-r border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↪</button>
@@ -1108,17 +1102,6 @@
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
               <span>תבניות / פרויקטים</span>
             </button>
-            <div class="sld-sidebar-sep"></div>
-            <div class="sld-sidebar-title">תצוגת שרטוט</div>
-            <!-- v103: SLD Drawing Text Height in ISO 3098 mm (- / 2.5mm / +) — Full mode & IEC labels locked ON -->
-            <div class="flex items-center justify-between gap-1" role="group" aria-label="גובה גופן בשרטוט SLD (מ״מ)">
-              <span class="text-[10.5px] text-[var(--muted-foreground)] font-semibold">גופן שרטוט</span>
-              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:24px; border-radius:4px;">
-                <button id="btn-sld-font-dec" type="button" title="הקטן גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
-                <button id="btn-sld-font-reset" type="button" title="אפס גובה גופן שרטוט לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:42px;">2.5mm</button>
-                <button id="btn-sld-font-inc" type="button" title="הגדל גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
-              </div>
-            </div>
             <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->
             <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>
             <div class="sld-sidebar-sep"></div>
@@ -1126,7 +1109,7 @@
               <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
               <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
             </div>
-            <!-- v96/v97: Inline Context Panel (Smart Circuit / Selected RCD) docked in right sidebar empty space -->
+            <!-- v96/v97/v104: Inline Context Panel (Smart Circuit / Selected RCD / Main Panel) docked in right sidebar -->
             <div id="sld-smart-inline" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] space-y-1.5 text-[11px]"></div>
           </aside>
 
@@ -1142,16 +1125,33 @@
           </div>
         </div>
 
-        <!-- Compact Single-Row Status Footer (34px) -->
+        <!-- Compact Single-Row Status Footer (34px) with ISO 3098 mm Font Height Controls -->
         <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
           <div class="flex items-center gap-2.5">
             <span>מעגלים: <strong id="stat-count" class="font-mono ltr-num">0</strong></span>
             <span>הספק: <strong id="stat-kw" class="font-mono ltr-num">0 kW</strong></span>
             <span class="desk-only">ביקוש (<span id="stat-df" class="ltr-num">0.7</span>): <strong id="stat-demand" class="font-mono ltr-num">0 A</strong></span>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-2">
             <div id="stat-phases" class="flex items-center gap-1 font-mono ltr-num" style="font-size:10.5px;"></div>
             <button id="stat-issues-btn" class="px-2 py-0.5 rounded-full font-semibold transition-opacity hover:opacity-85"></button>
+            <span class="h-3.5 w-px bg-[var(--border)]"></span>
+            <div class="flex items-center gap-1" role="group" aria-label="גובה גופן שרטוט (מ״מ)">
+              <span class="text-[10px] text-[var(--muted-foreground)]">שרטוט</span>
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-sld-font="dec" title="הקטן גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">−</button>
+                <button type="button" data-sld-font="reset" title="אפס גובה גופן שרטוט לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
+                <button type="button" data-sld-font="inc" title="הגדל גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1" role="group" aria-label="גובה גופן ממשק (מ״מ)">
+              <span class="text-[10px] text-[var(--muted-foreground)]">ממשק</span>
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-ui-font="dec" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A-</button>
+                <button type="button" data-ui-font="reset" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
+                <button type="button" data-ui-font="inc" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A+</button>
+              </div>
+            </div>
           </div>
         </footer>
       </section>
@@ -1762,16 +1762,6 @@
               <span>↺ איפוס סדר אוטומטי</span>
             </button>
             <div class="sld-sidebar-sep"></div>
-            <div class="sld-sidebar-title">כיתוב ותוויות</div>
-            <div class="flex items-center justify-between gap-1" role="group" aria-label="גובה גופן תוויות בלוח (מ״מ)">
-              <span class="text-[10.5px] text-[var(--muted-foreground)] font-semibold">גופן תוויות</span>
-              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:24px; border-radius:4px;">
-                <button id="btn-panel-font-dec" type="button" title="הקטן גובה גופן תוויות (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
-                <button id="btn-panel-font-reset" type="button" title="אפס גובה גופן תוויות לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:42px;">2.5mm</button>
-                <button id="btn-panel-font-inc" type="button" title="הגדל גובה גופן תוויות (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
-              </div>
-            </div>
-            <div class="sld-sidebar-sep"></div>
             <div class="sld-sidebar-title">אפשרויות</div>
             <button type="button" data-sub-panel="panel-config" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
               <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
@@ -1800,7 +1790,7 @@
           </div>
         </div>
 
-        <!-- Compact Single-Row Panel Status Footer (34px) -->
+        <!-- Compact Single-Row Panel Status Footer (34px) with ISO 3098 mm Font Height Controls -->
         <footer class="tool-ribbon no-scrollbar bg-[var(--card)] border-t border-[var(--border)] px-3 justify-between shrink-0" style="height:34px; font-size:11px;">
           <div id="panel-status-stats" class="flex items-center gap-3"></div>
           <div class="flex items-center gap-2 text-[10px] text-[var(--muted-foreground)]">
@@ -1809,6 +1799,23 @@
             <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#1c1917; border:1px solid #475569; display:inline-block;"></span>L3</span>
             <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#2563eb; display:inline-block;"></span>פחת / N</span>
             <span class="flex items-center gap-1"><span style="width:8px; height:8px; border-radius:2px; background:#dc2626; display:inline-block;"></span>SPD</span>
+            <span class="h-3.5 w-px bg-[var(--border)]"></span>
+            <div class="flex items-center gap-1 text-[var(--foreground)]" role="group" aria-label="גובה גופן תוויות (מ״מ)">
+              <span class="text-[10px] text-[var(--muted-foreground)]">תוויות</span>
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-sld-font="dec" title="הקטן גובה גופן תוויות (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">−</button>
+                <button type="button" data-sld-font="reset" title="אפס גובה גופן תוויות לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
+                <button type="button" data-sld-font="inc" title="הגדל גובה גופן תוויות (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 text-[var(--foreground)]" role="group" aria-label="גובה גופן ממשק (מ״מ)">
+              <span class="text-[10px] text-[var(--muted-foreground)]">ממשק</span>
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-ui-font="dec" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A-</button>
+                <button type="button" data-ui-font="reset" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
+                <button type="button" data-ui-font="inc" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A+</button>
+              </div>
+            </div>
           </div>
         </footer>
       </section>

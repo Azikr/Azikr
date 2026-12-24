@@ -1757,8 +1757,8 @@ function applyUiFontMm(mmVal, persist) {
   const mm = nearestFontStep(mmVal, UI_FONT_MM_STEPS);
   const scale = Math.round((mm / FONT_MM_DEFAULT) * 1000) / 1000;
   document.documentElement.style.setProperty('--ui-font-scale', String(scale));
-  const lbl = document.getElementById('btn-ui-font-reset');
-  if (lbl) lbl.textContent = `${mm.toFixed(1)}mm`;
+  const txt = `${mm.toFixed(1)}mm`;
+  document.querySelectorAll('[data-ui-font="reset"]').forEach(el => { el.textContent = txt; });
   if (persist) {
     try { localStorage.setItem(UI_FONT_MM_KEY, String(mm)); } catch (_) {}
   }
@@ -1769,10 +1769,7 @@ function applySldFontMm(mmVal, persist, rerender) {
   const scale = Math.round((mm / FONT_MM_DEFAULT) * 1000) / 1000;
   window._sldFontScale = scale;
   const txt = `${mm.toFixed(1)}mm`;
-  const lbl = document.getElementById('btn-sld-font-reset');
-  if (lbl) lbl.textContent = txt;
-  const plbl = document.getElementById('btn-panel-font-reset');
-  if (plbl) plbl.textContent = txt;
+  document.querySelectorAll('[data-sld-font="reset"]').forEach(el => { el.textContent = txt; });
   if (persist) {
     try { localStorage.setItem(SLD_FONT_MM_KEY, String(mm)); } catch (_) {}
   }
@@ -1795,17 +1792,15 @@ function applySldFontMm(mmVal, persist, rerender) {
   let curUi = applyUiFontMm(savedUi, false);
   let curSld = applySldFontMm(savedSld, false, Math.abs(savedSld - FONT_MM_DEFAULT) > 0.01);
 
-  document.getElementById('btn-ui-font-dec')?.addEventListener('click', () => {
+  const decUi = () => {
     const idx = UI_FONT_MM_STEPS.indexOf(curUi);
     if (idx > 0) curUi = applyUiFontMm(UI_FONT_MM_STEPS[idx - 1], true);
-  });
-  document.getElementById('btn-ui-font-inc')?.addEventListener('click', () => {
+  };
+  const incUi = () => {
     const idx = UI_FONT_MM_STEPS.indexOf(curUi);
     if (idx >= 0 && idx < UI_FONT_MM_STEPS.length - 1) curUi = applyUiFontMm(UI_FONT_MM_STEPS[idx + 1], true);
-  });
-  document.getElementById('btn-ui-font-reset')?.addEventListener('click', () => {
-    curUi = applyUiFontMm(FONT_MM_DEFAULT, true);
-  });
+  };
+  const rstUi = () => { curUi = applyUiFontMm(FONT_MM_DEFAULT, true); };
 
   const decSld = () => {
     const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
@@ -1817,12 +1812,12 @@ function applySldFontMm(mmVal, persist, rerender) {
   };
   const rstSld = () => { curSld = applySldFontMm(FONT_MM_DEFAULT, true, true); };
 
-  document.getElementById('btn-sld-font-dec')?.addEventListener('click', decSld);
-  document.getElementById('btn-sld-font-inc')?.addEventListener('click', incSld);
-  document.getElementById('btn-sld-font-reset')?.addEventListener('click', rstSld);
-  document.getElementById('btn-panel-font-dec')?.addEventListener('click', decSld);
-  document.getElementById('btn-panel-font-inc')?.addEventListener('click', incSld);
-  document.getElementById('btn-panel-font-reset')?.addEventListener('click', rstSld);
+  document.querySelectorAll('[data-ui-font="dec"]').forEach(b => b.addEventListener('click', decUi));
+  document.querySelectorAll('[data-ui-font="inc"]').forEach(b => b.addEventListener('click', incUi));
+  document.querySelectorAll('[data-ui-font="reset"]').forEach(b => b.addEventListener('click', rstUi));
+  document.querySelectorAll('[data-sld-font="dec"]').forEach(b => b.addEventListener('click', decSld));
+  document.querySelectorAll('[data-sld-font="inc"]').forEach(b => b.addEventListener('click', incSld));
+  document.querySelectorAll('[data-sld-font="reset"]').forEach(b => b.addEventListener('click', rstSld));
 })();
 
 let deferredInstallPrompt = null;
