@@ -1833,6 +1833,8 @@ function syncThemeIcon() {
   const cur = document.documentElement.getAttribute('data-theme');
   const isDark = cur === 'dark' || (!cur && window.matchMedia('(prefers-color-scheme: dark)').matches);
   if (themeBtn) themeBtn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', isDark ? '#16191f' : '#ffffff');
 }
 if (themeBtn) {
   syncThemeIcon();

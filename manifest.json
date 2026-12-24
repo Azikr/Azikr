@@ -1,15 +1,16 @@
 {
-  "name": "שרטוט חשמל חד-קווי | SLD CAD",
-  "short_name": "חד-קווי CAD",
+  "name": "Azikr CAD | שרטוט חשמל חד-קווי",
+  "short_name": "Azikr CAD",
   "description": "אפליקציה מקצועית לשרטוט חשמל חד-קווי, איזון פאזות, בדיקות חוק החשמל וכתב כמויות — עובדת גם אופליין.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "landscape",
-  "theme_color": "#2563eb",
-  "background_color": "#f8fafc",
+  "theme_color": "#16191f",
+  "background_color": "#16191f",
   "categories": ["utilities", "productivity", "business"],
   "icons": [
     {

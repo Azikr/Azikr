@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#16191f" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="חד-קווי CAD" />
+  <meta name="apple-mobile-web-app-title" content="Azikr CAD" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <title>שרטוט חשמל חד-קווי | SLD CAD</title>
+  <title>Azikr CAD | שרטוט חשמל חד-קווי</title>
   <link rel="stylesheet" href="./styles.css" />
   <style>
     * { box-sizing: border-box; }
@@ -1038,6 +1038,25 @@
     html.mob-tabs-icons #right-rail-nav .view-tab .tab-icon { width: 16px; height: 16px; }
     html.mob-tabs-icons #right-rail-nav .view-tab .tab-lbl-full,
     html.mob-tabs-icons #right-rail-nav .view-tab .tab-lbl-short { display: none; }
+
+    /* v126: Desktop PWA Window Controls Overlay (merges header directly into OS title bar like VS Code / Figma) */
+    @media (display-mode: window-controls-overlay) {
+      .header-shell {
+        -webkit-app-region: drag;
+        app-region: drag;
+        height: max(42px, env(titlebar-area-height, 42px)) !important;
+        padding-left: calc(env(titlebar-area-x, 0px) + 8px) !important;
+        padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px) !important;
+      }
+      .header-shell button,
+      .header-shell input,
+      .header-shell select,
+      .header-shell a,
+      #export-dropdown {
+        -webkit-app-region: no-drag;
+        app-region: no-drag;
+      }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen overflow-hidden">
