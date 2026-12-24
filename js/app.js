@@ -557,13 +557,17 @@ function buildFullDossierPagesHTML() {
   const phaseStrip = state.meta.systemType === '3P'
     ? `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A | L2: ${analysis.phaseAmpsDemand.L2.toFixed(1)}A | L3: ${analysis.phaseAmpsDemand.L3.toFixed(1)}A (חוסר איזון ${analysis.imbalancePct.toFixed(0)}%)`
     : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A`;
+  const dKva = typeof analysis.totalKva === 'number' ? analysis.totalKva : analysis.totalKw;
+  const dKvar = typeof analysis.totalKvar === 'number' ? analysis.totalKvar : 0;
+  const dCos = typeof analysis.weightedCosPhi === 'number' ? analysis.weightedCosPhi : 0.95;
   pages += `<div class="print-page" style="direction:rtl;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1f2937;padding-bottom:4px;margin-bottom:6px;font-size:13px;">
       <strong>עמוד ${pageNum} — טבלת מעגלים (IEC 81346-2), תרמיקה ובדיקות חוק החשמל</strong>
-      <span style="font-family:monospace;font-size:11px;">${esc(state.meta.panelName)} • ${state.circuits.length} מעגלים • ${analysis.totalKw.toFixed(1)} kW</span>
+      <span style="font-family:monospace;font-size:11px;">${esc(state.meta.panelName)} • ${state.circuits.length} מעגלים • P=${analysis.totalKw.toFixed(1)}kW | S=${dKva.toFixed(1)}kVA | Q=${dKvar.toFixed(1)}kVAr (cosφ=${dCos.toFixed(2)})</span>
     </div>
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:5px 8px;margin-bottom:7px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;font-size:10.5px;">
       <span><strong>איזון פאזות (RDF ${state.meta.diversityFactor}):</strong> <span style="font-family:monospace;">${esc(phaseStrip)}</span></span>
+      <span><strong>הספקים (P / S / Q):</strong> <span style="font-family:monospace;direction:ltr;display:inline-block;">${analysis.totalKw.toFixed(1)}kW / ${dKva.toFixed(1)}kVA / ${dKvar.toFixed(1)}kVAr</span></span>
       <span><strong>פיזור חום (ת״י 61439):</strong> <span style="font-family:monospace;color:${th.ok ? '#15803d' : '#b91c1c'};">${th.totalWatts.toFixed(1)}W / ${th.maxWatts}W (${th.ok ? 'תקין ✓' : 'חריגה ✕'})</span></span>
       <span><strong>פסי אפס מבודדים:</strong> <span style="font-family:monospace;">${termSpec.neutralBars.length}</span></span>
     </div>

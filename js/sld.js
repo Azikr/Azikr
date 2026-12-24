@@ -1227,13 +1227,16 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   svg += svgTextLtr(c3 - 12, yTitleTop + 42, 'left-of', 'font-size="11.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `${esc(sysVoltage)} | ${esc(state.meta.earthing)}`);
   svg += svgTextLtr(c3 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', `-Q0: ${esc(mb.poles)} ${mb.amps}A | ${esc(state.meta.incomingCable)}`);
 
-  // Box 2: Load & SI 61439 Thermal Summary
-  svg += svgTextHe(c2 - 12, yTitleTop + 21, 'left-of', 'font-size="11" fill="var(--cad-muted)"', `עומסים ופיזור חום (RDF ${state.meta.diversityFactor}):`);
-  svg += svgTextLtr(c2 - 12, yTitleTop + 42, 'left-of', 'font-size="11.2" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P=${analysis.totalKw.toFixed(1)}kW | Imax=${analysis.maxPhaseDemand.toFixed(1)}A | ΔP=${th.totalWatts.toFixed(1)}W`);
+  // Box 2: Load, Apparent/Reactive Power (P/S/Q) & SI 61439 Thermal Summary
+  const totKva = typeof analysis.totalKva === 'number' ? analysis.totalKva : (analysis.totalKw / 0.95);
+  const totKvar = typeof analysis.totalKvar === 'number' ? analysis.totalKvar : Math.sqrt(Math.max(0, totKva * totKva - analysis.totalKw * analysis.totalKw));
+  const effCos = typeof analysis.weightedCosPhi === 'number' ? analysis.weightedCosPhi : 0.95;
+  svg += svgTextHe(c2 - 12, yTitleTop + 20, 'left-of', 'font-size="10.5" fill="var(--cad-muted)"', `עומסים והספקים (RDF ${state.meta.diversityFactor} | cosφ ${effCos.toFixed(2)}):`);
+  svg += svgTextLtr(c2 - 12, yTitleTop + 41, 'left-of', 'font-size="10.8" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `P=${analysis.totalKw.toFixed(1)}kW | S=${totKva.toFixed(1)}kVA | Q=${totKvar.toFixed(1)}kVAr`);
   const phText = state.meta.systemType === '3P'
-    ? `L1:${analysis.phaseAmpsDemand.L1.toFixed(1)}A  L2:${analysis.phaseAmpsDemand.L2.toFixed(1)}A  L3:${analysis.phaseAmpsDemand.L3.toFixed(1)}A`
-    : `L1: ${analysis.phaseAmpsDemand.L1.toFixed(1)}A (1~)`;
-  svg += svgTextLtr(c2 - 12, yTitleTop + 61, 'left-of', 'font-size="11" font-family="monospace" fill="var(--cad-muted)"', phText);
+    ? `Imax=${analysis.maxPhaseDemand.toFixed(1)}A | ΔP=${th.totalWatts.toFixed(1)}W | L1:${analysis.phaseAmpsDemand.L1.toFixed(0)} L2:${analysis.phaseAmpsDemand.L2.toFixed(0)} L3:${analysis.phaseAmpsDemand.L3.toFixed(0)}A`
+    : `Imax=${analysis.maxPhaseDemand.toFixed(1)}A | ΔP=${th.totalWatts.toFixed(1)}W | L1:${analysis.phaseAmpsDemand.L1.toFixed(1)}A (1~)`;
+  svg += svgTextLtr(c2 - 12, yTitleTop + 61, 'left-of', 'font-size="10.2" font-family="monospace" fill="var(--cad-muted)"', phText);
 
   // Box 1 (Leftmost): ISO 7200 Designer, Standard, Date, Rev & Sheet X/Y
   const sldSheetNum = String(sheetIdx + 1).padStart(2, '0');

@@ -299,12 +299,24 @@ function nextStdRcdRating(minAmps) {
   return [25, 40, 63, 80, 100, 125].find(a => a >= minAmps) || 125;
 }
 
+function getCircuitCosPhi(c) {
+  const explicit = Number(c && c.cosPhi);
+  if (isFinite(explicit) && explicit >= 0.5 && explicit <= 1.0) return explicit;
+  const icon = String((c && c.icon) || '').toLowerCase();
+  const name = String((c && c.name) || '');
+  if (icon === 'boiler' || icon === 'oven' || icon === 'heater' || /דוד|תנור|כיריים|חימום|מייבש/.test(name)) return 1.0;
+  if (icon === 'ac' || icon === 'motor' || icon === 'pump' || /מזגן|מיזוג|vrf|מנוע|משאבה|מעלית|מדחס/i.test(name)) return 0.85;
+  if (icon === 'ev' || /טעינה|\bev\b/i.test(name)) return 0.98;
+  return 0.95;
+}
+
 function analyzePanel() {
   const cosPhi = 0.95;
   const is3P = state.meta.systemType === '3P';
   const df = Number(state.meta.diversityFactor) || 0.7;
 
   let totalKw = 0;
+  let totalKvar = 0;
   const phaseKw = { L1: 0, L2: 0, L3: 0 };
   const phaseAmpsNominal = { L1: 0, L2: 0, L3: 0 };
   const circuitIssues = new Map(); // circuitId -> [{severity, msg}]
@@ -617,9 +629,12 @@ function analyzePanel() {
       }
     }
 
-    // Phase accumulation
+    // Phase & P/Q/S accumulation (using per-circuit realistic cosφ)
+    const cCos = getCircuitCosPhi(c);
+    const cKvar = kw > 0 ? kw * Math.tan(Math.acos(Math.min(1, Math.max(0.5, cCos)))) : 0;
+    totalKvar += cKvar;
     if (cIs3P) {
-      const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi);
+      const iPhase = (kw * 1000) / (Math.sqrt(3) * 400 * cCos);
       phaseAmpsNominal.L1 += iPhase;
       phaseAmpsNominal.L2 += iPhase;
       phaseAmpsNominal.L3 += iPhase;
@@ -628,13 +643,16 @@ function analyzePanel() {
       phaseKw.L3 += kw / 3;
     } else {
       const ph = is3P ? (['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1') : 'L1';
-      const iPhase = (kw * 1000) / (230 * cosPhi);
+      const iPhase = (kw * 1000) / (230 * cCos);
       phaseAmpsNominal[ph] += iPhase;
       phaseKw[ph] += kw;
     }
 
     if (cList.length) circuitIssues.set(c.id, cList);
   });
+
+  const totalKva = Math.hypot(totalKw, totalKvar);
+  const weightedCosPhi = totalKva > 0.001 ? Math.min(1, totalKw / totalKva) : cosPhi;
 
   const phaseAmpsDemand = {
     L1: phaseAmpsNominal.L1 * df,
@@ -692,6 +710,9 @@ function analyzePanel() {
 
   return {
     totalKw,
+    totalKva,
+    totalKvar,
+    weightedCosPhi,
     phaseKw,
     phaseAmpsNominal,
     phaseAmpsDemand,

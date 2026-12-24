@@ -288,7 +288,9 @@ function bookletCoverHTML(meta, sheets, total) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;">
       ${kpi('מערכת הזנה', esc(sys))}
       ${kpi('מעגלים', String(state.circuits.length))}
-      ${kpi('הספק מותקן', `${an.totalKw.toFixed(1)} kW`)}
+      ${kpi('הספק פעיל (P)', `${an.totalKw.toFixed(1)} kW`)}
+      ${kpi('הספק מדומה (S)', `${(typeof an.totalKva === 'number' ? an.totalKva : an.totalKw).toFixed(1)} kVA`)}
+      ${kpi('ריאקטיבי (Q)', `${(typeof an.totalKvar === 'number' ? an.totalKvar : 0).toFixed(1)} kVAr`)}
       ${kpi('שיטת הארקה', esc(state.meta.earthing))}
       ${sc ? kpi('זרם קצר בלוח Ik', `${sc.busMaxIkKa.toFixed(2)} kA`) : ''}
       ${kpi('בדיקות פתוחות', String(an.issues.length))}

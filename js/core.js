@@ -1377,7 +1377,12 @@ function renderAll() {
 
   // Update bottom status bar (100% real-time sync: circuits, kW, RDF demand Imax, L1/L2/L3)
   document.getElementById('stat-count').textContent = state.circuits.length;
-  document.getElementById('stat-kw').textContent = `${analysis.totalKw.toFixed(1)} kW`;
+  const statKwEl = document.getElementById('stat-kw');
+  const kvaVal = typeof analysis.totalKva === 'number' ? analysis.totalKva : analysis.totalKw;
+  const kvarVal = typeof analysis.totalKvar === 'number' ? analysis.totalKvar : 0;
+  const cosVal = typeof analysis.weightedCosPhi === 'number' ? analysis.weightedCosPhi : 0.95;
+  statKwEl.textContent = `${analysis.totalKw.toFixed(1)} kW (${kvaVal.toFixed(1)} kVA)`;
+  statKwEl.title = `פעיל P=${analysis.totalKw.toFixed(1)} kW • מדומה S=${kvaVal.toFixed(1)} kVA • ריאקטיבי Q=${kvarVal.toFixed(1)} kVAr • cosφ=${cosVal.toFixed(2)}`;
   document.getElementById('stat-df').textContent = state.meta.diversityFactor;
   document.getElementById('stat-demand').textContent = `Imax ${analysis.maxPhaseDemand.toFixed(1)}A`;
 
