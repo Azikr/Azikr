@@ -1436,7 +1436,9 @@ function renderInlinePhaseBalance() {
   setTimeout(() => { try { host.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
 }
 
-// v118: Live Inline Board Tree (MDB <- SDB <- SSDB) docked in right sidebar for SLD & DIN Panel
+// v118/v119: Live Inline Board Tree (EPLAN-style compact 1-line collapsible tree) docked in right sidebar
+const collapsedBoardTreeIds = new Set();
+
 function renderInlineBoardTree() {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -1457,41 +1459,67 @@ function renderInlineBoardTree() {
   syncActiveBoardIntoList();
   syncSubPanelFeederLoads();
 
+  const childrenMap = new Map();
+  boards.forEach(b => {
+    const pid = b.parentBoardId || null;
+    if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+    childrenMap.get(pid).push(b.id);
+  });
+  const isHiddenByCollapse = (b) => {
+    let cur = b;
+    let guard = 0;
+    while (cur && cur.parentBoardId && guard++ < 12) {
+      if (collapsedBoardTreeIds.has(cur.parentBoardId)) return true;
+      cur = boards.find(x => x.id === cur.parentBoardId);
+    }
+    return false;
+  };
+
+  const activeBoard = boards.find(b => b.id === state.activeBoardId) || boards[0];
+  const actMeta = state.meta || {};
+  const actMb = actMeta.mainBreaker || { poles: '3P', amps: 40 };
+
   host.classList.remove('hidden');
   host.setAttribute('data-inline-mode', 'board-tree');
   host.innerHTML = `
     <div class="flex items-center justify-between gap-1">
       <div class="flex items-center gap-1 min-w-0">
-        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">${boards.length}</span>
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold ltr-num">${boards.length}</span>
         <strong class="text-[11px] truncate">עץ לוחות והזנות</strong>
       </div>
       <button id="btn-bti-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
     </div>
-    <div class="space-y-1 max-h-56 overflow-y-auto no-scrollbar">
-      ${boards.map(b => {
+    <div style="max-height:220px; overflow-y:auto; overscroll-behavior:contain;" class="border border-[var(--border)] bg-[var(--background)] divide-y divide-[var(--border)]">
+      ${boards.filter(b => !isHiddenByCollapse(b)).map(b => {
         const depth = getBoardDepth(b.id, boards);
         const tier = getBoardTierCode(depth);
         const isAct = b.id === state.activeBoardId;
         const bm = isAct ? state.meta : (b.meta || {});
         const bc = isAct ? state.circuits : (b.circuits || []);
         const mb = bm.mainBreaker || { poles: '3P', amps: 40 };
-        const indentR = Math.min(24, depth * 10);
+        const hasKids = (childrenMap.get(b.id) || []).length > 0;
+        const isCol = collapsedBoardTreeIds.has(b.id);
+        const padR = 4 + Math.min(24, depth * 10);
+        const tip = `${bm.panelName || tier} • ${mb.poles} ${mb.amps}A • ${bc.length} מעגלים`;
         return `
-          <div class="border ${isAct ? 'border-[var(--primary)] bg-[var(--secondary)]' : 'border-[var(--border)] bg-[var(--background)]'} p-1 space-y-1" style="margin-right:${indentR}px;">
-            <div class="flex items-center justify-between gap-1">
-              <button type="button" data-bti-switch="${esc(b.id)}" class="flex items-center gap-1 min-w-0 flex-1 text-right">
-                <span class="font-mono text-[9.5px] font-bold px-1 py-0.2 border border-[var(--border)] bg-[var(--card)] shrink-0">${depth > 0 ? '↳' : ''}${tier}</span>
-                <strong class="text-[10.5px] truncate">${esc(bm.panelName || tier)}</strong>
-              </button>
-              ${!b.isMain ? `<button type="button" data-bti-del="${esc(b.id)}" title="מחק לוח" class="px-1 text-[10px] text-[var(--error)] hover:bg-[var(--card)] shrink-0">✕</button>` : ''}
-            </div>
-            <div class="flex items-center justify-between gap-1 text-[9.5px] text-[var(--muted-foreground)] font-mono ltr-num">
-              <span>${esc(mb.poles)} ${mb.amps}A • ${bc.length} מעגלים</span>
-              <button type="button" data-bti-add="${esc(b.id)}" class="px-1.5 py-0.2 border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] font-sans font-semibold text-[9.5px]">+ תת-לוח</button>
-            </div>
+          <div class="flex items-center gap-1 ${isAct ? 'bg-[var(--secondary)] font-semibold' : 'hover:bg-[var(--card)]'}" style="height:25px; padding-right:${padR}px; padding-left:3px; ${isAct ? 'box-shadow:inset -2px 0 0 var(--primary);' : (depth > 0 ? 'box-shadow:inset -2px 0 0 var(--border);' : '')}">
+            ${hasKids
+              ? `<button type="button" data-bti-toggle="${esc(b.id)}" title="${isCol ? 'הרחב' : 'כווץ'}" class="w-3.5 h-4 flex items-center justify-center text-[9px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0">${isCol ? '◂' : '▾'}</button>`
+              : `<span class="w-3.5 text-center text-[8px] text-[var(--muted-foreground)] shrink-0">${depth > 0 ? '•' : ''}</span>`}
+            <button type="button" data-bti-switch="${esc(b.id)}" title="${esc(tip)}" class="flex items-center gap-1 min-w-0 flex-1 text-right h-full">
+              <span class="font-mono text-[8.5px] font-bold px-1 border border-[var(--border)] bg-[var(--card)] shrink-0" style="line-height:13px;">${tier}</span>
+              <span class="text-[10.5px] truncate flex-1">${esc(bm.panelName || tier)}</span>
+              <span class="font-mono text-[9px] text-[var(--muted-foreground)] ltr-num shrink-0">${bc.length}</span>
+            </button>
+            <button type="button" data-bti-add="${esc(b.id)}" title="הוסף תת-לוח תחת ${esc(bm.panelName || tier)}" class="w-4 h-4 flex items-center justify-center border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[11px] font-bold shrink-0" style="line-height:1;">+</button>
+            ${!b.isMain ? `<button type="button" data-bti-del="${esc(b.id)}" title="מחק לוח" class="w-4 h-4 flex items-center justify-center text-[9.5px] text-[var(--error)] hover:bg-[var(--card)] shrink-0">✕</button>` : ''}
           </div>
         `;
       }).join('')}
+    </div>
+    <div class="flex items-center justify-between text-[9.5px] text-[var(--muted-foreground)] px-0.5">
+      <span class="truncate">פעיל: <strong class="text-[var(--foreground)]">${esc(actMeta.panelName || (activeBoard && activeBoard.meta && activeBoard.meta.panelName) || 'לוח ראשי')}</strong></span>
+      <span class="font-mono ltr-num shrink-0">${esc(actMb.poles)} ${actMb.amps}A</span>
     </div>
     <button id="btn-bti-riser-modal" type="button" class="w-full py-1.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">תרשים עץ והדפסה (Riser PDF)</button>
   `;
@@ -1500,18 +1528,31 @@ function renderInlineBoardTree() {
     host.classList.add('hidden');
     host.removeAttribute('data-inline-mode');
   });
+  host.querySelectorAll('[data-bti-toggle]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-bti-toggle');
+      if (collapsedBoardTreeIds.has(id)) collapsedBoardTreeIds.delete(id);
+      else collapsedBoardTreeIds.add(id);
+      renderInlineBoardTree();
+    });
+  });
   host.querySelectorAll('[data-bti-switch]').forEach(btn => {
     btn.addEventListener('click', () => {
       switchActiveBoard(btn.getAttribute('data-bti-switch'));
     });
   });
   host.querySelectorAll('[data-bti-add]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      addSubPanel(btn.getAttribute('data-bti-add'));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pid = btn.getAttribute('data-bti-add');
+      collapsedBoardTreeIds.delete(pid);
+      addSubPanel(pid);
     });
   });
   host.querySelectorAll('[data-bti-del]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       deleteSubPanel(btn.getAttribute('data-bti-del'));
     });
   });
