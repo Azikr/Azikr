@@ -270,6 +270,8 @@ function applyPanelTransform() {
     svg.style.height = `${Math.round(lastPanelSvgH * panelZoom)}px`;
   }
   if (stage) stage.style.transform = `translate(${Math.round(panelPanX)}px, ${Math.round(panelPanY)}px)`;
+  const pzPct = Math.round((panelZoom / (panelBaseZoom || 1)) * 100);
+  document.querySelectorAll('[data-panel-zoom="fit"]').forEach(el => { el.textContent = `${pzPct}%`; });
 }
 
 function isForceLandscapeRotated() {

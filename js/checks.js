@@ -2050,6 +2050,170 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
 }
 
+// v106: Inline Circuit Editor in SLD right sidebar (opens when clicking any circuit on SLD — zero left-inspector needed!)
+function renderInlineCircuitEditor(circuitId) {
+  const host = document.getElementById('sld-smart-inline');
+  if (!host) return;
+  const cIdx = state.circuits.findIndex(c => c.id === circuitId);
+  if (cIdx === -1) {
+    if (host.getAttribute('data-inline-mode') === 'circuit') {
+      host.classList.add('hidden');
+      host.removeAttribute('data-inline-mode');
+    }
+    return;
+  }
+  const c = state.circuits[cIdx];
+  const is3pPanel = state.meta.systemType === '3P';
+  const is3pCirc = c.poles === '3P' || c.poles === '4P';
+  const iecTag = typeof getIecDeviceTag === 'function' ? getIecDeviceTag(c, cIdx) : `C${cIdx + 1}`;
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'circuit');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">${esc(iecTag)}</span>
+        <strong class="text-[11px] truncate">${esc(c.name || 'מעגל ' + (cIdx + 1))}</strong>
+      </div>
+      <button id="btn-ci-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שם / תיאור מעגל</label>
+      <input id="inp-ci-name" type="text" value="${esc(c.name || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">רכיב הגנה</label>
+        <select id="inp-ci-dev" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          ${['MCB', 'RCBO', 'Contactor', 'Timer', 'Reserve'].map(d => `<option value="${d}" ${c.device === d ? 'selected' : ''}>${d}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+        <select id="inp-ci-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+          ${['1P', '1P+N', '2P', '3P', '4P'].map(p => `<option value="${p}" ${c.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-1">
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">זרם (In)</label>
+        <select id="inp-ci-amps" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+          ${[6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(c.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">אופיין</label>
+        <select id="inp-ci-curve" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+          ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${(c.curve || 'C') === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">פאזה</label>
+        <select id="inp-ci-phase" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" ${is3pCirc || !is3pPanel ? 'disabled' : ''}>
+          ${is3pCirc
+            ? `<option value="3~" selected>3~</option>`
+            : (is3pPanel
+              ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${c.phase === ph ? 'selected' : ''}>${ph}</option>`).join('')
+              : `<option value="L1" selected>L1</option>`)}
+        </select>
+      </div>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שיוך לפחת</label>
+      <select id="inp-ci-rcd" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]" ${c.device === 'RCBO' ? 'disabled' : ''}>
+        <option value="none" ${!c.rcdGroupId || c.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
+        ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${c.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="grid grid-cols-3 gap-1">
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">גידים</label>
+        <select id="inp-ci-cores" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+          ${[2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.cores || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">חתך (mm²)</label>
+        <select id="inp-ci-cs" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+          ${[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50].map(s => `<option value="${s}" ${Number(c.crossSection) === s ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">הספק kW</label>
+        <input id="inp-ci-kw" type="number" step="0.1" min="0" max="200" value="${Number(c.kw || 0)}" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-1">
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג כבל</label>
+        <select id="inp-ci-ctype" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          ${['N2XY (XLPE)', 'NYM-J', 'H07V-U (בצינור)', 'N2XH (ללא הלוגן)'].map(t => `<option value="${esc(t)}" ${(c.cableType || '').startsWith(t.split(' ')[0]) ? 'selected' : ''}>${esc(t.split(' ')[0])}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
+        <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
+      </div>
+    </div>
+    <div class="pt-1 border-t border-[var(--border)] grid grid-cols-2 gap-1">
+      <button id="btn-ci-dup" type="button" class="py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">שכפל</button>
+      <button id="btn-ci-del" type="button" class="py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מעגל</button>
+    </div>
+  `;
+
+  const updC = (fn) => commitChange(() => fn(state.circuits[cIdx]));
+  document.getElementById('btn-ci-close').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    ui.selection = { kind: 'none', id: null };
+    renderAll();
+  });
+  document.getElementById('inp-ci-name').addEventListener('change', e => updC(x => x.name = e.target.value));
+  document.getElementById('inp-ci-dev').addEventListener('change', e => updC(x => {
+    x.device = e.target.value;
+    if (x.device === 'RCBO') x.rcdGroupId = 'none';
+  }));
+  document.getElementById('inp-ci-poles').addEventListener('change', e => updC(x => {
+    x.poles = e.target.value;
+    if (x.poles === '3P' || x.poles === '4P') { x.phase = '3~'; x.cores = 5; }
+    else { if (x.phase === '3~') x.phase = 'L1'; if (Number(x.cores) >= 4) x.cores = 3; }
+  }));
+  document.getElementById('inp-ci-amps').addEventListener('change', e => updC(x => x.amps = Number(e.target.value)));
+  document.getElementById('inp-ci-curve').addEventListener('change', e => updC(x => x.curve = e.target.value));
+  document.getElementById('inp-ci-phase').addEventListener('change', e => updC(x => x.phase = e.target.value));
+  document.getElementById('inp-ci-rcd').addEventListener('change', e => updC(x => {
+    x.rcdGroupId = e.target.value;
+    const grp = state.rcdGroups.find(g => g.id === x.rcdGroupId);
+    if (grp && grp.poles === '2P' && ['L1', 'L2', 'L3'].includes(grp.phase) && x.poles !== '3P' && x.poles !== '4P') {
+      x.phase = grp.phase;
+    }
+  }));
+  document.getElementById('inp-ci-cores').addEventListener('change', e => updC(x => x.cores = Number(e.target.value)));
+  document.getElementById('inp-ci-cs').addEventListener('change', e => updC(x => x.crossSection = Number(e.target.value)));
+  document.getElementById('inp-ci-kw').addEventListener('change', e => updC(x => x.kw = Math.max(0, parseFloat(e.target.value) || 0)));
+  document.getElementById('inp-ci-ctype').addEventListener('change', e => updC(x => x.cableType = e.target.value));
+  document.getElementById('inp-ci-len').addEventListener('change', e => updC(x => x.lengthM = Math.max(1, parseInt(e.target.value, 10) || 15)));
+  document.getElementById('btn-ci-dup').addEventListener('click', () => {
+    const copy = deepClone(state.circuits[cIdx]);
+    copy.id = uid('c');
+    copy.name = (copy.name || 'מעגל') + ' (עותק)';
+    commitChange(() => {
+      state.circuits.splice(cIdx + 1, 0, copy);
+      ui.selection = { kind: 'circuit', id: copy.id };
+    });
+    showToast('המעגל שוכפל');
+  });
+  document.getElementById('btn-ci-del').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    commitChange(() => {
+      state.circuits.splice(cIdx, 1);
+      ui.selection = { kind: 'none', id: null };
+    });
+    showToast('המעגל נמחק');
+  });
+}
+
 function renderChecksAndBOM(analysis) {
   // Mission 4: Field Installation & Commissioning Progress Summary Card
   const fieldCard = document.getElementById('checks-field-progress-card');

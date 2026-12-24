@@ -109,6 +109,12 @@ function selectEntity(kind, id, shouldOpenInspector) {
     if (sb) sb.classList.remove('is-collapsed');
     syncToolsToggleBtn();
     renderInlineRcdEditor(id);
+  } else if (kind === 'circuit' && ui.view === 'canvas' && typeof renderInlineCircuitEditor === 'function') {
+    closeInspector();
+    const sb = document.getElementById('sld-tools-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    syncToolsToggleBtn();
+    renderInlineCircuitEditor(id);
   } else if (kind === 'panel' && ui.view === 'canvas' && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
     const sb = document.getElementById('sld-tools-sidebar');
@@ -1819,6 +1825,111 @@ function applySldFontMm(mmVal, persist, rerender) {
   document.querySelectorAll('[data-sld-font="inc"]').forEach(b => b.addEventListener('click', incSld));
   document.querySelectorAll('[data-sld-font="reset"]').forEach(b => b.addEventListener('click', rstSld));
 })();
+
+// v106: CAD Status Bar Zoom/Fit Controls (SLD & DIN Panel)
+function zoomSldBy(factor) {
+  const vp = document.getElementById('cad-viewport');
+  if (!vp || typeof applyTransform !== 'function') return;
+  const prevZ = ui.zoom;
+  const nextZ = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, prevZ * factor));
+  if (Math.abs(nextZ - prevZ) < 0.0005) return;
+  const p = typeof zoomAroundCenter === 'function' ? zoomAroundCenter(vp, prevZ, nextZ, ui.panX, ui.panY) : { x: ui.panX, y: ui.panY };
+  ui.zoom = nextZ;
+  ui.panX = p.x;
+  ui.panY = p.y;
+  applyTransform();
+}
+function zoomPanelBy(factor) {
+  const vp = document.getElementById('panel-viewport');
+  if (!vp || typeof applyPanelTransform !== 'function') return;
+  const prevZ = panelZoom;
+  const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, prevZ * factor));
+  if (Math.abs(nextZ - prevZ) < 0.0005) return;
+  const p = typeof zoomAroundCenter === 'function' ? zoomAroundCenter(vp, prevZ, nextZ, panelPanX, panelPanY) : { x: panelPanX, y: panelPanY };
+  panelZoom = nextZ;
+  panelPanX = p.x;
+  panelPanY = p.y;
+  applyPanelTransform();
+}
+document.querySelectorAll('[data-sld-zoom="in"]').forEach(b => b.addEventListener('click', () => zoomSldBy(1.2)));
+document.querySelectorAll('[data-sld-zoom="out"]').forEach(b => b.addEventListener('click', () => zoomSldBy(1 / 1.2)));
+document.querySelectorAll('[data-sld-zoom="fit"]').forEach(b => b.addEventListener('click', () => { if (typeof fitToViewport === 'function') fitToViewport(); }));
+document.querySelectorAll('[data-panel-zoom="in"]').forEach(b => b.addEventListener('click', () => zoomPanelBy(1.2)));
+document.querySelectorAll('[data-panel-zoom="out"]').forEach(b => b.addEventListener('click', () => zoomPanelBy(1 / 1.2)));
+document.querySelectorAll('[data-panel-zoom="fit"]').forEach(b => b.addEventListener('click', () => { if (typeof fitPanelToViewport === 'function') fitPanelToViewport(); }));
+
+// v106: Engineering CAD Keyboard Shortcuts (Esc = close/deselect, Delete = delete selected, Ctrl+0 = Fit to screen)
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+
+  if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+    e.preventDefault();
+    if (ui.view === 'canvas' && typeof fitToViewport === 'function') fitToViewport();
+    else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
+    else if (ui.view === 'floorplan' && typeof fitFpToViewport === 'function') fitFpToViewport();
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    const inlineHost = document.getElementById('sld-smart-inline');
+    let closedSomething = false;
+    if (inlineHost && !inlineHost.classList.contains('hidden')) {
+      inlineHost.classList.add('hidden');
+      inlineHost.removeAttribute('data-inline-mode');
+      closedSomething = true;
+    }
+    const insp = document.getElementById('inspector-panel');
+    if (insp && !insp.classList.contains('hidden')) {
+      closeInspector();
+      closedSomething = true;
+    }
+    if (ui.selection && ui.selection.kind !== 'none') {
+      ui.selection = { kind: 'none', id: null };
+      closedSomething = true;
+    }
+    if (closedSomething) renderAll();
+    return;
+  }
+
+  if (!isTyping && (e.key === 'Delete' || e.key === 'Backspace') && (ui.view === 'canvas' || ui.view === 'panel')) {
+    if (!ui.selection || !ui.selection.id) return;
+    if (ui.selection.kind === 'circuit') {
+      const idx = state.circuits.findIndex(c => c.id === ui.selection.id);
+      if (idx !== -1) {
+        e.preventDefault();
+        const inlineHost = document.getElementById('sld-smart-inline');
+        if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'circuit') {
+          inlineHost.classList.add('hidden');
+          inlineHost.removeAttribute('data-inline-mode');
+        }
+        commitChange(() => {
+          state.circuits.splice(idx, 1);
+          ui.selection = { kind: 'none', id: null };
+        });
+        showToast('המעגל נמחק (Ctrl+Z לביטול)');
+      }
+    } else if (ui.selection.kind === 'rcd') {
+      const idx = state.rcdGroups.findIndex(g => g.id === ui.selection.id);
+      if (idx !== -1) {
+        e.preventDefault();
+        const delId = state.rcdGroups[idx].id;
+        const inlineHost = document.getElementById('sld-smart-inline');
+        if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'rcd') {
+          inlineHost.classList.add('hidden');
+          inlineHost.removeAttribute('data-inline-mode');
+        }
+        commitChange(() => {
+          state.rcdGroups.splice(idx, 1);
+          const fallback = state.rcdGroups[0] ? state.rcdGroups[0].id : 'none';
+          state.circuits.forEach(c => { if (c.rcdGroupId === delId) c.rcdGroupId = fallback; });
+          ui.selection = { kind: 'none', id: null };
+        });
+        showToast('קבוצת הפחת נמחקה (Ctrl+Z לביטול)');
+      }
+    }
+  }
+});
 
 let deferredInstallPrompt = null;
 const installBtn = document.getElementById('btn-install-pwa');

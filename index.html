@@ -567,159 +567,8 @@
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    #rot-select-list > * { flex-shrink: 0; }
 
-    /* Automatic 90-degree landscape rotation on portrait phones (no rotate prompt!) */
-    html.force-landscape-rot,
-    html.force-landscape-rot body {
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-    }
-    html.force-landscape-rot {
-      width: 100%;
-      height: 100%;
-    }
-    html.force-landscape-rot body {
-      position: fixed;
-      top: env(safe-area-inset-top, 0px);
-      left: calc(var(--fl-vw, 100%) - env(safe-area-inset-right, 0px));
-      width: calc(var(--fl-vh, 100%) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-      height: calc(var(--fl-vw, 100%) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-      transform-origin: 0 0;
-      transform: rotate(90deg);
-    }
-    html.force-landscape-rot .sld-sidebar,
-    html.force-landscape-rot #inspector-body,
-    html.force-landscape-rot #rot-select-list,
-    html.force-landscape-rot #export-dropdown,
-    html.force-landscape-rot #view-checks,
-    html.force-landscape-rot #view-boq,
-    html.force-landscape-rot #view-ev,
-    html.force-landscape-rot #view-table .overflow-auto,
-    html.force-landscape-rot #checks-list,
-    html.force-landscape-rot #fp-checks-list,
-    html.force-landscape-rot #wall-elev-host,
-    html.force-landscape-rot #phase-balance-body,
-    html.force-landscape-rot #quote-modal-body {
-      touch-action: none;
-    }
-    html.force-landscape-rot #export-dropdown {
-      max-height: calc(var(--fl-vw, 100vw) - 52px) !important;
-      padding-top: 4px;
-      padding-bottom: 4px;
-    }
-    html.force-landscape-rot #export-dropdown button {
-      padding-top: 6px;
-      padding-bottom: 6px;
-    }
-    #rot-select-list > * {
-      flex-shrink: 0;
-    }
-    html.force-landscape-rot .header-shell {
-      flex-wrap: nowrap;
-      height: 40px;
-      padding: 0 6px;
-      gap: 4px;
-    }
-    html.force-landscape-rot .header-brand {
-      order: 1;
-      flex: 0 0 auto;
-      height: auto;
-      padding: 0;
-      gap: 4px;
-    }
-    html.force-landscape-rot .header-brand #btn-toggle-tools {
-      height: 28px;
-      padding: 0 6px !important;
-    }
-    html.force-landscape-rot .header-brand > div.rounded-lg {
-      width: 26px !important;
-      height: 26px !important;
-    }
-    html.force-landscape-rot .header-brand h1,
-    html.force-landscape-rot #header-subtitle {
-      display: none;
-    }
-    html.force-landscape-rot .header-nav {
-      order: 2;
-      width: auto;
-      flex: 1 1 auto;
-      min-width: 0;
-      height: 100%;
-      border-top: none;
-      padding: 0;
-      gap: 0;
-      justify-content: safe center;
-    }
-    html.force-landscape-rot .header-nav .view-tab {
-      height: 100%;
-      padding: 0 5px;
-      font-size: 10.5px;
-      gap: 3px;
-    }
-    html.force-landscape-rot .header-nav .view-tab .tab-icon {
-      display: none;
-    }
-    html.force-landscape-rot .header-actions {
-      order: 3;
-      height: auto;
-      padding: 0;
-      gap: 3px;
-    }
-    html.force-landscape-rot .header-actions .icon-btn {
-      height: 28px;
-      padding: 0 6px !important;
-      font-size: 11px;
-    }
-    html.force-landscape-rot .header-actions .desk-only,
-    html.force-landscape-rot .header-undo-group,
-    html.force-landscape-rot .cad-hint-chip {
-      display: none !important;
-    }
-    html.force-landscape-rot .header-actions .mob-only {
-      display: inline !important;
-    }
-    html.force-landscape-rot #view-canvas > footer,
-    html.force-landscape-rot #view-panel > footer,
-    html.force-landscape-rot #view-floorplan > footer {
-      height: 26px !important;
-    }
-
-    /* v71: Component Library drawer */
-    .lib-drawer {
-      position: absolute; top: 8px; right: 8px; bottom: 8px; z-index: 25;
-      width: 268px; max-width: calc(100% - 16px);
-      display: flex; flex-direction: column; gap: 6px; padding: 8px;
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      box-shadow: 0 12px 32px rgba(15,23,42,0.22); font-size: 11.5px;
-    }
-    .lib-drawer.hidden { display: none; }
-    .lib-head { display: flex; align-items: center; justify-content: space-between; }
-    .lib-close { height: 26px; padding: 0 9px; border-radius: 7px; background: var(--secondary); font-weight: 700; }
-    .lib-search { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font-size: 12px; }
-    .lib-search:focus { outline: none; box-shadow: 0 0 0 2px var(--primary); }
-    .lib-hint { font-size: 10px; color: var(--muted-foreground); }
-    .lib-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
-    .lib-cat-title { font-size: 10.5px; font-weight: 800; color: var(--muted-foreground); text-transform: uppercase; padding: 2px 2px 4px; display: flex; gap: 6px; align-items: center; }
-    .lib-cat-count { font-family: monospace; font-size: 9.5px; padding: 0 5px; border-radius: 999px; background: var(--secondary); }
-    .lib-cat { display: flex; flex-direction: column; gap: 4px; }
-    .lib-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: right; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); cursor: pointer; transition: background .12s, border-color .12s; }
-    .lib-item:hover { background: var(--secondary); border-color: var(--primary); }
-    .lib-item:active { transform: scale(0.99); }
-    .lib-item[draggable="true"] { cursor: grab; }
-    .lib-item.is-on { border-color: var(--success); }
-    .lib-item.is-on .lib-item-spec b { color: var(--success); }
-    .lib-item-name { font-weight: 700; font-size: 12px; }
-    .lib-item-spec { font-size: 10px; color: var(--muted-foreground); font-family: monospace; }
-    .lib-used { color: var(--primary); }
-    .lib-empty { padding: 16px 6px; text-align: center; color: var(--muted-foreground); }
-    .lib-foot { font-size: 9.5px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 5px; }
-    .cad-viewport.lib-drop-target { outline: 3px dashed var(--primary); outline-offset: -6px; }
-    html.field-mode .lib-item { padding: 9px 10px; }
-    @media (max-height: 500px) {
-      .lib-drawer { width: 240px; top: 4px; bottom: 4px; right: 4px; padding: 6px; gap: 4px; }
-      .lib-foot { display: none; }
-    }
     /* v71: Project Booklet modal */
     .bk-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }
     @media (max-width: 640px) { .bk-grid { grid-template-columns: 1fr; } }
@@ -1150,6 +999,13 @@
                 <button type="button" data-ui-font="dec" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A-</button>
                 <button type="button" data-ui-font="reset" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
                 <button type="button" data-ui-font="inc" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A+</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1" role="group" aria-label="זום והתאמה למסך">
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-sld-zoom="out" title="הרחק זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">−</button>
+                <button type="button" data-sld-zoom="fit" title="התאם גיליון למסך (Ctrl+0)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:36px;">100%</button>
+                <button type="button" data-sld-zoom="in" title="קרב זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
               </div>
             </div>
           </div>
@@ -1814,6 +1670,13 @@
                 <button type="button" data-ui-font="dec" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A-</button>
                 <button type="button" data-ui-font="reset" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:38px;">2.5mm</button>
                 <button type="button" data-ui-font="inc" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10px;">A+</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 text-[var(--foreground)]" role="group" aria-label="זום והתאמה למסך">
+              <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:22px; border-radius:4px;">
+                <button type="button" data-panel-zoom="out" title="הרחק זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">−</button>
+                <button type="button" data-panel-zoom="fit" title="התאם לוח למסך (Ctrl+0)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:9.5px; min-width:36px;">100%</button>
+                <button type="button" data-panel-zoom="in" title="קרב זום" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:10.5px;">+</button>
               </div>
             </div>
           </div>

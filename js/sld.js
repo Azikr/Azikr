@@ -1285,6 +1285,8 @@ function applyTransform() {
     svg.style.height = `${sh}px`;
   }
   stage.style.transform = `translate(${Math.round(ui.panX)}px, ${Math.round(ui.panY)}px)`;
+  const zPct = Math.round((ui.zoom / (sldBaseZoom || 1)) * 100);
+  document.querySelectorAll('[data-sld-zoom="fit"]').forEach(el => { el.textContent = `${zPct}%`; });
 }
 
 function fitToViewport() {
