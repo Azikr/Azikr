@@ -874,7 +874,7 @@
       min-height: 0;
       border-left: 1px solid var(--border);
       background: var(--card);
-      overflow: hidden;
+      overflow: visible;
       flex-shrink: 0;
     }
     #app-right-rail.is-collapsed { display: none !important; }
@@ -1087,84 +1087,6 @@
     <!-- Compact Single-Line Actions (Never Wraps!) -->
     <div class="header-actions">
       <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">התקן</button>
-      <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
-        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      </button>
-
-      <!-- Export Dropdown -->
-      <div class="relative">
-        <button id="btn-export-menu" title="קובץ, ייצוא והדפסה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="desk-only">קובץ / ייצוא</span>
-          <span class="text-[10px]">▾</span>
-        </button>
-        <div id="export-dropdown" class="hidden absolute left-0 mt-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="width:252px; max-height:calc(100vh - 60px); overscroll-behavior:contain;">
-          <button id="act-open-projects" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-            <span>📂 פרויקטים ותבניות לוח</span>
-            <span id="export-saved-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] font-mono ltr-num">0</span>
-          </button>
-          <button id="act-save-to-library" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>💾 שמור לספריית הפרויקטים</span>
-            <span class="text-[var(--muted-foreground)]" style="font-size:10px;">במכשיר</span>
-          </button>
-          <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הורד שרטוט SVG</span>
-            <span class="text-[var(--muted-foreground)]" style="font-size:10.5px;">וקטורי</span>
-          </button>
-          <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>ייצוא AutoCAD (לשונית פעילה)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
-          </button>
-          <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הורד תמונה PNG</span>
-            <span class="text-[var(--muted-foreground)] font-mono">HD</span>
-          </button>
-          <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>שתף שרטוט (WhatsApp)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
-          </button>
-          <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>הדפסה / PDF (מסך נוכחי)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">A4</span>
-          </button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-print-stickers" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
-            <span>🏷️ מדבקות לוח 1:1 (17.5 מ״מ)</span>
-            <span class="text-[var(--muted-foreground)] font-mono">PDF</span>
-          </button>
-          <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-            <span>תיק הגשה לבודק (SI 61439)</span>
-            <span class="font-mono">PDF</span>
-          </button>
-          <button id="act-print-booklet" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
-            <span>📘 חוברת פרויקט (שער + גיליונות)</span>
-            <span class="font-mono">PDF</span>
-          </button>
-          <button id="act-open-inspection" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
-            <span>📋 פרוטוקול בדיקת מתקן</span>
-            <span class="text-[var(--muted-foreground)] font-mono">בודק</span>
-          </button>
-          <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
-            <span>הצעת מחיר ללקוח (ללא עלויות)</span>
-            <span class="font-mono">PDF</span>
-          </button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-export-boq-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>📊 ייצוא כתב כמויות</span>
-            <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
-          </button>
-          <button id="act-export-sched-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
-            <span>📋 ייצוא טבלת מעגלים</span>
-            <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
-          </button>
-          <div class="my-1 border-t border-[var(--border)]"></div>
-          <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
-          <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
-        </div>
-        <input id="input-load-json" type="file" accept=".json" class="hidden" />
-      </div>
     </div>
   </header>
 
@@ -1344,6 +1266,88 @@
         <input id="input-fp-bg" type="file" accept="image/*" class="hidden" />
         <div id="fp-inline-dock" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] flex flex-col min-h-0"></div>
       </aside>
+
+      <!-- v127: File/Export Menu + Theme Toggle docked cleanly below ניהול פרויקט across all views -->
+      <div id="right-rail-footer-actions" class="mt-auto shrink-0 border-t border-[var(--border)] bg-[var(--card)] p-1.5 flex items-center gap-1.5">
+        <div class="relative flex-1 min-w-0">
+          <button id="btn-export-menu" type="button" title="קובץ, ייצוא והדפסה" class="icon-btn w-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] justify-between px-2">
+            <span class="inline-flex items-center gap-1.5 min-w-0">
+              <svg class="tab-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="truncate">קובץ / ייצוא</span>
+            </span>
+            <span class="text-[10px] shrink-0">▴</span>
+          </button>
+          <div id="export-dropdown" class="hidden absolute right-0 mb-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-50 text-xs overflow-y-auto no-scrollbar" style="bottom:100%; width:252px; max-height:calc(100vh - 96px); overscroll-behavior:contain;">
+            <button id="act-open-projects" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+              <span>📂 פרויקטים ותבניות לוח</span>
+              <span id="export-saved-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--secondary)] font-mono ltr-num">0</span>
+            </button>
+            <button id="act-save-to-library" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>💾 שמור לספריית הפרויקטים</span>
+              <span class="text-[var(--muted-foreground)]" style="font-size:10px;">במכשיר</span>
+            </button>
+            <button id="act-new-empty" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">קובץ חדש (ריק)</button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-export-svg" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הורד שרטוט SVG</span>
+              <span class="text-[var(--muted-foreground)]" style="font-size:10.5px;">וקטורי</span>
+            </button>
+            <button id="act-export-dxf" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>ייצוא AutoCAD (לשונית פעילה)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">DXF</span>
+            </button>
+            <button id="act-export-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הורד תמונה PNG</span>
+              <span class="text-[var(--muted-foreground)] font-mono">HD</span>
+            </button>
+            <button id="act-share-png" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>שתף שרטוט (WhatsApp)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">PNG</span>
+            </button>
+            <button id="act-print" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>הדפסה / PDF (מסך נוכחי)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">A4</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-print-stickers" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
+              <span>🏷️ מדבקות לוח 1:1 (17.5 מ״מ)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">PDF</span>
+            </button>
+            <button id="act-print-dossier" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+              <span>תיק הגשה לבודק (SI 61439)</span>
+              <span class="font-mono">PDF</span>
+            </button>
+            <button id="act-print-booklet" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--primary)]">
+              <span>📘 חוברת פרויקט (שער + גיליונות)</span>
+              <span class="font-mono">PDF</span>
+            </button>
+            <button id="act-open-inspection" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold">
+              <span>📋 פרוטוקול בדיקת מתקן</span>
+              <span class="text-[var(--muted-foreground)] font-mono">בודק</span>
+            </button>
+            <button id="act-print-quote" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between font-semibold text-[var(--success)]">
+              <span>הצעת מחיר ללקוח (ללא עלויות)</span>
+              <span class="font-mono">PDF</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-export-boq-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>📊 ייצוא כתב כמויות</span>
+              <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
+            </button>
+            <button id="act-export-sched-csv" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)] flex items-center justify-between">
+              <span>📋 ייצוא טבלת מעגלים</span>
+              <span class="text-[var(--muted-foreground)] font-mono">Excel/CSV</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="act-save-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">שמור פרויקט (JSON)</button>
+            <button id="act-load-json" class="w-full text-right px-3 py-2 hover:bg-[var(--secondary)]">טען פרויקט (JSON)</button>
+          </div>
+          <input id="input-load-json" type="file" accept=".json" class="hidden" />
+        </div>
+        <button id="btn-theme-toggle" type="button" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] shrink-0" style="padding:0 8px;">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
     </aside>
 
     <!-- Main Left/Center Area -->
