@@ -350,7 +350,7 @@ function exportBoqCSV() {
   ];
   const csv = '\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n');
   const safeName = String(m.panelName || 'boq').replace(/[^\w\u0590-\u05FF-]+/g, '_');
-  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `azikr_boq_${safeName}.csv`);
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `razcad_boq_${safeName}.csv`);
   showToast('כתב הכמויות יוצא לקובץ Excel / CSV בהצלחה!');
 }
 
@@ -391,7 +391,7 @@ function exportScheduleCSV() {
   ];
   const csv = '\uFEFF' + lines.map(row => row.map(csvCell).join(',')).join('\r\n');
   const safeName = String(m.panelName || 'schedule').replace(/[^\w\u0590-\u05FF-]+/g, '_');
-  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `azikr_circuits_${safeName}.csv`);
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `razcad_circuits_${safeName}.csv`);
   showToast('טבלת המעגלים יוצאה לקובץ Excel / CSV בהצלחה!');
 }
 
@@ -1180,7 +1180,7 @@ document.getElementById('act-export-dxf').addEventListener('click', () => {
   }
   const dxf = generateProjectDXF();
   const flName = (ensureFloorPlan().name || 'floorplan').replace(/\s+/g, '_');
-  downloadBlob(new Blob([dxf], { type: 'application/dxf;charset=utf-8' }), `azikr_${flName}.dxf`);
+  downloadBlob(new Blob([dxf], { type: 'application/dxf;charset=utf-8' }), `razcad_${flName}.dxf`);
   showToast('קובץ AutoCAD (.dxf) יוצא בהצלחה בשכבות תקניות!');
 });
 document.getElementById('act-export-png').addEventListener('click', exportPNG);

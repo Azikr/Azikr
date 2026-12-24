@@ -1168,7 +1168,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const thP = (analysis && analysis.thermal) || calculatePanelThermal(analysis ? analysis.maxPhaseDemand : 0, analysis ? analysis.totalKw : 0);
   const fy = svgH - 11;
   parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • פיזור חום ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W • פסי אפס: ${termSpec.neutralBars.length} • מומלץ: ${layout.recSize}M</text>`);
-  parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">Azikr CAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
+  parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">RazCAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
   parts.push(`</svg>`);
   return parts.join('');
 }

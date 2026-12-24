@@ -257,7 +257,7 @@ function bookletTitleBlockHTML(meta, sheetTitle, sheetNo, total) {
       <td style="${cell}width:20%;"><span style="${lab}">לקוח / כתובת</span><span style="${val}">${esc(meta.clientName || '—')}</span><span style="${lab}">${esc(meta.siteAddress || '—')}</span></td>
       <td style="${cell}width:24%;"><span style="${lab}">שם הגיליון</span><span style="${val}">${esc(sheetTitle)}</span></td>
       <td style="${cell}width:14%;"><span style="${lab}">מתכנן / רישיון</span><span style="${val}">${esc(meta.designer || '—')}</span><span style="${lab}">${esc(meta.designerLicense || '')}</span></td>
-      <td style="${cell}width:18%;"><span style="${lab}">מס׳ שרטוט • מהדורה • תאריך</span><span style="${val}font-family:monospace;direction:ltr;text-align:right;">${esc(bookletDrawingNo(meta, sheetNo))} • Rev ${esc(meta.rev)}</span><span style="${lab}direction:ltr;text-align:right;font-family:monospace;">${esc(meta.date)} • גיליון ${sheetNo}/${total} • Azikr CAD</span></td>
+      <td style="${cell}width:18%;"><span style="${lab}">מס׳ שרטוט • מהדורה • תאריך</span><span style="${val}font-family:monospace;direction:ltr;text-align:right;">${esc(bookletDrawingNo(meta, sheetNo))} • Rev ${esc(meta.rev)}</span><span style="${lab}direction:ltr;text-align:right;font-family:monospace;">${esc(meta.date)} • גיליון ${sheetNo}/${total} • RazCAD</span></td>
     </tr>
   </table>`;
 }
@@ -660,7 +660,7 @@ function exportActiveViewDXF(forceView) {
   const src = getViewSchematicSVG(view);
   const { bytes, stats } = svgMarkupToDXF(src.svg, src.prefix);
   const proj = String(state.meta.projectName || 'project').replace(/[\\/:*?"<>|\s]+/g, '_');
-  downloadBlob(new Blob([bytes], { type: 'application/dxf;charset=windows-1255' }), `azikr_${src.prefix.toLowerCase()}_${proj}.dxf`);
+  downloadBlob(new Blob([bytes], { type: 'application/dxf;charset=windows-1255' }), `razcad_${src.prefix.toLowerCase()}_${proj}.dxf`);
   showToast(`📐 ${src.label} יוצאה ל-AutoCAD (DXF): ${stats.lines + stats.polylines} קווים • ${stats.circles} עיגולים • ${stats.texts} טקסטים`);
   return stats;
 }
