@@ -24,11 +24,13 @@ function openRightRail() {
 
 function syncToolsToggleBtn() {
   const btn = document.getElementById('btn-toggle-tools');
-  if (!btn) return;
+  const reopen = document.getElementById('btn-rail-reopen');
   const sb = getActiveToolsSidebar();
+  const isOpen = Boolean(sb && !sb.classList.contains('is-collapsed'));
+  if (reopen) reopen.classList.toggle('hidden', isOpen);
+  if (!btn) return;
   btn.classList.toggle('hidden', !sb);
   if (!sb) return;
-  const isOpen = !sb.classList.contains('is-collapsed');
   btn.style.borderColor = isOpen ? 'var(--primary)' : '';
   btn.style.color = isOpen ? 'var(--primary)' : '';
 }
@@ -1306,7 +1308,8 @@ document.getElementById('btn-copy-fp-boq').addEventListener('click', () => {
 });
 
 // Right-side tools sidebar toggle (Desktop collapsible + Mobile right drawer)
-document.getElementById('btn-toggle-tools').addEventListener('click', toggleToolsSidebar);
+document.getElementById('btn-toggle-tools')?.addEventListener('click', toggleToolsSidebar);
+document.getElementById('btn-rail-reopen')?.addEventListener('click', toggleToolsSidebar);
 document.getElementById('tools-drawer-backdrop').addEventListener('click', () => {
   closeMobileToolsDrawer();
   if (!isDockedDesktopLayout()) closeInspector();
