@@ -955,11 +955,11 @@
       <button id="btn-theme-toggle" title="החלף מצב בהיר/כהה" class="icon-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="padding:0 8px;">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <!-- v99: UI Font Scale (A- / 100% / A+) -->
-      <div class="header-font-group flex items-center border border-[var(--border)] bg-[var(--card)] overflow-hidden shrink-0" style="height:30px; border-radius:4px;" role="group" aria-label="גודל גופן ממשק">
-        <button id="btn-ui-font-dec" type="button" title="הקטן גופן ממשק" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A-</button>
-        <button id="btn-ui-font-reset" type="button" title="אפס גודל גופן ממשק ל-100%" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors" style="font-size:10px; min-width:34px;">100%</button>
-        <button id="btn-ui-font-inc" type="button" title="הגדל גופן ממשק" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A+</button>
+      <!-- v101: UI Font Height in ISO 3098 mm (A- / 2.5mm / A+) -->
+      <div class="header-font-group flex items-center border border-[var(--border)] bg-[var(--card)] overflow-hidden shrink-0" style="height:30px; border-radius:4px;" role="group" aria-label="גובה גופן ממשק (מ״מ)">
+        <button id="btn-ui-font-dec" type="button" title="הקטן גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A-</button>
+        <button id="btn-ui-font-reset" type="button" title="אפס גובה גופן ממשק לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors" style="font-size:10px; min-width:42px;">2.5mm</button>
+        <button id="btn-ui-font-inc" type="button" title="הגדל גובה גופן ממשק (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)] transition-colors" style="font-size:11px;">A+</button>
       </div>
       <div class="header-undo-group hidden sm:flex items-center border border-[var(--border)] rounded-lg overflow-hidden" style="height:32px;">
         <button id="btn-undo" title="בטל (Ctrl+Z)" class="px-2 h-full text-xs hover:bg-[var(--secondary)] disabled:opacity-35 transition-colors">↩</button>
@@ -1114,13 +1114,13 @@
               <button type="button" id="btn-sld-mode-full" title="תצוגה מלאה כולל טבלת נתונים מתחת לשרטוט" class="fp-grid-btn is-active">מלא</button>
               <button type="button" id="btn-sld-mode-compact" title="תצוגה קומפקטית נקייה ללא טבלה" class="fp-grid-btn">קומפקטי</button>
             </div>
-            <!-- v99: SLD Drawing Text Font Scale (- / 100% / +) -->
-            <div class="flex items-center justify-between gap-1 mt-1.5" role="group" aria-label="גודל גופן בשרטוט SLD">
+            <!-- v101: SLD Drawing Text Height in ISO 3098 mm (- / 2.5mm / +) -->
+            <div class="flex items-center justify-between gap-1 mt-1.5" role="group" aria-label="גובה גופן בשרטוט SLD (מ״מ)">
               <span class="text-[10.5px] text-[var(--muted-foreground)] font-semibold">גופן שרטוט</span>
               <div class="flex items-center border border-[var(--border)] bg-[var(--background)] overflow-hidden" style="height:24px; border-radius:4px;">
-                <button id="btn-sld-font-dec" type="button" title="הקטן גופן בשרטוט SLD" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
-                <button id="btn-sld-font-reset" type="button" title="אפס גודל גופן שרטוט ל-100%" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:34px;">100%</button>
-                <button id="btn-sld-font-inc" type="button" title="הגדל גופן בשרטוט SLD" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
+                <button id="btn-sld-font-dec" type="button" title="הקטן גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">−</button>
+                <button id="btn-sld-font-reset" type="button" title="אפס גובה גופן שרטוט לתקני 2.5mm (ISO 3098)" class="px-1 h-full font-mono ltr-num border-x border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)]" style="font-size:10px; min-width:42px;">2.5mm</button>
+                <button id="btn-sld-font-inc" type="button" title="הגדל גובה גופן בשרטוט (mm)" class="px-1.5 h-full font-bold hover:bg-[var(--secondary)]" style="font-size:11px;">+</button>
               </div>
             </div>
             <!-- v97: Docked Multi-Sheet SLD Navigation inside right sidebar (never covers drawing!) -->

@@ -1731,63 +1731,79 @@ if (themeBtn) {
   });
 }
 
-// v99: Dual Font Scale Controls — Global UI (85%–130%) & SLD Drawing Text (80%–125%)
-const UI_FONT_KEY = 'sld_ui_font_scale';
-const SLD_FONT_KEY = 'sld_svg_font_scale';
-function clampFontScale(val, min, max) {
-  return Math.round(Math.max(min, Math.min(max, val)) * 100) / 100;
-}
-function applyUiFontScale(scale, persist) {
-  const s = clampFontScale(scale, 0.85, 1.30);
-  document.documentElement.style.setProperty('--ui-font-scale', String(s));
-  const lbl = document.getElementById('btn-ui-font-reset');
-  if (lbl) lbl.textContent = `${Math.round(s * 100)}%`;
-  if (persist) {
-    try { localStorage.setItem(UI_FONT_KEY, String(s)); } catch (_) {}
+// v101: Dual CAD Font Height Controls in ISO 3098 mm (2.5mm standard = 1.00x)
+const UI_FONT_MM_KEY = 'sld_ui_font_mm';
+const SLD_FONT_MM_KEY = 'sld_svg_font_mm';
+const UI_FONT_MM_STEPS = [2.0, 2.2, 2.5, 2.8, 3.0, 3.2];
+const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5];
+const FONT_MM_DEFAULT = 2.5;
+
+function nearestFontStep(val, steps) {
+  let best = steps[0];
+  let bestDiff = Math.abs(val - best);
+  for (let i = 1; i < steps.length; i++) {
+    const d = Math.abs(val - steps[i]);
+    if (d < bestDiff) { bestDiff = d; best = steps[i]; }
   }
-  return s;
+  return best;
 }
-function applySldFontScale(scale, persist, rerender) {
-  const s = clampFontScale(scale, 0.80, 1.25);
-  window._sldFontScale = s;
-  const lbl = document.getElementById('btn-sld-font-reset');
-  if (lbl) lbl.textContent = `${Math.round(s * 100)}%`;
+function applyUiFontMm(mmVal, persist) {
+  const mm = nearestFontStep(mmVal, UI_FONT_MM_STEPS);
+  const scale = Math.round((mm / FONT_MM_DEFAULT) * 1000) / 1000;
+  document.documentElement.style.setProperty('--ui-font-scale', String(scale));
+  const lbl = document.getElementById('btn-ui-font-reset');
+  if (lbl) lbl.textContent = `${mm.toFixed(1)}mm`;
   if (persist) {
-    try { localStorage.setItem(SLD_FONT_KEY, String(s)); } catch (_) {}
+    try { localStorage.setItem(UI_FONT_MM_KEY, String(mm)); } catch (_) {}
+  }
+  return mm;
+}
+function applySldFontMm(mmVal, persist, rerender) {
+  const mm = nearestFontStep(mmVal, SLD_FONT_MM_STEPS);
+  const scale = Math.round((mm / FONT_MM_DEFAULT) * 1000) / 1000;
+  window._sldFontScale = scale;
+  const lbl = document.getElementById('btn-sld-font-reset');
+  if (lbl) lbl.textContent = `${mm.toFixed(1)}mm`;
+  if (persist) {
+    try { localStorage.setItem(SLD_FONT_MM_KEY, String(mm)); } catch (_) {}
   }
   if (rerender && typeof renderAll === 'function') renderAll();
-  return s;
+  return mm;
 }
 (function initFontScaleControls() {
-  let savedUi = 1;
-  let savedSld = 1;
+  let savedUi = FONT_MM_DEFAULT;
+  let savedSld = FONT_MM_DEFAULT;
   try {
-    const u = parseFloat(localStorage.getItem(UI_FONT_KEY));
-    if (isFinite(u) && u >= 0.85 && u <= 1.30) savedUi = u;
-    const d = parseFloat(localStorage.getItem(SLD_FONT_KEY));
-    if (isFinite(d) && d >= 0.80 && d <= 1.25) savedSld = d;
+    const u = parseFloat(localStorage.getItem(UI_FONT_MM_KEY));
+    if (isFinite(u) && u >= 1.5 && u <= 4.0) savedUi = u;
+    const d = parseFloat(localStorage.getItem(SLD_FONT_MM_KEY));
+    if (isFinite(d) && d >= 1.5 && d <= 4.0) savedSld = d;
   } catch (_) {}
-  let curUi = applyUiFontScale(savedUi, false);
-  let curSld = applySldFontScale(savedSld, false, Math.abs(savedSld - 1) > 0.001);
+  let curUi = applyUiFontMm(savedUi, false);
+  let curSld = applySldFontMm(savedSld, false, Math.abs(savedSld - FONT_MM_DEFAULT) > 0.01);
 
   document.getElementById('btn-ui-font-dec')?.addEventListener('click', () => {
-    curUi = applyUiFontScale(curUi - 0.05, true);
+    const idx = UI_FONT_MM_STEPS.indexOf(curUi);
+    if (idx > 0) curUi = applyUiFontMm(UI_FONT_MM_STEPS[idx - 1], true);
   });
   document.getElementById('btn-ui-font-inc')?.addEventListener('click', () => {
-    curUi = applyUiFontScale(curUi + 0.05, true);
+    const idx = UI_FONT_MM_STEPS.indexOf(curUi);
+    if (idx >= 0 && idx < UI_FONT_MM_STEPS.length - 1) curUi = applyUiFontMm(UI_FONT_MM_STEPS[idx + 1], true);
   });
   document.getElementById('btn-ui-font-reset')?.addEventListener('click', () => {
-    curUi = applyUiFontScale(1, true);
+    curUi = applyUiFontMm(FONT_MM_DEFAULT, true);
   });
 
   document.getElementById('btn-sld-font-dec')?.addEventListener('click', () => {
-    curSld = applySldFontScale(curSld - 0.05, true, true);
+    const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
+    if (idx > 0) curSld = applySldFontMm(SLD_FONT_MM_STEPS[idx - 1], true, true);
   });
   document.getElementById('btn-sld-font-inc')?.addEventListener('click', () => {
-    curSld = applySldFontScale(curSld + 0.05, true, true);
+    const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
+    if (idx >= 0 && idx < SLD_FONT_MM_STEPS.length - 1) curSld = applySldFontMm(SLD_FONT_MM_STEPS[idx + 1], true, true);
   });
   document.getElementById('btn-sld-font-reset')?.addEventListener('click', () => {
-    curSld = applySldFontScale(1, true, true);
+    curSld = applySldFontMm(FONT_MM_DEFAULT, true, true);
   });
 })();
 
