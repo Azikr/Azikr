@@ -1352,9 +1352,12 @@ function renderInlinePhaseBalance() {
       sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
     }
   }
-  const sb = host.closest('.sld-sidebar');
-  if (sb) sb.classList.remove('is-collapsed');
-  if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+  if (typeof openRightRail === 'function') openRightRail();
+  else {
+    const sb = host.closest('.sld-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+  }
 
   const an = analyzePanel();
   const l1 = an.phaseAmpsDemand.L1 || 0;
@@ -1451,9 +1454,12 @@ function renderInlineBoardTree() {
       sldSvg.querySelectorAll('.sld-circ-selected').forEach(el => el.classList.remove('sld-circ-selected'));
     }
   }
-  const sb = host.closest('.sld-sidebar');
-  if (sb) sb.classList.remove('is-collapsed');
-  if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+  if (typeof openRightRail === 'function') openRightRail();
+  else {
+    const sb = host.closest('.sld-sidebar');
+    if (sb) sb.classList.remove('is-collapsed');
+    if (typeof syncToolsToggleBtn === 'function') syncToolsToggleBtn();
+  }
 
   const boards = getBoardsInTreeOrder(ensureProjectBoards());
   syncActiveBoardIntoList();

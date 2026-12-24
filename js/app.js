@@ -13,10 +13,13 @@ function isDockedDesktopLayout() {
 }
 
 function getActiveToolsSidebar() {
-  if (ui.view === 'canvas') return document.getElementById('sld-tools-sidebar');
-  if (ui.view === 'panel') return document.getElementById('panel-tools-sidebar');
-  if (ui.view === 'floorplan') return document.getElementById('fp-tools-sidebar');
-  return null;
+  return document.getElementById('app-right-rail');
+}
+
+function openRightRail() {
+  const rail = document.getElementById('app-right-rail');
+  if (rail) rail.classList.remove('is-collapsed');
+  syncToolsToggleBtn();
 }
 
 function syncToolsToggleBtn() {
@@ -122,7 +125,7 @@ function openInspector() {
       sb.classList.add('has-inline-dock');
       sb.classList.remove('is-collapsed');
     }
-    syncToolsToggleBtn();
+    openRightRail();
     setTimeout(() => { try { dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (p) {
     if (content && content.parentElement !== p) p.appendChild(content);
@@ -163,27 +166,20 @@ function closeInspector() {
 function selectEntity(kind, id, shouldOpenInspector) {
   ui.selection = { kind, id };
   const isInlineBoardView = ui.view === 'canvas' || ui.view === 'panel';
-  const activeSbId = ui.view === 'panel' ? 'panel-tools-sidebar' : 'sld-tools-sidebar';
   const activeHostId = ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline';
   if (kind === 'rcd' && isInlineBoardView && typeof renderInlineRcdEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById(activeSbId);
-    if (sb) sb.classList.remove('is-collapsed');
-    syncToolsToggleBtn();
+    openRightRail();
     renderInlineRcdEditor(id);
     setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'circuit' && isInlineBoardView && typeof renderInlineCircuitEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById(activeSbId);
-    if (sb) sb.classList.remove('is-collapsed');
-    syncToolsToggleBtn();
+    openRightRail();
     renderInlineCircuitEditor(id);
     setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'panel' && isInlineBoardView && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
-    const sb = document.getElementById(activeSbId);
-    if (sb) sb.classList.remove('is-collapsed');
-    syncToolsToggleBtn();
+    openRightRail();
     renderInlinePanelEditor();
     setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (shouldOpenInspector) {
@@ -205,19 +201,21 @@ function setView(viewName) {
       else el.classList.add('hidden');
     }
   });
+  // Show the matching tool panel inside unified #app-right-rail
+  document.getElementById('sld-tools-sidebar')?.classList.toggle('hidden', viewName !== 'canvas');
+  document.getElementById('panel-tools-sidebar')?.classList.toggle('hidden', viewName !== 'panel');
+  document.getElementById('fp-tools-sidebar')?.classList.toggle('hidden', viewName !== 'floorplan');
+
   syncToolsToggleBtn();
   syncInspectorToggleBtn();
   syncRightSidebarActiveState();
+  const activeTitleEl = document.getElementById('right-rail-active-title');
   document.querySelectorAll('.view-tab').forEach(btn => {
     const active = btn.getAttribute('data-view') === viewName;
     btn.classList.toggle('is-active', active);
-    if (active) {
-      const nav = btn.closest('nav');
-      if (viewName === 'canvas' && nav) {
-        nav.scrollLeft = 0;
-      } else if (btn.scrollIntoView) {
-        try { btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); } catch (e) {}
-      }
+    if (active && activeTitleEl) {
+      const fullLbl = btn.querySelector('.tab-lbl-full');
+      activeTitleEl.textContent = fullLbl ? fullLbl.textContent : (btn.getAttribute('title') || '');
     }
   });
   if (viewName === 'canvas') setTimeout(refreshSldForViewport, 30);
@@ -685,7 +683,10 @@ function printFullDossier() {
 // EVENT WIRING
 // =========================================================================
 document.querySelectorAll('.view-tab').forEach(btn => {
-  btn.addEventListener('click', () => setView(btn.getAttribute('data-view')));
+  btn.addEventListener('click', () => {
+    setView(btn.getAttribute('data-view'));
+    if (window.innerWidth < 768) closeMobileToolsDrawer();
+  });
 });
 
 document.getElementById('btn-table-add').addEventListener('click', () => {
@@ -1468,9 +1469,7 @@ function handleViewportResize() {
   const isMobileNow = window.innerWidth < 768;
   if (isMobileNow !== lastViewportWasMobile) {
     lastViewportWasMobile = isMobileNow;
-    document.querySelectorAll('.sld-sidebar').forEach(sb => {
-      sb.classList.toggle('is-collapsed', isMobileNow);
-    });
+    document.getElementById('app-right-rail')?.classList.toggle('is-collapsed', isMobileNow);
   }
   syncForceLandscapeMode();
   syncToolsToggleBtn();
@@ -1809,7 +1808,7 @@ document.querySelectorAll('[data-sub-panel]').forEach(btn => {
 syncForceLandscapeMode();
 updateUndoRedoButtons();
 if (window.innerWidth < 768) {
-  document.querySelectorAll('.sld-sidebar').forEach(el => el.classList.add('is-collapsed'));
+  document.getElementById('app-right-rail')?.classList.add('is-collapsed');
 }
 setView('canvas');
 syncInspectorToggleBtn();
