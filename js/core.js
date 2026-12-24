@@ -1065,12 +1065,16 @@ function renderProjectBoardsBar() {
   const bar = document.getElementById('project-boards-bar');
   const tabsEl = document.getElementById('project-boards-tabs');
   const noteEl = document.getElementById('project-boards-cascade-note');
-  if (!bar || !tabsEl) return;
   const boards = ensureProjectBoards();
   syncActiveBoardIntoList();
-  bar.classList.remove('hidden');
-  const treeBtn = document.getElementById('btn-boards-bar-tree');
-  if (treeBtn) treeBtn.classList.toggle('hidden', boards.length <= 1);
+  const riserBadge = document.getElementById('header-riser-badge');
+  if (riserBadge) {
+    riserBadge.textContent = String(boards.length);
+    riserBadge.classList.toggle('hidden', boards.length <= 1);
+  }
+  if (!bar || !tabsEl) return;
+  bar.classList.add('hidden');
+  return;
   const ordered = getBoardsInTreeOrder(boards);
   tabsEl.innerHTML = ordered.map(b => {
     const isCur = b.id === state.activeBoardId;
