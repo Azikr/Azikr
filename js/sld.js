@@ -914,8 +914,8 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       svg += svgTextLtr(phBoxX + 13, yCircBrkTop + 29, 'center', `font-size="10" font-family="monospace" font-weight="700" fill="${phColor}"`, esc(phLabel));
     }
 
-    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) + Protection Rating
-    const iecTag = getIecDeviceTag(c, slot.origIdx);
+    // RIGHT of breaker: IEC 81346-2 Reference Designation (-Q#, -FC#, -KM#, -KT#) or simple C# + Protection Rating
+    const iecTag = (ui.showIecTags === false) ? `C${slot.origIdx + 1}` : getIecDeviceTag(c, slot.origIdx);
     const rLblX = isRcbo ? (cx + 25) : (cx + 13);
     svg += svgTextLtr(rLblX, yCircBrkTop + 15, 'right-of', 'font-size="10.8" font-family="monospace" font-weight="800" fill="var(--cad-ink)"', esc(iecTag));
     if (c.device !== 'Reserve') {
@@ -958,12 +958,14 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       }
 
       const yCab = yCircBrkTop + 84 + circRcdOff;
-      svg += `<line x1="${cx - 6}" y1="${yCab + 4}" x2="${cx + 6}" y2="${yCab - 4}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
-      if (!isCompact || showTable) {
-        svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="11" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
-        svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
-      } else {
-        svg += svgTextLtr(cx + 10, yCab + 3, 'right-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', `${c.cores}×${c.crossSection}`);
+      if (ui.showCableLabels !== false) {
+        svg += `<line x1="${cx - 6}" y1="${yCab + 4}" x2="${cx + 6}" y2="${yCab - 4}" stroke="var(--cad-ink)" stroke-width="1.3"/>`;
+        if (!isCompact || showTable) {
+          svg += svgTextLtr(cx + 10, yCab, 'right-of', 'font-size="11" font-family="monospace" font-weight="600" fill="var(--cad-ink)"', `${c.cores}×${c.crossSection}`);
+          svg += svgTextLtr(cx + 10, yCab + 14, 'right-of', 'font-size="10" fill="var(--cad-muted)"', esc(c.cableType.split(' ')[0]));
+        } else {
+          svg += svgTextLtr(cx + 10, yCab + 3, 'right-of', 'font-size="10.5" font-family="monospace" font-weight="600" fill="var(--cad-muted)"', `${c.cores}×${c.crossSection}`);
+        }
       }
 
       if (hasErr || hasWarn) {

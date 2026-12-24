@@ -1762,13 +1762,25 @@ function applySldFontMm(mmVal, persist, rerender) {
   const mm = nearestFontStep(mmVal, SLD_FONT_MM_STEPS);
   const scale = Math.round((mm / FONT_MM_DEFAULT) * 1000) / 1000;
   window._sldFontScale = scale;
+  const txt = `${mm.toFixed(1)}mm`;
   const lbl = document.getElementById('btn-sld-font-reset');
-  if (lbl) lbl.textContent = `${mm.toFixed(1)}mm`;
+  if (lbl) lbl.textContent = txt;
+  const plbl = document.getElementById('btn-panel-font-reset');
+  if (plbl) plbl.textContent = txt;
   if (persist) {
     try { localStorage.setItem(SLD_FONT_MM_KEY, String(mm)); } catch (_) {}
   }
   if (rerender && typeof renderAll === 'function') renderAll();
   return mm;
+}
+function syncLetteringButtons() {
+  const iecOn = ui.showIecTags !== false;
+  const cabOn = ui.showCableLabels !== false;
+  const pnlOn = ui.panelShowLabels !== false;
+  document.getElementById('btn-sld-lbl-iec')?.classList.toggle('is-active', iecOn);
+  document.getElementById('btn-sld-lbl-cables')?.classList.toggle('is-active', cabOn);
+  document.getElementById('btn-panel-lbl-iec')?.classList.toggle('is-active', iecOn);
+  document.getElementById('btn-panel-lbl-show')?.classList.toggle('is-active', pnlOn);
 }
 (function initFontScaleControls() {
   let savedUi = FONT_MM_DEFAULT;
@@ -1778,9 +1790,12 @@ function applySldFontMm(mmVal, persist, rerender) {
     if (isFinite(u) && u >= 1.5 && u <= 4.0) savedUi = u;
     const d = parseFloat(localStorage.getItem(SLD_FONT_MM_KEY));
     if (isFinite(d) && d >= 1.5 && d <= 4.0) savedSld = d;
+    if (localStorage.getItem('sld_show_iec_tags') === '0') ui.showIecTags = false;
+    if (localStorage.getItem('sld_show_cable_labels') === '0') ui.showCableLabels = false;
   } catch (_) {}
   let curUi = applyUiFontMm(savedUi, false);
   let curSld = applySldFontMm(savedSld, false, Math.abs(savedSld - FONT_MM_DEFAULT) > 0.01);
+  syncLetteringButtons();
 
   document.getElementById('btn-ui-font-dec')?.addEventListener('click', () => {
     const idx = UI_FONT_MM_STEPS.indexOf(curUi);
@@ -1794,16 +1809,43 @@ function applySldFontMm(mmVal, persist, rerender) {
     curUi = applyUiFontMm(FONT_MM_DEFAULT, true);
   });
 
-  document.getElementById('btn-sld-font-dec')?.addEventListener('click', () => {
+  const decSld = () => {
     const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
     if (idx > 0) curSld = applySldFontMm(SLD_FONT_MM_STEPS[idx - 1], true, true);
-  });
-  document.getElementById('btn-sld-font-inc')?.addEventListener('click', () => {
+  };
+  const incSld = () => {
     const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
     if (idx >= 0 && idx < SLD_FONT_MM_STEPS.length - 1) curSld = applySldFontMm(SLD_FONT_MM_STEPS[idx + 1], true, true);
+  };
+  const rstSld = () => { curSld = applySldFontMm(FONT_MM_DEFAULT, true, true); };
+
+  document.getElementById('btn-sld-font-dec')?.addEventListener('click', decSld);
+  document.getElementById('btn-sld-font-inc')?.addEventListener('click', incSld);
+  document.getElementById('btn-sld-font-reset')?.addEventListener('click', rstSld);
+  document.getElementById('btn-panel-font-dec')?.addEventListener('click', decSld);
+  document.getElementById('btn-panel-font-inc')?.addEventListener('click', incSld);
+  document.getElementById('btn-panel-font-reset')?.addEventListener('click', rstSld);
+
+  const toggleIec = () => {
+    ui.showIecTags = !(ui.showIecTags !== false);
+    try { localStorage.setItem('sld_show_iec_tags', ui.showIecTags ? '1' : '0'); } catch (_) {}
+    syncLetteringButtons();
+    if (typeof renderAll === 'function') renderAll();
+  };
+  document.getElementById('btn-sld-lbl-iec')?.addEventListener('click', toggleIec);
+  document.getElementById('btn-panel-lbl-iec')?.addEventListener('click', toggleIec);
+
+  document.getElementById('btn-sld-lbl-cables')?.addEventListener('click', () => {
+    ui.showCableLabels = !(ui.showCableLabels !== false);
+    try { localStorage.setItem('sld_show_cable_labels', ui.showCableLabels ? '1' : '0'); } catch (_) {}
+    syncLetteringButtons();
+    if (typeof renderAll === 'function') renderAll();
   });
-  document.getElementById('btn-sld-font-reset')?.addEventListener('click', () => {
-    curSld = applySldFontMm(FONT_MM_DEFAULT, true, true);
+
+  document.getElementById('btn-panel-lbl-show')?.addEventListener('click', () => {
+    ui.panelShowLabels = !(ui.panelShowLabels !== false);
+    syncLetteringButtons();
+    if (typeof renderPanelView === 'function') renderPanelView();
   });
 })();
 

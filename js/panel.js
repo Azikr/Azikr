@@ -111,7 +111,7 @@ function buildPanelDinLayout(analysis) {
       id: c.id,
       role: isRcbo ? 'rcbo' : 'mcb',
       width: effectiveW,
-      code: getIecDeviceTag(c, origIdx),
+      code: (ui.showIecTags === false) ? `C${num}` : getIecDeviceTag(c, origIdx),
       rating: `${c.curve || 'C'}${c.amps}`,
       sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
       label: c.name || `מעגל ${num}`,
@@ -133,7 +133,7 @@ function buildPanelDinLayout(analysis) {
       id: rcd.id,
       role: 'rcd',
       width: rcdW,
-      code: `-F${rIdx + 1}`,
+      code: (ui.showIecTags === false) ? `F${rIdx + 1}` : `-F${rIdx + 1}`,
       rating: `${rcd.amps}A`,
       sub: `${rcd.ma || 30}mA ${rcd.type || 'A'}`,
       label: rcd.name || `פחת ${rIdx + 1}`,
@@ -879,15 +879,20 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (!line1) line1 = trunc(item.label, maxChars);
         if (line2) line2 = trunc(line2, maxChars);
 
+        const pFs = (typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1;
+        const fsCode = (8.2 * pFs).toFixed(2);
+        const fsL1 = (8.0 * pFs).toFixed(2);
+        const fsL2 = (7.8 * pFs).toFixed(2);
+        const fsSingle = (8.2 * pFs).toFixed(2);
         parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" data-field-sticker-cid="${esc(item.kind === 'circuit' ? (item.id || '') : '')}" style="cursor:pointer;">`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 5}" rx="3" fill="${item.fieldDone ? '#f0fdf4' : '#ffffff'}" stroke="${item.fieldDone ? '#16a34a' : '#cbd5e1'}" stroke-width="${item.fieldDone ? '1.15' : '0.95'}"/>`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="3.5" rx="1.2" fill="${item.accent}"/>`);
-        parts.push(`<text x="${midX}" y="${ly + 13.5}" text-anchor="middle" fill="#0f172a" font-size="8.2" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+        parts.push(`<text x="${midX}" y="${ly + 13.5}" text-anchor="middle" fill="#0f172a" font-size="${fsCode}" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
         if (line2) {
-          parts.push(`<text x="${midX}" y="${ly + 25}" text-anchor="middle" fill="#334155" font-size="8" font-weight="600" direction="rtl">${esc(line1)}</text>`);
-          parts.push(`<text x="${midX}" y="${ly + 36}" text-anchor="middle" fill="#475569" font-size="7.8" direction="rtl">${esc(line2)}</text>`);
+          parts.push(`<text x="${midX}" y="${ly + 25}" text-anchor="middle" fill="#334155" font-size="${fsL1}" font-weight="600" direction="rtl">${esc(line1)}</text>`);
+          parts.push(`<text x="${midX}" y="${ly + 36}" text-anchor="middle" fill="#475569" font-size="${fsL2}" direction="rtl">${esc(line2)}</text>`);
         } else {
-          parts.push(`<text x="${midX}" y="${ly + 30}" text-anchor="middle" fill="#334155" font-size="8.2" font-weight="600" direction="rtl">${esc(line1)}</text>`);
+          parts.push(`<text x="${midX}" y="${ly + 30}" text-anchor="middle" fill="#334155" font-size="${fsSingle}" font-weight="600" direction="rtl">${esc(line1)}</text>`);
         }
         if (item.fieldDone) {
           const scx = bx + 5.5;
@@ -1193,7 +1198,7 @@ function printPanelLabels() {
     return `
       <div style="width:${(item.width * MOD_MM).toFixed(1)}mm; min-height:22mm; border:0.4mm solid #334155; border-top:2.2mm solid ${item.accent}; box-sizing:border-box; padding:1.2mm 0.8mm; display:flex; flex-direction:column; justify-content:space-between; align-items:center; text-align:center; background:#fff; overflow:hidden;">
         <div style="font-family:monospace; font-size:8pt; font-weight:800; color:#0f172a; line-height:1.1;">${esc(item.code)}</div>
-        <div style="font-size:7.5pt; font-weight:700; color:#1e293b; line-height:1.15; word-break:break-word;">${esc(item.label)}</div>
+        <div style="font-size:${(7.5 * ((typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1)).toFixed(1)}pt; font-weight:700; color:#1e293b; line-height:1.15; word-break:break-word;">${esc(item.label)}</div>
         <div style="font-family:monospace; font-size:6.8pt; color:#475569;">${esc(item.rating)} ${item.phase !== 'SPD' ? esc(item.phase) : ''}</div>
       </div>
     `;

@@ -332,6 +332,8 @@ let ui = {
   paperMode: true,
   showTable: true,
   sldCompact: false,
+  showIecTags: true,
+  showCableLabels: true,
   panelCols: 18,
   panelRows: 0,
   panelShowLabels: true,
