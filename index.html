@@ -865,14 +865,16 @@
     @media (min-width: 768px) and (max-width: 1023px) {
       #app-right-rail { width: 206px; min-width: 206px; max-width: 206px; }
     }
+    .razcad-brand-cad { color: #d97706; }
+    .dark .razcad-brand-cad { color: #fbbf24; }
     @media (max-width: 767px) {
       #app-right-rail {
         width: clamp(138px, 35vw, 178px);
         min-width: clamp(138px, 35vw, 178px);
         max-width: clamp(138px, 35vw, 178px);
       }
-      #right-rail-brand { padding: 5px 6px !important; gap: 4px !important; }
-      #right-rail-brand h1 { font-size: 12.5px !important; }
+      #right-rail-brand { padding: 5px 6px !important; gap: 5px !important; }
+      #right-rail-brand h1 { font-size: 13.5px !important; }
       #app-right-rail .sld-sidebar { padding: 6px !important; }
       #right-rail-footer-actions { padding: 5px !important; }
     }
@@ -1054,14 +1056,26 @@
 
     <!-- v124/v128/v139: Unified Right-Side Navigation & Project Manager Rail (permanently docked across all platforms) -->
     <aside id="app-right-rail" class="bg-[var(--card)] text-xs shrink-0" aria-label="ניווט וניהול פרויקט">
-      <div id="right-rail-brand" class="flex items-center gap-1.5 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
-        <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת תצוגת לשוניות (סמל + כיתוב / פעילה בלבד / סמלים)" class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:28px; height:28px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
-          <svg style="width:16px; height:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+      <div id="right-rail-brand" class="flex items-center gap-2 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
+        <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת תצוגת לשוניות (סמל + כיתוב / פעילה בלבד / סמלים)" class="flex items-center justify-center shrink-0 p-0 bg-transparent" style="width:30px; height:30px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.32);">
+          <svg width="30" height="30" viewBox="0 0 64 64" style="display:block;">
+            <defs>
+              <linearGradient id="razObsidianHdr" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#27272a"/>
+                <stop offset="100%" stop-color="#09090b"/>
+              </linearGradient>
+              <linearGradient id="razGoldHdr" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="55%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </linearGradient>
+            </defs>
+            <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="url(#razObsidianHdr)" stroke="#f59e0b" stroke-opacity="0.6" stroke-width="2.2"/>
+            <path d="M36 10L17 36h13l-3 18 20-27H34l2-17z" fill="url(#razGoldHdr)"/>
           </svg>
         </button>
         <div class="min-w-0 flex-1 flex items-center">
-          <h1 class="font-bold leading-none truncate tracking-tight" style="font-size:14px;">RazCAD</h1>
+          <h1 class="leading-none truncate" dir="ltr" style="font-size:17px; letter-spacing:-0.02em;"><span style="font-weight:800;">Raz</span><span class="razcad-brand-cad" style="font-weight:900; letter-spacing:0.02em;">CAD</span></h1>
         </div>
         <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 shrink-0" style="height:24px; padding:0 6px; font-size:10px;">התקן</button>
       </div>
