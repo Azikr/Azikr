@@ -866,15 +866,27 @@
       #app-right-rail { width: 206px; min-width: 206px; max-width: 206px; }
     }
     .razcad-brand-cad { color: #d97706; }
-    .dark .razcad-brand-cad { color: #fbbf24; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .razcad-brand-cad { color: #fbbf24; }
+    }
+    :root[data-theme="dark"] .razcad-brand-cad { color: #fbbf24; }
+    .razcad-wordmark {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
     @media (max-width: 767px) {
       #app-right-rail {
         width: clamp(138px, 35vw, 178px);
         min-width: clamp(138px, 35vw, 178px);
         max-width: clamp(138px, 35vw, 178px);
       }
-      #right-rail-brand { padding: 5px 6px !important; gap: 5px !important; }
-      #right-rail-brand h1 { font-size: 13.5px !important; }
+      #right-rail-brand { padding: 5px 6px !important; gap: 6px !important; }
+      .razcad-wordmark { font-size: 14.5px !important; }
       #app-right-rail .sld-sidebar { padding: 6px !important; }
       #right-rail-footer-actions { padding: 5px !important; }
     }
@@ -1074,8 +1086,8 @@
             <path d="M36 10L17 36h13l-3 18 20-27H34l2-17z" fill="url(#razGoldHdr)"/>
           </svg>
         </button>
-        <div class="min-w-0 flex-1 flex items-center">
-          <h1 class="leading-none truncate" dir="ltr" style="font-size:17px; letter-spacing:-0.02em;"><span style="font-weight:800;">Raz</span><span class="razcad-brand-cad" style="font-weight:900; letter-spacing:0.02em;">CAD</span></h1>
+        <div class="min-w-0 flex-1 flex items-center pl-1">
+          <h1 class="razcad-wordmark" dir="ltr" aria-label="RazCAD"><span style="font-weight:800;">R</span><span style="font-weight:800;">a</span><span style="font-weight:800;">z</span><span class="razcad-brand-cad" style="font-weight:900;">C</span><span class="razcad-brand-cad" style="font-weight:900;">A</span><span class="razcad-brand-cad" style="font-weight:900;">D</span></h1>
         </div>
         <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 shrink-0" style="height:24px; padding:0 6px; font-size:10px;">התקן</button>
       </div>
