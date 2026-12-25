@@ -799,14 +799,9 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       const rawName = String(g.group.name || `פחת ${g.rcdIndex}`) + (g.isContinued ? ' (המשך)' : '');
       const dispName = rawName.length > 22 ? (rawName.slice(0, 21) + '…') : rawName;
 
-      // Subtle tinted Group RCD protection zone framing the RCD + its sub-busbar
-      const zoneL = g.leftX + 8;
-      const zoneW = Math.max(180, (g.rightX - g.leftX) - 16);
-      svg += `<rect x="${zoneL}" y="${yRcdTop - 10}" width="${zoneW}" height="${(ySubBus + 10) - (yRcdTop - 10)}" rx="8" fill="var(--cad-rcd-bg)" fill-opacity="0.46" stroke="var(--cad-rcd-stroke)" stroke-opacity="0.38" stroke-width="1.1" stroke-dasharray="4,3"/>`;
-
       svg += `<g class="svg-clickable ${isSel ? 'is-selected' : ''}" data-kind="rcd" data-id="${esc(g.group.id)}">`;
-      svg += `<rect class="selected-ring" x="${ringL}" y="${yRcdTop - 8}" width="${ringW}" height="72" rx="7" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-      svg += `<rect class="hover-ring" x="${ringL}" y="${yRcdTop - 8}" width="${ringW}" height="72" rx="7" fill="var(--cad-sel)" opacity="0"/>`;
+      svg += `<rect class="selected-ring" x="${ringL}" y="${yRcdTop - 8}" width="${ringW}" height="72" rx="6" fill="var(--cad-sel)" fill-opacity="0.06" stroke="var(--cad-sel)" stroke-width="1.5" opacity="0"/>`;
+      svg += `<rect class="hover-ring" x="${ringL}" y="${yRcdTop - 8}" width="${ringW}" height="72" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
 
       // Drop from upper busbar to RCD
       svg += `<circle cx="${rcdX}" cy="${yMainBus}" r="3.2" fill="var(--cad-bus)"/>`;
