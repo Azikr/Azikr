@@ -1789,7 +1789,6 @@ function renderInspector(analysis) {
         <div class="pt-3 border-t border-[var(--border)] flex flex-wrap gap-2">
           <button id="btn-c-move-prev" class="flex-1 px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">→ הזז</button>
           <button id="btn-c-move-next" class="flex-1 px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">הזז ←</button>
-          <button id="btn-c-dup" class="flex-1 px-2 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)]">שכפל</button>
           <button id="btn-c-del" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-medium">מחק מעגל</button>
         </div>
       </div>
@@ -1917,14 +1916,6 @@ function renderInspector(analysis) {
         const [item] = state.circuits.splice(idx, 1);
         state.circuits.splice(idx + 1, 0, item);
       });
-    });
-    document.getElementById('btn-c-dup').addEventListener('click', () => {
-      commitChange(() => {
-        const copy = { ...c, seriesRcd: c.seriesRcd ? { ...c.seriesRcd } : undefined, id: uid('c'), name: c.name + ' (עותק)' };
-        state.circuits.splice(idx + 1, 0, copy);
-        ui.selection = { kind: 'circuit', id: copy.id };
-      });
-      showToast('המעגל שוכפל');
     });
     document.getElementById('btn-c-del').addEventListener('click', () => {
       const delId = c.id;

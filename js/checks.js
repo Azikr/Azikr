@@ -2572,9 +2572,8 @@ function renderInlineCircuitEditor(circuitId) {
         <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
       </div>
     </div>
-    <div class="pt-1 border-t border-[var(--border)] grid grid-cols-2 gap-1">
-      <button id="btn-ci-dup" type="button" class="py-1 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">שכפל</button>
-      <button id="btn-ci-del" type="button" class="py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מעגל</button>
+    <div class="pt-1 border-t border-[var(--border)]">
+      <button id="btn-ci-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מעגל</button>
     </div>
   `;
 
@@ -2610,16 +2609,6 @@ function renderInlineCircuitEditor(circuitId) {
   document.getElementById('inp-ci-kw').addEventListener('change', e => updC(x => x.kw = Math.max(0, parseFloat(e.target.value) || 0)));
   document.getElementById('inp-ci-ctype').addEventListener('change', e => updC(x => x.cableType = e.target.value));
   document.getElementById('inp-ci-len').addEventListener('change', e => updC(x => x.lengthM = Math.max(1, parseInt(e.target.value, 10) || 15)));
-  document.getElementById('btn-ci-dup').addEventListener('click', () => {
-    const copy = deepClone(state.circuits[cIdx]);
-    copy.id = uid('c');
-    copy.name = (copy.name || 'מעגל') + ' (עותק)';
-    commitChange(() => {
-      state.circuits.splice(cIdx + 1, 0, copy);
-      ui.selection = { kind: 'circuit', id: copy.id };
-    });
-    showToast('המעגל שוכפל');
-  });
   document.getElementById('btn-ci-del').addEventListener('click', () => {
     host.classList.add('hidden');
     host.removeAttribute('data-inline-mode');
