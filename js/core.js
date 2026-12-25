@@ -1410,11 +1410,25 @@ function renderAll() {
     issBtn.className = `px-2.5 py-0.5 rounded-full font-semibold bg-[var(--secondary)] ${analysis.errorCount ? 'text-[var(--error)]' : 'text-[var(--warning)]'}`;
   }
   if (totalIssues === 0) {
-    navBadge.classList.add('hidden');
+    if (navBadge) navBadge.classList.add('hidden');
   } else {
-    navBadge.textContent = totalIssues;
-    navBadge.className = `px-1.5 py-0.2 rounded-full text-xs font-bold ${totalErrors ? 'bg-[var(--error)] text-white' : 'bg-[var(--warning)] text-white'}`;
-    navBadge.classList.remove('hidden');
+    if (navBadge) {
+      navBadge.textContent = totalIssues;
+      navBadge.className = `px-1.5 py-0.2 rounded-full text-xs font-bold ${totalErrors ? 'bg-[var(--error)] text-white' : 'bg-[var(--warning)] text-white'}`;
+      navBadge.classList.remove('hidden');
+    }
+  }
+  const railAlertChip = document.getElementById('rail-alert-chip');
+  if (railAlertChip) {
+    if (totalIssues === 0) {
+      railAlertChip.textContent = '✓ תקין';
+      railAlertChip.className = 'is-ok';
+      railAlertChip.title = 'אין חריגות תקן — לחץ למעבר לבדיקות ותקן';
+    } else {
+      railAlertChip.textContent = `⚠ ${totalIssues}`;
+      railAlertChip.className = totalErrors ? 'is-err' : 'is-warn';
+      railAlertChip.title = `${totalIssues} התראות תקן — לחץ למעבר ללשונית בדיקות ותקן`;
+    }
   }
 
   // Update other views & Inspector

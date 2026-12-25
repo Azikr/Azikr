@@ -916,6 +916,12 @@
     }
     #btn-logo-tab-mode:active { transform: scale(0.92); }
 
+    :root { --raz-gold: #d97706; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --raz-gold: #fbbf24; }
+    }
+    :root[data-theme="dark"] { --raz-gold: #fbbf24; }
+
     #right-rail-nav {
       order: 0 !important;
       flex: 0 0 auto !important;
@@ -923,62 +929,120 @@
       width: 100% !important;
       border-top: none !important;
       border-bottom: 1px solid var(--border);
-      padding: 4px !important;
+      padding: 2px 4px 0 !important;
       background: var(--card);
       flex-shrink: 0;
     }
     #right-rail-nav .view-tab {
       position: relative;
       min-width: 0;
-      border-radius: 4px;
+      border-radius: 4px 4px 0 0;
       border-bottom: none !important;
       color: var(--muted-foreground);
-      transition: background-color 110ms ease, color 110ms ease;
+      transition: background-color 110ms ease, color 110ms ease, box-shadow 110ms ease;
     }
     #right-rail-nav .view-tab:hover {
       background: var(--secondary);
       color: var(--foreground);
     }
     #right-rail-nav .view-tab.is-active {
-      background: var(--secondary);
-      color: var(--primary);
-      box-shadow: inset 0 -2px 0 var(--primary);
+      background: transparent;
+      color: var(--raz-gold);
+      box-shadow: inset 0 -2px 0 var(--raz-gold);
       font-weight: 700;
     }
-    /* Keep compact alert count badge clean in corner; hide wide text badges inside compact rail grid */
+    /* Keep all 7 icons 100% crisp with zero overlapping badges (alerts live in #rail-alert-chip!) */
     #right-rail-nav #nav-panel-badge,
-    #right-rail-nav #nav-boq-badge {
-      display: none !important;
-    }
+    #right-rail-nav #nav-boq-badge,
     #right-rail-nav #nav-alert-badge {
-      position: absolute;
-      top: 2px;
-      left: 3px;
-      padding: 0 3.5px;
-      font-size: 8.5px;
-      line-height: 13px;
-      min-width: 13px;
-      text-align: center;
-      pointer-events: none;
+      display: none !important;
     }
     .right-rail-active-title {
       display: none;
       align-items: center;
-      justify-content: center;
-      height: 22px;
-      font-size: 10.5px;
+      justify-content: space-between;
+      gap: 6px;
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11px;
       font-weight: 700;
-      color: var(--primary);
+      color: var(--raz-gold);
       background: var(--secondary);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
     }
+    #rail-alert-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.3;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: opacity 120ms ease, transform 100ms ease;
+      flex-shrink: 0;
+    }
+    #rail-alert-chip:hover { opacity: 0.88; }
+    #rail-alert-chip:active { transform: scale(0.95); }
+    #rail-alert-chip.is-err {
+      background: rgba(239, 68, 68, 0.16);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    :root[data-theme="light"] #rail-alert-chip.is-err {
+      background: rgba(220, 38, 38, 0.10);
+      color: #dc2626;
+      border-color: rgba(220, 38, 38, 0.30);
+    }
+    #rail-alert-chip.is-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    :root[data-theme="light"] #rail-alert-chip.is-warn {
+      background: rgba(217, 119, 6, 0.10);
+      color: #b45309;
+      border-color: rgba(217, 119, 6, 0.30);
+    }
+    #rail-alert-chip.is-ok {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.30);
+    }
+    :root[data-theme="light"] #rail-alert-chip.is-ok {
+      background: rgba(22, 163, 74, 0.10);
+      color: #15803d;
+      border-color: rgba(22, 163, 74, 0.28);
+    }
 
-    /* Mode 1 (default): 4-col compact grid — Icon + short 1-word label below */
+    /* Mode 1 (default — Option 10): Ultra-Thin 7-Icon Gold Ribbon + Active Title & Alert Chip Bar */
+    html.mob-tabs-active-label #right-rail-nav {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0;
+      padding: 2px 3px 0 !important;
+    }
+    html.mob-tabs-active-label #right-rail-nav .view-tab {
+      justify-content: center;
+      align-items: center;
+      height: 30px;
+      padding: 0;
+    }
+    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-icon { width: 15px; height: 15px; }
+    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-lbl-full,
+    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-lbl-short { display: none; }
+    html.mob-tabs-active-label .right-rail-active-title { display: flex; }
+
+    /* Mode 2: 4-col compact grid — Icon + short 1-word label below */
     html.mob-tabs-short #right-rail-nav {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 2px;
+      padding: 4px !important;
     }
     html.mob-tabs-short #right-rail-nav .view-tab {
       flex-direction: column;
@@ -999,29 +1063,12 @@
       text-overflow: ellipsis;
     }
 
-    /* Mode 2: 7-icon single row + full active tab title bar right below */
-    html.mob-tabs-active-label #right-rail-nav {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 1px;
-      padding: 3px 3px;
-    }
-    html.mob-tabs-active-label #right-rail-nav .view-tab {
-      justify-content: center;
-      align-items: center;
-      padding: 6px 1px;
-    }
-    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-icon { width: 15px; height: 15px; }
-    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-lbl-full,
-    html.mob-tabs-active-label #right-rail-nav .view-tab .tab-lbl-short { display: none; }
-    html.mob-tabs-active-label .right-rail-active-title { display: flex; }
-
     /* Mode 3: Ultra-compact 7-icon single row only */
     html.mob-tabs-icons #right-rail-nav {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 1px;
-      padding: 3px 3px;
+      gap: 0;
+      padding: 2px 3px 0 !important;
     }
     html.mob-tabs-icons #right-rail-nav .view-tab {
       justify-content: center;
@@ -1124,7 +1171,10 @@
           <span class="tab-lbl-full">עמדות EV</span><span class="tab-lbl-short">EV</span>
         </button>
       </nav>
-      <div id="right-rail-active-title" class="right-rail-active-title">שרטוט SLD</div>
+      <div class="right-rail-active-title">
+        <span id="right-rail-active-title" class="truncate">שרטוט SLD</span>
+        <button id="rail-alert-chip" type="button" class="is-ok" title="לחץ למעבר לבדיקות ותקן">✓ תקין</button>
+      </div>
 
       <!-- SLD Project Manager Sidebar -->
       <aside id="sld-tools-sidebar" class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="ניהול פרויקט">

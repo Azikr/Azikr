@@ -1965,17 +1965,17 @@ const MOBILE_TAB_MODE_LABELS = {
   'active-label': 'סמלים + שם ללשונית הפעילה',
   icons: 'סמלים בלבד'
 };
-const MOBILE_TAB_MODE_KEY = 'azikr_mobile_tab_mode';
+const MOBILE_TAB_MODE_KEY = 'razcad_tab_mode_v2';
 let currentMobileTabMode = (() => {
   try {
     const saved = localStorage.getItem(MOBILE_TAB_MODE_KEY);
     if (MOBILE_TAB_MODES.includes(saved)) return saved;
   } catch (_) {}
-  return 'short';
+  return 'active-label';
 })();
 
 function applyMobileTabMode(mode, silent) {
-  const next = MOBILE_TAB_MODES.includes(mode) ? mode : 'short';
+  const next = MOBILE_TAB_MODES.includes(mode) ? mode : 'active-label';
   currentMobileTabMode = next;
   const root = document.documentElement;
   MOBILE_TAB_MODES.forEach(m => root.classList.remove('mob-tabs-' + m));
@@ -1995,6 +1995,9 @@ applyMobileTabMode(currentMobileTabMode, true);
 document.getElementById('btn-logo-tab-mode')?.addEventListener('click', () => {
   const nextIdx = (MOBILE_TAB_MODES.indexOf(currentMobileTabMode) + 1) % MOBILE_TAB_MODES.length;
   applyMobileTabMode(MOBILE_TAB_MODES[nextIdx], false);
+});
+document.getElementById('rail-alert-chip')?.addEventListener('click', () => {
+  setView('checks');
 });
 
 // v106/v110: Engineering CAD Keyboard Shortcuts (Esc = exit fullscreen/close/deselect, Delete = delete selected, Ctrl+0 = Fit to screen)
