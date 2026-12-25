@@ -861,43 +861,20 @@
       overflow: visible;
       flex-shrink: 0;
     }
-    #app-right-rail.is-collapsed { display: none !important; }
-    html.cad-fullscreen #app-right-rail,
-    html.cad-fullscreen #btn-rail-reopen { display: none !important; }
-    #btn-rail-reopen {
-      position: fixed;
-      top: 8px;
-      right: 8px;
-      z-index: 46;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 34px;
-      padding: 0 8px 0 6px;
-      border-radius: 8px;
-      background: var(--card);
-      color: var(--foreground);
-      border: 1px solid var(--border);
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
-      cursor: pointer;
-    }
-    #btn-rail-reopen.hidden { display: none !important; }
+    html.cad-fullscreen #app-right-rail { display: none !important; }
     @media (min-width: 768px) and (max-width: 1023px) {
-      #app-right-rail { width: 210px; min-width: 210px; max-width: 210px; }
+      #app-right-rail { width: 206px; min-width: 206px; max-width: 206px; }
     }
     @media (max-width: 767px) {
       #app-right-rail {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 45;
-        height: auto;
-        width: min(264px, 84vw);
-        min-width: min(264px, 84vw);
-        max-width: min(264px, 84vw);
-        box-shadow: -4px 0 20px rgba(0, 0, 0, 0.35);
+        width: clamp(138px, 35vw, 178px);
+        min-width: clamp(138px, 35vw, 178px);
+        max-width: clamp(138px, 35vw, 178px);
       }
+      #right-rail-brand { padding: 5px 6px !important; gap: 4px !important; }
+      #right-rail-brand h1 { font-size: 12.5px !important; }
+      #app-right-rail .sld-sidebar { padding: 6px !important; }
+      #right-rail-footer-actions { padding: 5px !important; }
     }
     #app-right-rail .sld-sidebar {
       position: static !important;
@@ -1072,18 +1049,10 @@
   <!-- v110: Exit Fullscreen Floating Chip -->
   <button id="btn-exit-fullscreen" type="button" class="no-print" title="צא ממסך מלא (Esc)">✕ יציאה ממסך מלא</button>
 
-  <!-- v128: Floating Reopen Chip (shown in top-right corner only when right rail is collapsed) -->
-  <button id="btn-rail-reopen" type="button" class="no-print hidden" title="פתח פאנל ימני (ניהול פרויקט)">
-    <span class="rounded text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:22px; height:22px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);">
-      <svg style="width:13px; height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-    </span>
-    <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="18" y1="12" x2="18.01" y2="12"/><line x1="18" y1="16" x2="18.01" y2="16"/></svg>
-  </button>
-
   <!-- Main Workspace -->
   <div class="no-print flex-1 flex min-h-0 overflow-hidden relative">
 
-    <!-- v124/v128: Unified Right-Side Navigation & Project Manager Rail (full-height Studio Sidebar) -->
+    <!-- v124/v128/v139: Unified Right-Side Navigation & Project Manager Rail (permanently docked across all platforms) -->
     <aside id="app-right-rail" class="bg-[var(--card)] text-xs shrink-0" aria-label="ניווט וניהול פרויקט">
       <div id="right-rail-brand" class="flex items-center gap-1.5 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
         <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת תצוגת לשוניות (סמל + כיתוב / פעילה בלבד / סמלים)" class="rounded-lg text-[var(--primary-foreground)] flex items-center justify-center shrink-0" style="width:28px; height:28px; background:linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow:0 2px 6px rgba(37,99,235,0.28);">
@@ -1095,9 +1064,6 @@
           <h1 class="font-bold leading-none truncate tracking-tight" style="font-size:14px;">RazCAD</h1>
         </div>
         <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 shrink-0" style="height:24px; padding:0 6px; font-size:10px;">התקן</button>
-        <button id="btn-toggle-tools" type="button" title="הסתר פאנל ימני" class="icon-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] shrink-0" style="height:26px; padding:0 6px;">
-          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="18" y1="12" x2="18.01" y2="12"/><line x1="18" y1="16" x2="18.01" y2="16"/></svg>
-        </button>
       </div>
       <nav id="right-rail-nav" class="header-nav bg-[var(--card)]" aria-label="לשוניות המערכת">
         <button data-view="canvas" title="שרטוט SLD" class="view-tab is-active">

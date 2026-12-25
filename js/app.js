@@ -19,20 +19,11 @@ function getActiveToolsSidebar() {
 function openRightRail() {
   const rail = document.getElementById('app-right-rail');
   if (rail) rail.classList.remove('is-collapsed');
-  syncToolsToggleBtn();
 }
 
 function syncToolsToggleBtn() {
-  const btn = document.getElementById('btn-toggle-tools');
-  const reopen = document.getElementById('btn-rail-reopen');
-  const sb = getActiveToolsSidebar();
-  const isOpen = Boolean(sb && !sb.classList.contains('is-collapsed'));
-  if (reopen) reopen.classList.toggle('hidden', isOpen);
-  if (!btn) return;
-  btn.classList.toggle('hidden', !sb);
-  if (!sb) return;
-  btn.style.borderColor = isOpen ? 'var(--primary)' : '';
-  btn.style.color = isOpen ? 'var(--primary)' : '';
+  const rail = document.getElementById('app-right-rail');
+  if (rail) rail.classList.remove('is-collapsed');
 }
 
 function getInlineDockForView(viewName) {
@@ -66,19 +57,12 @@ function syncMobileDrawerBackdrop() {
 }
 
 function closeMobileToolsDrawer() {
-  const sb = getActiveToolsSidebar();
-  if (sb && window.innerWidth < 768) sb.classList.add('is-collapsed');
-  syncToolsToggleBtn();
+  // Right rail is permanently docked across all platforms (desktop, tablet, mobile)
 }
 
 function toggleToolsSidebar() {
-  const sb = getActiveToolsSidebar();
-  if (!sb) return;
-  sb.classList.toggle('is-collapsed');
-  syncToolsToggleBtn();
-  if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
-  else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
-  else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
+  // Right rail is permanently docked across all platforms
+  openRightRail();
 }
 
 function syncRightSidebarActiveState() {
@@ -1471,13 +1455,7 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-let lastViewportWasMobile = window.innerWidth < 768;
 function handleViewportResize() {
-  const isMobileNow = window.innerWidth < 768;
-  if (isMobileNow !== lastViewportWasMobile) {
-    lastViewportWasMobile = isMobileNow;
-    document.getElementById('app-right-rail')?.classList.toggle('is-collapsed', isMobileNow);
-  }
   syncForceLandscapeMode();
   syncToolsToggleBtn();
   syncInspectorToggleBtn();
@@ -1811,12 +1789,9 @@ document.querySelectorAll('[data-sub-panel]').forEach(btn => {
   });
 });
 
-// Initial boot — native upright responsive layout across mobile, tablet, and desktop
+// Initial boot — native upright responsive layout with permanent right rail across mobile, tablet, and desktop
 syncForceLandscapeMode();
 updateUndoRedoButtons();
-if (window.innerWidth < 768) {
-  document.getElementById('app-right-rail')?.classList.add('is-collapsed');
-}
 setView('canvas');
 syncInspectorToggleBtn();
 renderAll();
