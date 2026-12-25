@@ -1328,7 +1328,8 @@ function renderAll() {
 
   // Header subtitle
   const sysTxt = state.meta.systemType === '3P' ? `3×${state.meta.mainBreaker.amps}A` : `1×${state.meta.mainBreaker.amps}A`;
-  document.getElementById('header-subtitle').innerHTML = `${esc(state.meta.panelName)} • <span class="ltr-num">${esc(sysTxt)}</span> • <span class="ltr-num">${esc(state.meta.earthing)}</span>`;
+  const hdrSub = document.getElementById('header-subtitle');
+  if (hdrSub) hdrSub.innerHTML = `${esc(state.meta.panelName)} • <span class="ltr-num">${esc(sysTxt)}</span> • <span class="ltr-num">${esc(state.meta.earthing)}</span>`;
 
   // Render SVG Canvas
   const svgHost = document.getElementById('svg-host');
