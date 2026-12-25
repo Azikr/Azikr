@@ -30,7 +30,7 @@ function getInlineDockForView(viewName) {
   const v = viewName || ui.view;
   if (v === 'panel') return document.getElementById('panel-inline-dock');
   if (v === 'floorplan') return document.getElementById('fp-inline-dock');
-  return null;
+  return document.getElementById('shared-inline-dock');
 }
 
 function isInspectorOpen() {
@@ -86,7 +86,7 @@ function openInspector() {
   const dock = getInlineDockForView();
 
   // Hide any other inline dock first
-  ['panel-inline-dock', 'fp-inline-dock'].forEach(id => {
+  ['panel-inline-dock', 'fp-inline-dock', 'shared-inline-dock'].forEach(id => {
     const el = document.getElementById(id);
     if (el && el !== dock) {
       el.classList.add('hidden');
@@ -95,7 +95,7 @@ function openInspector() {
   });
 
   if (dock && content) {
-    // Dock inside right-side tools sidebar (Panel / Floor Plan) — never open left panel!
+    // Dock inside unified #app-right-rail across ALL tabs — never open a second external sidebar!
     if (p) {
       p.classList.add('hidden');
       p.classList.remove('flex', 'lg:flex');
@@ -131,7 +131,7 @@ function closeInspector() {
     p.classList.add('hidden');
     p.classList.remove('flex', 'lg:flex');
   }
-  ['panel-inline-dock', 'fp-inline-dock'].forEach(id => {
+  ['panel-inline-dock', 'fp-inline-dock', 'shared-inline-dock'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.add('hidden');
