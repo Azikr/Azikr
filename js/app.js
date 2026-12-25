@@ -1829,12 +1829,13 @@ if (themeBtn) {
   });
 }
 
-// v101: Dual CAD Font Height Controls in ISO 3098 mm (2.5mm standard = 1.00x)
+// v101/v145: Dual CAD Font Height Controls in ISO 3098 mm (2.5mm baseline = 1.00x; Drawing default 3.8mm, UI default 2.5mm)
 const UI_FONT_MM_KEY = 'sld_ui_font_mm';
-const SLD_FONT_MM_KEY = 'sld_svg_font_mm';
+const SLD_FONT_MM_KEY = 'razcad_sld_font_mm_v2';
 const UI_FONT_MM_STEPS = [2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.4, 3.6];
 const SLD_FONT_MM_STEPS = [1.8, 2.0, 2.2, 2.5, 2.8, 3.0, 3.2, 3.5, 3.8];
 const FONT_MM_DEFAULT = 2.5;
+const SLD_FONT_MM_DEFAULT = 3.8;
 
 function nearestFontStep(val, steps) {
   let best = steps[0];
@@ -1874,7 +1875,7 @@ function applySldFontMm(mmVal, persist, rerender) {
   ui.showIecTags = true;
   ui.showCableLabels = true;
   let savedUi = FONT_MM_DEFAULT;
-  let savedSld = FONT_MM_DEFAULT;
+  let savedSld = SLD_FONT_MM_DEFAULT;
   try {
     const u = parseFloat(localStorage.getItem(UI_FONT_MM_KEY));
     if (isFinite(u) && u >= 1.5 && u <= 4.0) savedUi = u;
@@ -1902,7 +1903,7 @@ function applySldFontMm(mmVal, persist, rerender) {
     const idx = SLD_FONT_MM_STEPS.indexOf(curSld);
     if (idx >= 0 && idx < SLD_FONT_MM_STEPS.length - 1) curSld = applySldFontMm(SLD_FONT_MM_STEPS[idx + 1], true, true);
   };
-  const rstSld = () => { curSld = applySldFontMm(FONT_MM_DEFAULT, true, true); };
+  const rstSld = () => { curSld = applySldFontMm(SLD_FONT_MM_DEFAULT, true, true); };
 
   document.querySelectorAll('[data-ui-font="dec"]').forEach(b => b.addEventListener('click', decUi));
   document.querySelectorAll('[data-ui-font="inc"]').forEach(b => b.addEventListener('click', incUi));
@@ -1958,32 +1959,34 @@ document.querySelectorAll('[data-cad-fullscreen="1"]').forEach(b => b.addEventLi
 }));
 document.getElementById('btn-exit-fullscreen')?.addEventListener('click', () => setCadFullscreen(false));
 
-// v116: 3-Mode Mobile Tab Navigation Toggle on App Logo (#btn-logo-tab-mode)
-const MOBILE_TAB_MODES = ['short', 'active-label', 'icons'];
+// v116/v145: 5-Mode Studio Navigation Toggle on App Logo (#btn-logo-tab-mode): 10 (default) -> 11 -> 12 -> 14 -> 15
+const MOBILE_TAB_MODES = ['10', '11', '12', '14', '15'];
 const MOBILE_TAB_MODE_LABELS = {
-  short: 'סמל + כיתוב קצר',
-  'active-label': 'סמלים + שם ללשונית הפעילה',
-  icons: 'סמלים בלבד'
+  '10': 'סרט זהב דק + התראות (10)',
+  '11': 'קפסולה מתרחבת (11)',
+  '12': 'מטריצת אריחי CAD (12)',
+  '14': 'פס צד אנכי VS Code (14)',
+  '15': 'דוק עיגולים (15)'
 };
-const MOBILE_TAB_MODE_KEY = 'razcad_tab_mode_v2';
+const MOBILE_TAB_MODE_KEY = 'razcad_nav_mode_v3';
 let currentMobileTabMode = (() => {
   try {
     const saved = localStorage.getItem(MOBILE_TAB_MODE_KEY);
     if (MOBILE_TAB_MODES.includes(saved)) return saved;
   } catch (_) {}
-  return 'active-label';
+  return '10';
 })();
 
 function applyMobileTabMode(mode, silent) {
-  const next = MOBILE_TAB_MODES.includes(mode) ? mode : 'active-label';
+  const next = MOBILE_TAB_MODES.includes(mode) ? mode : '10';
   currentMobileTabMode = next;
   const root = document.documentElement;
-  MOBILE_TAB_MODES.forEach(m => root.classList.remove('mob-tabs-' + m));
-  root.classList.add('mob-tabs-' + next);
+  MOBILE_TAB_MODES.forEach(m => root.classList.remove('nav-mode-' + m));
+  root.classList.add('nav-mode-' + next);
   try { localStorage.setItem(MOBILE_TAB_MODE_KEY, next); } catch (_) {}
   if (!silent) {
     const idx = MOBILE_TAB_MODES.indexOf(next) + 1;
-    showToast(`תצוגת לשוניות (${idx}/3): ${MOBILE_TAB_MODE_LABELS[next]}`);
+    showToast(`תצוגת לשוניות (${idx}/5): ${MOBILE_TAB_MODE_LABELS[next]}`);
     setTimeout(() => {
       if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
       else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
