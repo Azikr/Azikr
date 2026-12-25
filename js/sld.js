@@ -564,8 +564,8 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   if (isFirstSheet) {
     svg += `<g class="svg-clickable ${panelSel ? 'is-selected' : ''}" data-kind="panel">`;
     const selTopH = 146 + topOff + mainRcdOff;
-    svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-    svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="8" fill="var(--cad-sel)" opacity="0"/>`;
+    svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="6" fill="var(--cad-sel)" fill-opacity="0.06" stroke="var(--cad-sel)" stroke-width="1.5" opacity="0"/>`;
+    svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
 
     // Supply source header & arrow
     svg += `<polygon points="${centerX - 6},${yFeedTop} ${centerX + 6},${yFeedTop} ${centerX},${yFeedTop + 10}" fill="var(--cad-ink)"/>`;
@@ -881,8 +881,8 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     const selBotY = showTable ? (yTableTop + tableH + 6) : (yLoadTop + 116);
     const selH = selBotY - selTopY;
     const selBoxW = Math.min(slot.colWidth - 4, colW + 4);
-    svg += `<rect class="selected-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="7" fill="none" stroke="var(--cad-sel)" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>`;
-    svg += `<rect class="hover-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="7" fill="var(--cad-sel)" opacity="0"/>`;
+    svg += `<rect class="selected-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="6" fill="var(--cad-sel)" fill-opacity="0.06" stroke="var(--cad-sel)" stroke-width="1.5" opacity="0"/>`;
+    svg += `<rect class="hover-ring" x="${cx - selBoxW / 2}" y="${selTopY}" width="${selBoxW}" height="${selH}" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
 
     // Busbar tap-off dot + feeder drop to breaker / RCBO block
     svg += `<circle cx="${cx}" cy="${tapY}" r="3.2" fill="${tapColor}"/>`;
