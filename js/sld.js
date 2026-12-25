@@ -216,7 +216,7 @@ function renderRcdSymbol(cx, yTop) {
   `;
 }
 
-const SLD_MAX_SLOTS_PER_SHEET = 12;
+const SLD_MAX_SLOTS_PER_SHEET = 8;
 
 function buildSLDSheets() {
   const groupOrder = [];
