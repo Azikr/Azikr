@@ -1502,21 +1502,30 @@ function renderInlineBoardTree() {
     return false;
   };
 
-  const activeBoard = boards.find(b => b.id === state.activeBoardId) || boards[0];
-  const actMeta = state.meta || {};
-  const actMb = actMeta.mainBreaker || { poles: '3P', amps: 40 };
+  const activeAnalysis = (typeof analyzePanel === 'function') ? analyzePanel() : null;
+  const calcBoardLoadPct = (b, isAct, bm, bc, mb) => {
+    const maxA = Math.max(1, Number(mb.amps) || 40);
+    if (isAct && activeAnalysis) {
+      return Math.max(0, Math.min(100, Math.round((activeAnalysis.maxPhaseDemand / maxA) * 100)));
+    }
+    const totalKw = (bc || []).reduce((s, c) => s + (c.device === 'Reserve' ? 0 : (Number(c.kw) || 0)), 0);
+    const rdf = Number(bm.rdf) || 0.7;
+    const is3P = (bm.systemType || '3P') === '3P';
+    const estA = is3P ? ((totalKw * rdf * 1000) / (Math.sqrt(3) * 400 * 0.95)) : ((totalKw * rdf * 1000) / (230 * 0.95));
+    return Math.max(0, Math.min(100, Math.round((estA / maxA) * 100)));
+  };
 
   host.classList.remove('hidden');
   host.setAttribute('data-inline-mode', 'board-tree');
   host.innerHTML = `
-    <div class="flex items-center justify-between gap-1">
-      <div class="flex items-center gap-1 min-w-0">
-        <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold ltr-num">${boards.length}</span>
+    <div class="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[var(--border)]">
+      <div class="flex items-center gap-1.5 min-w-0">
         <strong class="text-[11px] truncate">עץ לוחות והזנות</strong>
+        <span class="px-1.5 py-0.5 rounded-full font-mono text-[9.5px] font-extrabold ltr-num shrink-0" style="line-height:1; background:rgba(59,130,246,0.16); color:var(--primary);">${boards.length}</span>
       </div>
-      <button id="btn-bti-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+      <button id="btn-bti-close" type="button" title="סגור (Esc)" class="w-5 h-5 rounded flex items-center justify-center bg-[var(--secondary)] hover:opacity-80 text-[10px] font-bold shrink-0">✕</button>
     </div>
-    <div style="max-height:220px; overflow-y:auto; overscroll-behavior:contain;" class="border border-[var(--border)] bg-[var(--background)] divide-y divide-[var(--border)]">
+    <div style="max-height:240px; overflow-y:auto; overscroll-behavior:contain;" class="space-y-1.5 py-0.5">
       ${boards.filter(b => !isHiddenByCollapse(b)).map(b => {
         const depth = getBoardDepth(b.id, boards);
         const tier = getBoardTierCode(depth);
@@ -1524,31 +1533,47 @@ function renderInlineBoardTree() {
         const bm = isAct ? state.meta : (b.meta || {});
         const bc = isAct ? state.circuits : (b.circuits || []);
         const mb = bm.mainBreaker || { poles: '3P', amps: 40 };
+        const sysTxt = (bm.systemType || '3P') === '3P' ? `3×${mb.amps}A` : `1×${mb.amps}A`;
         const hasKids = (childrenMap.get(b.id) || []).length > 0;
         const isCol = collapsedBoardTreeIds.has(b.id);
-        const padR = 4 + Math.min(24, depth * 10);
-        const tip = `${bm.panelName || tier} • ${mb.poles} ${mb.amps}A • ${bc.length} מעגלים`;
+        const pct = calcBoardLoadPct(b, isAct, bm, bc, mb);
+        const tierCol = depth === 0 ? '#f59e0b' : (depth === 1 ? '#3b82f6' : '#14b8a6');
+        const barCol = pct >= 95 ? '#ef4444' : (pct >= 80 ? '#f59e0b' : tierCol);
+        const indentR = Math.min(20, depth * 10);
+        const tip = `${bm.panelName || tier} • ${sysTxt} • ${bc.length} מעגלים • עומס ${pct}%`;
         return `
-          <div class="flex items-center gap-1 ${isAct ? 'bg-[var(--secondary)] font-semibold' : 'hover:bg-[var(--card)]'}" style="height:25px; padding-right:${padR}px; padding-left:3px; ${isAct ? 'box-shadow:inset -2px 0 0 var(--primary);' : (depth > 0 ? 'box-shadow:inset -2px 0 0 var(--border);' : '')}">
-            ${hasKids
-              ? `<button type="button" data-bti-toggle="${esc(b.id)}" title="${isCol ? 'הרחב' : 'כווץ'}" class="w-3.5 h-4 flex items-center justify-center text-[9px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0">${isCol ? '◂' : '▾'}</button>`
-              : `<span class="w-3.5 text-center text-[8px] text-[var(--muted-foreground)] shrink-0">${depth > 0 ? '•' : ''}</span>`}
-            <button type="button" data-bti-switch="${esc(b.id)}" title="${esc(tip)}" class="flex items-center gap-1 min-w-0 flex-1 text-right h-full">
-              <span class="font-mono text-[8.5px] font-bold px-1 border border-[var(--border)] bg-[var(--card)] shrink-0" style="line-height:13px;">${tier}</span>
-              <span class="text-[10.5px] truncate flex-1">${esc(bm.panelName || tier)}</span>
-              <span class="font-mono text-[9px] text-[var(--muted-foreground)] ltr-num shrink-0">${bc.length}</span>
+          <div class="rounded-lg border p-1.5 space-y-1 transition bg-[var(--background)]" style="margin-right:${indentR}px; border-color:${isAct ? 'var(--primary)' : 'var(--border)'}; ${isAct ? 'box-shadow:0 0 0 1px rgba(59,130,246,0.28);' : ''}">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1 min-w-0 flex-1">
+                ${hasKids
+                  ? `<button type="button" data-bti-toggle="${esc(b.id)}" title="${isCol ? 'הרחב' : 'כווץ'}" class="w-3.5 h-4 flex items-center justify-center text-[9px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0">${isCol ? '◂' : '▾'}</button>`
+                  : ''}
+                <button type="button" data-bti-switch="${esc(b.id)}" title="${esc(tip)}" class="flex items-center gap-1.5 min-w-0 flex-1 text-right">
+                  <span class="px-1.5 py-0.5 rounded font-mono text-[8.5px] font-extrabold shrink-0" style="line-height:1.1; background:${tierCol}22; color:${tierCol};">${tier}</span>
+                  <span class="text-[11px] font-bold truncate">${esc(bm.panelName || tier)}</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-bti-add="${esc(b.id)}" title="הוסף תת-לוח תחת ${esc(bm.panelName || tier)}" class="w-5 h-5 rounded flex items-center justify-center border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[11px] font-bold" style="line-height:1;">+</button>
+                ${!b.isMain ? `<button type="button" data-bti-del="${esc(b.id)}" title="מחק לוח" class="w-4 h-5 rounded flex items-center justify-center text-[9.5px] text-[var(--error)] hover:bg-[var(--secondary)]">✕</button>` : ''}
+              </div>
+            </div>
+            <button type="button" data-bti-switch="${esc(b.id)}" class="w-full block text-right space-y-1">
+              <div class="flex items-center justify-between text-[9.5px] text-[var(--muted-foreground)] font-mono">
+                <span class="ltr-num">${esc(sysTxt)} • ${bc.length} מעגלים</span>
+                <span class="ltr-num font-bold" style="color:${pct >= 80 ? barCol : 'inherit'};">${pct}%</span>
+              </div>
+              <div class="w-full rounded-full overflow-hidden" style="height:3.5px; background:rgba(148,163,184,0.22);">
+                <div class="h-full rounded-full transition-all" style="width:${Math.max(pct > 0 ? 4 : 0, pct)}%; background:${barCol};"></div>
+              </div>
             </button>
-            <button type="button" data-bti-add="${esc(b.id)}" title="הוסף תת-לוח תחת ${esc(bm.panelName || tier)}" class="w-4 h-4 flex items-center justify-center border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] text-[11px] font-bold shrink-0" style="line-height:1;">+</button>
-            ${!b.isMain ? `<button type="button" data-bti-del="${esc(b.id)}" title="מחק לוח" class="w-4 h-4 flex items-center justify-center text-[9.5px] text-[var(--error)] hover:bg-[var(--card)] shrink-0">✕</button>` : ''}
           </div>
         `;
       }).join('')}
     </div>
-    <div class="flex items-center justify-between text-[9.5px] text-[var(--muted-foreground)] px-0.5">
-      <span class="truncate">פעיל: <strong class="text-[var(--foreground)]">${esc(actMeta.panelName || (activeBoard && activeBoard.meta && activeBoard.meta.panelName) || 'לוח ראשי')}</strong></span>
-      <span class="font-mono ltr-num shrink-0">${esc(actMb.poles)} ${actMb.amps}A</span>
-    </div>
-    <button id="btn-bti-riser-modal" type="button" class="w-full py-1.5 border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">תרשים עץ והדפסה (Riser PDF)</button>
+    <button id="btn-bti-riser-modal" type="button" class="w-full py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] font-semibold text-[10.5px] flex items-center justify-center gap-1.5">
+      <span>🖨️</span><span>תרשים עץ והדפסה (Riser PDF)</span>
+    </button>
   `;
 
   document.getElementById('btn-bti-close')?.addEventListener('click', () => {
