@@ -820,7 +820,57 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     return str.length > n ? str.slice(0, n - 1) + '…' : str;
   };
 
-  // 2. Render DIN Rows bottom-to-top (Israeli standard: Main Breaker -Q0 starts at bottom-right and rows stack upwards)
+  // v182: Continuous Left-Duct Vertical Supply Riser from -XD1 (Row 1) UP to all upper-row RCDs (Row 2, Row 3...)
+  if (showWires && layout.rows.length > 1) {
+    const row0 = layout.rows[0];
+    const mainXd = row0 && row0.items ? row0.items.find(it => it.role === 'distblock') : null;
+    const upperSupplyRows = [];
+    for (let r = 1; r < layout.rows.length; r++) {
+      const rr = layout.rows[r];
+      if (rr && rr.items && rr.items.some(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay')) {
+        upperSupplyRows.push(r);
+      }
+    }
+    if (mainXd && upperSupplyRows.length > 0) {
+      const is3PRiser = m.systemType === '3P';
+      const riserKeys = is3PRiser ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
+      const visRow0 = layout.rows.length - 1;
+      const row0TopY = HEADER_H + TOP_N_H + visRow0 * ROW_TOTAL_H;
+      const ry0 = row0TopY + WIRE_TOP_H;
+      const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
+      const xdBx = railX0 + xdVc * MOD_W;
+      const xdBw = mainXd.width * MOD_W;
+      const maxUpRow = upperSupplyRows[upperSupplyRows.length - 1];
+      const rBend = 6;
+
+      parts.push(`<g filter="url(#wireShadow)">`);
+      riserKeys.forEach((pk, p) => {
+        const srcX = xdBx + xdBw * 0.50 + p * 6.5;
+        const laneY0 = row0TopY + 3 + p * 4.2;
+        const ductX = railX0 - 24 + p * 4.4;
+        const topVis = (layout.rows.length - 1) - maxUpRow;
+        const topRowY0 = HEADER_H + TOP_N_H + topVis * ROW_TOTAL_H;
+        const topTargetY = topRowY0 + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
+
+        // Continuous path: -XD1 top -> sweep left over -Q0 -> up left vertical cable duct -> curve right into highest upper row
+        const mainRiserD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topTargetY + rBend} C ${ductX} ${topTargetY + rBend * 0.35}, ${ductX + rBend * 0.35} ${topTargetY}, ${ductX + rBend} ${topTargetY} L ${railX0 - 8} ${topTargetY}`;
+        parts.push(renderPhaseWire(mainRiserD, pk, 2.4, true));
+
+        // Branch smoothly into any intermediate upper rows (e.g. Row 2 when Row 3 also exists)
+        upperSupplyRows.forEach(r => {
+          if (r === maxUpRow) return;
+          const rVis = (layout.rows.length - 1) - r;
+          const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
+          const tapY = rTopY + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
+          const tapD = `M ${ductX} ${tapY + rBend} C ${ductX} ${tapY + rBend * 0.35}, ${ductX + rBend * 0.35} ${tapY}, ${ductX + rBend} ${tapY} L ${railX0 - 8} ${tapY}`;
+          parts.push(renderPhaseWire(tapD, pk, 2.4, true));
+        });
+      });
+      parts.push(`</g>`);
+    }
+  }
+
+  // 2. Render DIN Rows bottom-to-top (Israeli standard: Main Breaker -Q0 starts at bottom-left and rows stack upwards)
   layout.rows.forEach((row, rIdx) => {
     const visRow = (layout.rows.length - 1) - rIdx;
     const rowTopY = HEADER_H + TOP_N_H + visRow * ROW_TOTAL_H;
