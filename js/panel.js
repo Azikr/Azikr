@@ -678,8 +678,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     const usableW = railW - gap * Math.max(0, nBars.length - 1);
     const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
     const centerTrunkX = railX0 + railW / 2;
-    const lastPopRow = Math.max(0, layout.rows.map((r, idx) => (r.items && r.items.length > 0 ? idx : -1)).reduce((a, b) => Math.max(a, b), 0));
-    const trunkEndY = HEADER_H + TOP_N_H + lastPopRow * ROW_TOTAL_H + WIRE_TOP_H + 84;
+    const trunkEndY = HEADER_H + TOP_N_H + Math.max(0, layout.rows.length - 1) * ROW_TOTAL_H + WIRE_TOP_H + 84;
 
     // First draw the organic curved blue neutral trunk cables sweeping down behind the DIN rails (just like Hager Volta photo!)
     let wireCurX = railX0;
@@ -737,9 +736,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     return str.length > n ? str.slice(0, n - 1) + '…' : str;
   };
 
-  // 2. Render DIN Rows (Photorealistic Hager Volta Open-Enclosure Style!)
+  // 2. Render DIN Rows bottom-to-top (Israeli standard: Main Breaker -Q0 starts at bottom-right and rows stack upwards)
   layout.rows.forEach((row, rIdx) => {
-    const rowTopY = HEADER_H + TOP_N_H + rIdx * ROW_TOTAL_H;
+    const visRow = (layout.rows.length - 1) - rIdx;
+    const rowTopY = HEADER_H + TOP_N_H + visRow * ROW_TOTAL_H;
     const ry = rowTopY + WIRE_TOP_H;
 
     // Authentic 3D sculpted Hager black snap-on side clips flanking each DIN row
