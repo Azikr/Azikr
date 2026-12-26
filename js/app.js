@@ -2128,3 +2128,105 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       .catch(() => {});
   });
 }
+
+// v161: Floating Full-Width Mobile Quick-Edit Bar (intercepts cramped right-rail text inputs on mobile/landscape)
+(() => {
+  const bar = document.getElementById('mobile-quick-edit-bar');
+  const lbl = document.getElementById('mqe-label');
+  const inp = document.getElementById('mqe-input');
+  const btnClear = document.getElementById('mqe-clear');
+  const btnOk = document.getElementById('mqe-ok');
+  const btnCancel = document.getElementById('mqe-cancel');
+  const presetsEl = document.getElementById('mqe-presets');
+  const rail = document.getElementById('app-right-rail');
+  if (!bar || !inp || !rail) return;
+
+  const MQE_PRESETS = {
+    'inp-pi-panel': ['לוח ראשי', 'לוח קומה א׳', 'לוח קומה ב׳', 'לוח משנה', 'לוח חצר', 'לוח גג'],
+    'inp-pi-cable': ['NYY 5×10mm²', 'NYY 5×16mm²', 'NYY 5×25mm²', 'NYY 3×10mm²'],
+    'inp-nri-name': ['פחת ראשי', 'פחת שקעים', 'פחת תאורה', 'פחת מזגנים', 'פחת מטבח', 'פחת חצר'],
+    'inp-ri-name':  ['פחת ראשי', 'פחת שקעים', 'פחת תאורה', 'פחת מזגנים', 'פחת מטבח', 'פחת חצר'],
+    'inp-sci-name': ['שקעים כללי', 'תאורה', 'מזגן עילי', 'תנור אפייה', 'כיריים', 'דוד שמש', 'מכונת כביסה', 'עמדת טעינה EV'],
+    'inp-ci-name':  ['שקעים כללי', 'תאורה', 'מזגן עילי', 'תנור אפייה', 'כיריים', 'דוד שמש', 'מכונת כביסה', 'עמדת טעינה EV']
+  };
+
+  let activeTarget = null;
+  let ignoreNextFocus = false;
+
+  function isCompactMobileViewport() {
+    return window.innerWidth <= 960 || window.innerHeight <= 540;
+  }
+
+  function closeMqe(commit) {
+    const tgt = activeTarget;
+    activeTarget = null;
+    bar.classList.add('hidden');
+    if (tgt && commit) {
+      tgt.value = inp.value;
+      tgt.dispatchEvent(new Event('input', { bubbles: true }));
+      tgt.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    try { inp.blur(); } catch {}
+    if (tgt) {
+      ignoreNextFocus = true;
+      try { tgt.blur(); } catch {}
+      setTimeout(() => { ignoreNextFocus = false; }, 180);
+    }
+  }
+
+  function openMqeFor(targetEl) {
+    activeTarget = targetEl;
+    const parentLabel = targetEl.closest('div')?.querySelector('label')?.textContent?.trim();
+    const title = parentLabel || targetEl.getAttribute('placeholder') || 'עריכת שדה';
+    if (lbl) lbl.textContent = `עריכת: ${title}`;
+    inp.value = targetEl.value || '';
+    inp.setAttribute('dir', targetEl.classList.contains('ltr-num') ? 'ltr' : 'auto');
+
+    const chips = MQE_PRESETS[targetEl.id] || [];
+    if (presetsEl) {
+      if (chips.length > 0) {
+        presetsEl.innerHTML = chips.map(ch =>
+          `<button type="button" data-mqe-val="${esc(ch)}" class="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-[11px] font-semibold whitespace-nowrap shrink-0 hover:opacity-85">${esc(ch)}</button>`
+        ).join('');
+        presetsEl.classList.remove('hidden');
+        presetsEl.querySelectorAll('[data-mqe-val]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            inp.value = btn.getAttribute('data-mqe-val') || '';
+            closeMqe(true);
+          });
+        });
+      } else {
+        presetsEl.innerHTML = '';
+        presetsEl.classList.add('hidden');
+      }
+    }
+
+    bar.classList.remove('hidden');
+    setTimeout(() => {
+      try {
+        inp.focus();
+        const len = inp.value.length;
+        inp.setSelectionRange(len, len);
+      } catch {}
+    }, 20);
+  }
+
+  rail.addEventListener('focusin', (e) => {
+    if (ignoreNextFocus || !isCompactMobileViewport()) return;
+    const t = e.target;
+    if (!t || t.tagName !== 'INPUT') return;
+    const tp = (t.type || 'text').toLowerCase();
+    if (tp !== 'text' && tp !== 'search') return;
+    if (t.readOnly || t.disabled) return;
+    openMqeFor(t);
+  });
+
+  btnClear?.addEventListener('click', () => { inp.value = ''; inp.focus(); });
+  btnOk?.addEventListener('click', () => closeMqe(true));
+  btnCancel?.addEventListener('click', () => closeMqe(false));
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); closeMqe(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeMqe(false); }
+  });
+})();
+

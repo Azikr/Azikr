@@ -2647,6 +2647,20 @@
     </div>
   </div>
 
+  <!-- v161: Floating Full-Width Mobile Quick-Edit Bar (prevents cramped right-rail typing when mobile keyboard opens) -->
+  <div id="mobile-quick-edit-bar" class="no-print hidden fixed p-2.5 bg-[var(--card)] border-b-2 border-[var(--primary)] shadow-2xl space-y-2" style="z-index:95; top:0; left:0; right:0; width:100%; padding-top:max(10px, env(safe-area-inset-top));">
+    <div class="flex items-center justify-between gap-2 text-xs">
+      <strong id="mqe-label" class="text-[var(--foreground)] truncate">עריכת שדה</strong>
+      <button id="mqe-cancel" type="button" class="px-2.5 py-1 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] text-[11px] font-semibold">ביטול</button>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <input id="mqe-input" type="text" autocomplete="off" class="flex-1 min-w-0 px-2.5 rounded-lg bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] text-sm font-semibold" style="height:36px;" />
+      <button id="mqe-clear" type="button" title="נקה" class="px-2.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] font-bold text-xs shrink-0" style="height:36px;">✕</button>
+      <button id="mqe-ok" type="button" class="px-3.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs shrink-0" style="height:36px;">✓ אישור</button>
+    </div>
+    <div id="mqe-presets" class="hidden flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+  </div>
+
   <!-- Modular Azikr CAD Architecture (1 dedicated module per tab + core/inspector/app) -->
   <script src="js/core.js"></script>
   <script src="js/floorplan.js"></script>
