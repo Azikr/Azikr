@@ -2733,7 +2733,7 @@ function renderInlinePanelEditor() {
               <div class="space-y-0.5">
                 <label class="block text-[9.5px] text-[var(--muted-foreground)]">מיקום בלוח</label>
                 <select data-db-after="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
-                  <option value="main" ${(!db.after || db.after === 'main') ? 'selected' : ''}>אחרי מפסק ראשי (-Q0)</option>
+                  <option value="main" ${(!db.after || db.after === 'main') ? 'selected' : ''}>${m.hasMainRcd ? 'אחרי פחת ראשי (-F0)' : 'אחרי מפסק ראשי (-Q0)'}</option>
                   ${state.rcdGroups.map((r, rIdx) => `<option value="${esc(r.id)}" ${db.after === r.id ? 'selected' : ''}>אחרי פחת -F${rIdx + 1} (${esc(r.name || 'פחת')})</option>`).join('')}
                 </select>
               </div>

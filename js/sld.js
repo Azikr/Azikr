@@ -371,7 +371,9 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   const baseW = tbLeftFixed * 2 + headerColW + FIXED_SLOTS * colW;
 
   const topOff = isFirstSheet && state.meta.hasTransferSwitch ? 64 : 0;
-  const mainRcdOff = isFirstSheet && state.meta.hasMainRcd ? 76 : 0;
+  const _validRcdIdsSld = new Set(state.rcdGroups.map(r => r.id));
+  const hasMainDbOnSheet = isFirstSheet && Array.isArray(state.meta.distBlocks) && state.meta.distBlocks.some(db => !db.after || db.after === 'main' || !_validRcdIdsSld.has(db.after));
+  const mainRcdOff = (isFirstSheet && state.meta.hasMainRcd ? 76 : 0) + (hasMainDbOnSheet ? 34 : 0);
   const contYOff = isFirstSheet ? 0 : -82; // Continuation sheets start cleanly at main busbar without empty top gap
   const hasAnySeriesRcd = state.circuits.some(c => c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd);
   const circRcdOff = hasAnySeriesRcd ? 68 : 0;
@@ -638,18 +640,45 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       }
     }
 
-    // Trunk from main breaker bottom down to optional Main Selective RCD and main distribution bus
+    // Trunk from main breaker bottom down to optional Main Selective RCD, optional Distribution Block (-XD1), and main distribution bus
+    const mainDbs = (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []).filter((db) => {
+      const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
+      return !db.after || db.after === 'main' || !validRcdIds.has(db.after);
+    });
+    const xdTopY = yMainBus - 24;
     if (state.meta.hasMainRcd) {
       const mr = getMainRcd();
       svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainRcdTop}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
       svg += renderRcdSymbol(centerX, yMainRcdTop);
-      svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${mainDbs.length ? xdTopY : yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
       const f0Title = mr.type === 'S' ? '-F0 — פחת ראשי סלקטיבי' : '-F0 — פחת ראשי';
       svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
       svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
       if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
     } else {
-      svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${mainDbs.length ? xdTopY : yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+    }
+
+    // v181: Main Insulated Distribution Block (-XD1) in series on trunk right before branching to RCDs (-F1, -F2...)
+    if (mainDbs.length > 0) {
+      const dbCaps = typeof analyzeDistBlocksCapacity === 'function' ? analyzeDistBlocksCapacity() : [];
+      const firstCap = dbCaps.find(x => x.id === mainDbs[0].id);
+      const spec = firstCap ? firstCap.spec : (typeof getDistBlockSpec === 'function' ? getDistBlockSpec(mainDbs[0].model) : { poles: 4, ways: 7, amps: 125 });
+      const anyOver = mainDbs.some(d => {
+        const c = dbCaps.find(x => x.id === d.id);
+        return Boolean(c && c.overload);
+      });
+      const xdTag = mainDbs.length > 1 ? `-XD1..${mainDbs.length}` : '-XD1';
+      const boxStroke = anyOver ? '#dc2626' : '#0284c7';
+      const boxFill = anyOver ? '#fef2f2' : '#f0f9ff';
+      svg += `<rect x="${centerX - 20}" y="${xdTopY}" width="40" height="16" rx="3" fill="${boxFill}" stroke="${boxStroke}" stroke-width="1.8"/>`;
+      for (let d = 0; d < 4; d++) {
+        svg += `<circle cx="${centerX - 12 + d * 8}" cy="${xdTopY + 8}" r="2.2" fill="${boxStroke}"/>`;
+      }
+      svg += `<line x1="${centerX}" y1="${xdTopY + 16}" x2="${centerX}" y2="${yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      svg += svgTextHe(centerX + 26, xdTopY + 6, 'right-of', `font-size="11.5" font-weight="700" fill="${boxStroke}"`, `${xdTag} — מודול חלוקה`);
+      const capTxt = firstCap ? `${spec.poles}×${spec.ways} ${spec.amps}A (${firstCap.usedOut}/${firstCap.maxOut})` : `${spec.poles}×${spec.ways} ${spec.amps}A`;
+      svg += svgTextLtr(centerX + 26, xdTopY + 19, 'right-of', `font-size="10.8" font-family="monospace" fill="${anyOver ? '#dc2626' : 'var(--cad-muted)'}"`, anyOver ? `⚠ ${capTxt}` : capTxt);
     }
     svg += `</g>`;
 
