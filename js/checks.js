@@ -2295,7 +2295,7 @@ function renderInlineNewRcd() {
 
   host.innerHTML = `
     <div class="flex items-center justify-between gap-1">
-      <strong class="text-[11px] text-[var(--foreground)]">הוספת קבוצת פחת</strong>
+      <strong class="text-[11px] text-[var(--foreground)]">הוספת פחת חדש</strong>
       <button id="btn-nri-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
     </div>
     <div class="space-y-1">
