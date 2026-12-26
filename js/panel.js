@@ -977,14 +977,32 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
             return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
           });
-          const thx1 = rIdx > 0 ? (railX0 - 8) : Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
+          const firstSegIt = seg[0];
+          const fsVc = layout.rtl ? (layout.cols - firstSegIt.startSlot - firstSegIt.width) : firstSegIt.startSlot;
+          const fsBx = railX0 + fsVc * MOD_W;
           const lastSegIt = seg[seg.length - 1];
           const lsVc = layout.rtl ? (layout.cols - lastSegIt.startSlot - lastSegIt.width) : lastSegIt.startSlot;
           const lsBx = railX0 + lsVc * MOD_W;
+          const mainHasN = firstSegIt.role === 'main' && (firstSegIt.width === 4 || firstSegIt.width === 2);
           railKeys.forEach((pk) => {
             const pIdx = pk === 'L1' ? 0 : (pk === 'L2' ? 1 : (pk === 'L3' ? 2 : (lastSegIt.width - 1)));
+            let startX;
+            if (rIdx > 0) {
+              startX = railX0 - 8;
+            } else if (firstSegIt.role === 'main') {
+              if (pk === 'N' && !mainHasN) {
+                startX = railX0 - 8;
+              } else {
+                const srcIdx = pk === 'L1' ? 0 : (pk === 'L2' ? 1 : (pk === 'L3' ? 2 : (firstSegIt.width - 1)));
+                startX = fsBx + Math.min(srcIdx, firstSegIt.width - 1) * MOD_W + MOD_W / 2 + rTop;
+              }
+            } else {
+              startX = Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
+            }
             const endX = lsBx + Math.min(pIdx, lastSegIt.width - 1) * MOD_W + MOD_W / 2 - rTop;
-            parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${Math.max(thx1 + 4, endX)} ${topRailY[pk]}`, pk, 3.6, false));
+            if (endX > startX) {
+              parts.push(renderPhaseWire(`M ${startX} ${topRailY[pk]} L ${endX} ${topRailY[pk]}`, pk, 3.6, false));
+            }
           });
         }
       });
