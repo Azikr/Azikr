@@ -205,7 +205,7 @@ function buildPanelDinLayout(analysis) {
     recSize,
     recRows,
     sc,
-    rtl: (m.flowDir || 'rtl') === 'rtl'
+    rtl: false
   };
 }
 
