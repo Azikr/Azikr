@@ -1965,11 +1965,26 @@ function getActiveInlineHost() {
   return document.getElementById('sld-smart-inline');
 }
 
-// v96/v153/v154: Inline Smart Circuit Panel — 1 item per row + live manual override controls with instant ΔU sync
-let sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null };
+// v96/v153/v154/v156: Inline New Circuit Panel — 1 item per row + live overrides + 1-tap inline RCD creation
+let sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null, rcdGroupId: null };
 
 function resetSciOverrides() {
-  sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null };
+  sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null, rcdGroupId: null };
+}
+
+function createQuickDefaultRcdGroup() {
+  const nextIdx = state.rcdGroups.length + 1;
+  const is3pPanel = state.meta.systemType === '3P';
+  const poles = is3pPanel ? '4P' : '2P';
+  const phase = is3pPanel ? '3~' : 'L1';
+  const rawAmps = Math.max(40, Number(state.meta.mainBreaker?.amps) || 40);
+  const stdAmps = [25, 40, 63, 80, 100].find(a => a >= rawAmps) || 63;
+  const newG = { id: uid('rcd'), name: `פחת ${nextIdx}`, poles, phase, amps: stdAmps, ma: 30, type: 'A' };
+  commitChange(() => {
+    state.rcdGroups.push(newG);
+  });
+  showToast(`נוספה קבוצת ${newG.name} (${poles} ${stdAmps}A 30mA Type A)`);
+  return newG;
 }
 
 function getEffectiveSmartSpec() {
@@ -1989,6 +2004,10 @@ function getEffectiveSmartSpec() {
   if (sciOverrides.amps) spec.amps = Number(sciOverrides.amps);
   if (sciOverrides.curve) spec.curve = sciOverrides.curve;
   if (sciOverrides.crossSection) spec.crossSection = Number(sciOverrides.crossSection);
+  if (sciOverrides.rcdGroupId !== null) {
+    spec.rcdGroupId = sciOverrides.rcdGroupId;
+    if (sciOverrides.rcdGroupId !== 'none') spec.hasSeriesRcd = false;
+  }
   if (is3P) {
     spec.phase = '3~';
   } else if (sciOverrides.phase && ['L1', 'L2', 'L3'].includes(sciOverrides.phase) && panelIs3P) {
@@ -2049,6 +2068,14 @@ function renderInlineSmartPreview() {
             : `<option value="L1" selected>L1</option>`)}
       </select>
     </div>
+    <div class="flex items-center justify-between gap-1.5 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)] shrink-0">פחת</span>
+      <select id="sci-ov-rcd" title="שיוך לפחת" class="max-w-[138px] bg-transparent border border-[var(--border)]/70 rounded px-1 py-0.5 text-[10.5px] font-semibold text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)]">
+        <option value="none" ${!spec.rcdGroupId || spec.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
+        ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${spec.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
+        <option value="__new__">+ צור פחת חדש...</option>
+      </select>
+    </div>
     <div class="flex items-center justify-between gap-2 py-0.5 text-[10.5px]">
       <span class="text-[var(--muted-foreground)]">מפל מתח (ΔU)</span>
       <span class="font-mono ltr-num font-bold" style="color:${vdCol};">${spec.vd.duPct.toFixed(2)}%</span>
@@ -2074,6 +2101,15 @@ function renderInlineSmartPreview() {
   });
   document.getElementById('sci-ov-phase')?.addEventListener('change', (e) => {
     sciOverrides.phase = e.target.value;
+    renderInlineSmartPreview();
+  });
+  document.getElementById('sci-ov-rcd')?.addEventListener('change', (e) => {
+    if (e.target.value === '__new__') {
+      const newG = createQuickDefaultRcdGroup();
+      sciOverrides.rcdGroupId = newG.id;
+    } else {
+      sciOverrides.rcdGroupId = e.target.value;
+    }
     renderInlineSmartPreview();
   });
   return spec;
@@ -2693,6 +2729,7 @@ function renderInlineCircuitEditor(circuitId) {
       <select id="inp-ci-rcd" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" ${c.device === 'RCBO' ? 'disabled' : ''}>
         <option value="none" ${!c.rcdGroupId || c.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
         ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${c.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
+        <option value="__new__">+ צור פחת חדש...</option>
       </select>
     </div>
     <div class="space-y-1">
@@ -2766,13 +2803,20 @@ function renderInlineCircuitEditor(circuitId) {
   document.getElementById('inp-ci-amps').addEventListener('change', e => updC(x => x.amps = Number(e.target.value)));
   document.getElementById('inp-ci-curve').addEventListener('change', e => updC(x => x.curve = e.target.value));
   document.getElementById('inp-ci-phase').addEventListener('change', e => updC(x => x.phase = e.target.value));
-  document.getElementById('inp-ci-rcd').addEventListener('change', e => updC(x => {
-    x.rcdGroupId = e.target.value;
-    const grp = state.rcdGroups.find(g => g.id === x.rcdGroupId);
-    if (grp && grp.poles === '2P' && ['L1', 'L2', 'L3'].includes(grp.phase) && x.poles !== '3P' && x.poles !== '4P') {
-      x.phase = grp.phase;
+  document.getElementById('inp-ci-rcd').addEventListener('change', e => {
+    if (e.target.value === '__new__') {
+      const newG = createQuickDefaultRcdGroup();
+      updC(x => { x.rcdGroupId = newG.id; });
+      return;
     }
-  }));
+    updC(x => {
+      x.rcdGroupId = e.target.value;
+      const grp = state.rcdGroups.find(g => g.id === x.rcdGroupId);
+      if (grp && grp.poles === '2P' && ['L1', 'L2', 'L3'].includes(grp.phase) && x.poles !== '3P' && x.poles !== '4P') {
+        x.phase = grp.phase;
+      }
+    });
+  });
   document.getElementById('inp-ci-cores').addEventListener('change', e => updC(x => x.cores = Number(e.target.value)));
   document.getElementById('inp-ci-cs').addEventListener('change', e => updC(x => x.crossSection = Number(e.target.value)));
   document.getElementById('inp-ci-ctype').addEventListener('change', e => updC(x => x.cableType = e.target.value));
