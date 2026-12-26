@@ -1197,6 +1197,78 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
     });
 
+    // v165: Photorealistic 3D Insulated Comb Busbar (פס גישור פינים / מזלג) across contiguous MCB runs on this DIN row
+    const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
+    if (combCfg.enabled && row.items.length > 0) {
+      const mcbRuns = [];
+      let curRun = null;
+      row.items.forEach(it => {
+        if (it.role === 'mcb') {
+          const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+          if (!curRun) {
+            curRun = { startCol: vc, endCol: vc + it.width };
+          } else if (vc === curRun.endCol) {
+            curRun.endCol = vc + it.width;
+          } else if (vc + it.width === curRun.startCol) {
+            curRun.startCol = vc;
+          } else {
+            mcbRuns.push(curRun);
+            curRun = { startCol: vc, endCol: vc + it.width };
+          }
+        } else if (curRun) {
+          mcbRuns.push(curRun);
+          curRun = null;
+        }
+      });
+      if (curRun) mcbRuns.push(curRun);
+
+      const combPhaseCols = combCfg.poles === 1
+        ? ['#854d0e']
+        : (combCfg.poles === 4 ? ['#854d0e', '#ea580c', '#1c1917', '#2563eb'] : ['#854d0e', '#ea580c', '#1c1917']);
+
+      mcbRuns.filter(run => (run.endCol - run.startCol) >= 2).forEach(run => {
+        const spanMods = run.endCol - run.startCol;
+        const barX = railX0 + run.startCol * MOD_W + 2;
+        const barW = spanMods * MOD_W - 4;
+        const barY = ry - 6.5;
+        const barH = 10.5;
+
+        parts.push(`<g class="comb-busbar" pointer-events="none">`);
+        // Copper pins or forks descending from insulated shroud into each MCB's top terminal screw
+        for (let k = 0; k < spanMods; k++) {
+          const pinX = railX0 + (run.startCol + k) * MOD_W + MOD_W / 2;
+          if (combCfg.type === 'fork') {
+            // U-shaped copper fork prong
+            parts.push(`<path d="M ${pinX - 3.6} ${barY + barH - 0.5} L ${pinX - 3.6} ${ry + 14.5} L ${pinX - 1.6} ${ry + 14.5} L ${pinX - 1.6} ${ry + 9.2} L ${pinX + 1.6} ${ry + 9.2} L ${pinX + 1.6} ${ry + 14.5} L ${pinX + 3.6} ${ry + 14.5} L ${pinX + 3.6} ${barY + barH - 0.5} Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
+          } else {
+            // Solid rectangular copper pin prong
+            parts.push(`<rect x="${pinX - 2.2}" y="${barY + barH - 0.5}" width="4.4" height="${(ry + 15) - (barY + barH - 0.5)}" rx="0.9" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
+            parts.push(`<rect x="${pinX - 1.1}" y="${barY + barH}" width="1.2" height="${(ry + 14) - (barY + barH)}" fill="#fde68a" opacity="0.65"/>`);
+          }
+        }
+        // Molded light-gray insulated polycarbonate shroud body
+        parts.push(`<rect x="${barX}" y="${barY}" width="${barW}" height="${barH}" rx="2" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
+        parts.push(`<line x1="${barX + 5}" y1="${barY + 1.5}" x2="${barX + barW - 5}" y2="${barY + 1.5}" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>`);
+        // Dark-gray protective End Caps (מכסי קצה) on both ends
+        parts.push(`<rect x="${barX - 1.5}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
+        parts.push(`<rect x="${barX + barW - 4}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
+        // Phase color indicators per module slot on the insulated shroud
+        for (let k = 0; k < spanMods; k++) {
+          const dotX = railX0 + (run.startCol + k) * MOD_W + MOD_W / 2;
+          const pCol = combPhaseCols[k % combPhaseCols.length];
+          parts.push(`<rect x="${dotX - 4.5}" y="${barY + 3.2}" width="9" height="3.8" rx="1" fill="${pCol}" opacity="0.88"/>`);
+        }
+        // Subtle laser-etched spec badge when wide enough
+        if (barW >= 110) {
+          const tagW = 68;
+          const tagX = barX + (barW - tagW) / 2;
+          parts.push(`<rect x="${tagX}" y="${barY + 1.4}" width="${tagW}" height="7.6" rx="1.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.5"/>`);
+          parts.push(`<text x="${tagX + tagW / 2}" y="${barY + 7.1}" text-anchor="middle" fill="#1e293b" font-size="5.8" font-weight="800" font-family="monospace">${combCfg.poles}P ${combCfg.amps}A ${combCfg.type === 'fork' ? 'FORK' : 'PIN'}</text>`);
+        }
+        parts.push(`</g>`);
+      });
+    }
+
     // Open Hager Volta DIN Rail Vacant Slots + Authentic Yellow Safety Caps (only on up to 2 adjacent busbar prongs!)
     const lastOccSlot = occupied.lastIndexOf(true);
     for (let s = 0; s < layout.cols; s++) {

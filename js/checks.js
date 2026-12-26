@@ -2700,6 +2700,28 @@ function renderInlinePanelEditor() {
         `;
       }).join('') : `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`}
     </div>
+    <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
+      <div class="text-[10px] font-bold text-[var(--muted-foreground)]">פס גישור מא"זים (Comb Busbar)</div>
+      <div class="space-y-0.5">
+        <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג גישור בשורה</label>
+        <select id="inp-pi-comb" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          <option value="none" ${(!m.combBusbar || m.combBusbar === 'none') ? 'selected' : ''}>ללא (חיווט חוטים רגיל)</option>
+          <option value="auto" ${m.combBusbar === 'auto' ? 'selected' : ''}>אוטומטי (3P תלת-פאזי / 1P חד-פאזי)</option>
+          <option value="1P" ${m.combBusbar === '1P' ? 'selected' : ''}>פס גישור 1P (63A חד-פאזי)</option>
+          <option value="3P" ${m.combBusbar === '3P' ? 'selected' : ''}>פס גישור 3P (80A תלת-פאזי)</option>
+          <option value="4P" ${m.combBusbar === '4P' ? 'selected' : ''}>פס גישור 4P (80A תלת-פאזי + N)</option>
+        </select>
+      </div>
+      ${(m.combBusbar && m.combBusbar !== 'none') ? `
+        <div class="space-y-0.5">
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">תצורת שיניים</label>
+          <select id="inp-pi-combtype" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+            <option value="pin" ${(m.combBusbarType || 'pin') === 'pin' ? 'selected' : ''}>פינים (Pin)</option>
+            <option value="fork" ${m.combBusbarType === 'fork' ? 'selected' : ''}>מזלג (Fork)</option>
+          </select>
+        </div>
+      ` : ''}
+    </div>
     <div class="pt-1 border-t border-[var(--border)] space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">מתכנן</label>
       <input id="inp-pi-designer" type="text" value="${esc(m.designer || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
@@ -2772,6 +2794,11 @@ function renderInlinePanelEditor() {
       });
     });
   });
+  document.getElementById('inp-pi-comb')?.addEventListener('change', e => {
+    updM(x => x.combBusbar = e.target.value);
+    renderInlinePanelEditor();
+  });
+  document.getElementById('inp-pi-combtype')?.addEventListener('change', e => updM(x => x.combBusbarType = e.target.value));
   document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
 }
 

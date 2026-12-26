@@ -88,7 +88,9 @@ function createEmptyBoard() {
       hasPhaseRelay: false,
       phaseRelaySpec: '3P U</U>',
       hasMeter: false,
-      distBlocks: []
+      distBlocks: [],
+      combBusbar: 'none',
+      combBusbarType: 'pin'
     },
     rcdGroups: [],
     circuits: [],
@@ -108,6 +110,26 @@ const DIST_BLOCK_MODELS = {
 
 function getDistBlockSpec(modelId) {
   return DIST_BLOCK_MODELS[modelId] || DIST_BLOCK_MODELS['4x7'];
+}
+
+// v165: Comb Busbar (פס גישור פינים / מזלג) helper
+function getEffectiveCombBusbar(meta) {
+  const m = meta || (typeof state !== 'undefined' && state.meta) || {};
+  const mode = m.combBusbar || 'none';
+  if (mode === 'none') return { enabled: false, mode: 'none', poles: 0, type: 'pin', amps: 63, typeHeb: 'פינים', label: '' };
+  const poles = mode === 'auto' ? (m.systemType === '1P' ? 1 : 3) : (mode === '1P' ? 1 : (mode === '4P' ? 4 : 3));
+  const type = m.combBusbarType === 'fork' ? 'fork' : 'pin';
+  const amps = poles === 1 ? 63 : 80;
+  const typeHeb = type === 'fork' ? 'מזלג' : 'פינים';
+  return {
+    enabled: true,
+    mode,
+    poles,
+    type,
+    amps,
+    typeHeb,
+    label: `פס גישור ${typeHeb} ${poles}P ${amps}A`
+  };
 }
 
 // =========================================================================
@@ -836,7 +858,9 @@ function addSubPanel(parentBoardIdOverride) {
         hasSpd: false,
         hasPhaseRelay: false,
         hasMeter: false,
-        distBlocks: []
+        distBlocks: [],
+        combBusbar: 'none',
+        combBusbarType: 'pin'
       },
       rcdGroups: [{ id: subRcdId, name: isSubSub ? 'פחת תת-לוח' : 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
       circuits: [

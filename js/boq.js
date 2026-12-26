@@ -131,6 +131,12 @@ function getDefaultUnitPrices(key, group, spec) {
       if (/2×7|2x7/i.test(s)) return { mat: 55, lab: 55 };
       return { mat: 75, lab: 65 };
     }
+    if (/מכסי קצה|מהדקי הזנה/i.test(s)) return { mat: 18, lab: 15 };
+    if (/פס גישור/i.test(s)) {
+      if (/4P/i.test(s)) return { mat: 78, lab: 40 };
+      if (/3P/i.test(s)) return { mat: 58, lab: 35 };
+      return { mat: 28, lab: 25 };
+    }
     if (/פס אפס|פס הארקה|מהדק/i.test(s)) return { mat: 22, lab: 25 };
     if (/עתודה|ספייר/i.test(s)) return { mat: 18, lab: 15 };
     if (/ראשי|Switch-Disconnector/i.test(key + ' ' + s)) return /3P|4P/.test(s) ? { mat: 145, lab: 95 } : { mat: 65, lab: 60 };
@@ -603,6 +609,48 @@ function buildBOM() {
         : { poles: 4, ways: 7, amps: 125, mods: 4 };
       addItem('פס צבירה מבודד', `פס צבירה מבודד DIN ${spec.poles}×${spec.ways} (${spec.amps}A) — ${spec.mods} מודולים`, spec.mods);
     });
+  }
+
+  // v165: Comb Busbar (פס גישור פינים / מזלג) strips (12M) + End Caps & Feed Terminals
+  const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(state.meta) : { enabled: false };
+  if (combCfg.enabled) {
+    let totalCombMods = 0;
+    let combRunsCount = 0;
+    if (typeof buildPanelDinLayout === 'function') {
+      const layout = buildPanelDinLayout();
+      (layout.rows || []).forEach(row => {
+        let runMods = 0;
+        let lastEnd = -1;
+        (row.items || []).forEach(it => {
+          if (it.role === 'mcb') {
+            if (lastEnd === -1 || it.startSlot === lastEnd) {
+              runMods += it.width;
+            } else {
+              if (runMods >= 2) { totalCombMods += runMods; combRunsCount += 1; }
+              runMods = it.width;
+            }
+            lastEnd = it.startSlot + it.width;
+          } else {
+            if (runMods >= 2) { totalCombMods += runMods; combRunsCount += 1; }
+            runMods = 0;
+            lastEnd = -1;
+          }
+        });
+        if (runMods >= 2) { totalCombMods += runMods; combRunsCount += 1; }
+      });
+    } else {
+      const mcbMods = state.circuits.filter(c => c.device === 'MCB').reduce((s, c) => s + polesToCount(c.poles), 0);
+      if (mcbMods >= 2) { totalCombMods = mcbMods; combRunsCount = 1; }
+    }
+    if (totalCombMods >= 2) {
+      const strips12M = Math.max(1, Math.ceil(totalCombMods / 12));
+      for (let i = 0; i < strips12M; i++) {
+        addItem('פס גישור (Comb Busbar)', `פס גישור ${combCfg.typeHeb} ${combCfg.poles}P ${combCfg.amps}A (מוט 12 מודולים)`, 0);
+      }
+      for (let j = 0; j < Math.max(1, combRunsCount); j++) {
+        addItem('אביזרי פס גישור', `סט מכסי קצה (End Caps) + מהדקי הזנה לפס גישור ${combCfg.poles}P`, 0);
+      }
+    }
   }
 
   state.rcdGroups.forEach(g => {
