@@ -2645,22 +2645,26 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
 
   const symCounts = {};
   fp.points.forEach(p => { symCounts[p.symbol] = (symCounts[p.symbol] || 0) + 1; });
-  const usedSyms = FP_SYMBOLS.filter(s => symCounts[s.id] > 0);
-  const legendList = usedSyms.length > 0 ? usedSyms.slice(0, 22) : FP_SYMBOLS.slice(0, 22);
+  const legendList = FP_SYMBOLS;
 
-  const legRowH = legendList.length > 18 ? 25 : 27;
+  const legAvailH = (legH - 166) - 26;
+  const legRowH = Math.min(25, Math.floor((legAvailH / Math.max(1, legendList.length)) * 10) / 10);
   legendList.forEach((sym, i) => {
     const ry = legY + 26 + i * legRowH;
-    if (i % 2 === 1) {
-      svg += `<rect x="${legX + 1}" y="${ry}" width="${legW - 2}" height="${legRowH}" fill="var(--cad-table-stripe)"/>`;
-    }
-    svg += renderFpSymbol(sym.id, legX + 28, ry + legRowH / 2, 'var(--cad-ink)', 0, true);
     const cnt = symCounts[sym.id] || 0;
     if (cnt > 0) {
-      svg += `<rect x="${legX + 52}" y="${ry + 6}" width="24" height="14" rx="3" fill="var(--cad-table-head)" stroke="var(--cad-border)" stroke-width="0.6"/>`;
-      svg += svgTextLtr(legX + 64, ry + 16, 'center', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', `×${cnt}`);
+      svg += `<rect x="${legX + 1}" y="${ry}" width="${legW - 2}" height="${legRowH}" fill="var(--cad-rcd-bg)" fill-opacity="0.45"/>`;
+    } else if (i % 2 === 1) {
+      svg += `<rect x="${legX + 1}" y="${ry}" width="${legW - 2}" height="${legRowH}" fill="var(--cad-table-stripe)"/>`;
     }
-    svg += svgTextHe(legX + legW - 10, ry + 16.5, 'left-of', 'font-size="10.2" fill="var(--cad-ink)"', esc(sym.label));
+    svg += renderFpSymbol(sym.id, legX + 26, ry + legRowH / 2, 'var(--cad-ink)', 0, true);
+    if (cnt > 0) {
+      const badgeW = cnt >= 100 ? 30 : (cnt >= 10 ? 26 : 22);
+      const by = ry + (legRowH - 14) / 2;
+      svg += `<rect x="${legX + 46}" y="${by}" width="${badgeW}" height="14" rx="3" fill="var(--cad-sel)" fill-opacity="0.16" stroke="var(--cad-sel)" stroke-width="0.9"/>`;
+      svg += svgTextLtr(legX + 46 + badgeW / 2, by + 10.2, 'center', 'font-size="9.3" font-family="monospace" font-weight="800" fill="var(--cad-sel)"', `×${cnt}`);
+    }
+    svg += svgTextHe(legX + legW - 10, ry + legRowH / 2 + 3.5, 'left-of', `font-size="9.9" font-weight="${cnt > 0 ? '700' : '400'}" fill="var(--cad-ink)"`, esc(sym.label));
   });
 
   // 6b. Architectural Title Block + North Arrow
