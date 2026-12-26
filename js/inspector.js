@@ -587,7 +587,7 @@ function renderInspector(analysis) {
 
   if (ui.selection.kind === 'smart-circuit') {
     badge.textContent = '⚡ חדש';
-    title.textContent = 'מעגל חכם';
+    title.textContent = 'הוספת מעגל חדש';
     body.innerHTML = `
       <div class="space-y-2.5">
         <div>
