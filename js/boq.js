@@ -125,6 +125,12 @@ function getDefaultUnitPrices(key, group, spec) {
     if (/RCBO/i.test(s)) return { mat: 145, lab: 65 };
     if (/Contactor|מגען/i.test(s)) return { mat: 135, lab: 75 };
     if (/שעון שבת|טיימר/i.test(s)) return { mat: 125, lab: 65 };
+    if (/פס צבירה מבודד/i.test(s)) {
+      if (/4×15|4x15/i.test(s)) return { mat: 135, lab: 85 };
+      if (/4×11|4x11/i.test(s)) return { mat: 105, lab: 75 };
+      if (/2×7|2x7/i.test(s)) return { mat: 55, lab: 55 };
+      return { mat: 75, lab: 65 };
+    }
     if (/פס אפס|פס הארקה|מהדק/i.test(s)) return { mat: 22, lab: 25 };
     if (/עתודה|ספייר/i.test(s)) return { mat: 18, lab: 15 };
     if (/ראשי|Switch-Disconnector/i.test(key + ' ' + s)) return /3P|4P/.test(s) ? { mat: 145, lab: 95 } : { mat: 65, lab: 60 };
@@ -588,6 +594,15 @@ function buildBOM() {
   if (state.meta.hasMainRcd) {
     const mr = getMainRcd();
     addItem('ממסר פחת ראשי', `RCD ${mr.poles} ${mr.amps}A / ${mr.ma}mA Type ${mr.type}`, polesToCount(mr.poles));
+  }
+
+  if (Array.isArray(state.meta.distBlocks) && state.meta.distBlocks.length > 0) {
+    state.meta.distBlocks.forEach(db => {
+      const spec = typeof getDistBlockSpec === 'function'
+        ? getDistBlockSpec(db.model)
+        : { poles: 4, ways: 7, amps: 125, mods: 4 };
+      addItem('פס צבירה מבודד', `פס צבירה מבודד DIN ${spec.poles}×${spec.ways} (${spec.amps}A) — ${spec.mods} מודולים`, spec.mods);
+    });
   }
 
   state.rcdGroups.forEach(g => {

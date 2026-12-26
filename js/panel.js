@@ -41,6 +41,28 @@ function buildPanelDinLayout(analysis) {
   });
 
   // 2. Special DIN devices on main supply (IEC 81346-2)
+  const allDistBlocks = Array.isArray(m.distBlocks) ? m.distBlocks : [];
+  const validRcdIdsSet = new Set(state.rcdGroups.map(r => r.id));
+  const pushDistBlock = (db, xdNum) => {
+    const spec = typeof getDistBlockSpec === 'function'
+      ? getDistBlockSpec(db.model)
+      : { id: '4x7', poles: 4, ways: 7, amps: 125, mods: 4 };
+    items.push({
+      itemKey: `db:${db.id}`,
+      kind: 'panel',
+      id: null,
+      role: 'distblock',
+      width: spec.mods,
+      code: `-XD${xdNum}`,
+      rating: `${spec.amps}A`,
+      sub: `${spec.poles}×${spec.ways}`,
+      label: `פס צבירה ${spec.poles}×${spec.ways}`,
+      phase: spec.poles >= 4 ? '3~' : 'L1',
+      accent: '#0284c7',
+      dbSpec: spec
+    });
+  };
+
   if (m.hasTransferSwitch) {
     items.push({
       itemKey: 'transfer', kind: 'panel', id: null, role: 'transfer', width: 4,
@@ -56,6 +78,12 @@ function buildPanelDinLayout(analysis) {
       label: 'פחת ראשי S', phase: '3~', accent: '#0369a1'
     });
   }
+  // Distribution blocks positioned after main breaker / main RCD (or orphaned from deleted RCD)
+  allDistBlocks.forEach((db, idx) => {
+    if (!db.after || db.after === 'main' || !validRcdIdsSet.has(db.after)) {
+      pushDistBlock(db, idx + 1);
+    }
+  });
   if (m.hasSpd) {
     items.push({
       itemKey: 'spd', kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
@@ -124,7 +152,7 @@ function buildPanelDinLayout(analysis) {
     });
   };
 
-  // 3. RCD groups followed immediately by their child circuits (excluding RCBOs which feed direct)
+  // 3. RCD groups followed immediately by any assigned distribution blocks & their child circuits
   state.rcdGroups.forEach((rcd, rIdx) => {
     const rcdW = getDinPolesWidth(rcd.poles || (m.systemType === '3P' ? '4P' : '2P'));
     items.push({
@@ -140,11 +168,14 @@ function buildPanelDinLayout(analysis) {
       phase: rcdW >= 4 ? '3~' : 'L1',
       accent: '#2563eb'
     });
+    allDistBlocks.forEach((db, idx) => {
+      if (db.after === rcd.id) pushDistBlock(db, idx + 1);
+    });
     state.circuits.filter(c => c.rcdGroupId === rcd.id && c.device !== 'RCBO').forEach(pushCircuit);
   });
 
   // 4. Direct circuits (RCBOs & non-grouped feeders)
-  const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
+  const validRcdIds = validRcdIdsSet;
   state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
 
   // Priority 3: Apply custom manual DIN rail order if configured by electrician
@@ -809,26 +840,41 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       if (showWires) {
         const rTop = 8.5;
         const rBot = 7.5;
-        for (let p = 0; p < item.width; p++) {
-          const pcx = bx + p * MOD_W + MOD_W / 2;
-          const isN = isNeutralLast && p === item.width - 1;
-          const phKey = polePhaseKey(item, p, isN, is3PBoard);
-          const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-          const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
-
-          // Top feeder wire: branches seamlessly off its exact matching color rail -> crisp 90° bend into top terminal
-          const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
-          parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
-
-          // Bottom outgoing wire: drops vertically out of bottom terminal -> crisp 90° bend flush onto its exact matching color rail
-          if (item.role === 'spd') {
-            if (isN) {
-              const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
-              parts.push(renderPeWire(pePath, 4.0));
-            }
-          } else {
-            const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+        if (item.role === 'distblock') {
+          const dbPoles = (item.dbSpec && item.dbSpec.poles === 2) ? ['L1', 'N'] : ['L1', 'L2', 'L3', 'N'];
+          const wireCols = Math.min(item.width, dbPoles.length);
+          for (let p = 0; p < wireCols; p++) {
+            const pcx = bx + ((p + 0.5) * (bw / wireCols));
+            const phKey = dbPoles[p];
+            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+            const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 10}`;
+            const botPath = `M ${pcx} ${ry + BREAKER_H - 10} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+            parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
             parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
+          }
+        } else {
+          for (let p = 0; p < item.width; p++) {
+            const pcx = bx + p * MOD_W + MOD_W / 2;
+            const isN = isNeutralLast && p === item.width - 1;
+            const phKey = polePhaseKey(item, p, isN, is3PBoard);
+            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+
+            // Top feeder wire: branches seamlessly off its exact matching color rail -> crisp 90° bend into top terminal
+            const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
+            parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
+
+            // Bottom outgoing wire: drops vertically out of bottom terminal -> crisp 90° bend flush onto its exact matching color rail
+            if (item.role === 'spd') {
+              if (isN) {
+                const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
+                parts.push(renderPeWire(pePath, 4.0));
+              }
+            } else {
+              const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+              parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
+            }
           }
         }
       }
@@ -838,6 +884,79 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       // Bottom DIN rail latch tab
       parts.push(`<rect x="${midX - 6}" y="${ry + BREAKER_H - 4}" width="12" height="4" rx="1" fill="#8b929b" stroke="#4b5563" stroke-width="0.6"/>`);
 
+      if (item.role === 'distblock') {
+        // Photorealistic 3D Insulated DIN Distribution Block (פס צבירה מבודד 4x7 / 4x11 / 4x15 / 2x7)
+        const spec = item.dbSpec || { poles: 4, ways: 7, amps: 125, mods: item.width };
+        const poles = spec.poles === 2 ? 2 : 4;
+        const ways = spec.ways || 7;
+        const bodyY = ry + 11;
+        const bodyH = BREAKER_H - 22;
+
+        // Molded ivory-gray insulated polycarbonate housing with side cheeks
+        parts.push(`<rect x="${bx + 0.8}" y="${bodyY}" width="${bw - 1.6}" height="${bodyH}" rx="3.2" fill="#e5e7eb" stroke="${isSel ? '#2563eb' : '#64748b'}" stroke-width="${isSel ? 2.3 : 1}"/>`);
+        parts.push(`<rect x="${bx + 2}" y="${bodyY + 2}" width="${bw - 4}" height="${bodyH - 4}" rx="2.4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.7"/>`);
+        // Left & right insulated side cheeks
+        parts.push(`<rect x="${bx + 2}" y="${bodyY + 2}" width="6.5" height="${bodyH - 4}" rx="1.6" fill="#d1d5db" stroke="#9ca3af" stroke-width="0.5"/>`);
+        parts.push(`<rect x="${bx + bw - 8.5}" y="${bodyY + 2}" width="6.5" height="${bodyH - 4}" rx="1.6" fill="#d1d5db" stroke="#9ca3af" stroke-width="0.5"/>`);
+
+        // Top engraved header bar: -XD1 • 4×7 125A
+        parts.push(`<text x="${bx + 11}" y="${bodyY + 12}" fill="#0f172a" font-size="7.4" font-weight="800" font-family="monospace">${esc(item.code)}</text>`);
+        parts.push(`<text x="${bx + bw - 11}" y="${bodyY + 12}" text-anchor="end" fill="#0369a1" font-size="7" font-weight="800" font-family="monospace">${spec.poles}×${spec.ways} ${spec.amps}A</text>`);
+
+        // Recessed inner terminal cavity
+        const cavX = bx + 9.5;
+        const cavW = bw - 19;
+        const cavY = bodyY + 16;
+        const cavH = bodyH - 24;
+        parts.push(`<rect x="${cavX}" y="${cavY}" width="${cavW}" height="${cavH}" rx="2" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>`);
+
+        // Multi-row solid brass terminal bars + recessed screw sockets + phase color markers
+        const rowLabels = poles === 2 ? ['L', 'N'] : ['L1', 'L2', 'L3', 'N'];
+        const rowColors = poles === 2 ? ['#854d0e', '#2563eb'] : ['#854d0e', '#ea580c', '#1c1917', '#2563eb'];
+        const rowStep = cavH / poles;
+        const barX = cavX + 18;
+        const barW = cavW - 21;
+
+        for (let r = 0; r < poles; r++) {
+          const rowCy = cavY + rowStep * (r + 0.5);
+          const barH = Math.min(14, rowStep - 6);
+          // Insulated white barrier divider between brass rows
+          if (r > 0) {
+            const sepY = cavY + rowStep * r;
+            parts.push(`<line x1="${cavX + 1}" y1="${sepY}" x2="${cavX + cavW - 1}" y2="${sepY}" stroke="#cbd5e1" stroke-width="1.6"/>`);
+          }
+          // Phase indicator dot + micro label on left of each row
+          parts.push(`<circle cx="${cavX + 4.2}" cy="${rowCy}" r="2.1" fill="${rowColors[r]}"/>`);
+          parts.push(`<text x="${cavX + 16}" y="${rowCy + 2.2}" text-anchor="end" fill="#334155" font-size="5.4" font-weight="800" font-family="monospace">${rowLabels[r]}</text>`);
+
+          // Solid brass distribution bar
+          parts.push(`<rect x="${barX}" y="${rowCy - barH / 2}" width="${barW}" height="${barH}" rx="1.4" fill="#d97706" fill-opacity="0.88" stroke="#92400e" stroke-width="0.65"/>`);
+          parts.push(`<rect x="${barX + 0.8}" y="${rowCy - barH / 2 + 0.8}" width="${barW - 1.6}" height="${Math.max(2, barH * 0.34)}" rx="0.8" fill="#fde047" fill-opacity="0.45"/>`);
+
+          // Brass terminal screw holes (1 large incoming + remaining outgoing ways)
+          const holeCount = Math.min(ways, Math.max(4, Math.floor(barW / 9)));
+          for (let h = 0; h < holeCount; h++) {
+            const hx = barX + ((h + 0.5) * (barW / holeCount));
+            const hr = h === 0 ? Math.min(4.2, barH * 0.34) : Math.min(3.3, barH * 0.28);
+            parts.push(`<circle cx="${hx}" cy="${rowCy}" r="${hr}" fill="#78350f" stroke="#fef08a" stroke-width="0.45"/>`);
+            parts.push(`<line x1="${hx - hr * 0.65}" y1="${rowCy}" x2="${hx + hr * 0.65}" y2="${rowCy}" stroke="#d1d5db" stroke-width="0.7"/>`);
+          }
+        }
+
+        // Translucent Cyan-Blue Hinged Protective Front Cover (signature look of insulated distribution block)
+        parts.push(`<rect x="${cavX - 1}" y="${cavY - 1}" width="${cavW + 2}" height="${cavH + 2}" rx="2.4" fill="#38bdf8" fill-opacity="0.22" stroke="#0284c7" stroke-width="1.2"/>`);
+        // Crisp diagonal glass reflection sheen on blue cover
+        parts.push(`<polygon points="${cavX + 3},${cavY + 1} ${cavX + cavW * 0.42},${cavY + 1} ${cavX + cavW * 0.16},${cavY + cavH - 1} ${cavX + 1},${cavY + cavH - 1}" fill="#ffffff" fill-opacity="0.24"/>`);
+        // Top hinge pins & bottom snap tab on cover
+        parts.push(`<rect x="${cavX + 6}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="#0284c7"/>`);
+        parts.push(`<rect x="${cavX + cavW - 16}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="#0284c7"/>`);
+        parts.push(`<rect x="${midX - 8}" y="${cavY + cavH - 0.5}" width="16" height="3" rx="1" fill="#0284c7"/>`);
+        // Subtle yellow lightning safety badge on top-right of blue cover
+        const lx = cavX + cavW - 10;
+        const ly = cavY + 5;
+        parts.push(`<polygon points="${lx},${ly} ${lx + 6.5},${ly + 10.5} ${lx - 6.5},${ly + 10.5}" fill="#facc15" fill-opacity="0.92" stroke="#854d0e" stroke-width="0.6"/>`);
+        parts.push(`<path d="M${lx + 0.6} ${ly + 2.8} L${lx - 1.4} ${ly + 6.4} L${lx + 0.4} ${ly + 6.4} L${lx - 0.8} ${ly + 9.4}" fill="none" stroke="#1e293b" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`);
+      } else {
       // Molded ABB System Pro M Compact 3-Tier Off-White Thermoplastic Body
       parts.push(`<rect x="${bx + 0.6}" y="${ry + 2.5}" width="${bw - 1.2}" height="${BREAKER_H - 6}" rx="2.2" fill="url(#abbBodyTop)" stroke="${isSel ? '#2563eb' : '#7b828a'}" stroke-width="${isSel ? 2.3 : 0.9}"/>`);
       // Bottom terminal shelf
@@ -1009,6 +1128,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
         // Micro phase code on bottom edge of faceplate
         parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#64748b" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
+      }
       }
 
       // Short-Circuit Icu Violation Badge on upper-left corner of breaker face (clear of Field Done checkmark)

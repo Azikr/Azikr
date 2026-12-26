@@ -87,7 +87,8 @@ function createEmptyBoard() {
       spdSpec: 'T2 4P 40kA',
       hasPhaseRelay: false,
       phaseRelaySpec: '3P U</U>',
-      hasMeter: false
+      hasMeter: false,
+      distBlocks: []
     },
     rcdGroups: [],
     circuits: [],
@@ -95,6 +96,18 @@ function createEmptyBoard() {
     activeFloorIdx: 0,
     floorPlan: firstFloor
   };
+}
+
+// v164: Insulated DIN-Rail Distribution Terminal Blocks (פס צבירה מבודד / בלוק חלוקה)
+const DIST_BLOCK_MODELS = {
+  '4x7':  { id: '4x7',  poles: 4, ways: 7,  amps: 125, mods: 4, label: '4×7 (125A) — 4 מודולים',  short: '4×7 125A',  mat: 75,  lab: 65 },
+  '4x11': { id: '4x11', poles: 4, ways: 11, amps: 125, mods: 6, label: '4×11 (125A) — 6 מודולים', short: '4×11 125A', mat: 105, lab: 75 },
+  '4x15': { id: '4x15', poles: 4, ways: 15, amps: 125, mods: 8, label: '4×15 (125A) — 8 מודולים', short: '4×15 125A', mat: 135, lab: 85 },
+  '2x7':  { id: '2x7',  poles: 2, ways: 7,  amps: 100, mods: 3, label: '2×7 (100A) — 3 מודולים',  short: '2×7 100A',  mat: 55,  lab: 55 }
+};
+
+function getDistBlockSpec(modelId) {
+  return DIST_BLOCK_MODELS[modelId] || DIST_BLOCK_MODELS['4x7'];
 }
 
 // =========================================================================
@@ -822,7 +835,8 @@ function addSubPanel(parentBoardIdOverride) {
         hasTransferSwitch: false,
         hasSpd: false,
         hasPhaseRelay: false,
-        hasMeter: false
+        hasMeter: false,
+        distBlocks: []
       },
       rcdGroups: [{ id: subRcdId, name: isSubSub ? 'פחת תת-לוח' : 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],
       circuits: [

@@ -2665,6 +2665,41 @@ function renderInlinePanelEditor() {
         <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-ts" type="checkbox" class="accent-[var(--primary)]" ${m.hasTransferSwitch ? 'checked' : ''} /><span>מחליף רשת-גנרטור (1-0-2)</span></label>
       </div>
     </div>
+    <div class="pt-1.5 border-t border-[var(--border)] space-y-1.5">
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-[10px] font-bold text-[var(--muted-foreground)]">פסי צבירה מבודדים (-XD)</span>
+        <button id="btn-pi-add-db" type="button" class="px-1.5 py-0.5 bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-semibold">+ הוסף פס</button>
+      </div>
+      ${(Array.isArray(m.distBlocks) && m.distBlocks.length > 0) ? m.distBlocks.map((db, idx) => {
+        const models = typeof DIST_BLOCK_MODELS !== 'undefined' ? Object.values(DIST_BLOCK_MODELS) : [
+          { id: '4x7', label: '4×7 (125A) — 4 מודולים' },
+          { id: '4x11', label: '4×11 (125A) — 6 מודולים' },
+          { id: '4x15', label: '4×15 (125A) — 8 מודולים' },
+          { id: '2x7', label: '2×7 (100A) — 3 מודולים' }
+        ];
+        return `
+          <div class="p-1.5 bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-mono text-[10px] font-bold text-sky-600">-XD${idx + 1}</span>
+              <button type="button" data-db-del="${esc(db.id)}" title="הסר פס צבירה" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
+            </div>
+            <div class="space-y-0.5">
+              <label class="block text-[9.5px] text-[var(--muted-foreground)]">דגם ומודולים</label>
+              <select data-db-model="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+                ${models.map(mod => `<option value="${mod.id}" ${(db.model || '4x7') === mod.id ? 'selected' : ''}>${mod.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="space-y-0.5">
+              <label class="block text-[9.5px] text-[var(--muted-foreground)]">מיקום בלוח</label>
+              <select data-db-after="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+                <option value="main" ${(!db.after || db.after === 'main') ? 'selected' : ''}>אחרי מפסק ראשי (-Q0)</option>
+                ${state.rcdGroups.map((r, rIdx) => `<option value="${esc(r.id)}" ${db.after === r.id ? 'selected' : ''}>אחרי פחת -F${rIdx + 1} (${esc(r.name || 'פחת')})</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`}
+    </div>
     <div class="pt-1 border-t border-[var(--border)] space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">מתכנן</label>
       <input id="inp-pi-designer" type="text" value="${esc(m.designer || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
@@ -2702,6 +2737,41 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-meter').addEventListener('change', e => updM(x => x.hasMeter = e.target.checked));
   document.getElementById('inp-pi-pr').addEventListener('change', e => updM(x => x.hasPhaseRelay = e.target.checked));
   document.getElementById('inp-pi-ts').addEventListener('change', e => updM(x => x.hasTransferSwitch = e.target.checked));
+  document.getElementById('btn-pi-add-db')?.addEventListener('click', () => {
+    updM(x => {
+      if (!Array.isArray(x.distBlocks)) x.distBlocks = [];
+      const defaultModel = x.systemType === '1P' ? '2x7' : '4x7';
+      x.distBlocks.push({ id: uid('db'), model: defaultModel, after: 'main' });
+    });
+    renderInlinePanelEditor();
+  });
+  host.querySelectorAll('[data-db-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const delId = btn.getAttribute('data-db-del');
+      updM(x => {
+        x.distBlocks = (Array.isArray(x.distBlocks) ? x.distBlocks : []).filter(b => b.id !== delId);
+      });
+      renderInlinePanelEditor();
+    });
+  });
+  host.querySelectorAll('[data-db-model]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const id = sel.getAttribute('data-db-model');
+      updM(x => {
+        const b = (x.distBlocks || []).find(item => item.id === id);
+        if (b) b.model = sel.value;
+      });
+    });
+  });
+  host.querySelectorAll('[data-db-after]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const id = sel.getAttribute('data-db-after');
+      updM(x => {
+        const b = (x.distBlocks || []).find(item => item.id === id);
+        if (b) b.after = sel.value;
+      });
+    });
+  });
   document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
 }
 
