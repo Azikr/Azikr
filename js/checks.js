@@ -2336,8 +2336,18 @@ function renderInlineNewRcd() {
       </select>
     </div>
     <div class="space-y-1">
-      <label class="block text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
-      <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
+      <div class="flex items-center justify-between">
+        <label class="text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
+        <span id="lbl-nri-circs" class="font-mono text-[10px] font-bold text-[var(--foreground)]">0</span>
+      </div>
+      <div class="flex items-center gap-1" dir="ltr">
+        <button id="btn-nri-circs-minus" type="button" title="-1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
+        <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
+        <button id="btn-nri-circs-plus" type="button" title="+1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      </div>
+      <div dir="ltr" class="px-0.5">
+        <input id="sld-nri-circs" type="range" min="0" max="12" step="1" value="0" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
+      </div>
     </div>
     <button id="btn-nri-add" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף פחת ללוח</button>
   `;
@@ -2345,6 +2355,20 @@ function renderInlineNewRcd() {
   document.getElementById('btn-nri-close')?.addEventListener('click', () => toggleInlineNewRcd(false));
   const polesEl = document.getElementById('inp-nri-poles');
   const phaseEl = document.getElementById('inp-nri-phase');
+  const nriCircInp = document.getElementById('inp-nri-circs');
+  const nriCircSld = document.getElementById('sld-nri-circs');
+  const nriCircLbl = document.getElementById('lbl-nri-circs');
+  const setNriCircs = (val) => {
+    const v = Math.max(0, Math.min(12, Math.round(Number(val) || 0)));
+    if (nriCircInp) nriCircInp.value = v;
+    if (nriCircSld) nriCircSld.value = v;
+    if (nriCircLbl) nriCircLbl.textContent = String(v);
+  };
+  nriCircSld?.addEventListener('input', () => setNriCircs(nriCircSld.value));
+  nriCircInp?.addEventListener('input', () => setNriCircs(nriCircInp.value));
+  document.getElementById('btn-nri-circs-minus')?.addEventListener('click', () => setNriCircs((Number(nriCircInp?.value) || 0) - 1));
+  document.getElementById('btn-nri-circs-plus')?.addEventListener('click', () => setNriCircs((Number(nriCircInp?.value) || 0) + 1));
+
   polesEl?.addEventListener('change', () => {
     const is4p = polesEl.value === '4P';
     phaseEl.disabled = is4p;
@@ -2398,7 +2422,7 @@ function toggleInlineNewRcd(forceOpen) {
   }
 }
 
-// v97/v153: Inline RCD Group Editor in SLD right sidebar — 1 field per row
+// v97/v153/v157: Inline RCD Group Editor in SLD right sidebar — 1 field per row + slider for adding circuits
 function renderInlineRcdEditor(rcdId) {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -2462,12 +2486,20 @@ function renderInlineRcdEditor(rcdId) {
         ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
       </select>
     </div>
-    <div class="pt-1 border-t border-[var(--border)] space-y-1">
-      <div class="text-[10px] text-[var(--muted-foreground)]">הוספת מעגלים לקבוצה זו</div>
-      <div class="flex items-center gap-1">
-        <input id="inp-ri-add-count" type="number" min="1" max="24" value="1" class="px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-center font-mono ltr-num text-[11px]" style="width:44px;" />
-        <button id="btn-ri-add-circ" type="button" class="flex-1 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף</button>
+    <div class="pt-1 border-t border-[var(--border)] space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] text-[var(--muted-foreground)]">הוספת מעגלים לקבוצה</span>
+        <span id="lbl-ri-add-count" class="font-mono text-[10px] font-bold text-[var(--foreground)]">1</span>
       </div>
+      <div class="flex items-center gap-1" dir="ltr">
+        <button id="btn-ri-cnt-minus" type="button" title="-1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
+        <input id="inp-ri-add-count" type="number" min="1" max="24" value="1" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
+        <button id="btn-ri-cnt-plus" type="button" title="+1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      </div>
+      <div dir="ltr" class="px-0.5">
+        <input id="sld-ri-add-count" type="range" min="1" max="16" step="1" value="1" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
+      </div>
+      <button id="btn-ri-add-circ" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף מעגלים לקבוצה</button>
       <button id="btn-ri-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק קבוצת פחת</button>
     </div>
   `;
@@ -2502,8 +2534,21 @@ function renderInlineRcdEditor(rcdId) {
   document.getElementById('inp-ri-amps').addEventListener('change', e => updR(x => x.amps = Number(e.target.value)));
   document.getElementById('inp-ri-ma').addEventListener('change', e => updR(x => x.ma = Number(e.target.value)));
   document.getElementById('inp-ri-type').addEventListener('change', e => updR(x => x.type = e.target.value));
+  const riCntInp = document.getElementById('inp-ri-add-count');
+  const riCntSld = document.getElementById('sld-ri-add-count');
+  const riCntLbl = document.getElementById('lbl-ri-add-count');
+  const setRiCnt = (val) => {
+    const v = Math.max(1, Math.min(24, Math.round(Number(val) || 1)));
+    if (riCntInp) riCntInp.value = v;
+    if (riCntSld) riCntSld.value = Math.min(16, v);
+    if (riCntLbl) riCntLbl.textContent = String(v);
+  };
+  riCntSld?.addEventListener('input', () => setRiCnt(riCntSld.value));
+  riCntInp?.addEventListener('input', () => setRiCnt(riCntInp.value));
+  document.getElementById('btn-ri-cnt-minus')?.addEventListener('click', () => setRiCnt((Number(riCntInp?.value) || 1) - 1));
+  document.getElementById('btn-ri-cnt-plus')?.addEventListener('click', () => setRiCnt((Number(riCntInp?.value) || 1) + 1));
   document.getElementById('btn-ri-add-circ').addEventListener('click', () => {
-    const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-ri-add-count').value, 10) || 1));
+    const cnt = Math.max(1, Math.min(24, parseInt(riCntInp?.value, 10) || 1));
     addNewCircuit(g.id, cnt, true);
   });
   document.getElementById('btn-ri-del').addEventListener('click', () => {
