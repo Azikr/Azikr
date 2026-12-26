@@ -1965,7 +1965,7 @@ function getActiveInlineHost() {
   return document.getElementById('sld-smart-inline');
 }
 
-// v96: Compact Inline Smart Circuit Panel inside the empty lower area of #sld-tools-sidebar
+// v96/v153: Compact Inline Smart Circuit Panel — 1 item per row for crystal-clear mobile & desktop readability
 function renderInlineSmartPreview() {
   const presEl = document.getElementById('inp-sci-preset');
   const nameEl = document.getElementById('inp-sci-name');
@@ -1977,13 +1977,21 @@ function renderInlineSmartPreview() {
   const spec = computeSmartCircuitSpec(presEl.value, kwEl.value, lenEl.value, condEl.value, nameEl.value);
   const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
   prevEl.innerHTML = `
-    <div class="flex items-center justify-between text-[10px] font-mono ltr-num">
-      <strong>${spec.poles} ${spec.amps}A ${spec.curve}</strong>
-      <span style="color:${vdCol};font-weight:700;">ΔU ${spec.vd.duPct.toFixed(2)}%</span>
+    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)]">מא"ז</span>
+      <strong class="font-mono ltr-num">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
     </div>
-    <div class="flex items-center justify-between text-[10px] font-mono ltr-num text-[var(--muted-foreground)]">
-      <span>${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</span>
-      <span>${esc(spec.phase)}</span>
+    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)]">כבל</span>
+      <span class="font-mono ltr-num font-semibold">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</span>
+    </div>
+    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)]">פאזה</span>
+      <span class="font-mono ltr-num font-semibold">${esc(spec.phase)}</span>
+    </div>
+    <div class="flex items-center justify-between gap-2 py-0.5 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)]">מפל מתח (ΔU)</span>
+      <span class="font-mono ltr-num font-bold" style="color:${vdCol};">${spec.vd.duPct.toFixed(2)}%</span>
     </div>
   `;
   return spec;
@@ -2040,17 +2048,15 @@ function renderInlineSmartCircuit() {
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם המעגל</label>
       <input id="inp-sci-name" type="text" value="${esc(curPr.defName)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
-        <input id="inp-sci-kw" type="number" step="0.1" min="0.1" max="50" value="${curPr.kw}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
-        <input id="inp-sci-len" type="number" step="1" min="1" max="200" value="${curPr.len}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
+      <input id="inp-sci-kw" type="number" step="0.1" min="0.1" max="50" value="${curPr.kw}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
     </div>
-    <div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
+      <input id="inp-sci-len" type="number" step="1" min="1" max="200" value="${curPr.len}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
+    </div>
+    <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">מוליך</label>
       <select id="inp-sci-cond" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
         <option value="Cu" selected>נחושת (Cu)</option>
@@ -2107,7 +2113,7 @@ function toggleInlineSmartCircuit(forceOpen) {
   }
 }
 
-// v122: Inline New RCD Group Form in right sidebar (opens on '+ פחת' — configures before adding!)
+// v122/v153: Inline New RCD Group Form in right sidebar — 1 field per row
 function renderInlineNewRcd() {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -2127,46 +2133,42 @@ function renderInlineNewRcd() {
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם קבוצת פחת</label>
       <input id="inp-nri-name" type="text" value="פחת ${nextIdx}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
-        <select id="inp-nri-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          <option value="4P" ${defPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
-          <option value="2P" ${defPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
-        <select id="inp-nri-phase" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]" ${defPoles === '4P' ? 'disabled' : ''}>
-          ${defPoles === '4P'
-            ? '<option value="3~" selected>3~</option>'
-            : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>'}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+      <select id="inp-nri-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        <option value="4P" ${defPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
+        <option value="2P" ${defPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
+      </select>
     </div>
-    <div class="grid grid-cols-3 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (A)</label>
-        <select id="inp-nri-amps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          ${ampOpts.map(a => `<option value="${a}" ${selAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
-        <select id="inp-nri-ma" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          ${[10, 30, 100, 300].map(m => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${m}mA</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">סוג</label>
-        <select id="inp-nri-type" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          ${['A', 'AC', 'B', 'F', 'S'].map(t => `<option value="${t}" ${t === 'A' ? 'selected' : ''}>${t}</option>`).join('')}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
+      <select id="inp-nri-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]" ${defPoles === '4P' ? 'disabled' : ''}>
+        ${defPoles === '4P'
+          ? '<option value="3~" selected>3~</option>'
+          : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>'}
+      </select>
     </div>
-    <div class="flex items-center justify-between gap-1.5">
-      <label class="text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
-      <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="w-14 px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px] text-center" />
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (A)</label>
+      <select id="inp-nri-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        ${ampOpts.map(a => `<option value="${a}" ${selAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
+      <select id="inp-nri-ma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        ${[10, 30, 100, 300].map(m => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${m}mA</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
+      <select id="inp-nri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        ${['A', 'AC', 'B', 'F', 'S'].map(t => `<option value="${t}" ${t === 'A' ? 'selected' : ''}>Type ${t}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
+      <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
     </div>
     <button id="btn-nri-add" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף פחת ללוח</button>
   `;
@@ -2227,7 +2229,7 @@ function toggleInlineNewRcd(forceOpen) {
   }
 }
 
-// v97: Inline RCD Group Editor in SLD right sidebar (opens when selecting or adding an RCD on SLD)
+// v97/v153: Inline RCD Group Editor in SLD right sidebar — 1 field per row
 function renderInlineRcdEditor(rcdId) {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -2256,40 +2258,36 @@ function renderInlineRcdEditor(rcdId) {
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם קבוצת פחת</label>
       <input id="inp-ri-name" type="text" value="${esc(g.name)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
-        <select id="inp-ri-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          <option value="2P" ${g.poles === '2P' ? 'selected' : ''}>2P</option>
-          <option value="4P" ${g.poles === '4P' ? 'selected' : ''}>4P</option>
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
-        <select id="inp-ri-phase" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" ${g.poles === '4P' || !is3pPanel ? 'disabled' : ''}>
-          ${g.poles === '4P'
-            ? `<option value="3~" selected>3~</option>`
-            : (is3pPanel
-              ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${rcdPhase === ph ? 'selected' : ''}>${ph}</option>`).join('')
-              : `<option value="L1" selected>L1</option>`)}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+      <select id="inp-ri-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        <option value="2P" ${g.poles === '2P' ? 'selected' : ''}>2P</option>
+        <option value="4P" ${g.poles === '4P' ? 'selected' : ''}>4P</option>
+      </select>
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (In)</label>
-        <select id="inp-ri-amps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${[25, 40, 63, 80, 100].map(a => `<option value="${a}" ${Number(g.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
-        <select id="inp-ri-ma" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${[10, 30, 100, 300].map(m => `<option value="${m}" ${Number(g.ma) === m ? 'selected' : ''}>${m}mA</option>`).join('')}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
+      <select id="inp-ri-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" ${g.poles === '4P' || !is3pPanel ? 'disabled' : ''}>
+        ${g.poles === '4P'
+          ? `<option value="3~" selected>3~</option>`
+          : (is3pPanel
+            ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${rcdPhase === ph ? 'selected' : ''}>${ph}</option>`).join('')
+            : `<option value="L1" selected>L1</option>`)}
+      </select>
     </div>
-    <div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (In)</label>
+      <select id="inp-ri-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[25, 40, 63, 80, 100].map(a => `<option value="${a}" ${Number(g.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
+      <select id="inp-ri-ma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[10, 30, 100, 300].map(m => `<option value="${m}" ${Number(g.ma) === m ? 'selected' : ''}>${m}mA</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
       <select id="inp-ri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
         ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
@@ -2352,7 +2350,7 @@ function renderInlineRcdEditor(rcdId) {
   });
 }
 
-// v104: Inline Main Panel & Main Breaker Editor in SLD right sidebar (opens on 'לוח וראשי' or clicking -Q0 on SLD)
+// v104/v153: Inline Main Panel & Main Breaker Editor in SLD right sidebar — 1 field per row
 function renderInlinePanelEditor() {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -2377,79 +2375,80 @@ function renderInlinePanelEditor() {
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם פרויקט / לקוח</label>
       <input id="inp-pi-proj" type="text" value="${esc(m.projectName || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">שיטת הזנה</label>
-        <select id="inp-pi-sys" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
-          <option value="3P" ${m.systemType === '3P' ? 'selected' : ''}>3×400V</option>
-          <option value="1P" ${m.systemType === '1P' ? 'selected' : ''}>1×230V</option>
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">הארקה</label>
-        <select id="inp-pi-earth" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-          ${['TN-C-S', 'TN-S', 'TT', 'IT'].map(e => `<option value="${e}" ${m.earthing === e ? 'selected' : ''}>${e}</option>`).join('')}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שיטת הזנה</label>
+      <select id="inp-pi-sys" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        <option value="3P" ${m.systemType === '3P' ? 'selected' : ''}>3×400V (תלת-פאזי)</option>
+        <option value="1P" ${m.systemType === '1P' ? 'selected' : ''}>1×230V (חד-פאזי)</option>
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שיטת הארקה</label>
+      <select id="inp-pi-earth" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['TN-C-S', 'TN-S', 'TT', 'IT'].map(e => `<option value="${e}" ${m.earthing === e ? 'selected' : ''}>${e}</option>`).join('')}
+      </select>
     </div>
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">כבל הזנה ראשי</label>
-      <input id="inp-pi-cable" type="text" value="${esc(m.incomingCable || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
+      <input id="inp-pi-cable" type="text" value="${esc(m.incomingCable || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
     </div>
-    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+    <div class="pt-1 border-t border-[var(--border)] space-y-1.5">
       <div class="text-[10px] font-bold text-[var(--muted-foreground)]">מפסק ראשי (-Q0)</div>
-      <div class="grid grid-cols-2 gap-1">
-        <div>
-          <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג</label>
-          <select id="inp-pi-mbtype" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-            ${['MCB', 'MCCB', 'Isolator'].map(t => `<option value="${t}" ${mb.type === t ? 'selected' : ''}>${t}</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="block text-[9.5px] text-[var(--muted-foreground)]">קטבים</label>
-          <select id="inp-pi-mbpoles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-            ${['1P', '2P', '3P', '4P'].map(p => `<option value="${p}" ${mb.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
-          </select>
-        </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">סוג מפסק</label>
+        <select id="inp-pi-mbtype" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+          ${['MCB', 'MCCB', 'Isolator'].map(t => `<option value="${t}" ${mb.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
       </div>
-      <div class="grid grid-cols-2 gap-1">
-        <div>
-          <label class="block text-[9.5px] text-[var(--muted-foreground)]">זרם (In)</label>
-          <select id="inp-pi-mbamps" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-            ${[25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 400].map(a => `<option value="${a}" ${Number(mb.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="block text-[9.5px] text-[var(--muted-foreground)]">Icu (kA)</label>
-          <select id="inp-pi-mbka" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-            ${[6, 10, 16, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka || 10) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
-          </select>
-        </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+        <select id="inp-pi-mbpoles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${['1P', '2P', '3P', '4P'].map(p => `<option value="${p}" ${mb.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
+        <select id="inp-pi-mbamps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${[25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 400].map(a => `<option value="${a}" ${Number(mb.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">כושר ניתוק Icu (kA)</label>
+        <select id="inp-pi-mbka" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${[6, 10, 16, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka || 10) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+        </select>
       </div>
     </div>
-    <div class="pt-1 border-t border-[var(--border)] space-y-1">
+    <div class="pt-1 border-t border-[var(--border)] space-y-1.5">
       <label class="flex items-center gap-1.5 cursor-pointer text-[10.5px] font-semibold">
         <input id="inp-pi-mainrcd" type="checkbox" class="accent-[var(--primary)]" ${m.hasMainRcd ? 'checked' : ''} />
         <span>פחת ראשי (-F0)</span>
       </label>
       ${m.hasMainRcd ? `
-        <div class="grid grid-cols-3 gap-1">
-          <select id="inp-pi-mramps" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10px]">
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">זרם פחת ראשי</label>
+          <select id="inp-pi-mramps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
             ${[40, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(mr.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
           </select>
-          <select id="inp-pi-mrma" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10px]">
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות פחת ראשי</label>
+          <select id="inp-pi-mrma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
             ${[30, 100, 300, 500].map(v => `<option value="${v}" ${Number(mr.ma) === v ? 'selected' : ''}>${v}mA</option>`).join('')}
           </select>
-          <select id="inp-pi-mrtype" class="px-0.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono text-[10px]">
-            ${['S', 'A', 'AC', 'B'].map(t => `<option value="${t}" ${mr.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">דגם פחת ראשי</label>
+          <select id="inp-pi-mrtype" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+            ${['S', 'A', 'AC', 'B'].map(t => `<option value="${t}" ${mr.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
           </select>
         </div>
       ` : ''}
-      <div class="grid grid-cols-2 gap-1 pt-0.5 text-[10.5px]">
-        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-spd" type="checkbox" class="accent-[var(--primary)]" ${m.hasSpd ? 'checked' : ''} /><span>SPD</span></label>
-        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-meter" type="checkbox" class="accent-[var(--primary)]" ${m.hasMeter ? 'checked' : ''} /><span>מונה kWh</span></label>
-        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-pr" type="checkbox" class="accent-[var(--primary)]" ${m.hasPhaseRelay ? 'checked' : ''} /><span>ממסר פאזה</span></label>
-        <label class="flex items-center gap-1 cursor-pointer"><input id="inp-pi-ts" type="checkbox" class="accent-[var(--primary)]" ${m.hasTransferSwitch ? 'checked' : ''} /><span>מחליף 1-0-2</span></label>
+      <div class="space-y-1 pt-0.5 text-[10.5px]">
+        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-spd" type="checkbox" class="accent-[var(--primary)]" ${m.hasSpd ? 'checked' : ''} /><span>מגן ברקים (SPD)</span></label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-meter" type="checkbox" class="accent-[var(--primary)]" ${m.hasMeter ? 'checked' : ''} /><span>מונה אנרגיה (kWh)</span></label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-pr" type="checkbox" class="accent-[var(--primary)]" ${m.hasPhaseRelay ? 'checked' : ''} /><span>ממסר חוסר פאזה</span></label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-ts" type="checkbox" class="accent-[var(--primary)]" ${m.hasTransferSwitch ? 'checked' : ''} /><span>מחליף רשת-גנרטור (1-0-2)</span></label>
       </div>
     </div>
     <div class="pt-1 border-t border-[var(--border)] space-y-1">
@@ -2492,7 +2491,7 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
 }
 
-// v106: Inline Circuit Editor in SLD right sidebar (opens when clicking any circuit on SLD — zero left-inspector needed!)
+// v106/v153: Inline Circuit Editor in SLD right sidebar — 1 field per row
 function renderInlineCircuitEditor(circuitId) {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -2522,80 +2521,72 @@ function renderInlineCircuitEditor(circuitId) {
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם / תיאור מעגל</label>
       <input id="inp-ci-name" type="text" value="${esc(c.name || '')}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">רכיב הגנה</label>
-        <select id="inp-ci-dev" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          ${['MCB', 'RCBO', 'Contactor', 'Timer', 'Reserve'].map(d => `<option value="${d}" ${c.device === d ? 'selected' : ''}>${d}</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
-        <select id="inp-ci-poles" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-          ${['1P', '1P+N', '2P', '3P', '4P'].map(p => `<option value="${p}" ${c.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">רכיב הגנה</label>
+      <select id="inp-ci-dev" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        ${['MCB', 'RCBO', 'Contactor', 'Timer', 'Reserve'].map(d => `<option value="${d}" ${c.device === d ? 'selected' : ''}>${d}</option>`).join('')}
+      </select>
     </div>
-    <div class="grid grid-cols-3 gap-1">
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">זרם (In)</label>
-        <select id="inp-ci-amps" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-          ${[6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(c.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">אופיין</label>
-        <select id="inp-ci-curve" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-          ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${(c.curve || 'C') === cv ? 'selected' : ''}>${cv}</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">פאזה</label>
-        <select id="inp-ci-phase" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" ${is3pCirc || !is3pPanel ? 'disabled' : ''}>
-          ${is3pCirc
-            ? `<option value="3~" selected>3~</option>`
-            : (is3pPanel
-              ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${c.phase === ph ? 'selected' : ''}>${ph}</option>`).join('')
-              : `<option value="L1" selected>L1</option>`)}
-        </select>
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+      <select id="inp-ci-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['1P', '1P+N', '2P', '3P', '4P'].map(p => `<option value="${p}" ${c.poles === p ? 'selected' : ''}>${p}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (In)</label>
+      <select id="inp-ci-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(c.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">אופיין</label>
+      <select id="inp-ci-curve" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${(c.curve || 'C') === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
+      <select id="inp-ci-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" ${is3pCirc || !is3pPanel ? 'disabled' : ''}>
+        ${is3pCirc
+          ? `<option value="3~" selected>3~</option>`
+          : (is3pPanel
+            ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${c.phase === ph ? 'selected' : ''}>${ph}</option>`).join('')
+            : `<option value="L1" selected>L1</option>`)}
+      </select>
     </div>
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">שיוך לפחת</label>
-      <select id="inp-ci-rcd" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]" ${c.device === 'RCBO' ? 'disabled' : ''}>
+      <select id="inp-ci-rcd" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" ${c.device === 'RCBO' ? 'disabled' : ''}>
         <option value="none" ${!c.rcdGroupId || c.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
         ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${c.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
       </select>
     </div>
-    <div class="grid grid-cols-3 gap-1">
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">גידים</label>
-        <select id="inp-ci-cores" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-          ${[2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.cores || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">חתך (mm²)</label>
-        <select id="inp-ci-cs" class="w-full px-0.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
-          ${[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50].map(s => `<option value="${s}" ${Number(c.crossSection) === s ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">הספק kW</label>
-        <input id="inp-ci-kw" type="number" step="0.1" min="0" max="200" value="${Number(c.kw || 0)}" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מס׳ גידים</label>
+      <select id="inp-ci-cores" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.cores || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
     </div>
-    <div class="grid grid-cols-2 gap-1">
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג כבל</label>
-        <select id="inp-ci-ctype" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
-          ${['N2XY (XLPE)', 'NYM-J', 'H07V-U (בצינור)', 'N2XH (ללא הלוגן)'].map(t => `<option value="${esc(t)}" ${(c.cableType || '').startsWith(t.split(' ')[0]) ? 'selected' : ''}>${esc(t.split(' ')[0])}</option>`).join('')}
-        </select>
-      </div>
-      <div>
-        <label class="block text-[9.5px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
-        <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" class="w-full px-1 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]" />
-      </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">חתך (mm²)</label>
+      <select id="inp-ci-cs" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50].map(s => `<option value="${s}" ${Number(c.crossSection) === s ? 'selected' : ''}>${s} mm²</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג כבל</label>
+      <select id="inp-ci-ctype" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        ${['N2XY (XLPE)', 'NYM-J', 'H07V-U (בצינור)', 'N2XH (ללא הלוגן)'].map(t => `<option value="${esc(t)}" ${(c.cableType || '').startsWith(t.split(' ')[0]) ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
+      <input id="inp-ci-kw" type="number" step="0.1" min="0" max="200" value="${Number(c.kw || 0)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
+      <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" />
     </div>
     <div class="pt-1 border-t border-[var(--border)]">
       <button id="btn-ci-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מעגל</button>
