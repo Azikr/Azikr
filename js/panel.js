@@ -146,6 +146,7 @@ function buildPanelDinLayout(analysis) {
       phase: c.phase || 'L1',
       accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
       fieldDone: Boolean(c.fieldDone),
+      rcdGroupId: isRcbo ? null : (validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null),
       ka: Number(c.ka) || 6,
       icuOk: scC ? scC.icuOk : true,
       recommendedKa: scC ? scC.recommendedKa : 6
@@ -178,18 +179,58 @@ function buildPanelDinLayout(analysis) {
   const validRcdIds = validRcdIdsSet;
   state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
 
-  // Priority 3: Apply custom manual DIN rail order if configured by electrician
+  // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving RCD -> child MCB electrical ownership!
   if (Array.isArray(state.dinOrder) && state.dinOrder.length > 0) {
     const ordMap = new Map();
     state.dinOrder.forEach((k, i) => ordMap.set(k, i));
-    const withOrig = items.map((it, orig) => ({ it, orig, rank: ordMap.has(it.itemKey) ? ordMap.get(it.itemKey) : (10000 + orig) }));
-    withOrig.sort((a, b) => a.rank - b.rank || a.orig - b.orig);
+
+    // Bundle each RCD with its own child MCBs (and assigned distblocks) so dinOrder can NEVER detach MCBs from their RCD!
+    const units = [];
+    const rcdUnitMap = new Map();
+    items.forEach((it, orig) => {
+      if (it.kind === 'rcd' && it.id) {
+        const u = { key: it.itemKey, orig, head: it, dbs: [], children: [] };
+        rcdUnitMap.set(it.id, u);
+        units.push(u);
+      } else if (it.rcdGroupId && rcdUnitMap.has(it.rcdGroupId)) {
+        rcdUnitMap.get(it.rcdGroupId).children.push({ it, orig });
+      } else if (it.role === 'distblock') {
+        const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
+        if (dbObj && dbObj.after && rcdUnitMap.has(dbObj.after)) {
+          rcdUnitMap.get(dbObj.after).dbs.push({ it, orig });
+        } else {
+          units.push({ key: it.itemKey, orig, head: it, dbs: [], children: [] });
+        }
+      } else {
+        units.push({ key: it.itemKey, orig, head: it, dbs: [], children: [] });
+      }
+    });
+
+    const getUnitRank = (u) => {
+      if (ordMap.has(u.key)) return ordMap.get(u.key);
+      // If a newly added RCD wasn't in stale dinOrder, inherit the earliest rank of its own child MCBs if present
+      let best = 10000 + u.orig;
+      u.children.forEach(ch => {
+        if (ordMap.has(ch.it.itemKey)) best = Math.min(best, ordMap.get(ch.it.itemKey) - 0.1);
+      });
+      return best;
+    };
+
+    units.sort((a, b) => getUnitRank(a) - getUnitRank(b) || a.orig - b.orig);
     items.length = 0;
-    withOrig.forEach(x => items.push(x.it));
+    units.forEach(u => {
+      items.push(u.head);
+      u.dbs.forEach(d => items.push(d.it));
+      u.children.sort((a, b) => {
+        const ra = ordMap.has(a.it.itemKey) ? ordMap.get(a.it.itemKey) : (10000 + a.orig);
+        const rb = ordMap.has(b.it.itemKey) ? ordMap.get(b.it.itemKey) : (10000 + b.orig);
+        return ra - rb || a.orig - b.orig;
+      });
+      u.children.forEach(ch => items.push(ch.it));
+    });
   }
 
-  // v172: Pack into DIN rows — keep each RCD together with its child MCBs on the same row for clean continuous wiring!
-  const hasManualOrder = Array.isArray(state.dinOrder) && state.dinOrder.length > 0;
+  // v172/v174: Pack into DIN rows — ALWAYS keep each RCD together with its own child MCBs on the same row!
   const rows = [];
   let curRow = [];
   let curUsed = 0;
@@ -198,12 +239,12 @@ function buildPanelDinLayout(analysis) {
     const w = Math.min(cols, item.width);
 
     let forceNewRow = false;
-    if (!hasManualOrder && item.kind === 'rcd' && curRow.length > 0) {
+    if (item.kind === 'rcd' && item.id && curRow.length > 0) {
       let groupW = w;
       let firstChildW = 0;
       for (let j = idx + 1; j < items.length; j++) {
         const nxt = items[j];
-        if (nxt.role === 'mcb' || nxt.role === 'distblock') {
+        if ((nxt.role === 'mcb' && nxt.rcdGroupId === item.id) || nxt.role === 'distblock') {
           const nw = Math.min(cols, nxt.width);
           if (firstChildW === 0) firstChildW = nw;
           groupW += nw;
@@ -948,14 +989,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       });
 
-      // v169/v173: Per-RCD isolated bottom output buses — ZERO left stub, ZERO cross-shorting, ZERO phase collision on <3 MCBs!
+      // v169/v174: Per-RCD isolated bottom output buses — ONLY regular RCDs feed ONLY their OWN child MCBs (rcdGroupId === rcdIt.id)!
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
-        if (rcdIt.role !== 'rcd' || handledBotKeys.has(rcdIt.itemKey)) continue;
-        // Collect immediately following child MCBs belonging to this RCD on this row
+        if (rcdIt.role !== 'rcd' || rcdIt.kind !== 'rcd' || !rcdIt.id || handledBotKeys.has(rcdIt.itemKey)) continue;
+        // Collect immediately following child MCBs that ACTUALLY belong to this RCD (never feed another RCD's MCBs!)
         const childMcbs = [];
         for (let j = i + 1; j < row.items.length; j++) {
-          if (row.items[j].role === 'mcb') childMcbs.push(row.items[j]);
+          if (row.items[j].role === 'mcb' && row.items[j].rcdGroupId === rcdIt.id) childMcbs.push(row.items[j]);
           else break;
         }
         const rcdVc = layout.rtl ? (layout.cols - rcdIt.startSlot - rcdIt.width) : rcdIt.startSlot;
@@ -1532,15 +1573,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       row.items.forEach(it => {
         if (it.role === 'mcb') {
           const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+          const grpKey = it.rcdGroupId || '__direct__';
           if (!curRun) {
-            curRun = { startCol: vc, endCol: vc + it.width };
-          } else if (vc === curRun.endCol) {
+            curRun = { startCol: vc, endCol: vc + it.width, rcdGroupId: grpKey };
+          } else if (curRun.rcdGroupId === grpKey && vc === curRun.endCol) {
             curRun.endCol = vc + it.width;
-          } else if (vc + it.width === curRun.startCol) {
+          } else if (curRun.rcdGroupId === grpKey && vc + it.width === curRun.startCol) {
             curRun.startCol = vc;
           } else {
             mcbRuns.push(curRun);
-            curRun = { startCol: vc, endCol: vc + it.width };
+            curRun = { startCol: vc, endCol: vc + it.width, rcdGroupId: grpKey };
           }
         } else if (curRun) {
           mcbRuns.push(curRun);
