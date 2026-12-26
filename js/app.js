@@ -1945,14 +1945,22 @@ document.querySelectorAll('[data-panel-zoom="in"]').forEach(b => b.addEventListe
 document.querySelectorAll('[data-panel-zoom="out"]').forEach(b => b.addEventListener('click', () => zoomPanelBy(1 / 1.2)));
 document.querySelectorAll('[data-panel-zoom="fit"]').forEach(b => b.addEventListener('click', () => { if (typeof fitPanelToViewport === 'function') fitPanelToViewport(); }));
 
-// v110: Immersive Full-Screen Canvas Toggle (maximizes drawing space on mobile & tablet)
+// v110/v152: Immersive Full-Screen Canvas Toggle (hides Android nav bar via Fullscreen API when supported)
 function setCadFullscreen(on) {
-  document.documentElement.classList.toggle('cad-fullscreen', Boolean(on));
+  const enable = Boolean(on);
+  document.documentElement.classList.toggle('cad-fullscreen', enable);
+  try {
+    if (enable && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    } else if (!enable && document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch {}
   setTimeout(() => {
     if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
     else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
     else if (ui.view === 'floorplan' && typeof refreshFpForViewport === 'function') refreshFpForViewport();
-  }, 40);
+  }, 60);
 }
 document.querySelectorAll('[data-cad-fullscreen="1"]').forEach(b => b.addEventListener('click', () => {
   setCadFullscreen(!document.documentElement.classList.contains('cad-fullscreen'));
