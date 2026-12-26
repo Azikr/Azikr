@@ -188,20 +188,42 @@ function buildPanelDinLayout(analysis) {
     withOrig.forEach(x => items.push(x.it));
   }
 
-  // Pack into DIN rows without splitting any multi-module device across rows
+  // v172: Pack into DIN rows — keep each RCD together with its child MCBs on the same row for clean continuous wiring!
+  const hasManualOrder = Array.isArray(state.dinOrder) && state.dinOrder.length > 0;
   const rows = [];
   let curRow = [];
   let curUsed = 0;
-  items.forEach(item => {
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx];
     const w = Math.min(cols, item.width);
-    if (curUsed + w > cols && curRow.length > 0) {
+
+    let forceNewRow = false;
+    if (!hasManualOrder && item.kind === 'rcd' && curRow.length > 0) {
+      let groupW = w;
+      let firstChildW = 0;
+      for (let j = idx + 1; j < items.length; j++) {
+        const nxt = items[j];
+        if (nxt.role === 'mcb' || nxt.role === 'distblock') {
+          const nw = Math.min(cols, nxt.width);
+          if (firstChildW === 0) firstChildW = nw;
+          groupW += nw;
+        } else {
+          break;
+        }
+      }
+      if ((groupW <= cols && curUsed + groupW > cols) || (firstChildW > 0 && curUsed + w + firstChildW > cols)) {
+        forceNewRow = true;
+      }
+    }
+
+    if ((forceNewRow || curUsed + w > cols) && curRow.length > 0) {
       rows.push({ items: curRow, used: curUsed });
       curRow = [];
       curUsed = 0;
     }
     curRow.push({ ...item, width: w, startSlot: curUsed });
     curUsed += w;
-  });
+  }
   if (curRow.length > 0 || rows.length === 0) {
     rows.push({ items: curRow, used: curUsed });
   }
@@ -909,15 +931,21 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const firstIdx = row.items.indexOf(seg[0]);
         const precededByXd = firstIdx > 0 && row.items.slice(0, firstIdx).some(x => x.role === 'distblock');
         if (precededByXd) return;
-        if (seg.length >= 2) {
+        if (seg.length >= 2 || (rIdx > 0 && seg.length === 1)) {
           const txs = seg.map(it => {
             const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
             return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
           });
-          const thx1 = Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
-          const thx2 = Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
+          const thx1 = rIdx > 0 ? (railX0 - 8) : Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
+          const lastSegIt = seg[seg.length - 1];
+          const lsVc = layout.rtl ? (layout.cols - lastSegIt.startSlot - lastSegIt.width) : lastSegIt.startSlot;
+          const lsBx = railX0 + lsVc * MOD_W;
           railKeys.forEach((pk) => {
-            parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${thx2} ${topRailY[pk]}`, pk, 4.0, false));
+            const pIdx = pk === 'L1' ? 0 : (pk === 'L2' ? 1 : (pk === 'L3' ? 2 : (lastSegIt.width - 1)));
+            const endX = seg.length === 1
+              ? (lsBx + Math.min(pIdx, lastSegIt.width - 1) * MOD_W + MOD_W / 2 - rTop)
+              : Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
+            parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${Math.max(thx1 + 4, endX)} ${topRailY[pk]}`, pk, 3.6, false));
           });
         }
       });
