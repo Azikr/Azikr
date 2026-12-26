@@ -351,7 +351,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const PAD_X = 52;
   const HEADER_H = 54;
   const TOP_N_H = showWires ? 58 : 0;
-  const WIRE_TOP_H = showWires ? 34 : 6;
+  const hasStarDist = showWires && Array.isArray(m.distBlocks) && m.distBlocks.length > 0 && state.rcdGroups.length >= 2;
+  const WIRE_TOP_H = showWires ? (hasStarDist ? Math.min(78, 36 + Math.min(3, state.rcdGroups.length - 1) * 19) : 34) : 6;
   const BREAKER_H = 158;
   const WIRE_BOT_H = showWires ? 30 : 0;
   const LABEL_H = ui.panelShowLabels ? 48 : 0;
@@ -861,25 +862,63 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
       if (curSeg.length > 0) topSegments.push(curSeg);
 
-      // Helper: connect -XD top outgoing wires (L1,L2,L3,N) flush to ALL downstream RCDs / supply devices
+      // v170: Helper — Star-wired thin dedicated feeders (L1,L2,L3,N) directly from -XD to EACH downstream RCD/supply device!
       const drawXdTopToDownstreamRcds = (db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw) => {
         const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
         if (downstreamTopItems.length === 0 && !hasUpperActiveRows) return;
-        const lastDown = downstreamTopItems[downstreamTopItems.length - 1];
-        for (let p = 0; p < wireCols; p++) {
-          const phKey = dbPoles[p];
-          const dcx = outColX[phKey];
-          const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-          let targetEndX = dbBx + dbBw + 14;
-          if (lastDown) {
-            const ldVc = layout.rtl ? (layout.cols - lastDown.startSlot - lastDown.width) : lastDown.startSlot;
-            const ldBx = railX0 + ldVc * MOD_W;
-            const poleIdx = phKey === 'L1' ? 0 : (phKey === 'L2' ? 1 : (phKey === 'L3' ? 2 : (lastDown.width - 1)));
-            targetEndX = ldBx + Math.min(poleIdx, lastDown.width - 1) * MOD_W + MOD_W / 2 - rTop;
+
+        // If no downstream RCDs on this row (only upper rows), route clean outgoing stub upward/right
+        if (downstreamTopItems.length === 0) {
+          for (let p = 0; p < wireCols; p++) {
+            const phKey = dbPoles[p];
+            const dcx = outColX[phKey];
+            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+            const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${dbBx + dbBw + 14} ${tY}`;
+            parts.push(renderPhaseWire(outTopPath, phKey, 3.4, true));
           }
-          const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, targetEndX)} ${tY}`;
-          parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
+          return;
         }
+
+        const nRcds = downstreamTopItems.length;
+        const isMultiStar = nRcds >= 2;
+        const wireW = isMultiStar ? 2.1 : 3.4;
+        const rStar = isMultiStar ? 4.5 : rTop;
+        const pitch = isMultiStar ? 3.8 : 5.8;
+        const bundleGap = isMultiStar ? 4.0 : 0;
+        const availZoneX0 = dbBx + dbBw * 0.46;
+        const availZoneW = Math.max(24, dbBw * 0.48);
+
+        downstreamTopItems.forEach((dst, dIdx) => {
+          // Mark downstream RCD top as fully handled by its dedicated star feeder (no generic shared rail tap!)
+          handledTopKeys.add(dst.itemKey);
+          const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
+          const dstBx = railX0 + dstVc * MOD_W;
+          const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
+          const polesToFeed = [];
+          for (let p = 0; p < dst.width; p++) {
+            const isN = dstIsNeutralLast && p === dst.width - 1;
+            const phKey = polePhaseKey(dst, p, isN, is3PBoard);
+            polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
+          }
+
+          // Stack bundles bottom-up: closest RCD (-F1) uses lowest lane, farther RCDs (-F2, -F3) step smoothly upward (ZERO crossings!)
+          const bundleH = polesToFeed.length * pitch + bundleGap;
+          const baseBottomY = ry - 8 - dIdx * bundleH;
+
+          // Spread exit X columns neatly across -XD's right half (inner RCD exits slightly left, outer RCDs slightly right)
+          const slotW = availZoneW / nRcds;
+          const groupX0 = availZoneX0 + dIdx * slotW;
+
+          polesToFeed.forEach((pf, k) => {
+            // Order inside each bundle: N lowest (closest to breaker), L3, L2, L1 highest (no crossings entering L1..N left-to-right!)
+            const revIdx = (polesToFeed.length - 1) - k;
+            const laneY = Math.max(rowTopY + 2 + k * 2.4, baseBottomY - revIdx * pitch);
+            const srcX = Math.min(dbBx + dbBw - 8, groupX0 + ((k + 0.5) * (Math.max(12, slotW - 2) / polesToFeed.length)));
+            const dstX = pf.dstX;
+            const starPath = `M ${srcX} ${ry + 11} L ${srcX} ${laneY + rStar} C ${srcX} ${laneY + rStar * 0.35}, ${srcX + rStar * 0.28} ${laneY}, ${srcX + rStar} ${laneY} L ${dstX - rStar} ${laneY} C ${dstX - rStar * 0.28} ${laneY}, ${dstX} ${laneY + rStar * 0.35}, ${dstX} ${laneY + rStar} L ${dstX} ${ry + 5}`;
+            parts.push(renderPhaseWire(starPath, pf.phKey, wireW, true));
+          });
+        });
       };
 
       topSegments.forEach(seg => {
