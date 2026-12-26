@@ -702,32 +702,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   parts.push(`<text x="${railX0 + 12}" y="32" text-anchor="start" fill="#1d4ed8" font-size="11.2" font-weight="800" font-family="monospace">${esc(sysTxt)} • ${esc(m.earthing)}</text>`);
   parts.push(`<text x="${railX0 + 12}" y="44" text-anchor="start" fill="#475569" font-size="9" font-family="monospace">${esc(m.incomingCable)} • IP30/40</text>`);
 
-  // 1b. TOP Hager QuickConnect Isolated Blue Neutral Blocks (-XN0, -XN1, -XN2...) + Organic Blue Trunk Cables Behind DIN Rails!
+  // 1b. TOP Hager QuickConnect Isolated Blue Neutral Blocks (-XN0, -XN1, -XN2...)
+  const neutralBarPos = new Map();
+  const topCarrierY = HEADER_H + 5;
   if (showWires && TOP_N_H > 0) {
-    const topCarrierY = HEADER_H + 5;
     const nBars = termSpec.neutralBars;
     const gap = 14;
     const usableW = railW - gap * Math.max(0, nBars.length - 1);
     const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
-    const centerTrunkX = railX0 + railW / 2;
-    const trunkEndY = HEADER_H + TOP_N_H + Math.max(0, layout.rows.length - 1) * ROW_TOTAL_H + WIRE_TOP_H + 84;
-
-    // First draw the organic curved blue neutral trunk cables sweeping down behind the DIN rails (just like Hager Volta photo!)
-    let wireCurX = railX0;
-    parts.push(`<g filter="url(#wireShadow)">`);
-    nBars.forEach((nb, idx) => {
-      const weight = Math.max(4, nb.terminals);
-      const wBar = idx === nBars.length - 1
-        ? Math.max(88, (railX0 + railW) - wireCurX)
-        : Math.max(88, Math.floor((usableW * weight) / totalWeight));
-      const midN = wireCurX + wBar / 2;
-      const laneX = centerTrunkX + (idx - (nBars.length - 1) / 2) * 11;
-      const bendY = topCarrierY + 56 + idx * 5;
-      const wireD = `M ${midN} ${topCarrierY + 26} C ${midN} ${bendY}, ${laneX} ${bendY - 8}, ${laneX} ${bendY + 28} L ${laneX} ${trunkEndY}`;
-      parts.push(renderWire(wireD, '#2563eb', '#93c5fd', 4.3));
-      wireCurX += wBar + gap;
-    });
-    parts.push(`</g>`);
 
     // Molded light-gray QuickConnect carrier rail across top
     parts.push(`<rect x="${railX0 - 4}" y="${topCarrierY + 4}" width="${railW + 8}" height="14" rx="2" fill="url(#hagerBusbar)" stroke="#94a3b8" stroke-width="0.8" filter="url(#railShadow)"/>`);
@@ -738,6 +720,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         ? Math.max(88, (railX0 + railW) - curX)
         : Math.max(88, Math.floor((usableW * weight) / totalWeight));
       const bxN = curX;
+      neutralBarPos.set(nb.code, { x: bxN + Math.min(28, wBar * 0.25), midX: bxN + wBar / 2, bxN, wBar, portY: topCarrierY + 26, idx });
       const tip = nb.role === 'main-n'
         ? `פס אפס ראשי QuickConnect (${nb.code}) — חלוקת אפס לפני הפחתים`
         : `פס אפסים מבודד QuickConnect (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים)`;
@@ -974,10 +957,24 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               const feedPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
               parts.push(renderPhaseWire(feedPath, phKey, 3.8, true));
             } else {
-              // Wire jumpers: run strictly from this RCD's pole to the last child MCB's right edge (never past into next RCD!)
-              const endX = railX0 + (lcVc + lastChild.width) * MOD_W - MOD_W / 2 - rBot;
-              const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${Math.max(spcx + rBot + 4, endX)} ${bY}`;
-              parts.push(renderPhaseWire(runPath, phKey, 3.8, true));
+              // Wire jumpers: run strictly from this RCD's pole to the EXACT rightmost child MCB pole using this phase (ZERO dead ends!)
+              let maxPoleX = 0;
+              childMcbs.forEach(cm => {
+                const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
+                const cmBx = railX0 + cmVc * MOD_W;
+                const cmIsNLast = (cm.width === 4) || (cm.width === 2);
+                for (let cp = 0; cp < cm.width; cp++) {
+                  const cpKey = polePhaseKey(cm, cp, cmIsNLast && cp === cm.width - 1, is3PBoard);
+                  if (cpKey === phKey) {
+                    maxPoleX = Math.max(maxPoleX, cmBx + cp * MOD_W + MOD_W / 2);
+                  }
+                }
+              });
+              if (maxPoleX > spcx + rBot) {
+                const endX = maxPoleX - rBot;
+                const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${endX} ${bY}`;
+                parts.push(renderPhaseWire(runPath, phKey, 3.8, true));
+              }
             }
           }
         }
@@ -1152,15 +1149,21 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   parts.push(renderPeWire(pePath, 4.0));
                 }
               } else if (item.role === 'rcd' && isN) {
-                // RCD bottom Neutral (N) exits cleanly to its isolated Neutral bar (-XN1, -XN2...)
-                const nY = botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 22);
+                // v171: RCD bottom Neutral (N) conductor runs cleanly along the cabinet side duct straight UP into its Neutral bar (-XN1, -XN2...)
                 const xnTag = String(item.code || '-F1').replace(/^-?F/, '-XN');
-                const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rBot} C ${pcx} ${nY - rBot * 0.32}, ${pcx + rBot * 0.28} ${nY}, ${pcx + rBot} ${nY} L ${pcx + rBot + 10} ${nY}`;
-                parts.push(renderPhaseWire(nBotPath, 'N', 3.8, true));
-                // Compact blue destination tag -> -XN1 (לפס אפסים)
-                const pillX = pcx + rBot + 10;
-                parts.push(`<rect x="${pillX}" y="${nY - 5.5}" width="32" height="11" rx="3" fill="#2563eb" stroke="#ffffff" stroke-width="0.7"/>`);
-                parts.push(`<text x="${pillX + 16}" y="${nY + 2.3}" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" font-family="monospace">→${esc(xnTag)}</text>`);
+                const barInfo = neutralBarPos.get(xnTag) || neutralBarPos.get('-XN1') || neutralBarPos.get('-XN0');
+                const nIdx = barInfo ? barInfo.idx : 0;
+                const nY = (botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 22)) + nIdx * 2.2;
+                if (barInfo) {
+                  const sideX = Math.min(svgW - 18, railX0 + railW + 14 + nIdx * 5.5);
+                  const topLaneY = barInfo.portY + 6 + nIdx * 4.5;
+                  const rTurn = 6;
+                  const sidePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rTurn} C ${pcx} ${nY - rTurn * 0.35}, ${pcx + rTurn * 0.35} ${nY}, ${pcx + rTurn} ${nY} L ${sideX - rTurn} ${nY} C ${sideX - rTurn * 0.35} ${nY}, ${sideX} ${nY - rTurn * 0.35}, ${sideX} ${nY - rTurn} L ${sideX} ${topLaneY + rTurn} C ${sideX} ${topLaneY + rTurn * 0.35}, ${sideX - rTurn * 0.35} ${topLaneY}, ${sideX - rTurn} ${topLaneY} L ${barInfo.midX + rTurn} ${topLaneY} C ${barInfo.midX + rTurn * 0.35} ${topLaneY}, ${barInfo.midX} ${topLaneY - rTurn * 0.35}, ${barInfo.midX} ${topLaneY - rTurn} L ${barInfo.midX} ${barInfo.portY}`;
+                  parts.push(renderPhaseWire(sidePath, 'N', 2.6, true));
+                } else {
+                  const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - 2}`;
+                  parts.push(renderPhaseWire(nBotPath, 'N', 2.8, true));
+                }
               } else if (item.role === 'rcd' && handledRcdPhaseBotKeys.has(item.itemKey)) {
                 // Already routed cleanly by per-RCD isolated bottom bus above
               } else if (item.role === 'rcd') {
