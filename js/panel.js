@@ -1131,12 +1131,78 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               parts.push(renderPhaseWire(seriesPath, phKey, 4.0, true));
             }
           }
-          // Feed ALL downstream RCDs (-F1, -F2, ...) from the TOP of -XD!
+          // Feed downstream RCDs (-F1, -F2...) from TOP of -XD (if any), AND feed downstream MCBs directly into their BOTTOM terminals!
           drawXdTopToDownstreamRcds(db, dbIdx, dbColX, dbPoles, wireCols, dbBx, dbBw);
+          const dbChildMcbs = [];
+          for (let j = dbIdx + 1; j < row.items.length; j++) {
+            if (row.items[j].role === 'mcb' || row.items[j].role === 'rcbo') dbChildMcbs.push(row.items[j]);
+            else break;
+          }
+          if (dbChildMcbs.length > 0) {
+            const firstM = dbChildMcbs[0];
+            const fmVc = layout.rtl ? (layout.cols - firstM.startSlot - firstM.width) : firstM.startSlot;
+            const totalM = dbChildMcbs.reduce((s, c) => s + c.width, 0);
+            const firstXByPh = {};
+            const maxXByPh = {};
+            dbChildMcbs.forEach(cm => {
+              const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
+              const cmBx = railX0 + cmVc * MOD_W;
+              const cmIsN = (cm.width === 4) || (cm.width === 2);
+              for (let cp = 0; cp < cm.width; cp++) {
+                const cpKey = polePhaseKey(cm, cp, cmIsN && cp === cm.width - 1, is3PBoard);
+                const px = cmBx + cp * MOD_W + MOD_W / 2;
+                if (firstXByPh[cpKey] === undefined) firstXByPh[cpKey] = px;
+                maxXByPh[cpKey] = Math.max(maxXByPh[cpKey] || 0, px);
+              }
+            });
+            for (let p = 0; p < wireCols; p++) {
+              const phKey = dbPoles[p];
+              if (phKey === 'N' && !firstXByPh.N) continue;
+              const spcx = dbColX[phKey];
+              const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+              if (combCfgRow.enabled && totalM >= 2 && phKey !== 'N') {
+                const tpcx = firstXByPh[phKey] !== undefined ? firstXByPh[phKey] : (p < totalM ? (railX0 + (fmVc + p) * MOD_W + MOD_W / 2) : 0);
+                if (tpcx > spcx + rBot) {
+                  const pth = `M ${spcx} ${ry + BREAKER_H - 10} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
+                  parts.push(renderPhaseWire(pth, phKey, 3.8, true));
+                }
+              } else {
+                const maxPx = maxXByPh[phKey] || 0;
+                if (maxPx > spcx + rBot) {
+                  const pth = `M ${spcx} ${ry + BREAKER_H - 10} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${maxPx - rBot} ${bY}`;
+                  parts.push(renderPhaseWire(pth, phKey, 3.8, true));
+                }
+              }
+            }
+          }
         }
       });
 
       parts.push(`</g>`);
+    }
+
+    // Pre-compute exact MCB keys covered by a 2+ module Comb Busbar so standalone 1-module MCBs still get bottom feed wires!
+    const combCoveredKeys = new Set();
+    if (showWires && combCfgRow.enabled && row.items.length > 0) {
+      let runItems = [];
+      let runMods = 0;
+      let runGrp = null;
+      const flushRun = () => {
+        if (runMods >= 2) runItems.forEach(k => combCoveredKeys.add(k));
+        runItems = []; runMods = 0; runGrp = null;
+      };
+      row.items.forEach(it => {
+        if (it.role === 'mcb') {
+          const gKey = it.rcdGroupId || '__direct__';
+          if (runGrp !== null && runGrp !== gKey) flushRun();
+          runGrp = gKey;
+          runItems.push(it.itemKey);
+          runMods += it.width;
+        } else {
+          flushRun();
+        }
+      });
+      flushRun();
     }
 
     // Photorealistic Brushed Galvanized 35mm Slotted Omega DIN Rail Bar with 3D cast shadow
@@ -1209,8 +1275,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             // Subtle upward exit arrow tip indicating circuit goes UP to load ("לצרכן")
             parts.push(`<polygon points="${pcx},${loadOutY - 3.5} ${pcx - 3},${loadOutY + 1.5} ${pcx + 3},${loadOutY + 1.5}" fill="#64748b" opacity="0.72"/>`);
 
-            // Incoming bottom feed wire (skipped when covered by Comb Busbar on MCBs, since Comb Busbar pins feed them!)
-            if (!skipBot && !(combCfgRow.enabled && item.role === 'mcb')) {
+            // Incoming bottom feed wire (skipped ONLY when physically covered by a 2+ module Comb Busbar!)
+            if (!skipBot && !combCoveredKeys.has(item.itemKey)) {
               const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx - rBot * 0.28} ${bY}, ${pcx - rBot} ${bY}`;
               parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
             }
