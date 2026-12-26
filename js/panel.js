@@ -1319,29 +1319,48 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           parts.push(`<rect x="${barX}" y="${rowCy - barH / 2}" width="${barW}" height="${barH}" rx="1.4" fill="#d97706" fill-opacity="0.88" stroke="#92400e" stroke-width="0.65"/>`);
           parts.push(`<rect x="${barX + 0.8}" y="${rowCy - barH / 2 + 0.8}" width="${barW - 1.6}" height="${Math.max(2, barH * 0.34)}" rx="0.8" fill="#fde047" fill-opacity="0.45"/>`);
 
-          // Brass terminal screw holes (1 large incoming + remaining outgoing ways)
+          // Brass terminal screw holes (hole 0 = incoming clamp, 1..usedOut = occupied outgoing, rest = spare)
+          const dbCapList = typeof analyzeDistBlocksCapacity === 'function' ? analyzeDistBlocksCapacity() : [];
+          const dbCap = dbCapList.find(x => `db:${x.id}` === item.itemKey) || null;
+          const usedOutgoing = dbCap ? dbCap.usedOut : 0;
           const holeCount = Math.min(ways, Math.max(4, Math.floor(barW / 9)));
           for (let h = 0; h < holeCount; h++) {
             const hx = barX + ((h + 0.5) * (barW / holeCount));
             const hr = h === 0 ? Math.min(4.2, barH * 0.34) : Math.min(3.3, barH * 0.28);
-            parts.push(`<circle cx="${hx}" cy="${rowCy}" r="${hr}" fill="#78350f" stroke="#fef08a" stroke-width="0.45"/>`);
-            parts.push(`<line x1="${hx - hr * 0.65}" y1="${rowCy}" x2="${hx + hr * 0.65}" y2="${rowCy}" stroke="#d1d5db" stroke-width="0.7"/>`);
+            const isIncoming = h === 0;
+            const isOccupied = isIncoming || (h <= usedOutgoing);
+            const holeFill = isIncoming ? '#1e293b' : (isOccupied ? '#9a3412' : '#78350f');
+            const holeStroke = isOccupied ? '#38bdf8' : '#fef08a';
+            parts.push(`<circle cx="${hx}" cy="${rowCy}" r="${hr}" fill="${holeFill}" stroke="${holeStroke}" stroke-width="${isOccupied ? '0.85' : '0.45'}"/>`);
+            parts.push(`<line x1="${hx - hr * 0.65}" y1="${rowCy}" x2="${hx + hr * 0.65}" y2="${rowCy}" stroke="${isOccupied ? '#ffffff' : '#d1d5db'}" stroke-width="0.7"/>`);
           }
         }
 
         // Translucent Cyan-Blue Hinged Protective Front Cover (signature look of insulated distribution block)
-        parts.push(`<rect x="${cavX - 1}" y="${cavY - 1}" width="${cavW + 2}" height="${cavH + 2}" rx="2.4" fill="#38bdf8" fill-opacity="0.22" stroke="#0284c7" stroke-width="1.2"/>`);
+        const dbCapListTop = typeof analyzeDistBlocksCapacity === 'function' ? analyzeDistBlocksCapacity() : [];
+        const dbCapTop = dbCapListTop.find(x => `db:${x.id}` === item.itemKey) || null;
+        const dbOverload = Boolean(dbCapTop && dbCapTop.overload);
+        parts.push(`<rect x="${cavX - 1}" y="${cavY - 1}" width="${cavW + 2}" height="${cavH + 2}" rx="2.4" fill="${dbOverload ? '#fca5a5' : '#38bdf8'}" fill-opacity="${dbOverload ? '0.24' : '0.22'}" stroke="${dbOverload ? '#dc2626' : '#0284c7'}" stroke-width="${dbOverload ? '1.6' : '1.2'}"/>`);
         // Crisp diagonal glass reflection sheen on blue cover
         parts.push(`<polygon points="${cavX + 3},${cavY + 1} ${cavX + cavW * 0.42},${cavY + 1} ${cavX + cavW * 0.16},${cavY + cavH - 1} ${cavX + 1},${cavY + cavH - 1}" fill="#ffffff" fill-opacity="0.24"/>`);
         // Top hinge pins & bottom snap tab on cover
-        parts.push(`<rect x="${cavX + 6}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="#0284c7"/>`);
-        parts.push(`<rect x="${cavX + cavW - 16}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="#0284c7"/>`);
-        parts.push(`<rect x="${midX - 8}" y="${cavY + cavH - 0.5}" width="16" height="3" rx="1" fill="#0284c7"/>`);
+        parts.push(`<rect x="${cavX + 6}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="${dbOverload ? '#dc2626' : '#0284c7'}"/>`);
+        parts.push(`<rect x="${cavX + cavW - 16}" y="${cavY - 2.2}" width="10" height="2.4" rx="0.8" fill="${dbOverload ? '#dc2626' : '#0284c7'}"/>`);
+        parts.push(`<rect x="${midX - 8}" y="${cavY + cavH - 0.5}" width="16" height="3" rx="1" fill="${dbOverload ? '#dc2626' : '#0284c7'}"/>`);
         // Subtle yellow lightning safety badge on top-right of blue cover
         const lx = cavX + cavW - 10;
         const ly = cavY + 5;
         parts.push(`<polygon points="${lx},${ly} ${lx + 6.5},${ly + 10.5} ${lx - 6.5},${ly + 10.5}" fill="#facc15" fill-opacity="0.92" stroke="#854d0e" stroke-width="0.6"/>`);
         parts.push(`<path d="M${lx + 0.6} ${ly + 2.8} L${lx - 1.4} ${ly + 6.4} L${lx + 0.4} ${ly + 6.4} L${lx - 0.8} ${ly + 9.4}" fill="none" stroke="#1e293b" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>`);
+        // Capacity pill badge on bottom-right when overloaded (or compact usage count)
+        if (dbCapTop) {
+          const capTxt = dbOverload ? `⚠ ${dbCapTop.usedOut}/${dbCapTop.maxOut}` : `${dbCapTop.usedOut}/${dbCapTop.maxOut}`;
+          const capW = dbOverload ? 36 : 26;
+          const capX = cavX + cavW - capW - 2;
+          const capY = cavY + cavH - 12.5;
+          parts.push(`<rect x="${capX}" y="${capY}" width="${capW}" height="10.5" rx="2.5" fill="${dbOverload ? '#dc2626' : '#0369a1'}" fill-opacity="0.92" stroke="#ffffff" stroke-width="0.7"/>`);
+          parts.push(`<text x="${capX + capW / 2}" y="${capY + 7.6}" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" font-family="monospace">${capTxt}</text>`);
+        }
       } else {
       // Molded ABB System Pro M Compact 3-Tier Off-White Thermoplastic Body
       parts.push(`<rect x="${bx + 0.6}" y="${ry + 2.5}" width="${bw - 1.2}" height="${BREAKER_H - 6}" rx="2.2" fill="url(#abbBodyTop)" stroke="${isSel ? '#2563eb' : '#7b828a'}" stroke-width="${isSel ? 2.3 : 0.9}"/>`);

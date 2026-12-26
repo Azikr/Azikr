@@ -112,6 +112,96 @@ function getDistBlockSpec(modelId) {
   return DIST_BLOCK_MODELS[modelId] || DIST_BLOCK_MODELS['4x7'];
 }
 
+// v178: Compute real terminal usage & capacity (ways - 1 outgoing terminals) for every configured distribution block (-XD)
+function analyzeDistBlocksCapacity(board) {
+  const b = board || (typeof state !== 'undefined' ? state : {});
+  const m = b.meta || {};
+  const dbs = Array.isArray(m.distBlocks) ? m.distBlocks : [];
+  if (dbs.length === 0) return [];
+
+  const rcdGroups = Array.isArray(b.rcdGroups) ? b.rcdGroups : [];
+  const circuits = Array.isArray(b.circuits) ? b.circuits : [];
+  const validRcdIds = new Set(rcdGroups.map(r => r.id));
+
+  // Count total main-level outgoing feeders (RCD groups + direct active circuits + optional panel supply taps)
+  const directActive = circuits.filter(c => c.device !== 'Reserve' && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).length;
+  const auxTaps = (m.hasSpd ? 1 : 0) + (m.hasMeter ? 1 : 0) + (m.hasPhaseRelay ? 1 : 0);
+  const totalMainFeeders = rcdGroups.length + directActive + auxTaps;
+
+  // Allocate main-level feeders sequentially across main distribution blocks (if multiple exist)
+  const mainBlocks = [];
+  const rcdBlockMap = new Map();
+  dbs.forEach((db, idx) => {
+    const spec = getDistBlockSpec(db.model);
+    const maxOut = Math.max(1, (Number(spec.ways) || 7) - 1);
+    const isMain = !db.after || db.after === 'main' || !validRcdIds.has(db.after);
+    const entry = {
+      id: db.id,
+      idx,
+      code: `-XD${idx + 1}`,
+      model: spec.id,
+      spec,
+      after: isMain ? 'main' : db.after,
+      maxOut,
+      usedOut: 0,
+      spareOut: maxOut,
+      overload: false,
+      suggestedModel: null
+    };
+    if (isMain) {
+      mainBlocks.push(entry);
+    } else {
+      if (!rcdBlockMap.has(db.after)) rcdBlockMap.set(db.after, []);
+      rcdBlockMap.get(db.after).push(entry);
+    }
+  });
+
+  // Distribute main feeders across mainBlocks
+  let remMain = totalMainFeeders;
+  mainBlocks.forEach((entry, i) => {
+    const isLast = i === mainBlocks.length - 1;
+    entry.usedOut = isLast ? remMain : Math.min(entry.maxOut, remMain);
+    remMain = Math.max(0, remMain - entry.usedOut);
+  });
+
+  // Distribute per-RCD child circuits across blocks attached to that RCD
+  rcdBlockMap.forEach((list, rcdId) => {
+    const kids = circuits.filter(c => c.rcdGroupId === rcdId && c.device !== 'RCBO' && c.device !== 'Reserve');
+    // Worst-case phase occupancy on 3P block vs total circuits on 1P block
+    let remKids = kids.length;
+    if (m.systemType === '3P' && list[0] && list[0].spec.poles >= 4) {
+      const counts = { L1: 0, L2: 0, L3: 0 };
+      kids.forEach(c => {
+        if (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') {
+          counts.L1++; counts.L2++; counts.L3++;
+        } else {
+          const ph = ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : 'L1';
+          counts[ph]++;
+        }
+      });
+      remKids = Math.max(counts.L1, counts.L2, counts.L3);
+    }
+    list.forEach((entry, i) => {
+      const isLast = i === list.length - 1;
+      entry.usedOut = isLast ? remKids : Math.min(entry.maxOut, remKids);
+      remKids = Math.max(0, remKids - entry.usedOut);
+    });
+  });
+
+  // Finalize spareOut, overload & recommended upgrade model
+  const allEntries = [...mainBlocks, ...Array.from(rcdBlockMap.values()).flat()].sort((a, b) => a.idx - b.idx);
+  allEntries.forEach(e => {
+    e.spareOut = Math.max(0, e.maxOut - e.usedOut);
+    e.overload = e.usedOut > e.maxOut;
+    if (e.overload) {
+      if (e.usedOut <= 10 && e.spec.ways < 11) e.suggestedModel = '4x11';
+      else if (e.usedOut <= 14 && e.spec.ways < 15) e.suggestedModel = '4x15';
+      else e.suggestedModel = null; // Needs an additional distribution block
+    }
+  });
+  return allEntries;
+}
+
 // v165: Comb Busbar (פס גישור פינים / מזלג) helper
 function getEffectiveCombBusbar(meta) {
   const m = meta || (typeof state !== 'undefined' && state.meta) || {};

@@ -672,6 +672,26 @@ function analyzePanel() {
     ? ((maxPhaseDemand - minPhaseDemand) / maxPhaseDemand) * 100
     : 0;
 
+  // v178: Distribution block (-XD) outgoing terminal capacity check (ways - 1 outgoing terminals per bar)
+  if (typeof analyzeDistBlocksCapacity === 'function') {
+    const dbCaps = analyzeDistBlocksCapacity();
+    dbCaps.forEach(cap => {
+      if (cap.overload) {
+        const sugLabel = cap.suggestedModel && typeof getDistBlockSpec === 'function'
+          ? `שדרג ל-${getDistBlockSpec(cap.suggestedModel).poles}×${getDistBlockSpec(cap.suggestedModel).ways}`
+          : 'הוסף פס צבירה נוסף';
+        issues.push({
+          severity: 'error',
+          target: { kind: 'panel', id: null },
+          msg: `פס צבירה מבודד ${cap.code} (${cap.spec.poles}×${cap.spec.ways}): נדרשות ${cap.usedOut} יציאות (לפחתים/מא"זים), אך קיימות רק ${cap.maxOut} יציאות פנויות (בורג 1 תפוס להזנה).`,
+          fix: cap.suggestedModel
+            ? { kind: 'upgrade_dist_block', dbId: cap.id, model: cap.suggestedModel, label: sugLabel }
+            : { kind: 'add_dist_block', after: cap.after, model: cap.model, label: sugLabel }
+        });
+      }
+    });
+  }
+
   if (maxPhaseDemand > mainIn) {
     issues.push({
       severity: 'error',
@@ -773,6 +793,17 @@ function mutateIssueFix(fix) {
     const c = state.circuits.find(x => x.id === fix.circuitId);
     if (!c) return false;
     c.seriesRcd = { ...getSeriesRcd(c), amps: fix.amps };
+    return true;
+  }
+  if (fix.kind === 'upgrade_dist_block') {
+    const db = (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []).find(x => x.id === fix.dbId);
+    if (!db) return false;
+    db.model = fix.model || '4x11';
+    return true;
+  }
+  if (fix.kind === 'add_dist_block') {
+    if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
+    state.meta.distBlocks.push({ id: uid('db'), model: fix.model || '4x7', after: fix.after || 'main' });
     return true;
   }
   if (fix.kind === 'detach_double_rcd') {
@@ -2670,35 +2701,47 @@ function renderInlinePanelEditor() {
         <span class="text-[10px] font-bold text-[var(--muted-foreground)]">פסי צבירה מבודדים (-XD)</span>
         <button id="btn-pi-add-db" type="button" class="px-1.5 py-0.5 bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-semibold">+ הוסף פס</button>
       </div>
-      ${(Array.isArray(m.distBlocks) && m.distBlocks.length > 0) ? m.distBlocks.map((db, idx) => {
-        const models = typeof DIST_BLOCK_MODELS !== 'undefined' ? Object.values(DIST_BLOCK_MODELS) : [
-          { id: '4x7', label: '4×7 (125A) — 4 מודולים' },
-          { id: '4x11', label: '4×11 (125A) — 6 מודולים' },
-          { id: '4x15', label: '4×15 (125A) — 8 מודולים' },
-          { id: '2x7', label: '2×7 (100A) — 3 מודולים' }
-        ];
-        return `
-          <div class="p-1.5 bg-[var(--secondary)] border border-[var(--border)] space-y-1">
-            <div class="flex items-center justify-between gap-1">
-              <span class="font-mono text-[10px] font-bold text-sky-600">-XD${idx + 1}</span>
-              <button type="button" data-db-del="${esc(db.id)}" title="הסר פס צבירה" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
+      ${(Array.isArray(m.distBlocks) && m.distBlocks.length > 0) ? (() => {
+        const dbCaps = typeof analyzeDistBlocksCapacity === 'function' ? analyzeDistBlocksCapacity() : [];
+        return m.distBlocks.map((db, idx) => {
+          const models = typeof DIST_BLOCK_MODELS !== 'undefined' ? Object.values(DIST_BLOCK_MODELS) : [
+            { id: '4x7', label: '4×7 (125A) — 4 מודולים' },
+            { id: '4x11', label: '4×11 (125A) — 6 מודולים' },
+            { id: '4x15', label: '4×15 (125A) — 8 מודולים' },
+            { id: '2x7', label: '2×7 (100A) — 3 מודולים' }
+          ];
+          const cap = dbCaps.find(x => x.id === db.id);
+          const capHtml = cap ? (cap.overload
+            ? `<div class="flex items-center justify-between gap-1 pt-0.5 text-[9.5px]" style="color:#dc2626; font-weight:700;">
+                 <span>⚠ חריגה: ${cap.usedOut}/${cap.maxOut} יציאות</span>
+                 ${cap.suggestedModel ? `<button type="button" data-db-upg="${esc(db.id)}" data-db-upg-model="${esc(cap.suggestedModel)}" class="px-1 py-0.2 bg-red-600 text-white text-[9px] font-bold">שדרג ל-${cap.suggestedModel.replace('x', '×')}</button>` : ''}
+               </div>`
+            : `<div class="pt-0.5 text-[9.5px]" style="color:#16a34a; font-weight:600;">יציאות בשימוש: ${cap.usedOut}/${cap.maxOut} (${cap.spareOut} פנויות) ✓</div>`
+          ) : '';
+          return `
+            <div class="p-1.5 bg-[var(--secondary)] border ${cap && cap.overload ? 'border-red-500' : 'border-[var(--border)]'} space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-mono text-[10px] font-bold text-sky-600">-XD${idx + 1}</span>
+                <button type="button" data-db-del="${esc(db.id)}" title="הסר פס צבירה" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
+              </div>
+              <div class="space-y-0.5">
+                <label class="block text-[9.5px] text-[var(--muted-foreground)]">דגם ומודולים</label>
+                <select data-db-model="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
+                  ${models.map(mod => `<option value="${mod.id}" ${(db.model || '4x7') === mod.id ? 'selected' : ''}>${mod.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="space-y-0.5">
+                <label class="block text-[9.5px] text-[var(--muted-foreground)]">מיקום בלוח</label>
+                <select data-db-after="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+                  <option value="main" ${(!db.after || db.after === 'main') ? 'selected' : ''}>אחרי מפסק ראשי (-Q0)</option>
+                  ${state.rcdGroups.map((r, rIdx) => `<option value="${esc(r.id)}" ${db.after === r.id ? 'selected' : ''}>אחרי פחת -F${rIdx + 1} (${esc(r.name || 'פחת')})</option>`).join('')}
+                </select>
+              </div>
+              ${capHtml}
             </div>
-            <div class="space-y-0.5">
-              <label class="block text-[9.5px] text-[var(--muted-foreground)]">דגם ומודולים</label>
-              <select data-db-model="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]">
-                ${models.map(mod => `<option value="${mod.id}" ${(db.model || '4x7') === mod.id ? 'selected' : ''}>${mod.label}</option>`).join('')}
-              </select>
-            </div>
-            <div class="space-y-0.5">
-              <label class="block text-[9.5px] text-[var(--muted-foreground)]">מיקום בלוח</label>
-              <select data-db-after="${esc(db.id)}" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
-                <option value="main" ${(!db.after || db.after === 'main') ? 'selected' : ''}>אחרי מפסק ראשי (-Q0)</option>
-                ${state.rcdGroups.map((r, rIdx) => `<option value="${esc(r.id)}" ${db.after === r.id ? 'selected' : ''}>אחרי פחת -F${rIdx + 1} (${esc(r.name || 'פחת')})</option>`).join('')}
-              </select>
-            </div>
-          </div>
-        `;
-      }).join('') : `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`}
+          `;
+        }).join('');
+      })() : `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`}
     </div>
     <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
       <div class="text-[10px] font-bold text-[var(--muted-foreground)]">פס גישור מא"זים (Comb Busbar)</div>
@@ -2776,6 +2819,17 @@ function renderInlinePanelEditor() {
       renderInlinePanelEditor();
     });
   });
+  host.querySelectorAll('[data-db-upg]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-db-upg');
+      const nextMod = btn.getAttribute('data-db-upg-model');
+      updM(x => {
+        const b = (x.distBlocks || []).find(item => item.id === id);
+        if (b && nextMod) b.model = nextMod;
+      });
+      renderInlinePanelEditor();
+    });
+  });
   host.querySelectorAll('[data-db-model]').forEach(sel => {
     sel.addEventListener('change', () => {
       const id = sel.getAttribute('data-db-model');
@@ -2783,6 +2837,7 @@ function renderInlinePanelEditor() {
         const b = (x.distBlocks || []).find(item => item.id === id);
         if (b) b.model = sel.value;
       });
+      renderInlinePanelEditor();
     });
   });
   host.querySelectorAll('[data-db-after]').forEach(sel => {
@@ -2792,6 +2847,7 @@ function renderInlinePanelEditor() {
         const b = (x.distBlocks || []).find(item => item.id === id);
         if (b) b.after = sel.value;
       });
+      renderInlinePanelEditor();
     });
   });
   document.getElementById('inp-pi-comb')?.addEventListener('change', e => {
