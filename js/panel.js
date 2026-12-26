@@ -847,17 +847,57 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       }
 
-      if (topBusItems.length >= 2) {
-        const txs = topBusItems.map(it => {
-          const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
-          return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
-        });
-        const thx1 = Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
-        const thx2 = Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
-        railKeys.forEach((pk) => {
-          parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${thx2} ${topRailY[pk]}`, pk, 4.0, false));
-        });
-      }
+      // Segment top supply bus around any distblock (-XD) so power NEVER bypasses -Q0/-F0 and -XD!
+      // Example: [-Q0, -F0] is one upstream segment; [-F1, -F2] after -XD1 is fed directly by -XD1's top output!
+      const topSegments = [];
+      let curSeg = [];
+      row.items.forEach(it => {
+        if (it.role === 'distblock') {
+          if (curSeg.length > 0) { topSegments.push(curSeg); curSeg = []; }
+        } else if (!handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo') {
+          curSeg.push(it);
+        }
+      });
+      if (curSeg.length > 0) topSegments.push(curSeg);
+
+      // Helper: connect -XD top outgoing wires (L1,L2,L3,N) flush to ALL downstream RCDs / supply devices
+      const drawXdTopToDownstreamRcds = (db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw) => {
+        const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
+        if (downstreamTopItems.length === 0 && !hasUpperActiveRows) return;
+        const lastDown = downstreamTopItems[downstreamTopItems.length - 1];
+        for (let p = 0; p < wireCols; p++) {
+          const phKey = dbPoles[p];
+          const dcx = outColX[phKey];
+          const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+          let targetEndX = dbBx + dbBw + 14;
+          if (lastDown) {
+            const ldVc = layout.rtl ? (layout.cols - lastDown.startSlot - lastDown.width) : lastDown.startSlot;
+            const ldBx = railX0 + ldVc * MOD_W;
+            const poleIdx = phKey === 'L1' ? 0 : (phKey === 'L2' ? 1 : (phKey === 'L3' ? 2 : (lastDown.width - 1)));
+            targetEndX = ldBx + Math.min(poleIdx, lastDown.width - 1) * MOD_W + MOD_W / 2 - rTop;
+          }
+          const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, targetEndX)} ${tY}`;
+          parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
+        }
+      };
+
+      topSegments.forEach(seg => {
+        // Skip segments immediately after a distblock (already drawn continuously from -XD top by drawXdTopToDownstreamRcds!)
+        const firstIdx = row.items.indexOf(seg[0]);
+        const precededByXd = firstIdx > 0 && row.items.slice(0, firstIdx).some(x => x.role === 'distblock');
+        if (precededByXd) return;
+        if (seg.length >= 2) {
+          const txs = seg.map(it => {
+            const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+            return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
+          });
+          const thx1 = Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
+          const thx2 = Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
+          railKeys.forEach((pk) => {
+            parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${thx2} ${topRailY[pk]}`, pk, 4.0, false));
+          });
+        }
+      });
 
       if (botBusItems.length >= 2) {
         const bxs = botBusItems.map(it => {
@@ -914,34 +954,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const nInPath = `M ${railX0 - 8} ${bY} L ${nX - rBot} ${bY} C ${nX - rBot * 0.28} ${bY}, ${nX} ${bY - rBot * 0.32}, ${nX} ${bY - rBot} L ${nX} ${ry + BREAKER_H - 11}`;
             parts.push(renderPhaseWire(nInPath, 'N', 4.0, true));
           }
-          // Outgoing from TOP-RIGHT of -XD1 -> feeds TOP incoming terminals of downstream RCD (-F1) / supply devices
-          const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
-          if (downstreamTopItems.length > 0 || hasUpperActiveRows) {
-            const lastDown = downstreamTopItems[downstreamTopItems.length - 1];
-            const endX = lastDown
-              ? (railX0 + (layout.rtl ? (layout.cols - lastDown.startSlot) : (lastDown.startSlot + lastDown.width)) * MOD_W - MOD_W / 2 - rTop)
-              : (dbBx + dbBw + 10);
-            for (let p = 0; p < wireCols; p++) {
-              const phKey = dbPoles[p];
-              const dcx = outColX[phKey];
-              const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-              // If single downstream RCD, end each phase cleanly at its exact matching pole X (L1=pole0, L2=pole1, L3=pole2, N=pole3)
-              let targetEndX = endX;
-              if (downstreamTopItems.length === 1) {
-                const d0 = downstreamTopItems[0];
-                const d0Vc = layout.rtl ? (layout.cols - d0.startSlot - d0.width) : d0.startSlot;
-                const d0Bx = railX0 + d0Vc * MOD_W;
-                const poleIdx = phKey === 'L1' ? 0 : (phKey === 'L2' ? 1 : (phKey === 'L3' ? 2 : (d0.width - 1)));
-                if (poleIdx < d0.width) {
-                  targetEndX = d0Bx + poleIdx * MOD_W + MOD_W / 2 - rTop;
-                }
-              }
-              const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, targetEndX)} ${tY}`;
-              parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
-            }
-          }
+          // Outgoing from TOP-RIGHT of -XD1 -> feeds ALL downstream RCDs (-F1, -F2, ...)
+          drawXdTopToDownstreamRcds(db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw);
         } else {
-          // RCD (-F1) BOTTOM output -> enters BOTTOM of -XD2 -> exits BOTTOM of -XD2 to downstream MCBs
+          // RCD (-F0 main RCD or -F1) BOTTOM output -> enters BOTTOM of -XD -> exits TOP of -XD to ALL downstream RCDs!
           const dbColX = {};
           for (let p = 0; p < wireCols; p++) {
             dbColX[dbPoles[p]] = dbBx + ((p + 0.5) * (dbBw / wireCols));
@@ -958,6 +974,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               parts.push(renderPhaseWire(seriesPath, phKey, 4.0, true));
             }
           }
+          // Feed ALL downstream RCDs (-F1, -F2, ...) from the TOP of -XD!
+          drawXdTopToDownstreamRcds(db, dbIdx, dbColX, dbPoles, wireCols, dbBx, dbBw);
         }
       });
 
