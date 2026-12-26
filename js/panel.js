@@ -942,15 +942,13 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const lsBx = railX0 + lsVc * MOD_W;
           railKeys.forEach((pk) => {
             const pIdx = pk === 'L1' ? 0 : (pk === 'L2' ? 1 : (pk === 'L3' ? 2 : (lastSegIt.width - 1)));
-            const endX = seg.length === 1
-              ? (lsBx + Math.min(pIdx, lastSegIt.width - 1) * MOD_W + MOD_W / 2 - rTop)
-              : Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
+            const endX = lsBx + Math.min(pIdx, lastSegIt.width - 1) * MOD_W + MOD_W / 2 - rTop;
             parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${Math.max(thx1 + 4, endX)} ${topRailY[pk]}`, pk, 3.6, false));
           });
         }
       });
 
-      // v169: Per-RCD isolated bottom output buses — ZERO left stub before -F1 and ZERO cross-shorting between -F1 and -F2!
+      // v169/v173: Per-RCD isolated bottom output buses — ZERO left stub, ZERO cross-shorting, ZERO phase collision on <3 MCBs!
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
         if (rcdIt.role !== 'rcd' || handledBotKeys.has(rcdIt.itemKey)) continue;
@@ -968,10 +966,23 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (childMcbs.length > 0) {
           handledRcdPhaseBotKeys.add(rcdIt.itemKey);
           const firstChild = childMcbs[0];
-          const lastChild = childMcbs[childMcbs.length - 1];
           const fcVc = layout.rtl ? (layout.cols - firstChild.startSlot - firstChild.width) : firstChild.startSlot;
-          const lcVc = layout.rtl ? (layout.cols - lastChild.startSlot - lastChild.width) : lastChild.startSlot;
           const totalChildMods = childMcbs.reduce((s, c) => s + c.width, 0);
+
+          // Map each phase to its first & last matching child MCB pole X
+          const firstPoleXByPhase = {};
+          const maxPoleXByPhase = {};
+          childMcbs.forEach(cm => {
+            const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
+            const cmBx = railX0 + cmVc * MOD_W;
+            const cmIsNLast = (cm.width === 4) || (cm.width === 2);
+            for (let cp = 0; cp < cm.width; cp++) {
+              const cpKey = polePhaseKey(cm, cp, cmIsNLast && cp === cm.width - 1, is3PBoard);
+              const px = cmBx + cp * MOD_W + MOD_W / 2;
+              if (firstPoleXByPhase[cpKey] === undefined) firstPoleXByPhase[cpKey] = px;
+              maxPoleXByPhase[cpKey] = Math.max(maxPoleXByPhase[cpKey] || 0, px);
+            }
+          });
 
           for (let p = 0; p < phasePoleCount; p++) {
             const spcx = rcdBx + p * MOD_W + MOD_W / 2;
@@ -979,25 +990,17 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
 
             if (combCfgRow.enabled && totalChildMods >= 2) {
-              // Feed directly from RCD bottom pole -> cleanly right -> curve UP into matching pole of Comb Busbar!
-              const targetSlot = fcVc + Math.min(p, totalChildMods - 1);
-              const tpcx = railX0 + targetSlot * MOD_W + MOD_W / 2;
-              const feedPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
-              parts.push(renderPhaseWire(feedPath, phKey, 3.8, true));
+              // Feed directly from RCD bottom pole -> matching child MCB pole under Comb Busbar (NEVER short 2 phases into 1 slot!)
+              const matchedX = firstPoleXByPhase[phKey];
+              const fallbackSlot = p < totalChildMods ? (fcVc + p) : -1;
+              const tpcx = matchedX !== undefined ? matchedX : (fallbackSlot >= 0 ? (railX0 + fallbackSlot * MOD_W + MOD_W / 2) : 0);
+              if (tpcx > spcx + rBot) {
+                const feedPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
+                parts.push(renderPhaseWire(feedPath, phKey, 3.8, true));
+              }
             } else {
               // Wire jumpers: run strictly from this RCD's pole to the EXACT rightmost child MCB pole using this phase (ZERO dead ends!)
-              let maxPoleX = 0;
-              childMcbs.forEach(cm => {
-                const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
-                const cmBx = railX0 + cmVc * MOD_W;
-                const cmIsNLast = (cm.width === 4) || (cm.width === 2);
-                for (let cp = 0; cp < cm.width; cp++) {
-                  const cpKey = polePhaseKey(cm, cp, cmIsNLast && cp === cm.width - 1, is3PBoard);
-                  if (cpKey === phKey) {
-                    maxPoleX = Math.max(maxPoleX, cmBx + cp * MOD_W + MOD_W / 2);
-                  }
-                }
-              });
+              const maxPoleX = maxPoleXByPhase[phKey] || 0;
               if (maxPoleX > spcx + rBot) {
                 const endX = maxPoleX - rBot;
                 const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${endX} ${bY}`;
@@ -1192,12 +1195,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - 2}`;
                   parts.push(renderPhaseWire(nBotPath, 'N', 2.8, true));
                 }
-              } else if (item.role === 'rcd' && handledRcdPhaseBotKeys.has(item.itemKey)) {
-                // Already routed cleanly by per-RCD isolated bottom bus above
               } else if (item.role === 'rcd') {
-                // RCD with no child MCBs on this row yet — clean short downward stub only (no horizontal cross-shorting)
-                const stubPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - 2}`;
-                parts.push(renderPhaseWire(stubPath, phKey, 3.8, true));
+                // Already routed by per-RCD isolated bottom bus (or empty RCD with no child MCBs on this row — no dangling stubs!)
               } else {
                 const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
                 parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
