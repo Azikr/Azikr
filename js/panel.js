@@ -791,36 +791,64 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       : { L1: ry + BREAKER_H + 10, N: ry + BREAKER_H + 18 };
     const railKeys = is3PBoard ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
 
-    // v166: Detect series feeder -> distribution block pairs (e.g., -Q0 -> -XD1 or -F1 -> -XD2)
-    // True electrical topology: Supply -> IN top of breaker -> OUT bottom of breaker -> IN bottom of -XD -> OUT top of -XD to downstream!
+    // v167: Authentic Israeli Panel Wiring Topology:
+    // 1. Supply enters BOTTOM of -Q0 -> exits TOP of -Q0 -> enters TOP of -XD1 (or top supply rail if no -XD1)
+    // 2. -XD1 receives Neutral (N) from bottom-left -> exits TOP (L1,L2,L3,N) into TOP of -F1 (RCDs)
+    // 3. -F1 exits BOTTOM -> feeds BOTTOM of child MCBs (via Comb Busbar or bottom jumpers)
+    // 4. MCBs/RCBOs exit individually straight UP from TOP terminals to loads ("לצרכן") — NO horizontal top rail shorting MCB tops!
     const hasUpperActiveRows = layout.rows.some((rr, idx) => idx > rIdx && rr.items && rr.items.length > 0);
+    const combCfgRow = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
     const dbSeriesPairs = [];
     const handledTopKeys = new Set();
     const handledBotKeys = new Set();
     if (showWires && row.items.length > 0) {
       for (let i = 0; i < row.items.length; i++) {
         const it = row.items[i];
+        if (it.role === 'main') {
+          handledBotKeys.add(it.itemKey);
+        }
         if (it.role === 'distblock' && i > 0) {
           const prev = row.items[i - 1];
           if (prev.role === 'main' || prev.role === 'rcd' || prev.role === 'transfer') {
             dbSeriesPairs.push({ src: prev, db: it, srcIdx: i - 1, dbIdx: i });
-            handledBotKeys.add(prev.itemKey);
-            handledBotKeys.add(it.itemKey);
             handledTopKeys.add(it.itemKey);
+            handledBotKeys.add(it.itemKey);
             if (prev.role === 'main') handledTopKeys.add(prev.itemKey);
+            if (prev.role === 'rcd') handledBotKeys.add(prev.itemKey);
           }
         }
       }
     }
 
     // Horizontal rear 4-conductor harnesses (Israeli standard: חום, חום-כתום, חום-שחור, כחול)
-    // Skip spanning across series-wired main->distblock segments so power visibly flows THROUGH -Q0 into -XD!
     if (showWires && row.items.length > 0) {
-      const topItems = row.items.filter(it => !handledTopKeys.has(it.itemKey));
-      const botItems = row.items.filter(it => !handledBotKeys.has(it.itemKey));
+      const rTop = 8.5;
+      const rBot = 7.5;
+      // Top supply bus ONLY spans supply-side devices (main without -XD, rcd, spd, meter, relay, transfer) — NEVER MCB/RCBO tops!
+      const topBusItems = row.items.filter(it => !handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo');
+      // Bottom distribution bus ONLY spans RCDs + MCBs/RCBOs (not -Q0 or -XD1)
+      const botBusItems = row.items.filter(it => !handledBotKeys.has(it.itemKey) && (it.role === 'rcd' || it.role === 'mcb' || it.role === 'rcbo'));
+
       parts.push(`<g filter="url(#wireShadow)">`);
-      if (topItems.length > 0) {
-        const txs = topItems.map(it => {
+
+      // Main breaker (-Q0) incoming supply enters from bottom-left duct into BOTTOM terminals of -Q0
+      const mainItem = row.items.find(it => it.role === 'main');
+      if (mainItem) {
+        const mVc = layout.rtl ? (layout.cols - mainItem.startSlot - mainItem.width) : mainItem.startSlot;
+        const mBx = railX0 + mVc * MOD_W;
+        const mIsNeutralLast = (mainItem.width === 4) || (mainItem.width === 2);
+        for (let p = 0; p < mainItem.width; p++) {
+          const mpcx = mBx + p * MOD_W + MOD_W / 2;
+          const isN = mIsNeutralLast && p === mainItem.width - 1;
+          const phKey = polePhaseKey(mainItem, p, isN, is3PBoard);
+          const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+          const inBotPath = `M ${railX0 - 8} ${bY} L ${mpcx - rBot} ${bY} C ${mpcx - rBot * 0.28} ${bY}, ${mpcx} ${bY - rBot * 0.32}, ${mpcx} ${bY - rBot} L ${mpcx} ${ry + BREAKER_H - 4}`;
+          parts.push(renderPhaseWire(inBotPath, phKey, 4.2, true));
+        }
+      }
+
+      if (topBusItems.length >= 2) {
+        const txs = topBusItems.map(it => {
           const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
           return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
         });
@@ -830,21 +858,22 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${thx2} ${topRailY[pk]}`, pk, 4.0, false));
         });
       }
-      if (botItems.length > 0) {
-        const bxs = botItems.map(it => {
+
+      if (botBusItems.length >= 2) {
+        const bxs = botBusItems.map(it => {
           const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
           return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
         });
         const bhx1 = Math.max(railX0 - 2, Math.min(...bxs.map(a => a[0])) + 4);
         const bhx2 = Math.min(railX0 + railW + 2, Math.max(...bxs.map(a => a[1])) - 4);
-        railKeys.forEach((pk) => {
+        // Bottom bus between RCD and MCBs carries phases L1, L2, L3 (N stays at RCD N terminal)
+        const botPhaseKeys = is3PBoard ? ['L1', 'L2', 'L3'] : ['L1'];
+        botPhaseKeys.forEach((pk) => {
           parts.push(renderPhaseWire(`M ${bhx1} ${botRailY[pk]} L ${bhx2} ${botRailY[pk]}`, pk, 3.6, false));
         });
       }
 
       // Draw true series wiring for each (src breaker/RCD -> distblock) pair
-      const rTop = 8.5;
-      const rBot = 7.5;
       dbSeriesPairs.forEach(({ src, db, dbIdx }) => {
         const srcVc = layout.rtl ? (layout.cols - src.startSlot - src.width) : src.startSlot;
         const srcBx = railX0 + srcVc * MOD_W;
@@ -853,58 +882,81 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const dbBw = db.width * MOD_W;
         const dbPoles = (db.dbSpec && db.dbSpec.poles === 2) ? ['L1', 'N'] : ['L1', 'L2', 'L3', 'N'];
         const wireCols = Math.min(db.width, dbPoles.length);
-        const dbColX = {};
-        for (let p = 0; p < wireCols; p++) {
-          dbColX[dbPoles[p]] = dbBx + ((p + 0.5) * (dbBw / wireCols));
-        }
-
         const srcIsNeutralLast = (src.width === 4) || (src.width === 2 && (src.role === 'rcd' || src.role === 'main'));
-        const fedDbPhases = new Set();
 
-        for (let p = 0; p < src.width; p++) {
-          const spcx = srcBx + p * MOD_W + MOD_W / 2;
-          const isN = srcIsNeutralLast && p === src.width - 1;
-          const phKey = polePhaseKey(src, p, isN, is3PBoard);
-          const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-          const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
-
-          // 1. Incoming supply -> TOP of main breaker (-Q0) from left supply duct (does NOT cross over to -XD!)
-          if (src.role === 'main') {
-            const inPath = `M ${railX0 - 8} ${tY} L ${spcx - rTop} ${tY} C ${spcx - rTop * 0.28} ${tY}, ${spcx} ${tY + rTop * 0.35}, ${spcx} ${tY + rTop} L ${spcx} ${ry + 5}`;
-            parts.push(renderPhaseWire(inPath, phKey, 4.2, true));
-          }
-
-          // 2. Output from BOTTOM of breaker/RCD -> turns neatly -> enters BOTTOM of distribution block (-XD)
-          const targetX = dbColX[phKey];
-          if (targetX !== undefined) {
-            fedDbPhases.add(phKey);
-            const dir = targetX >= spcx ? 1 : -1;
-            const seriesPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + dir * rBot * 0.28} ${bY}, ${spcx + dir * rBot} ${bY} L ${targetX - dir * rBot} ${bY} C ${targetX - dir * rBot * 0.28} ${bY}, ${targetX} ${bY - rBot * 0.32}, ${targetX} ${bY - rBot} L ${targetX} ${ry + BREAKER_H - 10}`;
-            parts.push(renderPhaseWire(seriesPath, phKey, 4.0, true));
-          }
-        }
-
-        // If 3P main breaker feeds a 4P distblock, bring Neutral (N) from left supply duct into -XD's N bottom terminal
-        if (dbColX.N !== undefined && !fedDbPhases.has('N')) {
-          const nX = dbColX.N;
-          const bY = botRailY.N !== undefined ? botRailY.N : botRailY.L1;
-          const nInPath = `M ${railX0 - 8} ${bY} L ${nX - rBot} ${bY} C ${nX - rBot * 0.28} ${bY}, ${nX} ${bY - rBot * 0.32}, ${nX} ${bY - rBot} L ${nX} ${ry + BREAKER_H - 10}`;
-          parts.push(renderPhaseWire(nInPath, 'N', 4.0, true));
-        }
-
-        // 3. Output from TOP of distribution block (-XD) -> feeds downstream devices on this row (or upper rows)
-        const hasDownstreamOnRow = dbIdx < row.items.length - 1;
-        if (hasDownstreamOnRow || hasUpperActiveRows) {
-          const nextItem = hasDownstreamOnRow ? row.items[dbIdx + 1] : null;
-          const nextX = nextItem
-            ? (railX0 + (layout.rtl ? (layout.cols - nextItem.startSlot - nextItem.width) : nextItem.startSlot) * MOD_W + 6)
-            : (dbBx + dbBw + 10);
+        if (src.role === 'main') {
+          // -Q0 TOP output -> enters TOP-LEFT of -XD1 (L1, L2, L3); Neutral (N) enters BOTTOM of -XD1 from supply
+          const inColX = {};
+          const outColX = {};
+          const halfW = dbBw * 0.48;
           for (let p = 0; p < wireCols; p++) {
-            const phKey = dbPoles[p];
-            const dcx = dbColX[phKey];
+            inColX[dbPoles[p]] = dbBx + 14 + ((p + 0.5) * ((halfW - 14) / Math.max(1, wireCols - 1)));
+            outColX[dbPoles[p]] = dbBx + halfW + ((p + 0.5) * ((dbBw - halfW - 10) / wireCols));
+          }
+          const fedDbPhases = new Set();
+          for (let p = 0; p < src.width; p++) {
+            const spcx = srcBx + p * MOD_W + MOD_W / 2;
+            const isN = srcIsNeutralLast && p === src.width - 1;
+            const phKey = polePhaseKey(src, p, isN, is3PBoard);
             const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-            const outTopPath = `M ${dcx} ${ry + 10} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, nextX)} ${tY}`;
-            parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
+            const targetX = inColX[phKey];
+            if (targetX !== undefined) {
+              fedDbPhases.add(phKey);
+              const dir = targetX >= spcx ? 1 : -1;
+              const q0ToXdPath = `M ${spcx} ${ry + 5} L ${spcx} ${tY + rTop} C ${spcx} ${tY + rTop * 0.35}, ${spcx + dir * rTop * 0.28} ${tY}, ${spcx + dir * rTop} ${tY} L ${targetX - dir * rTop} ${tY} C ${targetX - dir * rTop * 0.28} ${tY}, ${targetX} ${tY + rTop * 0.35}, ${targetX} ${tY + rTop} L ${targetX} ${ry + 11}`;
+              parts.push(renderPhaseWire(q0ToXdPath, phKey, 4.0, true));
+            }
+          }
+          // Incoming Neutral (N) blue wire enters BOTTOM of -XD1 from left supply duct
+          if (dbPoles.includes('N') && !fedDbPhases.has('N')) {
+            const nX = dbBx + dbBw - 18;
+            const bY = botRailY.N !== undefined ? botRailY.N : botRailY.L1;
+            const nInPath = `M ${railX0 - 8} ${bY} L ${nX - rBot} ${bY} C ${nX - rBot * 0.28} ${bY}, ${nX} ${bY - rBot * 0.32}, ${nX} ${bY - rBot} L ${nX} ${ry + BREAKER_H - 11}`;
+            parts.push(renderPhaseWire(nInPath, 'N', 4.0, true));
+          }
+          // Outgoing from TOP-RIGHT of -XD1 -> feeds TOP incoming terminals of downstream RCD (-F1) / supply devices
+          const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
+          if (downstreamTopItems.length > 0 || hasUpperActiveRows) {
+            const lastDown = downstreamTopItems[downstreamTopItems.length - 1];
+            const endX = lastDown
+              ? (railX0 + (layout.rtl ? (layout.cols - lastDown.startSlot) : (lastDown.startSlot + lastDown.width)) * MOD_W - MOD_W / 2 - rTop)
+              : (dbBx + dbBw + 10);
+            for (let p = 0; p < wireCols; p++) {
+              const phKey = dbPoles[p];
+              const dcx = outColX[phKey];
+              const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+              // If single downstream RCD, end each phase cleanly at its exact matching pole X (L1=pole0, L2=pole1, L3=pole2, N=pole3)
+              let targetEndX = endX;
+              if (downstreamTopItems.length === 1) {
+                const d0 = downstreamTopItems[0];
+                const d0Vc = layout.rtl ? (layout.cols - d0.startSlot - d0.width) : d0.startSlot;
+                const d0Bx = railX0 + d0Vc * MOD_W;
+                const poleIdx = phKey === 'L1' ? 0 : (phKey === 'L2' ? 1 : (phKey === 'L3' ? 2 : (d0.width - 1)));
+                if (poleIdx < d0.width) {
+                  targetEndX = d0Bx + poleIdx * MOD_W + MOD_W / 2 - rTop;
+                }
+              }
+              const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, targetEndX)} ${tY}`;
+              parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
+            }
+          }
+        } else {
+          // RCD (-F1) BOTTOM output -> enters BOTTOM of -XD2 -> exits BOTTOM of -XD2 to downstream MCBs
+          const dbColX = {};
+          for (let p = 0; p < wireCols; p++) {
+            dbColX[dbPoles[p]] = dbBx + ((p + 0.5) * (dbBw / wireCols));
+          }
+          for (let p = 0; p < src.width; p++) {
+            const spcx = srcBx + p * MOD_W + MOD_W / 2;
+            const isN = srcIsNeutralLast && p === src.width - 1;
+            const phKey = polePhaseKey(src, p, isN, is3PBoard);
+            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+            const targetX = dbColX[phKey];
+            if (targetX !== undefined) {
+              const dir = targetX >= spcx ? 1 : -1;
+              const seriesPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + dir * rBot * 0.28} ${bY}, ${spcx + dir * rBot} ${bY} L ${targetX - dir * rBot} ${bY} C ${targetX - dir * rBot * 0.28} ${bY}, ${targetX} ${bY - rBot * 0.32}, ${targetX} ${bY - rBot} L ${targetX} ${ry + BREAKER_H - 10}`;
+              parts.push(renderPhaseWire(seriesPath, phKey, 4.0, true));
+            }
           }
         }
       });
@@ -966,6 +1018,28 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               }
             }
           }
+        } else if (item.role === 'mcb' || item.role === 'rcbo') {
+          // Final circuit MCB / RCBO:
+          // - TOP: Individual vertical outgoing wire straight UP to consumer load ("לצרכן") — NO horizontal top rail!
+          // - BOTTOM: Incoming feed from RCD bottom / Comb Busbar
+          for (let p = 0; p < item.width; p++) {
+            const pcx = bx + p * MOD_W + MOD_W / 2;
+            const isN = isNeutralLast && p === item.width - 1;
+            const phKey = polePhaseKey(item, p, isN, is3PBoard);
+            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+
+            // Outgoing load wire rising cleanly UP out of top terminal
+            const loadOutY = rowTopY + 3;
+            parts.push(renderPhaseWire(`M ${pcx} ${ry + 5} L ${pcx} ${loadOutY}`, phKey, 3.6, true));
+            // Subtle upward exit arrow tip indicating circuit goes UP to load ("לצרכן")
+            parts.push(`<polygon points="${pcx},${loadOutY - 3.5} ${pcx - 3},${loadOutY + 1.5} ${pcx + 3},${loadOutY + 1.5}" fill="#64748b" opacity="0.72"/>`);
+
+            // Incoming bottom feed wire (skipped when covered by Comb Busbar on MCBs, since Comb Busbar pins feed them!)
+            if (!skipBot && !(combCfgRow.enabled && item.role === 'mcb')) {
+              const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx - rBot * 0.28} ${bY}, ${pcx - rBot} ${bY}`;
+              parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
+            }
+          }
         } else {
           for (let p = 0; p < item.width; p++) {
             const pcx = bx + p * MOD_W + MOD_W / 2;
@@ -976,7 +1050,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
             // Top feeder wire: branches seamlessly off its exact matching color rail -> crisp 90° bend into top terminal
             if (!skipTop) {
-              const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
+              const topPath = item.role === 'main'
+                ? `M ${pcx} ${ry + 5} L ${pcx} ${tY + rTop} C ${pcx} ${tY + rTop * 0.35}, ${pcx + rTop * 0.28} ${tY}, ${pcx + rTop} ${tY}`
+                : `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
               parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
             }
 
@@ -987,6 +1063,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
                   parts.push(renderPeWire(pePath, 4.0));
                 }
+              } else if (item.role === 'rcd' && isN) {
+                // RCD bottom Neutral (N) drops cleanly down toward its Neutral bar (-XN)
+                const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - 2}`;
+                parts.push(renderPhaseWire(nBotPath, 'N', 3.8, true));
               } else {
                 const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
                 parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
@@ -1347,23 +1427,24 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const spanMods = run.endCol - run.startCol;
         const barX = railX0 + run.startCol * MOD_W + 2;
         const barW = spanMods * MOD_W - 4;
-        const barY = ry - 6.5;
+        const barY = ry + BREAKER_H - 4;
         const barH = 10.5;
+        const screwY = ry + 139.5;
 
         parts.push(`<g class="comb-busbar" pointer-events="none">`);
-        // Copper pins or forks descending from insulated shroud into each MCB's top terminal screw
+        // Copper pins or forks rising UP from bottom insulated shroud into each MCB's bottom terminal screw
         for (let k = 0; k < spanMods; k++) {
           const pinX = railX0 + (run.startCol + k) * MOD_W + MOD_W / 2;
           if (combCfg.type === 'fork') {
-            // U-shaped copper fork prong
-            parts.push(`<path d="M ${pinX - 3.6} ${barY + barH - 0.5} L ${pinX - 3.6} ${ry + 14.5} L ${pinX - 1.6} ${ry + 14.5} L ${pinX - 1.6} ${ry + 9.2} L ${pinX + 1.6} ${ry + 9.2} L ${pinX + 1.6} ${ry + 14.5} L ${pinX + 3.6} ${ry + 14.5} L ${pinX + 3.6} ${barY + barH - 0.5} Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
+            // U-shaped copper fork prong rising upward into bottom terminal
+            parts.push(`<path d="M ${pinX - 3.6} ${barY + 0.5} L ${pinX - 3.6} ${screwY} L ${pinX - 1.6} ${screwY} L ${pinX - 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY} L ${pinX + 3.6} ${screwY} L ${pinX + 3.6} ${barY + 0.5} Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
           } else {
-            // Solid rectangular copper pin prong
-            parts.push(`<rect x="${pinX - 2.2}" y="${barY + barH - 0.5}" width="4.4" height="${(ry + 15) - (barY + barH - 0.5)}" rx="0.9" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
-            parts.push(`<rect x="${pinX - 1.1}" y="${barY + barH}" width="1.2" height="${(ry + 14) - (barY + barH)}" fill="#fde68a" opacity="0.65"/>`);
+            // Solid rectangular copper pin prong rising upward into bottom terminal
+            parts.push(`<rect x="${pinX - 2.2}" y="${screwY}" width="4.4" height="${(barY + 0.5) - screwY}" rx="0.9" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
+            parts.push(`<rect x="${pinX - 1.1}" y="${screwY + 1}" width="1.2" height="${Math.max(2, barY - screwY - 1)}" fill="#fde68a" opacity="0.65"/>`);
           }
         }
-        // Molded light-gray insulated polycarbonate shroud body
+        // Molded light-gray insulated polycarbonate shroud body seated along bottom terminals
         parts.push(`<rect x="${barX}" y="${barY}" width="${barW}" height="${barH}" rx="2" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
         parts.push(`<line x1="${barX + 5}" y1="${barY + 1.5}" x2="${barX + barW - 5}" y2="${barY + 1.5}" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>`);
         // Dark-gray protective End Caps (מכסי קצה) on both ends
