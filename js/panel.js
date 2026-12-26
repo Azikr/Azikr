@@ -1689,9 +1689,17 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     parts.push(`<rect x="${railX0 - 4}" y="${barY + 6}" width="${railW + 8}" height="14" rx="2" fill="url(#hagerBusbar)" stroke="#94a3b8" stroke-width="0.8" filter="url(#railShadow)"/>`);
 
     // Organic curved yellow-green PE earth wires rising cleanly into bottom chassis
+    // + v175: Direct incoming main PE earth conductor from bottom-left supply entry straight into -XPE!
     parts.push(`<g filter="url(#wireShadow)">`);
-    parts.push(renderPeWire(`M ${peX + 8} ${tbTop + 3} L ${peX + peW - 8} ${tbTop + 3}`, 4.2));
-    for (let i = 0; i < drawCount; i++) {
+    const bottomRowY0 = HEADER_H + TOP_N_H + (layout.rows.length - 1) * ROW_TOTAL_H;
+    const peInY = bottomRowY0 + WIRE_TOP_H + BREAKER_H + 29;
+    const peDuctX = railX0 - 2;
+    const firstPortX = portsStart + 4;
+    const rPe = 7;
+    const mainPePath = `M ${railX0 - 12} ${peInY} L ${peDuctX - rPe} ${peInY} C ${peDuctX - rPe * 0.3} ${peInY}, ${peDuctX} ${peInY + rPe * 0.3}, ${peDuctX} ${peInY + rPe} L ${peDuctX} ${tbTop + 3 - rPe} C ${peDuctX} ${tbTop + 3 - rPe * 0.3}, ${peDuctX + rPe * 0.3} ${tbTop + 3}, ${peDuctX + rPe} ${tbTop + 3} L ${firstPortX - rPe} ${tbTop + 3} C ${firstPortX - rPe * 0.3} ${tbTop + 3}, ${firstPortX} ${tbTop + 3 + rPe * 0.3}, ${firstPortX} ${tbTop + 3 + rPe} L ${firstPortX} ${barY + 2}`;
+    parts.push(renderPeWire(mainPePath, 4.4));
+    parts.push(renderPeWire(`M ${firstPortX} ${tbTop + 3} L ${peX + peW - 8} ${tbTop + 3}`, 4.2));
+    for (let i = 1; i < drawCount; i++) {
       const sx = portsStart + 4 + i * stepX;
       const wd = `M ${sx + (i % 2 ? 3 : -3)} ${tbTop + 3} C ${sx + (i % 2 ? 2 : -2)} ${tbTop + 10}, ${sx} ${tbTop + 11}, ${sx} ${barY + 2}`;
       parts.push(renderPeWire(wd, 2.8));
