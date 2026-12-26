@@ -2577,7 +2577,7 @@ function renderInlinePanelEditor() {
     <div class="flex items-center justify-between gap-1">
       <div class="flex items-center gap-1 min-w-0">
         <span class="px-1 py-0.2 bg-[var(--secondary)] font-mono text-[10px] font-bold">Q0</span>
-        <strong class="text-[11px] truncate">לוח וראשי</strong>
+        <strong class="text-[11px] truncate">הגדרות המפסק הראשי</strong>
       </div>
       <button id="btn-pi-close" type="button" title="סגור" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
     </div>
