@@ -791,19 +791,124 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       : { L1: ry + BREAKER_H + 10, N: ry + BREAKER_H + 18 };
     const railKeys = is3PBoard ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
 
-    // Horizontal rear 4-conductor harnesses (Israeli standard: חום, חום-כתום, חום-שחור, כחול) spanning only active devices
+    // v166: Detect series feeder -> distribution block pairs (e.g., -Q0 -> -XD1 or -F1 -> -XD2)
+    // True electrical topology: Supply -> IN top of breaker -> OUT bottom of breaker -> IN bottom of -XD -> OUT top of -XD to downstream!
+    const hasUpperActiveRows = layout.rows.some((rr, idx) => idx > rIdx && rr.items && rr.items.length > 0);
+    const dbSeriesPairs = [];
+    const handledTopKeys = new Set();
+    const handledBotKeys = new Set();
     if (showWires && row.items.length > 0) {
-      const xs = row.items.map(it => {
-        const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
-        return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
-      });
-      const hx1 = Math.max(railX0 - 2, Math.min(...xs.map(a => a[0])) + 4);
-      const hx2 = Math.min(railX0 + railW + 2, Math.max(...xs.map(a => a[1])) - 4);
+      for (let i = 0; i < row.items.length; i++) {
+        const it = row.items[i];
+        if (it.role === 'distblock' && i > 0) {
+          const prev = row.items[i - 1];
+          if (prev.role === 'main' || prev.role === 'rcd' || prev.role === 'transfer') {
+            dbSeriesPairs.push({ src: prev, db: it, srcIdx: i - 1, dbIdx: i });
+            handledBotKeys.add(prev.itemKey);
+            handledBotKeys.add(it.itemKey);
+            handledTopKeys.add(it.itemKey);
+            if (prev.role === 'main') handledTopKeys.add(prev.itemKey);
+          }
+        }
+      }
+    }
+
+    // Horizontal rear 4-conductor harnesses (Israeli standard: חום, חום-כתום, חום-שחור, כחול)
+    // Skip spanning across series-wired main->distblock segments so power visibly flows THROUGH -Q0 into -XD!
+    if (showWires && row.items.length > 0) {
+      const topItems = row.items.filter(it => !handledTopKeys.has(it.itemKey));
+      const botItems = row.items.filter(it => !handledBotKeys.has(it.itemKey));
       parts.push(`<g filter="url(#wireShadow)">`);
-      railKeys.forEach((pk) => {
-        parts.push(renderPhaseWire(`M ${hx1} ${topRailY[pk]} L ${hx2} ${topRailY[pk]}`, pk, 4.0, false));
-        parts.push(renderPhaseWire(`M ${hx1} ${botRailY[pk]} L ${hx2} ${botRailY[pk]}`, pk, 3.6, false));
+      if (topItems.length > 0) {
+        const txs = topItems.map(it => {
+          const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+          return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
+        });
+        const thx1 = Math.max(railX0 - 2, Math.min(...txs.map(a => a[0])) + 4);
+        const thx2 = Math.min(railX0 + railW + 2, Math.max(...txs.map(a => a[1])) - 4);
+        railKeys.forEach((pk) => {
+          parts.push(renderPhaseWire(`M ${thx1} ${topRailY[pk]} L ${thx2} ${topRailY[pk]}`, pk, 4.0, false));
+        });
+      }
+      if (botItems.length > 0) {
+        const bxs = botItems.map(it => {
+          const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+          return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
+        });
+        const bhx1 = Math.max(railX0 - 2, Math.min(...bxs.map(a => a[0])) + 4);
+        const bhx2 = Math.min(railX0 + railW + 2, Math.max(...bxs.map(a => a[1])) - 4);
+        railKeys.forEach((pk) => {
+          parts.push(renderPhaseWire(`M ${bhx1} ${botRailY[pk]} L ${bhx2} ${botRailY[pk]}`, pk, 3.6, false));
+        });
+      }
+
+      // Draw true series wiring for each (src breaker/RCD -> distblock) pair
+      const rTop = 8.5;
+      const rBot = 7.5;
+      dbSeriesPairs.forEach(({ src, db, dbIdx }) => {
+        const srcVc = layout.rtl ? (layout.cols - src.startSlot - src.width) : src.startSlot;
+        const srcBx = railX0 + srcVc * MOD_W;
+        const dbVc = layout.rtl ? (layout.cols - db.startSlot - db.width) : db.startSlot;
+        const dbBx = railX0 + dbVc * MOD_W;
+        const dbBw = db.width * MOD_W;
+        const dbPoles = (db.dbSpec && db.dbSpec.poles === 2) ? ['L1', 'N'] : ['L1', 'L2', 'L3', 'N'];
+        const wireCols = Math.min(db.width, dbPoles.length);
+        const dbColX = {};
+        for (let p = 0; p < wireCols; p++) {
+          dbColX[dbPoles[p]] = dbBx + ((p + 0.5) * (dbBw / wireCols));
+        }
+
+        const srcIsNeutralLast = (src.width === 4) || (src.width === 2 && (src.role === 'rcd' || src.role === 'main'));
+        const fedDbPhases = new Set();
+
+        for (let p = 0; p < src.width; p++) {
+          const spcx = srcBx + p * MOD_W + MOD_W / 2;
+          const isN = srcIsNeutralLast && p === src.width - 1;
+          const phKey = polePhaseKey(src, p, isN, is3PBoard);
+          const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+          const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+
+          // 1. Incoming supply -> TOP of main breaker (-Q0) from left supply duct (does NOT cross over to -XD!)
+          if (src.role === 'main') {
+            const inPath = `M ${railX0 - 8} ${tY} L ${spcx - rTop} ${tY} C ${spcx - rTop * 0.28} ${tY}, ${spcx} ${tY + rTop * 0.35}, ${spcx} ${tY + rTop} L ${spcx} ${ry + 5}`;
+            parts.push(renderPhaseWire(inPath, phKey, 4.2, true));
+          }
+
+          // 2. Output from BOTTOM of breaker/RCD -> turns neatly -> enters BOTTOM of distribution block (-XD)
+          const targetX = dbColX[phKey];
+          if (targetX !== undefined) {
+            fedDbPhases.add(phKey);
+            const dir = targetX >= spcx ? 1 : -1;
+            const seriesPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + dir * rBot * 0.28} ${bY}, ${spcx + dir * rBot} ${bY} L ${targetX - dir * rBot} ${bY} C ${targetX - dir * rBot * 0.28} ${bY}, ${targetX} ${bY - rBot * 0.32}, ${targetX} ${bY - rBot} L ${targetX} ${ry + BREAKER_H - 10}`;
+            parts.push(renderPhaseWire(seriesPath, phKey, 4.0, true));
+          }
+        }
+
+        // If 3P main breaker feeds a 4P distblock, bring Neutral (N) from left supply duct into -XD's N bottom terminal
+        if (dbColX.N !== undefined && !fedDbPhases.has('N')) {
+          const nX = dbColX.N;
+          const bY = botRailY.N !== undefined ? botRailY.N : botRailY.L1;
+          const nInPath = `M ${railX0 - 8} ${bY} L ${nX - rBot} ${bY} C ${nX - rBot * 0.28} ${bY}, ${nX} ${bY - rBot * 0.32}, ${nX} ${bY - rBot} L ${nX} ${ry + BREAKER_H - 10}`;
+          parts.push(renderPhaseWire(nInPath, 'N', 4.0, true));
+        }
+
+        // 3. Output from TOP of distribution block (-XD) -> feeds downstream devices on this row (or upper rows)
+        const hasDownstreamOnRow = dbIdx < row.items.length - 1;
+        if (hasDownstreamOnRow || hasUpperActiveRows) {
+          const nextItem = hasDownstreamOnRow ? row.items[dbIdx + 1] : null;
+          const nextX = nextItem
+            ? (railX0 + (layout.rtl ? (layout.cols - nextItem.startSlot - nextItem.width) : nextItem.startSlot) * MOD_W + 6)
+            : (dbBx + dbBw + 10);
+          for (let p = 0; p < wireCols; p++) {
+            const phKey = dbPoles[p];
+            const dcx = dbColX[phKey];
+            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+            const outTopPath = `M ${dcx} ${ry + 10} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${Math.max(dcx + rTop + 4, nextX)} ${tY}`;
+            parts.push(renderPhaseWire(outTopPath, phKey, 4.0, true));
+          }
+        }
       });
+
       parts.push(`</g>`);
     }
 
@@ -840,18 +945,26 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       if (showWires) {
         const rTop = 8.5;
         const rBot = 7.5;
+        const skipTop = handledTopKeys.has(item.itemKey);
+        const skipBot = handledBotKeys.has(item.itemKey);
         if (item.role === 'distblock') {
-          const dbPoles = (item.dbSpec && item.dbSpec.poles === 2) ? ['L1', 'N'] : ['L1', 'L2', 'L3', 'N'];
-          const wireCols = Math.min(item.width, dbPoles.length);
-          for (let p = 0; p < wireCols; p++) {
-            const pcx = bx + ((p + 0.5) * (bw / wireCols));
-            const phKey = dbPoles[p];
-            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
-            const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 10}`;
-            const botPath = `M ${pcx} ${ry + BREAKER_H - 10} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
-            parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
-            parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
+          if (!skipTop || !skipBot) {
+            const dbPoles = (item.dbSpec && item.dbSpec.poles === 2) ? ['L1', 'N'] : ['L1', 'L2', 'L3', 'N'];
+            const wireCols = Math.min(item.width, dbPoles.length);
+            for (let p = 0; p < wireCols; p++) {
+              const pcx = bx + ((p + 0.5) * (bw / wireCols));
+              const phKey = dbPoles[p];
+              const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
+              const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+              if (!skipTop) {
+                const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 10}`;
+                parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
+              }
+              if (!skipBot) {
+                const botPath = `M ${pcx} ${ry + BREAKER_H - 10} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+                parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
+              }
+            }
           }
         } else {
           for (let p = 0; p < item.width; p++) {
@@ -862,18 +975,22 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
 
             // Top feeder wire: branches seamlessly off its exact matching color rail -> crisp 90° bend into top terminal
-            const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
-            parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
+            if (!skipTop) {
+              const topPath = `M ${pcx - rTop} ${tY} C ${pcx - rTop * 0.28} ${tY}, ${pcx} ${tY + rTop * 0.35}, ${pcx} ${tY + rTop} L ${pcx} ${ry + 5}`;
+              parts.push(renderPhaseWire(topPath, phKey, 4.2, true));
+            }
 
             // Bottom outgoing wire: drops vertically out of bottom terminal -> crisp 90° bend flush onto its exact matching color rail
-            if (item.role === 'spd') {
-              if (isN) {
-                const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
-                parts.push(renderPeWire(pePath, 4.0));
+            if (!skipBot) {
+              if (item.role === 'spd') {
+                if (isN) {
+                  const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
+                  parts.push(renderPeWire(pePath, 4.0));
+                }
+              } else {
+                const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
+                parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
               }
-            } else {
-              const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
-              parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
             }
           }
         }
