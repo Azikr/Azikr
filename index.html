@@ -899,13 +899,53 @@
       background-size: 13px 13px;
       pointer-events: none;
     }
+    .razcad-streak-top,
+    .razcad-streak-bot {
+      position: absolute;
+      height: 2px;
+      width: 48%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #fbbf24 50%, #fef08a 68%, transparent);
+      filter: blur(0.35px);
+      pointer-events: none;
+    }
+    .razcad-streak-top {
+      top: 0;
+      left: -48%;
+      animation: razStreakTop 4.8s ease-in-out infinite;
+    }
+    .razcad-streak-bot {
+      bottom: 0;
+      right: -48%;
+      animation: razStreakBot 4.8s ease-in-out 2.4s infinite;
+    }
+    @keyframes razStreakTop {
+      0%   { left: -48%; opacity: 0; }
+      20%  { opacity: 0.95; }
+      80%  { opacity: 0.95; }
+      100% { left: 105%; opacity: 0; }
+    }
+    @keyframes razStreakBot {
+      0%   { right: -48%; opacity: 0; }
+      20%  { opacity: 0.95; }
+      80%  { opacity: 0.95; }
+      100% { right: 105%; opacity: 0; }
+    }
+    .razcad-mcb-glow {
+      animation: razMcbGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes razMcbGlow {
+      0%, 100% { filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.55)); }
+      50%      { filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.98)); }
+    }
     .razcad-mcb-arm {
+      transform-box: view-box;
       transform-origin: 14px 27px;
-      animation: razMcbSwitch 3.8s ease-in-out infinite;
+      animation: razMcbSwitch 3.2s ease-in-out infinite;
     }
     @keyframes razMcbSwitch {
-      0%, 74%, 100% { transform: rotate(0deg); }
-      83%, 91%      { transform: rotate(15deg); }
+      0%, 62%, 100% { transform: rotate(0deg); }
+      74%, 86%      { transform: rotate(18deg); }
     }
     @media (max-width: 767px) {
       #app-right-rail {
@@ -1327,12 +1367,16 @@
       <div id="right-rail-brand" class="flex flex-col gap-1.5 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
         <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת עיצוב לשוניות (10 / 11 / 12 / 14 / 15)" aria-label="RazCAD by Azik Razilov" class="razcad-banner-btn">
           <div class="razcad-banner-grid"></div>
+          <div class="razcad-streak-top"></div>
+          <div class="razcad-streak-bot"></div>
           <svg viewBox="0 0 210 56" fill="none" class="relative z-10 w-full h-auto block" style="max-height:52px; direction:ltr;">
             <g transform="translate(22, 1)">
-              <line x1="14" y1="3" x2="14" y2="12.5" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
-              <path d="M10.5 9L17.5 16M17.5 9L10.5 16" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
-              <line class="razcad-mcb-arm" x1="6.5" y1="15.5" x2="14" y2="27" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round"/>
-              <line x1="14" y1="27" x2="14" y2="33" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
+              <g class="razcad-mcb-glow">
+                <line x1="14" y1="3" x2="14" y2="12.5" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round"/>
+                <path d="M10.5 9L17.5 16M17.5 9L10.5 16" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round"/>
+                <line class="razcad-mcb-arm" x1="6.5" y1="15.5" x2="14" y2="27" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round"/>
+                <line x1="14" y1="27" x2="14" y2="33" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round"/>
+              </g>
               <path d="M15.5 5H24.5C30 5 33.4 8.1 33.4 12.8C33.4 17.2 30.2 20.1 25.1 20.5H16.5" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="square" stroke-linejoin="miter"/>
               <path d="M23.5 20.4L33.5 32.8" stroke="#f8fafc" stroke-width="4.7" stroke-linecap="square"/>
             </g>
