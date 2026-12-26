@@ -179,28 +179,34 @@ function buildPanelDinLayout(analysis) {
   const validRcdIds = validRcdIdsSet;
   state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
 
-  // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving RCD -> child MCB electrical ownership!
+  // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving:
+  // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> main -XD -> SPD/Relay/Meter) ALWAYS first at bottom-left!
+  // (b) Each RCD electrically bound to its own child MCBs!
   if (Array.isArray(state.dinOrder) && state.dinOrder.length > 0) {
     const ordMap = new Map();
     state.dinOrder.forEach((k, i) => ordMap.set(k, i));
 
-    // Bundle each RCD with its own child MCBs (and assigned distblocks) so dinOrder can NEVER detach MCBs from their RCD!
+    const lockedMainChain = [];
     const units = [];
     const rcdUnitMap = new Map();
     items.forEach((it, orig) => {
-      if (it.kind === 'rcd' && it.id) {
+      if (it.kind === 'panel') {
+        if (it.role === 'distblock') {
+          const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
+          if (dbObj && dbObj.after && validRcdIdsSet.has(dbObj.after)) {
+            if (rcdUnitMap.has(dbObj.after)) rcdUnitMap.get(dbObj.after).dbs.push({ it, orig });
+            else units.push({ key: it.itemKey, orig, head: it, dbs: [], children: [] });
+            return;
+          }
+        }
+        // Main breaker (-Q0) and everything in series right after it in the SLD stays locked in exact SLD order at bottom-left!
+        lockedMainChain.push(it);
+      } else if (it.kind === 'rcd' && it.id) {
         const u = { key: it.itemKey, orig, head: it, dbs: [], children: [] };
         rcdUnitMap.set(it.id, u);
         units.push(u);
       } else if (it.rcdGroupId && rcdUnitMap.has(it.rcdGroupId)) {
         rcdUnitMap.get(it.rcdGroupId).children.push({ it, orig });
-      } else if (it.role === 'distblock') {
-        const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
-        if (dbObj && dbObj.after && rcdUnitMap.has(dbObj.after)) {
-          rcdUnitMap.get(dbObj.after).dbs.push({ it, orig });
-        } else {
-          units.push({ key: it.itemKey, orig, head: it, dbs: [], children: [] });
-        }
       } else {
         units.push({ key: it.itemKey, orig, head: it, dbs: [], children: [] });
       }
@@ -208,7 +214,6 @@ function buildPanelDinLayout(analysis) {
 
     const getUnitRank = (u) => {
       if (ordMap.has(u.key)) return ordMap.get(u.key);
-      // If a newly added RCD wasn't in stale dinOrder, inherit the earliest rank of its own child MCBs if present
       let best = 10000 + u.orig;
       u.children.forEach(ch => {
         if (ordMap.has(ch.it.itemKey)) best = Math.min(best, ordMap.get(ch.it.itemKey) - 0.1);
@@ -218,6 +223,7 @@ function buildPanelDinLayout(analysis) {
 
     units.sort((a, b) => getUnitRank(a) - getUnitRank(b) || a.orig - b.orig);
     items.length = 0;
+    lockedMainChain.forEach(it => items.push(it));
     units.forEach(u => {
       items.push(u.head);
       u.dbs.forEach(d => items.push(d.it));
