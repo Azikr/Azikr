@@ -2009,6 +2009,15 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     <pattern id="fp-wet-tiles" width="12" height="12" patternUnits="userSpaceOnUse">
       <path d="M 12 0 L 0 0 0 12" fill="none" stroke="var(--cad-muted)" stroke-width="0.45" opacity="0.32"/>
     </pattern>
+    <pattern id="fp-wall-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="#273244"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="1.2"/>
+    </pattern>
+    <pattern id="fp-mamad-hatch" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#1e293b"/>
+      <path d="M 0 7 L 7 0 M -1 1 L 1 -1 M 6 8 L 8 6" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="1.1"/>
+      <path d="M 0 0 L 7 7 M -1 6 L 1 8 M 6 -1 L 8 1" stroke="#cbd5e1" stroke-opacity="0.28" stroke-width="0.9"/>
+    </pattern>
     <clipPath id="fp-plan-clip"><rect x="${planLeft}" y="${planTop}" width="${planW}" height="${planH}"/></clipPath>
   </defs>`;
 
@@ -2088,14 +2097,25 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     });
   }
 
-  // 1c. Thick Architectural Room Walls (7.5px) with automatic interior overlap wall removal
-  const wallThick = 7.5;
+  // 1c. Architectural Hatched Room Walls (8px blockwork / 11px reinforced concrete ממ"ד) with automatic interior overlap wall removal
+  const isMamadRoom = (r) => /ממ["״']?ד|מקלט|מרחב מוגן/i.test(String((r && r.name) || ''));
+  const wallThick = 8;
   const wallHalf = wallThick / 2;
+  const renderRoomWallStroke = (r, isSel) => {
+    const mamad = isMamadRoom(r);
+    const sw = isSel ? (mamad ? 11.5 : 8.5) : (mamad ? 11 : wallThick);
+    const outerCol = isSel ? 'var(--cad-sel)' : 'var(--cad-border)';
+    const hatchUrl = mamad ? 'url(#fp-mamad-hatch)' : 'url(#fp-wall-hatch)';
+    return (
+      `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${outerCol}" stroke-width="${sw}" stroke-linejoin="miter"/>` +
+      (!isSel ? `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${hatchUrl}" stroke-width="${Math.max(4, sw - 2.2)}" stroke-linejoin="miter"/>` : '')
+    );
+  };
   roomComponents.forEach((comp, cIdx) => {
     if (comp.length === 1) {
       const r = comp[0];
       const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
-      svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '8' : wallThick}" stroke-linejoin="miter" style="pointer-events:none;"/>`;
+      svg += `<g style="pointer-events:none;">${renderRoomWallStroke(r, isSel)}</g>`;
     } else {
       const maskId = `fp-room-merge-${cIdx}`;
       svg += `<defs><mask id="${maskId}">`;
@@ -2107,7 +2127,7 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
       svg += `<g mask="url(#${maskId})" style="pointer-events:none;">`;
       comp.forEach(r => {
         const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
-        svg += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${isSel ? 'var(--cad-sel)' : 'var(--cad-border)'}" stroke-width="${isSel ? '8' : wallThick}" stroke-linejoin="miter"/>`;
+        svg += renderRoomWallStroke(r, isSel);
       });
       svg += `</g>`;
     }
@@ -2122,13 +2142,13 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
       const y = wallY + dy;
       const lenM = ((x2 - x1) / pxM).toFixed(2);
       const mx = (x1 + x2) / 2;
-      svg += `<g opacity="0.82" style="pointer-events:none;">`;
+      svg += `<g opacity="0.85" style="pointer-events:none;">`;
       svg += `<line x1="${x1}" y1="${wallY + side * 6}" x2="${x1}" y2="${y + side * 5}" stroke="${dimCol}" stroke-width="0.7"/>`;
       svg += `<line x1="${x2}" y1="${wallY + side * 6}" x2="${x2}" y2="${y + side * 5}" stroke="${dimCol}" stroke-width="0.7"/>`;
       svg += `<line x1="${x1 - 4}" y1="${y}" x2="${x2 + 4}" y2="${y}" stroke="${dimCol}" stroke-width="0.85"/>`;
       svg += `<line x1="${x1 - 3.5}" y1="${y + 3.5}" x2="${x1 + 3.5}" y2="${y - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
       svg += `<line x1="${x2 - 3.5}" y1="${y + 3.5}" x2="${x2 + 3.5}" y2="${y - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
-      svg += `<rect x="${mx - 18}" y="${y - 7}" width="36" height="13" rx="2" fill="var(--cad-bg)" fill-opacity="0.9"/>`;
+      svg += `<rect x="${mx - 18}" y="${y - 7}" width="36" height="13" rx="2" fill="var(--cad-bg)" fill-opacity="0.92"/>`;
       svg += svgTextLtr(mx, y + 3, 'center', `font-size="9.5" font-family="monospace" font-weight="600" fill="${dimCol}"`, lenM);
       svg += `</g>`;
     };
@@ -2137,14 +2157,14 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
       const x = wallX + dx;
       const lenM = ((y2 - y1) / pxM).toFixed(2);
       const my = (y1 + y2) / 2;
-      svg += `<g opacity="0.82" style="pointer-events:none;">`;
+      svg += `<g opacity="0.85" style="pointer-events:none;">`;
       svg += `<line x1="${wallX + side * 6}" y1="${y1}" x2="${x + side * 5}" y2="${y1}" stroke="${dimCol}" stroke-width="0.7"/>`;
       svg += `<line x1="${wallX + side * 6}" y1="${y2}" x2="${x + side * 5}" y2="${y2}" stroke="${dimCol}" stroke-width="0.7"/>`;
       svg += `<line x1="${x}" y1="${y1 - 4}" x2="${x}" y2="${y2 + 4}" stroke="${dimCol}" stroke-width="0.85"/>`;
       svg += `<line x1="${x - 3.5}" y1="${y1 + 3.5}" x2="${x + 3.5}" y2="${y1 - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
       svg += `<line x1="${x - 3.5}" y1="${y2 + 3.5}" x2="${x + 3.5}" y2="${y2 - 3.5}" stroke="${dimCol}" stroke-width="1.35"/>`;
       svg += `<g transform="translate(${x},${my}) rotate(-90)">`;
-      svg += `<rect x="-18" y="-7" width="36" height="13" rx="2" fill="var(--cad-bg)" fill-opacity="0.9"/>`;
+      svg += `<rect x="-18" y="-7" width="36" height="13" rx="2" fill="var(--cad-bg)" fill-opacity="0.92"/>`;
       svg += `<text x="0" y="3" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="600" fill="${dimCol}">${lenM}</text>`;
       svg += `</g></g>`;
     };
@@ -2157,14 +2177,17 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     });
   }
 
-  // 1e. Room labels (name + area in m²) & resize handles (hidden when structure is locked!)
+  // 1e. Room labels (name + area in m²) with crisp translucent paper halo + resize handles
   fp.rooms.forEach(r => {
     const isSel = (!forExport && ui.selection.kind === 'fp-room' && ui.selection.id === r.id) || isMultiSel('room', r.id);
     const areaM2 = ((r.w / pxM) * (r.h / pxM)).toFixed(1);
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
-    svg += svgTextHe(cx, cy - 3, 'center', 'font-size="13" font-weight="700" fill="var(--cad-ink)" opacity="0.88" style="pointer-events:none;"', esc(r.name || 'חדר'));
-    svg += svgTextHe(cx, cy + 13, 'center', 'font-size="10" fill="var(--cad-muted)" opacity="0.85" style="pointer-events:none;"', `${areaM2} מ"ר`);
+    const rName = String(r.name || 'חדר');
+    const haloW = Math.min(Math.max(54, rName.length * 7.8 + 18), Math.max(54, r.w - 16));
+    svg += `<rect x="${cx - haloW / 2}" y="${cy - 17}" width="${haloW}" height="34" rx="4" fill="var(--cad-bg)" fill-opacity="0.86" style="pointer-events:none;"/>`;
+    svg += svgTextHe(cx, cy - 2, 'center', 'font-size="12.8" font-weight="700" fill="var(--cad-ink)" style="pointer-events:none;"', esc(rName));
+    svg += svgTextHe(cx, cy + 12.5, 'center', 'font-size="9.8" fill="var(--cad-muted)" style="pointer-events:none;"', `${areaM2} מ"ר`);
     if (!forExport && ui.fpTool === 'select' && !structLocked) {
       svg += `<rect class="fp-resize-handle" data-fp-resize="${esc(r.id)}" x="${r.x + r.w - 11}" y="${r.y + r.h - 11}" width="11" height="11" rx="2" fill="${isSel ? 'var(--cad-sel)' : 'var(--cad-muted)'}" fill-opacity="0.75"/>`;
     }
@@ -2583,6 +2606,32 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
     });
   }
 
+  // 5b. Architectural ISO Graphic Scale Bar (bottom-right of plan frame)
+  const sbMeters = (pxM * 3 <= 240) ? 3 : 2;
+  const sbBarW = Math.round(pxM * sbMeters);
+  const sbBoxW = sbBarW + 24;
+  const sbBoxH = 26;
+  const sbX = planLeft + planW - sbBoxW - 14;
+  const sbY = planTop + planH - sbBoxH - 12;
+  const sbBarX = sbX + 12;
+  const sbBarY = sbY + 15;
+  svg += `<g class="fp-scale-bar" style="pointer-events:none;">`;
+  svg += `<rect x="${sbX}" y="${sbY}" width="${sbBoxW}" height="${sbBoxH}" rx="3" fill="var(--cad-bg)" fill-opacity="0.92" stroke="var(--cad-border)" stroke-width="0.8"/>`;
+  // First meter subdivided into two 0.5m segments, then alternating 1m segments
+  const halfM = pxM / 2;
+  svg += `<rect x="${sbBarX}" y="${sbBarY}" width="${halfM}" height="5" fill="var(--cad-ink)" stroke="var(--cad-border)" stroke-width="0.6"/>`;
+  svg += `<rect x="${sbBarX + halfM}" y="${sbBarY}" width="${halfM}" height="5" fill="var(--cad-bg)" stroke="var(--cad-border)" stroke-width="0.6"/>`;
+  for (let m = 1; m < sbMeters; m++) {
+    const fill = (m % 2 === 1) ? 'var(--cad-ink)' : 'var(--cad-bg)';
+    svg += `<rect x="${sbBarX + m * pxM}" y="${sbBarY}" width="${pxM}" height="5" fill="${fill}" stroke="var(--cad-border)" stroke-width="0.6"/>`;
+  }
+  for (let m = 0; m <= sbMeters; m++) {
+    const tx = sbBarX + m * pxM;
+    const lbl = m === 0 ? '0' : `${m}m`;
+    svg += svgTextLtr(tx, sbBarY - 3, 'center', 'font-size="8.2" font-family="monospace" font-weight="700" fill="var(--cad-ink)"', lbl);
+  }
+  svg += `</g>`;
+
   svg += `</g>`; // end plan clip
 
   // =========================================================================
@@ -2635,7 +2684,8 @@ function generateFloorPlanSVG(forExport, wallDraft, floorOverride, floorIdxOverr
   const builtAreaM2 = computeFloorBuiltAreaM2(fp);
   svg += `<line x1="${legX}" y1="${tbY + 82}" x2="${legX + legW}" y2="${tbY + 82}" stroke="var(--cad-grid)" stroke-width="1"/>`;
   svg += svgTextHe(legX + legW - 10, tbY + 99, 'left-of', 'font-size="9.6" fill="var(--cad-ink)"', `שטח: ${builtAreaM2} מ"ר  •  חדרים: ${fp.rooms.length}  •  נקודות: ${fp.points.length}`);
-  svg += svgTextLtr(legX + 10, tbY + 116, 'right-of', 'font-size="9.5" font-family="monospace" fill="var(--cad-muted)"', `SUPPLY: ${sysLabel} • 1m=${Math.round(pxM)}px`);
+  svg += svgTextLtr(legX + 10, tbY + 116, 'right-of', 'font-size="9.5" font-family="monospace" font-weight="700" fill="var(--cad-muted)"', `RazCAD • ${sysLabel}`);
+  svg += svgTextHe(legX + legW - 10, tbY + 116, 'left-of', 'font-size="9.4" font-weight="700" fill="var(--cad-muted)"', 'קנ"מ 1:50');
 
   // Bottom Title Block Grid (Date / Rev / Sheet)
   const tbBotY = tbY + 128;
