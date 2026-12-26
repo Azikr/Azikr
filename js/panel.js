@@ -801,6 +801,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     const dbSeriesPairs = [];
     const handledTopKeys = new Set();
     const handledBotKeys = new Set();
+    const handledRcdPhaseBotKeys = new Set();
     if (showWires && row.items.length > 0) {
       for (let i = 0; i < row.items.length; i++) {
         const it = row.items[i];
@@ -899,18 +900,48 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       });
 
-      if (botBusItems.length >= 2) {
-        const bxs = botBusItems.map(it => {
-          const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
-          return [railX0 + vc * MOD_W, railX0 + (vc + it.width) * MOD_W];
-        });
-        const bhx1 = Math.max(railX0 - 2, Math.min(...bxs.map(a => a[0])) + 4);
-        const bhx2 = Math.min(railX0 + railW + 2, Math.max(...bxs.map(a => a[1])) - 4);
-        // Bottom bus between RCD and MCBs carries phases L1, L2, L3 (N stays at RCD N terminal)
-        const botPhaseKeys = is3PBoard ? ['L1', 'L2', 'L3'] : ['L1'];
-        botPhaseKeys.forEach((pk) => {
-          parts.push(renderPhaseWire(`M ${bhx1} ${botRailY[pk]} L ${bhx2} ${botRailY[pk]}`, pk, 3.6, false));
-        });
+      // v169: Per-RCD isolated bottom output buses — ZERO left stub before -F1 and ZERO cross-shorting between -F1 and -F2!
+      for (let i = 0; i < row.items.length; i++) {
+        const rcdIt = row.items[i];
+        if (rcdIt.role !== 'rcd' || handledBotKeys.has(rcdIt.itemKey)) continue;
+        // Collect immediately following child MCBs belonging to this RCD on this row
+        const childMcbs = [];
+        for (let j = i + 1; j < row.items.length; j++) {
+          if (row.items[j].role === 'mcb') childMcbs.push(row.items[j]);
+          else break;
+        }
+        const rcdVc = layout.rtl ? (layout.cols - rcdIt.startSlot - rcdIt.width) : rcdIt.startSlot;
+        const rcdBx = railX0 + rcdVc * MOD_W;
+        const rcdIsNeutralLast = (rcdIt.width === 4) || (rcdIt.width === 2);
+        const phasePoleCount = rcdIsNeutralLast ? (rcdIt.width - 1) : rcdIt.width;
+
+        if (childMcbs.length > 0) {
+          handledRcdPhaseBotKeys.add(rcdIt.itemKey);
+          const firstChild = childMcbs[0];
+          const lastChild = childMcbs[childMcbs.length - 1];
+          const fcVc = layout.rtl ? (layout.cols - firstChild.startSlot - firstChild.width) : firstChild.startSlot;
+          const lcVc = layout.rtl ? (layout.cols - lastChild.startSlot - lastChild.width) : lastChild.startSlot;
+          const totalChildMods = childMcbs.reduce((s, c) => s + c.width, 0);
+
+          for (let p = 0; p < phasePoleCount; p++) {
+            const spcx = rcdBx + p * MOD_W + MOD_W / 2;
+            const phKey = polePhaseKey(rcdIt, p, false, is3PBoard);
+            const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+
+            if (combCfgRow.enabled && totalChildMods >= 2) {
+              // Feed directly from RCD bottom pole -> cleanly right -> curve UP into matching pole of Comb Busbar!
+              const targetSlot = fcVc + Math.min(p, totalChildMods - 1);
+              const tpcx = railX0 + targetSlot * MOD_W + MOD_W / 2;
+              const feedPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
+              parts.push(renderPhaseWire(feedPath, phKey, 3.8, true));
+            } else {
+              // Wire jumpers: run strictly from this RCD's pole to the last child MCB's right edge (never past into next RCD!)
+              const endX = railX0 + (lcVc + lastChild.width) * MOD_W - MOD_W / 2 - rBot;
+              const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${Math.max(spcx + rBot + 4, endX)} ${bY}`;
+              parts.push(renderPhaseWire(runPath, phKey, 3.8, true));
+            }
+          }
+        }
       }
 
       // Draw true series wiring for each (src breaker/RCD -> distblock) pair
@@ -1082,9 +1113,21 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   parts.push(renderPeWire(pePath, 4.0));
                 }
               } else if (item.role === 'rcd' && isN) {
-                // RCD bottom Neutral (N) drops cleanly down toward its Neutral bar (-XN)
-                const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - 2}`;
+                // RCD bottom Neutral (N) exits cleanly to its isolated Neutral bar (-XN1, -XN2...)
+                const nY = botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 22);
+                const xnTag = String(item.code || '-F1').replace(/^-?F/, '-XN');
+                const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rBot} C ${pcx} ${nY - rBot * 0.32}, ${pcx + rBot * 0.28} ${nY}, ${pcx + rBot} ${nY} L ${pcx + rBot + 10} ${nY}`;
                 parts.push(renderPhaseWire(nBotPath, 'N', 3.8, true));
+                // Compact blue destination tag -> -XN1 (לפס אפסים)
+                const pillX = pcx + rBot + 10;
+                parts.push(`<rect x="${pillX}" y="${nY - 5.5}" width="32" height="11" rx="3" fill="#2563eb" stroke="#ffffff" stroke-width="0.7"/>`);
+                parts.push(`<text x="${pillX + 16}" y="${nY + 2.3}" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" font-family="monospace">→${esc(xnTag)}</text>`);
+              } else if (item.role === 'rcd' && handledRcdPhaseBotKeys.has(item.itemKey)) {
+                // Already routed cleanly by per-RCD isolated bottom bus above
+              } else if (item.role === 'rcd') {
+                // RCD with no child MCBs on this row yet — clean short downward stub only (no horizontal cross-shorting)
+                const stubPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - 2}`;
+                parts.push(renderPhaseWire(stubPath, phKey, 3.8, true));
               } else {
                 const botPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot} ${bY}`;
                 parts.push(renderPhaseWire(botPath, phKey, 3.8, true));
