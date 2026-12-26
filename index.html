@@ -870,14 +870,42 @@
       :root:not([data-theme="light"]) .razcad-brand-cad { color: #fbbf24; }
     }
     :root[data-theme="dark"] .razcad-brand-cad { color: #fbbf24; }
-    .razcad-wordmark {
+    .razcad-banner-btn {
+      position: relative;
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      font-size: 20px;
-      line-height: 1;
-      user-select: none;
+      padding: 6px 8px;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      background: linear-gradient(180deg, #111827 0%, #0a0f1c 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 3px 10px rgba(2, 6, 23, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform 110ms ease, box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .razcad-banner-btn:hover {
+      border-color: rgba(251, 191, 36, 0.55);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .razcad-banner-btn:active { transform: scale(0.97); }
+    .razcad-banner-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 13px 13px;
+      pointer-events: none;
+    }
+    .razcad-mcb-arm {
+      transform-origin: 14px 27px;
+      animation: razMcbSwitch 3.8s ease-in-out infinite;
+    }
+    @keyframes razMcbSwitch {
+      0%, 74%, 100% { transform: rotate(0deg); }
+      83%, 91%      { transform: rotate(15deg); }
     }
     @media (max-width: 767px) {
       #app-right-rail {
@@ -885,8 +913,8 @@
         min-width: clamp(138px, 35vw, 178px);
         max-width: clamp(138px, 35vw, 178px);
       }
-      #right-rail-brand { padding: 5px 6px !important; gap: 6px !important; }
-      .razcad-wordmark { font-size: 14.5px !important; }
+      #right-rail-brand { padding: 4px 5px !important; gap: 4px !important; }
+      .razcad-banner-btn { padding: 4px 5px; border-radius: 8px; }
       #app-right-rail .sld-sidebar { padding: 6px !important; }
       #right-rail-footer-actions { padding: 5px !important; }
     }
@@ -909,13 +937,6 @@
     #app-right-rail .sld-sidebar.hidden { display: none !important; }
 
     .tab-lbl-short { display: none; }
-    #btn-logo-tab-mode {
-      cursor: pointer;
-      border: none;
-      transition: transform 110ms ease, box-shadow 110ms ease;
-    }
-    #btn-logo-tab-mode:active { transform: scale(0.92); }
-
     :root { --raz-gold: #d97706; }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) { --raz-gold: #fbbf24; }
@@ -1303,28 +1324,24 @@
 
     <!-- v124/v128/v139: Unified Right-Side Navigation & Project Manager Rail (permanently docked across all platforms) -->
     <aside id="app-right-rail" class="bg-[var(--card)] text-xs shrink-0" aria-label="ניווט וניהול פרויקט">
-      <div id="right-rail-brand" class="flex items-center gap-2 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
-        <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת עיצוב לשוניות (10 / 11 / 12 / 14 / 15)" class="flex items-center justify-center shrink-0 p-0 bg-transparent" style="width:30px; height:30px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.32);">
-          <svg width="30" height="30" viewBox="0 0 64 64" style="display:block;">
-            <defs>
-              <linearGradient id="razObsidianHdr" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#27272a"/>
-                <stop offset="100%" stop-color="#09090b"/>
-              </linearGradient>
-              <linearGradient id="razGoldHdr" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fde047"/>
-                <stop offset="55%" stop-color="#f59e0b"/>
-                <stop offset="100%" stop-color="#d97706"/>
-              </linearGradient>
-            </defs>
-            <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="url(#razObsidianHdr)" stroke="#f59e0b" stroke-opacity="0.6" stroke-width="2.2"/>
-            <path d="M36 10L17 36h13l-3 18 20-27H34l2-17z" fill="url(#razGoldHdr)"/>
+      <div id="right-rail-brand" class="flex flex-col gap-1.5 px-2 py-1.5 border-b border-[var(--border)] shrink-0">
+        <button id="btn-logo-tab-mode" type="button" title="לחץ להחלפת עיצוב לשוניות (10 / 11 / 12 / 14 / 15)" aria-label="RazCAD by Azik Razilov" class="razcad-banner-btn">
+          <div class="razcad-banner-grid"></div>
+          <svg viewBox="0 0 210 56" fill="none" class="relative z-10 w-full h-auto block" style="max-height:52px; direction:ltr;">
+            <g transform="translate(22, 1)">
+              <line x1="14" y1="3" x2="14" y2="12.5" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
+              <path d="M10.5 9L17.5 16M17.5 9L10.5 16" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
+              <line class="razcad-mcb-arm" x1="6.5" y1="15.5" x2="14" y2="27" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round"/>
+              <line x1="14" y1="27" x2="14" y2="33" stroke="#fbbf24" stroke-width="2.7" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(251,191,36,0.7));"/>
+              <path d="M15.5 5H24.5C30 5 33.4 8.1 33.4 12.8C33.4 17.2 30.2 20.1 25.1 20.5H16.5" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              <path d="M23.5 20.4L33.5 32.8" stroke="#f8fafc" stroke-width="4.7" stroke-linecap="square"/>
+            </g>
+            <text x="61" y="34" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-weight="900" font-size="27" letter-spacing="1.2" fill="#f8fafc">AZ</text>
+            <text x="103" y="34" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-weight="900" font-size="27" letter-spacing="1.2" fill="#fbbf24" style="filter:drop-shadow(0 0 8px rgba(245,158,11,0.5));">CAD</text>
+            <text x="105" y="50" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-weight="600" font-size="9.8" letter-spacing="2.8" fill="rgba(203,213,225,0.92)">BY AZIK RAZILOV</text>
           </svg>
         </button>
-        <div class="min-w-0 flex-1 flex items-center pl-1">
-          <h1 class="razcad-wordmark" dir="ltr" aria-label="RazCAD"><span style="font-weight:800;">R</span><span style="font-weight:800;">a</span><span style="font-weight:800;">z</span><span class="razcad-brand-cad" style="font-weight:900;">C</span><span class="razcad-brand-cad" style="font-weight:900;">A</span><span class="razcad-brand-cad" style="font-weight:900;">D</span></h1>
-        </div>
-        <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 shrink-0" style="height:24px; padding:0 6px; font-size:10px;">התקן</button>
+        <button id="btn-install-pwa" class="hidden icon-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 w-full justify-center" style="height:24px; padding:0 6px; font-size:10px;">התקן אפליקציה</button>
       </div>
       <div id="right-rail-body">
       <nav id="right-rail-nav" class="header-nav bg-[var(--card)]" aria-label="לשוניות המערכת">
