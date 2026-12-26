@@ -1965,40 +1965,122 @@ function getActiveInlineHost() {
   return document.getElementById('sld-smart-inline');
 }
 
-// v96/v153: Compact Inline Smart Circuit Panel — 1 item per row for crystal-clear mobile & desktop readability
-function renderInlineSmartPreview() {
+// v96/v153/v154: Inline Smart Circuit Panel — 1 item per row + live manual override controls with instant ΔU sync
+let sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null };
+
+function resetSciOverrides() {
+  sciOverrides = { poles: null, amps: null, curve: null, crossSection: null, phase: null };
+}
+
+function getEffectiveSmartSpec() {
   const presEl = document.getElementById('inp-sci-preset');
   const nameEl = document.getElementById('inp-sci-name');
   const kwEl = document.getElementById('inp-sci-kw');
   const lenEl = document.getElementById('inp-sci-len');
   const condEl = document.getElementById('inp-sci-cond');
-  const prevEl = document.getElementById('sci-preview');
-  if (!presEl || !nameEl || !kwEl || !lenEl || !condEl || !prevEl) return null;
+  if (!presEl || !nameEl || !kwEl || !lenEl || !condEl) return null;
   const spec = computeSmartCircuitSpec(presEl.value, kwEl.value, lenEl.value, condEl.value, nameEl.value);
+  const panelIs3P = state.meta.systemType === '3P';
+  if (sciOverrides.poles && (sciOverrides.poles === '1P' || panelIs3P)) {
+    spec.poles = sciOverrides.poles;
+  }
+  const is3P = (spec.poles === '3P' || spec.poles === '4P') && panelIs3P;
+  spec.cores = is3P ? 5 : 3;
+  if (sciOverrides.amps) spec.amps = Number(sciOverrides.amps);
+  if (sciOverrides.curve) spec.curve = sciOverrides.curve;
+  if (sciOverrides.crossSection) spec.crossSection = Number(sciOverrides.crossSection);
+  if (is3P) {
+    spec.phase = '3~';
+  } else if (sciOverrides.phase && ['L1', 'L2', 'L3'].includes(sciOverrides.phase) && panelIs3P) {
+    spec.phase = sciOverrides.phase;
+  } else if (!panelIs3P) {
+    spec.phase = 'L1';
+  }
+  spec.vd = calculateVoltageDrop({
+    lengthM: spec.lengthM,
+    kw: spec.kw,
+    amps: spec.amps,
+    is3P,
+    crossSection: spec.crossSection,
+    conductor: spec.conductor,
+    isLighting: spec.icon === 'lighting'
+  });
+  return spec;
+}
+
+function renderInlineSmartPreview() {
+  const prevEl = document.getElementById('sci-preview');
+  if (!prevEl) return null;
+  const spec = getEffectiveSmartSpec();
+  if (!spec) return null;
+  const panelIs3P = state.meta.systemType === '3P';
+  const is3P = spec.poles === '3P' || spec.poles === '4P';
   const vdCol = spec.vd.severity === 'error' ? 'var(--error)' : (spec.vd.severity === 'warning' ? 'var(--warning)' : 'var(--success)');
+  const selCls = 'bg-transparent border border-[var(--border)]/70 rounded px-1 py-0.5 font-mono ltr-num text-[10.5px] font-bold text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)]';
   prevEl.innerHTML = `
-    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
-      <span class="text-[var(--muted-foreground)]">מא"ז</span>
-      <strong class="font-mono ltr-num">${spec.poles} ${spec.amps}A ${spec.curve}</strong>
+    <div class="flex items-center justify-between gap-1.5 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)] shrink-0">מא"ז</span>
+      <div class="flex items-center gap-1" dir="ltr">
+        <select id="sci-ov-poles" title="קטבים" class="${selCls}">
+          <option value="1P" ${spec.poles === '1P' ? 'selected' : ''}>1P</option>
+          ${panelIs3P ? `<option value="3P" ${spec.poles === '3P' ? 'selected' : ''}>3P</option>` : ''}
+        </select>
+        <select id="sci-ov-amps" title="זרם (A)" class="${selCls}">
+          ${[6, 10, 13, 16, 20, 25, 32, 40, 50, 63].map(a => `<option value="${a}" ${Number(spec.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+        <select id="sci-ov-curve" title="אופיין" class="${selCls}">
+          ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${spec.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+        </select>
+      </div>
     </div>
-    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
-      <span class="text-[var(--muted-foreground)]">כבל</span>
-      <span class="font-mono ltr-num font-semibold">${spec.cores}×${spec.crossSection}mm² ${spec.conductor}</span>
+    <div class="flex items-center justify-between gap-1.5 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)] shrink-0">כבל</span>
+      <select id="sci-ov-cs" title="חתך כבל" class="${selCls}" dir="ltr">
+        ${[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50].map(s => `<option value="${s}" ${Number(spec.crossSection) === s ? 'selected' : ''}>${spec.cores}×${s}mm² ${spec.conductor}</option>`).join('')}
+      </select>
     </div>
-    <div class="flex items-center justify-between gap-2 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
-      <span class="text-[var(--muted-foreground)]">פאזה</span>
-      <span class="font-mono ltr-num font-semibold">${esc(spec.phase)}</span>
+    <div class="flex items-center justify-between gap-1.5 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
+      <span class="text-[var(--muted-foreground)] shrink-0">פאזה</span>
+      <select id="sci-ov-phase" title="פאזה" class="${selCls}" dir="ltr" ${is3P || !panelIs3P ? 'disabled' : ''}>
+        ${is3P
+          ? `<option value="3~" selected>3~</option>`
+          : (panelIs3P
+            ? ['L1', 'L2', 'L3'].map(ph => `<option value="${ph}" ${spec.phase === ph ? 'selected' : ''}>${ph}</option>`).join('')
+            : `<option value="L1" selected>L1</option>`)}
+      </select>
     </div>
     <div class="flex items-center justify-between gap-2 py-0.5 text-[10.5px]">
       <span class="text-[var(--muted-foreground)]">מפל מתח (ΔU)</span>
       <span class="font-mono ltr-num font-bold" style="color:${vdCol};">${spec.vd.duPct.toFixed(2)}%</span>
     </div>
   `;
+
+  document.getElementById('sci-ov-poles')?.addEventListener('change', (e) => {
+    sciOverrides.poles = e.target.value;
+    if (sciOverrides.poles === '3P') sciOverrides.phase = null;
+    renderInlineSmartPreview();
+  });
+  document.getElementById('sci-ov-amps')?.addEventListener('change', (e) => {
+    sciOverrides.amps = Number(e.target.value);
+    renderInlineSmartPreview();
+  });
+  document.getElementById('sci-ov-curve')?.addEventListener('change', (e) => {
+    sciOverrides.curve = e.target.value;
+    renderInlineSmartPreview();
+  });
+  document.getElementById('sci-ov-cs')?.addEventListener('change', (e) => {
+    sciOverrides.crossSection = Number(e.target.value);
+    renderInlineSmartPreview();
+  });
+  document.getElementById('sci-ov-phase')?.addEventListener('change', (e) => {
+    sciOverrides.phase = e.target.value;
+    renderInlineSmartPreview();
+  });
   return spec;
 }
 
 function addInlineSmartCircuit() {
-  const spec = renderInlineSmartPreview();
+  const spec = getEffectiveSmartSpec();
   if (!spec) return;
   const newCirc = {
     id: uid('c'),
@@ -2025,13 +2107,15 @@ function addInlineSmartCircuit() {
     state.circuits.push(newCirc);
   });
   setTimeout(fitToViewport, 30);
+  sciOverrides.phase = null; // auto-balance next circuit phase
   renderInlineSmartPreview();
-  showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A`);
+  showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A ${newCirc.curve} • ${newCirc.cores}×${newCirc.crossSection}mm²`);
 }
 
 function renderInlineSmartCircuit() {
   const host = getActiveInlineHost();
   if (!host) return;
+  resetSciOverrides();
   const curPr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
   host.innerHTML = `
     <div class="flex items-center justify-between">
@@ -2070,19 +2154,21 @@ function renderInlineSmartCircuit() {
   document.getElementById('btn-sci-close').addEventListener('click', () => toggleInlineSmartCircuit(false));
   document.getElementById('inp-sci-preset').addEventListener('change', (e) => {
     activeSmartPresetId = e.target.value;
+    resetSciOverrides();
     const pr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
     document.getElementById('inp-sci-name').value = pr.defName;
     document.getElementById('inp-sci-kw').value = pr.kw;
     document.getElementById('inp-sci-len').value = pr.len;
     renderInlineSmartPreview();
   });
-  ['inp-sci-name', 'inp-sci-kw', 'inp-sci-len', 'inp-sci-cond'].forEach(id => {
+  ['inp-sci-kw', 'inp-sci-len', 'inp-sci-cond'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
-      el.addEventListener('input', renderInlineSmartPreview);
-      el.addEventListener('change', renderInlineSmartPreview);
+      el.addEventListener('input', () => { resetSciOverrides(); renderInlineSmartPreview(); });
+      el.addEventListener('change', () => { resetSciOverrides(); renderInlineSmartPreview(); });
     }
   });
+  document.getElementById('inp-sci-name')?.addEventListener('input', renderInlineSmartPreview);
   document.getElementById('btn-sci-add').addEventListener('click', addInlineSmartCircuit);
   renderInlineSmartPreview();
 }
