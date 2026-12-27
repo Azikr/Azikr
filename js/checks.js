@@ -2203,7 +2203,7 @@ function renderInlineSmartCircuit() {
   const curPr = SMART_CIRCUIT_PRESETS.find(p => p.id === activeSmartPresetId) || SMART_CIRCUIT_PRESETS[0];
   const initKwSld = Math.max(1, Math.min(22, Math.floor(curPr.kw)));
   const initLenSld = Math.max(10, Math.min(100, Math.round(curPr.len / 10) * 10));
-  const stepBtnCls = 'w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer';
+  const stepBtnCls = 'flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm select-none cursor-pointer';
   host.innerHTML = `
     <div class="flex items-center justify-between">
       <strong class="text-[11px] text-[var(--foreground)]">הוספת מעגל חדש</strong>
@@ -2224,10 +2224,10 @@ function renderInlineSmartCircuit() {
         <label class="text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
         <span class="text-[9px] text-[var(--muted-foreground)]">סליידר ×1 • ±0.1</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-sci-kw-minus" type="button" title="-0.1 kW" class="${stepBtnCls}">−</button>
-        <input id="inp-sci-kw" type="number" step="0.1" min="0.1" max="50" value="${curPr.kw}" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-sci-kw-plus" type="button" title="+0.1 kW" class="${stepBtnCls}">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-sci-kw-minus" type="button" title="-0.1 kW" style="height:34px;font-size:16px;" class="${stepBtnCls}">−</button>
+        <input id="inp-sci-kw" type="number" step="0.1" min="0.1" max="50" value="${curPr.kw}" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-sci-kw-plus" type="button" title="+0.1 kW" style="height:34px;font-size:16px;" class="${stepBtnCls}">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-sci-kw" type="range" min="1" max="22" step="1" value="${initKwSld}" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
@@ -2238,10 +2238,10 @@ function renderInlineSmartCircuit() {
         <label class="text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
         <span class="text-[9px] text-[var(--muted-foreground)]">סליידר ×10 • ±1</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-sci-len-minus" type="button" title="-1 מ׳" class="${stepBtnCls}">−</button>
-        <input id="inp-sci-len" type="number" step="1" min="1" max="200" value="${curPr.len}" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-sci-len-plus" type="button" title="+1 מ׳" class="${stepBtnCls}">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-sci-len-minus" type="button" title="-1 מ׳" style="height:34px;font-size:16px;" class="${stepBtnCls}">−</button>
+        <input id="inp-sci-len" type="number" step="1" min="1" max="200" value="${curPr.len}" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-sci-len-plus" type="button" title="+1 מ׳" style="height:34px;font-size:16px;" class="${stepBtnCls}">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-sci-len" type="range" min="10" max="100" step="10" value="${initLenSld}" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
@@ -2388,10 +2388,10 @@ function renderInlineNewRcd() {
         <label class="text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
         <span id="lbl-nri-circs" class="font-mono text-[10px] font-bold text-[var(--foreground)]">0</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-nri-circs-minus" type="button" title="-1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
-        <input id="inp-nri-circs" type="number" min="0" max="12" value="0" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-nri-circs-plus" type="button" title="+1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-nri-circs-minus" type="button" title="-1" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">−</button>
+        <input id="inp-nri-circs" type="number" min="0" max="12" value="0" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-nri-circs-plus" type="button" title="+1" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-nri-circs" type="range" min="0" max="12" step="1" value="0" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
@@ -2539,10 +2539,10 @@ function renderInlineRcdEditor(rcdId) {
         <span class="text-[10px] text-[var(--muted-foreground)]">הוספת מעגלים לקבוצה</span>
         <span id="lbl-ri-add-count" class="font-mono text-[10px] font-bold text-[var(--foreground)]">1</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-ri-cnt-minus" type="button" title="-1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
-        <input id="inp-ri-add-count" type="number" min="1" max="24" value="1" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-ri-cnt-plus" type="button" title="+1" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-ri-cnt-minus" type="button" title="-1" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">−</button>
+        <input id="inp-ri-add-count" type="number" min="1" max="24" value="1" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-ri-cnt-plus" type="button" title="+1" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-ri-add-count" type="range" min="1" max="16" step="1" value="1" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
@@ -3009,10 +3009,10 @@ function renderInlineCircuitEditor(circuitId) {
         <label class="text-[10px] text-[var(--muted-foreground)]">הספק (kW)</label>
         <span class="text-[9px] text-[var(--muted-foreground)]">סליידר ×1 • ±0.1</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-ci-kw-minus" type="button" title="-0.1 kW" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
-        <input id="inp-ci-kw" type="number" step="0.1" min="0" max="200" value="${Number(c.kw || 0)}" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-ci-kw-plus" type="button" title="+0.1 kW" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-ci-kw-minus" type="button" title="-0.1 kW" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">−</button>
+        <input id="inp-ci-kw" type="number" step="0.1" min="0" max="200" value="${Number(c.kw || 0)}" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-ci-kw-plus" type="button" title="+0.1 kW" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-ci-kw" type="range" min="1" max="22" step="1" value="${Math.max(1, Math.min(22, Math.floor(Number(c.kw || 1))))}" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
@@ -3023,10 +3023,10 @@ function renderInlineCircuitEditor(circuitId) {
         <label class="text-[10px] text-[var(--muted-foreground)]">אורך (מ׳)</label>
         <span class="text-[9px] text-[var(--muted-foreground)]">סליידר ×10 • ±1</span>
       </div>
-      <div class="flex items-center gap-1" dir="ltr">
-        <button id="btn-ci-len-minus" type="button" title="-1 מ׳" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">−</button>
-        <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" class="flex-1 min-w-0 h-[26px] px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-[11px]" />
-        <button id="btn-ci-len-plus" type="button" title="+1 מ׳" class="w-7 h-[26px] inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold text-sm shrink-0 select-none cursor-pointer">+</button>
+      <div class="flex items-center gap-1.5" dir="ltr">
+        <button id="btn-ci-len-minus" type="button" title="-1 מ׳" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">−</button>
+        <input id="inp-ci-len" type="number" step="1" min="1" max="500" value="${Number(c.lengthM || 15)}" style="width:52px;height:34px;" class="shrink-0 px-1 text-center bg-[var(--background)] border border-[var(--border)] font-mono ltr-num font-bold text-xs" />
+        <button id="btn-ci-len-plus" type="button" title="+1 מ׳" style="height:34px;font-size:16px;" class="flex-1 inline-flex items-center justify-center rounded border border-[var(--border)] bg-[var(--secondary)] hover:opacity-85 font-bold select-none cursor-pointer">+</button>
       </div>
       <div dir="ltr" class="px-0.5">
         <input id="sld-ci-len" type="range" min="10" max="100" step="10" value="${Math.max(10, Math.min(100, Math.round(Number(c.lengthM || 15) / 10) * 10))}" class="w-full h-1.5 accent-[var(--primary)] cursor-pointer" />
