@@ -245,12 +245,17 @@ function buildPanelDinLayout(analysis) {
     const w = Math.min(cols, item.width);
 
     let forceNewRow = false;
-    if (item.kind === 'rcd' && item.id && curRow.length > 0) {
+    const isRegularRcdPack = item.kind === 'rcd' && item.id;
+    const isSeriesRcdPack = item.role === 'rcd' && item.kind === 'circuit' && item.id && String(item.itemKey || '').startsWith('sr:');
+    if ((isRegularRcdPack || isSeriesRcdPack) && curRow.length > 0) {
       let groupW = w;
       let firstChildW = 0;
       for (let j = idx + 1; j < items.length; j++) {
         const nxt = items[j];
-        if ((nxt.role === 'mcb' && nxt.rcdGroupId === item.id) || nxt.role === 'distblock') {
+        const belongsToRcd = isRegularRcdPack
+          ? ((nxt.role === 'mcb' && nxt.rcdGroupId === item.id) || nxt.role === 'distblock')
+          : (nxt.role === 'mcb' && nxt.id === item.id);
+        if (belongsToRcd) {
           const nw = Math.min(cols, nxt.width);
           if (firstChildW === 0) firstChildW = nw;
           groupW += nw;
@@ -620,38 +625,40 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   `;
 
   // Helper: photorealistic Israeli insulated 3D wire path (L1 brown, L2 brown-orange, L3 brown-black, N blue)
-  const renderPhaseWire = (d, phKey, w = 4.2, isTap = false) => {
+  // v185: Unified sleek gauge across entire panel (2.35px internal distribution/load/neutral, 2.6px main supply) for crystal-clear tracing
+  const renderPhaseWire = (d, phKey, w = 2.35, isTap = false) => {
+    const ew = w >= 4.1 ? 2.6 : 2.35;
     const cap = isTap ? 'butt' : 'round';
     if (phKey === 'N') {
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#2563eb" stroke-width="${w}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#93c5fd" stroke-opacity="0.48" stroke-width="1.05" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#2563eb" stroke-width="${ew}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#93c5fd" stroke-opacity="0.50" stroke-width="0.72" stroke-linecap="${cap}"/>
       `;
     }
     if (phKey === 'L2') {
       // חום-כתום: Brown outer PVC insulation with vivid orange longitudinal tracer stripe
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${w}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#f97316" stroke-width="${(w * 0.48).toFixed(2)}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#fed7aa" stroke-opacity="0.42" stroke-width="0.65" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${ew}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#f97316" stroke-width="${(ew * 0.48).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#fed7aa" stroke-opacity="0.45" stroke-width="0.52" stroke-linecap="${cap}"/>
       `;
     }
     if (phKey === 'L3') {
       // חום-שחור: Warm brown outer PVC insulation with jet-black longitudinal tracer stripe
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#92400e" stroke-width="${w}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#09090b" stroke-width="${(w * 0.52).toFixed(2)}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#6b7280" stroke-opacity="0.35" stroke-width="0.6" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#92400e" stroke-width="${ew}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#09090b" stroke-width="${(ew * 0.50).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#6b7280" stroke-opacity="0.38" stroke-width="0.48" stroke-linecap="${cap}"/>
       `;
     }
     // L1 = חום (Solid rich brown)
     return `
-      <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.34" stroke-width="${w + 1.15}" stroke-linecap="${cap}"/>
-      <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${w}" stroke-linecap="${cap}"/>
-      <path d="${d}" fill="none" stroke="#d97706" stroke-opacity="0.44" stroke-width="1.05" stroke-linecap="${cap}"/>
+      <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+      <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${ew}" stroke-linecap="${cap}"/>
+      <path d="${d}" fill="none" stroke="#d97706" stroke-opacity="0.46" stroke-width="0.72" stroke-linecap="${cap}"/>
     `;
   };
 
@@ -852,24 +859,24 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const srcX = xdFedFromBottom
           ? (xdBx + xdBw * 0.18 + p * 7.2)
           : (xdBx + xdBw * 0.44 + p * 5.8);
-        const laneY0 = row0TopY + 3.5 + p * 4.0;
-        const ductX = railX0 - 24 + p * 4.4;
+        const laneY0 = row0TopY + 3.5 + p * 4.6;
+        const ductX = railX0 - 25 + p * 5.2;
         const topVis = (layout.rows.length - 1) - maxUpRow;
         const topRowY0 = HEADER_H + TOP_N_H + topVis * ROW_TOTAL_H;
-        const topTargetY = topRowY0 + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
+        const topTargetY = topRowY0 + (is3PRiser ? (5 + p * 6.5) : (10 + p * 8));
 
         // Continuous path: -XD1 top -> sweep left in dedicated UPPER band above -Q0/-F0 -> up left vertical cable duct -> curve right into highest upper row
         const mainRiserD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topTargetY + rBend} C ${ductX} ${topTargetY + rBend * 0.35}, ${ductX + rBend * 0.35} ${topTargetY}, ${ductX + rBend} ${topTargetY} L ${railX0 - 8} ${topTargetY}`;
-        parts.push(renderPhaseWire(mainRiserD, pk, 2.3, true));
+        parts.push(renderPhaseWire(mainRiserD, pk, 2.35, true));
 
         // Branch smoothly into any intermediate upper rows (e.g. Row 2 when Row 3 also exists)
         upperSupplyRows.forEach(r => {
           if (r === maxUpRow) return;
           const rVis = (layout.rows.length - 1) - r;
           const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
-          const tapY = rTopY + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
+          const tapY = rTopY + (is3PRiser ? (5 + p * 6.5) : (10 + p * 8));
           const tapD = `M ${ductX} ${tapY + rBend} C ${ductX} ${tapY + rBend * 0.35}, ${ductX + rBend * 0.35} ${tapY}, ${ductX + rBend} ${tapY} L ${railX0 - 8} ${tapY}`;
-          parts.push(renderPhaseWire(tapD, pk, 2.3, true));
+          parts.push(renderPhaseWire(tapD, pk, 2.35, true));
         });
       });
       parts.push(`</g>`);
@@ -892,14 +899,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     });
 
     const is3PBoard = m.systemType === '3P';
-    // v184: On Row 0 when an upper-row riser occupies the top band (rowTopY+3..16), keep local -Q0/-F0 bus cleanly in the LOWER band (ry-25..ry-9) — ZERO crossings!
+    // v184/v185: On Row 0 when an upper-row riser occupies the top band (rowTopY+3..18), keep local -Q0/-F0 bus cleanly in the LOWER band (ry-26..ry-9) — ZERO crossings!
     const useLowerLocalTopBand = rIdx === 0 && hasUpperRiser && WIRE_TOP_H >= 52;
     const topRailY = useLowerLocalTopBand
       ? (is3PBoard
         ? { L1: ry - 26, L2: ry - 20.5, L3: ry - 15, N: ry - 9.5 }
         : { L1: ry - 20, N: ry - 12 })
       : (is3PBoard
-        ? { L1: rowTopY + 5, L2: rowTopY + 11, L3: rowTopY + 17, N: rowTopY + 23 }
+        ? { L1: rowTopY + 5, L2: rowTopY + 11.5, L3: rowTopY + 18, N: rowTopY + 24.5 }
         : { L1: rowTopY + 10, N: rowTopY + 18 });
     const botRailY = is3PBoard
       ? { L1: ry + BREAKER_H + 8, L2: ry + BREAKER_H + 13.5, L3: ry + BREAKER_H + 19, N: ry + BREAKER_H + 24.5 }
@@ -938,14 +945,20 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       }
     }
-    // v183: Direct RCD-to-MCB Comb Busbar runs (spans RCD L1/L2/L3, skips RCD N pole cleanly, continues across child MCBs)
+    // v183/v185: Direct RCD-to-MCB Comb Busbar runs — covers BOTH regular group RCDs (-F1/-F2...) AND dedicated series RCDs (EV Charger -FR...)!
     if (combCfgRow.enabled && row.items.length > 0) {
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
-        if (rcdIt.role !== 'rcd' || rcdIt.kind !== 'rcd' || !rcdIt.id || handledBotKeys.has(rcdIt.itemKey)) continue;
+        const isGroupRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'rcd' && rcdIt.id;
+        const isSeriesRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'circuit' && rcdIt.id && String(rcdIt.itemKey || '').startsWith('sr:');
+        if ((!isGroupRcd && !isSeriesRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
         const childMcbs = [];
         for (let j = i + 1; j < row.items.length; j++) {
-          if (row.items[j].role === 'mcb' && row.items[j].rcdGroupId === rcdIt.id) childMcbs.push(row.items[j]);
+          const cand = row.items[j];
+          const isChild = isGroupRcd
+            ? (cand.role === 'mcb' && cand.rcdGroupId === rcdIt.id)
+            : (cand.role === 'mcb' && cand.id === rcdIt.id);
+          if (isChild) childMcbs.push(cand);
           else break;
         }
         if (childMcbs.length === 0) continue;
@@ -1104,11 +1117,13 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       });
 
-      // v169/v174/v183: Per-RCD isolated bottom output buses — ONLY regular RCDs feed ONLY their OWN child MCBs (rcdGroupId === rcdIt.id)!
+      // v169/v174/v183/v185: Per-RCD isolated bottom output buses — covers regular RCDs AND dedicated series RCDs (EV Charger -FR)!
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
-        if (rcdIt.role !== 'rcd' || rcdIt.kind !== 'rcd' || !rcdIt.id || handledBotKeys.has(rcdIt.itemKey)) continue;
-        // v183: When direct RCD-to-MCB Comb Busbar is active for this RCD, L1/L2/L3 are bridged directly by the Comb Busbar — zero bottom phase jumper wires!
+        const isGroupRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'rcd' && rcdIt.id;
+        const isSeriesRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'circuit' && rcdIt.id && String(rcdIt.itemKey || '').startsWith('sr:');
+        if ((!isGroupRcd && !isSeriesRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
+        // v183/v185: When direct RCD-to-MCB Comb Busbar is active for this RCD, L1/L2/L3 are bridged directly by the Comb Busbar — zero bottom phase jumper wires!
         if (rcdCombCoveredRcdKeys.has(rcdIt.itemKey)) {
           handledRcdPhaseBotKeys.add(rcdIt.itemKey);
           continue;
@@ -1116,7 +1131,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         // Collect immediately following child MCBs that ACTUALLY belong to this RCD (never feed another RCD's MCBs!)
         const childMcbs = [];
         for (let j = i + 1; j < row.items.length; j++) {
-          if (row.items[j].role === 'mcb' && row.items[j].rcdGroupId === rcdIt.id) childMcbs.push(row.items[j]);
+          const cand = row.items[j];
+          const isChild = isGroupRcd
+            ? (cand.role === 'mcb' && cand.rcdGroupId === rcdIt.id)
+            : (cand.role === 'mcb' && cand.id === rcdIt.id);
+          if (isChild) childMcbs.push(cand);
           else break;
         }
         const rcdVc = layout.rtl ? (layout.cols - rcdIt.startSlot - rcdIt.width) : rcdIt.startSlot;
