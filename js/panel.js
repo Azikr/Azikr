@@ -421,9 +421,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const HEADER_H = 54;
   const TOP_N_H = showWires ? 58 : 0;
   const hasStarDist = showWires && Array.isArray(m.distBlocks) && m.distBlocks.length > 0 && state.rcdGroups.length >= 2;
-  const WIRE_TOP_H = showWires ? (hasStarDist ? Math.min(78, 36 + Math.min(3, state.rcdGroups.length - 1) * 19) : 34) : 6;
+  const hasUpperRiser = showWires && layout.rows.length > 1 && Array.isArray(m.distBlocks) && m.distBlocks.length > 0;
+  const WIRE_TOP_H = showWires ? (hasStarDist ? Math.min(78, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 19)) : (hasUpperRiser ? 56 : 34)) : 6;
   const BREAKER_H = 158;
-  const WIRE_BOT_H = showWires ? 30 : 0;
+  const WIRE_BOT_H = showWires ? 34 : 0;
   const LABEL_H = ui.panelShowLabels ? 48 : 0;
   const ROW_GAP = showWires ? 14 : 18;
   const ROW_TOTAL_H = WIRE_TOP_H + BREAKER_H + WIRE_BOT_H + LABEL_H + ROW_GAP;
@@ -844,17 +845,22 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const rBend = 6;
 
       parts.push(`<g filter="url(#wireShadow)">`);
+      // Exit riser cleanly from left-center of -XD1 when fed from bottom (after -F0), or center when fed from top-left (after -Q0)
+      const xdIdx0 = row0.items.indexOf(mainXd);
+      const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
       riserKeys.forEach((pk, p) => {
-        const srcX = xdBx + xdBw * 0.50 + p * 6.5;
-        const laneY0 = row0TopY + 3 + p * 4.2;
+        const srcX = xdFedFromBottom
+          ? (xdBx + xdBw * 0.18 + p * 7.2)
+          : (xdBx + xdBw * 0.44 + p * 5.8);
+        const laneY0 = row0TopY + 3.5 + p * 4.0;
         const ductX = railX0 - 24 + p * 4.4;
         const topVis = (layout.rows.length - 1) - maxUpRow;
         const topRowY0 = HEADER_H + TOP_N_H + topVis * ROW_TOTAL_H;
         const topTargetY = topRowY0 + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
 
-        // Continuous path: -XD1 top -> sweep left over -Q0 -> up left vertical cable duct -> curve right into highest upper row
+        // Continuous path: -XD1 top -> sweep left in dedicated UPPER band above -Q0/-F0 -> up left vertical cable duct -> curve right into highest upper row
         const mainRiserD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topTargetY + rBend} C ${ductX} ${topTargetY + rBend * 0.35}, ${ductX + rBend * 0.35} ${topTargetY}, ${ductX + rBend} ${topTargetY} L ${railX0 - 8} ${topTargetY}`;
-        parts.push(renderPhaseWire(mainRiserD, pk, 2.4, true));
+        parts.push(renderPhaseWire(mainRiserD, pk, 2.3, true));
 
         // Branch smoothly into any intermediate upper rows (e.g. Row 2 when Row 3 also exists)
         upperSupplyRows.forEach(r => {
@@ -863,7 +869,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
           const tapY = rTopY + (is3PRiser ? (5 + p * 6) : (10 + p * 8));
           const tapD = `M ${ductX} ${tapY + rBend} C ${ductX} ${tapY + rBend * 0.35}, ${ductX + rBend * 0.35} ${tapY}, ${ductX + rBend} ${tapY} L ${railX0 - 8} ${tapY}`;
-          parts.push(renderPhaseWire(tapD, pk, 2.4, true));
+          parts.push(renderPhaseWire(tapD, pk, 2.3, true));
         });
       });
       parts.push(`</g>`);
@@ -886,9 +892,15 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     });
 
     const is3PBoard = m.systemType === '3P';
-    const topRailY = is3PBoard
-      ? { L1: rowTopY + 5, L2: rowTopY + 11, L3: rowTopY + 17, N: rowTopY + 23 }
-      : { L1: rowTopY + 10, N: rowTopY + 18 };
+    // v184: On Row 0 when an upper-row riser occupies the top band (rowTopY+3..16), keep local -Q0/-F0 bus cleanly in the LOWER band (ry-25..ry-9) — ZERO crossings!
+    const useLowerLocalTopBand = rIdx === 0 && hasUpperRiser && WIRE_TOP_H >= 52;
+    const topRailY = useLowerLocalTopBand
+      ? (is3PBoard
+        ? { L1: ry - 26, L2: ry - 20.5, L3: ry - 15, N: ry - 9.5 }
+        : { L1: ry - 20, N: ry - 12 })
+      : (is3PBoard
+        ? { L1: rowTopY + 5, L2: rowTopY + 11, L3: rowTopY + 17, N: rowTopY + 23 }
+        : { L1: rowTopY + 10, N: rowTopY + 18 });
     const botRailY = is3PBoard
       ? { L1: ry + BREAKER_H + 8, L2: ry + BREAKER_H + 13.5, L3: ry + BREAKER_H + 19, N: ry + BREAKER_H + 24.5 }
       : { L1: ry + BREAKER_H + 10, N: ry + BREAKER_H + 18 };
@@ -1293,6 +1305,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     parts.push(`<text x="${railX0 - 12}" y="${ry + 83}" text-anchor="end" fill="#64748b" font-size="9" font-weight="700" font-family="monospace">R${rIdx + 1}</text>`);
 
     const occupied = new Array(layout.cols).fill(false);
+    let rowRcdNCount = 0;
 
     row.items.forEach(item => {
       for (let s = item.startSlot; s < item.startSlot + item.width && s < layout.cols; s++) occupied[s] = true;
@@ -1377,20 +1390,23 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   parts.push(renderPeWire(pePath, 4.0));
                 }
               } else if (item.role === 'rcd' && isN) {
-                // v171: RCD bottom Neutral (N) conductor runs cleanly along the cabinet side duct straight UP into its Neutral bar (-XN1, -XN2...)
+                // v171/v184: RCD bottom Neutral (N) conductor runs in its own spaced lane between Comb Busbar and label strip -> right side duct -> Neutral bar (-XN1, -XN2...)
                 const xnTag = String(item.code || '-F1').replace(/^-?F/, '-XN');
                 const barInfo = neutralBarPos.get(xnTag) || neutralBarPos.get('-XN1') || neutralBarPos.get('-XN0');
                 const nIdx = barInfo ? barInfo.idx : 0;
-                const nY = (botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 22)) + nIdx * 2.2;
+                const localNIdx = rowRcdNCount++;
+                const nY = rcdCombRuns.length > 0
+                  ? Math.min(ry + BREAKER_H + WIRE_BOT_H - 3, ry + BREAKER_H + 14.5 + localNIdx * 5.8)
+                  : Math.min(ry + BREAKER_H + WIRE_BOT_H - 2, (botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 24)) + localNIdx * 4.2);
                 if (barInfo) {
                   const sideX = Math.min(svgW - 18, railX0 + railW + 14 + nIdx * 5.5);
                   const topLaneY = barInfo.portY + 6 + nIdx * 4.5;
-                  const rTurn = 6;
+                  const rTurn = 5.5;
                   const sidePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rTurn} C ${pcx} ${nY - rTurn * 0.35}, ${pcx + rTurn * 0.35} ${nY}, ${pcx + rTurn} ${nY} L ${sideX - rTurn} ${nY} C ${sideX - rTurn * 0.35} ${nY}, ${sideX} ${nY - rTurn * 0.35}, ${sideX} ${nY - rTurn} L ${sideX} ${topLaneY + rTurn} C ${sideX} ${topLaneY + rTurn * 0.35}, ${sideX - rTurn * 0.35} ${topLaneY}, ${sideX - rTurn} ${topLaneY} L ${barInfo.midX + rTurn} ${topLaneY} C ${barInfo.midX + rTurn * 0.35} ${topLaneY}, ${barInfo.midX} ${topLaneY - rTurn * 0.35}, ${barInfo.midX} ${topLaneY - rTurn} L ${barInfo.midX} ${barInfo.portY}`;
-                  parts.push(renderPhaseWire(sidePath, 'N', 2.6, true));
+                  parts.push(renderPhaseWire(sidePath, 'N', 2.2, true));
                 } else {
                   const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - 2}`;
-                  parts.push(renderPhaseWire(nBotPath, 'N', 2.8, true));
+                  parts.push(renderPhaseWire(nBotPath, 'N', 2.4, true));
                 }
               } else if (item.role === 'rcd') {
                 // Already routed by per-RCD isolated bottom bus (or empty RCD with no child MCBs on this row — no dangling stubs!)
@@ -1703,7 +1719,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       // Under-Rail Hebrew Sticker Strip (aligned 1:1 with module!)
       if (ui.panelShowLabels) {
         const ly = ry + BREAKER_H + WIRE_BOT_H + 3;
-        const maxChars = item.width === 1 ? 8 : (item.width === 2 ? 15 : 22);
+        const maxChars = item.width === 1 ? 7 : (item.width === 2 ? 14 : 22);
         const words = String(item.label || '').split(/\s+/);
         let line1 = '', line2 = '';
         words.forEach(w => {
@@ -1715,11 +1731,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
         const pFs = (typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1;
         const codeTitle = `${item.code} ${item.rating}`;
-        const baseCodeFs = (item.width === 1 && codeTitle.length > 7) ? 6.6 : (item.width === 1 ? 7.3 : 8.2);
+        const baseCodeFs = (item.width === 1 && codeTitle.length > 7) ? 6.0 : (item.width === 1 ? 6.6 : 8.2);
         const fsCode = (baseCodeFs * pFs).toFixed(2);
-        const fsL1 = ((item.width === 1 ? 7.3 : 8.0) * pFs).toFixed(2);
-        const fsL2 = ((item.width === 1 ? 7.1 : 7.8) * pFs).toFixed(2);
-        const fsSingle = ((item.width === 1 ? 7.5 : 8.2) * pFs).toFixed(2);
+        const fsL1 = ((item.width === 1 ? 6.6 : 8.0) * pFs).toFixed(2);
+        const fsL2 = ((item.width === 1 ? 6.4 : 7.8) * pFs).toFixed(2);
+        const fsSingle = ((item.width === 1 ? 6.8 : 8.2) * pFs).toFixed(2);
         parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" data-field-sticker-cid="${esc(item.kind === 'circuit' ? (item.id || '') : '')}" style="cursor:pointer;">`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 5}" rx="3" fill="${item.fieldDone ? '#f0fdf4' : '#ffffff'}" stroke="${item.fieldDone ? '#16a34a' : '#cbd5e1'}" stroke-width="${item.fieldDone ? '1.15' : '0.95'}"/>`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="3.5" rx="1.2" fill="${item.accent}"/>`);
