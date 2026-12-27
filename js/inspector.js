@@ -1561,7 +1561,7 @@ function renderInspector(analysis) {
             <label class="block text-[var(--muted-foreground)] mb-1">קבוצת פחת</label>
             <select id="inp-c-rcd" ${c.device === 'RCBO' ? 'disabled' : ''} class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] disabled:opacity-60">
               ${state.rcdGroups.map(g => `<option value="${esc(g.id)}" ${c.device !== 'RCBO' && c.rcdGroupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
-              <option value="none" ${c.device === 'RCBO' || c.rcdGroupId === 'none' ? 'selected' : ''}>ללא / הזנה ישירה מהפס (RCBO)</option>
+              <option value="none" ${c.device === 'RCBO' || c.rcdGroupId === 'none' ? 'selected' : ''}>${c.device === 'RCBO' ? 'RCBO (פחת עצמאי)' : (state.meta.hasMainRcd ? `-F0 פחת ראשי (${(state.meta.mainRcd && state.meta.mainRcd.ma) || 300}mA ${(state.meta.mainRcd && state.meta.mainRcd.type) || 'S'}) — אוטומטי` : 'ללא / הזנה ישירה מהפס')}</option>
             </select>
           </div>
         </div>

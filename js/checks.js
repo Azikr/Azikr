@@ -494,7 +494,9 @@ function analyzePanel() {
 
     const hasMain30mA = Boolean(mainRcd && mainRcd.ma <= 30);
     if (!validRcdMap.has(c.rcdGroupId) && c.device !== 'RCBO' && !hasSeriesRcd && !hasMain30mA && c.icon !== 'subpanel') {
-      const msg = `מעגל ${cNum} (${c.name}): אינו מוגן בפחת קבוצתי, פחת טורי או RCBO — בדוק דרישת הגנת פחת 30mA.`;
+      const msg = mainRcd
+        ? `מעגל ${cNum} (${c.name}): משויך אוטומטית לפחת ראשי -F0 (${mainRcd.ma}mA ${mainRcd.type || 'S'}) — להגנת אדם נדרש 30mA (שנה את -F0 ל-30mA או הוסף פחת קבוצתי).`
+        : `מעגל ${cNum} (${c.name}): אינו מוגן בפחת קבוצתי, פחת טורי או RCBO — בדוק דרישת הגנת פחת 30mA.`;
       cList.push({ severity: 'warning', msg });
       issues.push({
         severity: 'warning',
@@ -2102,7 +2104,7 @@ function renderInlineSmartPreview() {
     <div class="flex items-center justify-between gap-1.5 py-0.5 border-b border-[var(--border)]/60 text-[10.5px]">
       <span class="text-[var(--muted-foreground)] shrink-0">פחת</span>
       <select id="sci-ov-rcd" title="שיוך לפחת" class="max-w-[138px] bg-transparent border border-[var(--border)]/70 rounded px-1 py-0.5 text-[10.5px] font-semibold text-[var(--foreground)] cursor-pointer hover:border-[var(--primary)]">
-        <option value="none" ${!spec.rcdGroupId || spec.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
+        <option value="none" ${!spec.rcdGroupId || spec.rcdGroupId === 'none' ? 'selected' : ''}>${state.meta.hasMainRcd ? `-F0 פחת ראשי (${(state.meta.mainRcd && state.meta.mainRcd.ma) || 300}mA ${(state.meta.mainRcd && state.meta.mainRcd.type) || 'S'}) — אוטומטי` : 'ישיר מפס ראשי'}</option>
         ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${spec.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
         <option value="__new__">+ צור פחת חדש...</option>
       </select>
@@ -2929,7 +2931,7 @@ function renderInlineCircuitEditor(circuitId) {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">שיוך לפחת</label>
       <select id="inp-ci-rcd" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" ${c.device === 'RCBO' ? 'disabled' : ''}>
-        <option value="none" ${!c.rcdGroupId || c.rcdGroupId === 'none' ? 'selected' : ''}>ישיר מפס ראשי</option>
+        <option value="none" ${!c.rcdGroupId || c.rcdGroupId === 'none' ? 'selected' : ''}>${state.meta.hasMainRcd ? `-F0 פחת ראשי (${(state.meta.mainRcd && state.meta.mainRcd.ma) || 300}mA ${(state.meta.mainRcd && state.meta.mainRcd.type) || 'S'}) — אוטומטי` : 'ישיר מפס ראשי'}</option>
         ${state.rcdGroups.map((g, gi) => `<option value="${esc(g.id)}" ${c.rcdGroupId === g.id ? 'selected' : ''}>-F${gi + 1} ${esc(g.name)}</option>`).join('')}
         <option value="__new__">+ צור פחת חדש...</option>
       </select>

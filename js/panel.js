@@ -72,10 +72,11 @@ function buildPanelDinLayout(analysis) {
   }
   if (m.hasMainRcd) {
     const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
+    const mrType = mr.type || 'S';
     items.push({
       itemKey: 'main-rcd', kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
-      code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA S`,
-      label: 'פחת ראשי S', phase: '3~', accent: '#0369a1'
+      code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA ${mrType}`,
+      label: mrType === 'S' ? 'פחת ראשי S' : 'פחת ראשי', phase: mr.poles === '2P' ? 'L1' : '3~', accent: '#0369a1'
     });
   }
   // Distribution blocks positioned after main breaker / main RCD (or orphaned from deleted RCD)
@@ -881,6 +882,60 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
       parts.push(`</g>`);
     }
+    // v186: When Main RCD (-F0) exists without -XD1 and feeds direct MCBs (!rcdGroupId) on upper rows (Row 2+),
+    // route a clean 3P/1P feeder from -F0 bottom -> left vertical duct -> bottom of upper-row direct MCB Comb Busbar!
+    const mainF0 = (!mainXd && row0 && row0.items) ? row0.items.find(it => it.itemKey === 'main-rcd' && it.role === 'rcd') : null;
+    if (mainF0) {
+      const upperDirectMcbRows = [];
+      for (let r = 1; r < layout.rows.length; r++) {
+        const rr = layout.rows[r];
+        const directMcbs = (rr && rr.items) ? rr.items.filter(it => it.role === 'mcb' && !it.rcdGroupId) : [];
+        if (directMcbs.length > 0) upperDirectMcbRows.push({ r, firstMcb: directMcbs[0], totalMods: directMcbs.reduce((s, c) => s + c.width, 0) });
+      }
+      if (upperDirectMcbRows.length > 0) {
+        const is3PF0 = m.systemType === '3P' && mainF0.width >= 3;
+        const f0Phases = is3PF0 ? ['L1', 'L2', 'L3'] : ['L1'];
+        const visRow0 = layout.rows.length - 1;
+        const row0TopY = HEADER_H + TOP_N_H + visRow0 * ROW_TOTAL_H;
+        const ry0 = row0TopY + WIRE_TOP_H;
+        const f0Vc = layout.rtl ? (layout.cols - mainF0.startSlot - mainF0.width) : mainF0.startSlot;
+        const f0Bx = railX0 + f0Vc * MOD_W;
+        const rBend = 5.5;
+        const maxUp = upperDirectMcbRows[upperDirectMcbRows.length - 1];
+
+        parts.push(`<g filter="url(#wireShadow)">`);
+        f0Phases.forEach((pk, p) => {
+          const srcX = f0Bx + p * MOD_W + MOD_W / 2;
+          // Strictly BELOW -Q0 incoming supply (+8..+19) and strictly ABOVE Row 0 label strip (+37)
+          const botLane0 = ry0 + BREAKER_H + 22 + p * 4.2;
+          const ductX = railX0 - 25 + p * 5.2;
+          const maxVis = (layout.rows.length - 1) - maxUp.r;
+          const maxRy = HEADER_H + TOP_N_H + maxVis * ROW_TOTAL_H + WIRE_TOP_H;
+          const maxBotY = maxRy + BREAKER_H + 14 + p * 4.8;
+          const maxFirstVc = layout.rtl ? (layout.cols - maxUp.firstMcb.startSlot - maxUp.firstMcb.width) : maxUp.firstMcb.startSlot;
+          const maxTargetSlot = maxFirstVc + Math.min(p, Math.max(0, maxUp.totalMods - 1));
+          const maxDstX = railX0 + maxTargetSlot * MOD_W + MOD_W / 2;
+
+          // Continuous path: -F0 bottom -> sweep left below -Q0 -> up left duct -> curve right into bottom of upper-row direct MCBs
+          const f0RiserD = `M ${srcX} ${ry0 + BREAKER_H - 4} L ${srcX} ${botLane0 - rBend} C ${srcX} ${botLane0 - rBend * 0.35}, ${srcX - rBend * 0.35} ${botLane0}, ${srcX - rBend} ${botLane0} L ${ductX + rBend} ${botLane0} C ${ductX + rBend * 0.35} ${botLane0}, ${ductX} ${botLane0 - rBend * 0.35}, ${ductX} ${botLane0 - rBend} L ${ductX} ${maxBotY + rBend} C ${ductX} ${maxBotY + rBend * 0.35}, ${ductX + rBend * 0.35} ${maxBotY}, ${ductX + rBend} ${maxBotY} L ${maxDstX - rBend} ${maxBotY} C ${maxDstX - rBend * 0.35} ${maxBotY}, ${maxDstX} ${maxBotY - rBend * 0.35}, ${maxDstX} ${maxBotY - rBend} L ${maxDstX} ${maxRy + BREAKER_H - 4}`;
+          parts.push(renderPhaseWire(f0RiserD, pk, 2.35, true));
+
+          // Tap intermediate upper rows if there are 3+ rows of direct MCBs
+          upperDirectMcbRows.forEach(entry => {
+            if (entry.r === maxUp.r) return;
+            const eVis = (layout.rows.length - 1) - entry.r;
+            const eRy = HEADER_H + TOP_N_H + eVis * ROW_TOTAL_H + WIRE_TOP_H;
+            const eBotY = eRy + BREAKER_H + 14 + p * 4.8;
+            const eFirstVc = layout.rtl ? (layout.cols - entry.firstMcb.startSlot - entry.firstMcb.width) : entry.firstMcb.startSlot;
+            const eTargetSlot = eFirstVc + Math.min(p, Math.max(0, entry.totalMods - 1));
+            const eDstX = railX0 + eTargetSlot * MOD_W + MOD_W / 2;
+            const tapD = `M ${ductX} ${eBotY + rBend} C ${ductX} ${eBotY + rBend * 0.35}, ${ductX + rBend * 0.35} ${eBotY}, ${ductX + rBend} ${eBotY} L ${eDstX - rBend} ${eBotY} C ${eDstX - rBend * 0.35} ${eBotY}, ${eDstX} ${eBotY - rBend * 0.35}, ${eDstX} ${eBotY - rBend} L ${eDstX} ${eRy + BREAKER_H - 4}`;
+            parts.push(renderPhaseWire(tapD, pk, 2.35, true));
+          });
+        });
+        parts.push(`</g>`);
+      }
+    }
   }
 
   // 2. Render DIN Rows bottom-to-top (Israeli standard: Main Breaker -Q0 starts at bottom-left and rows stack upwards)
@@ -945,19 +1000,22 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       }
     }
-    // v183/v185: Direct RCD-to-MCB Comb Busbar runs — covers BOTH regular group RCDs (-F1/-F2...) AND dedicated series RCDs (EV Charger -FR...)!
+    // v183/v185/v186: Direct RCD-to-MCB Comb Busbar runs — covers group RCDs (-F1..), series RCDs (-FR..), AND Main RCD (-F0) when feeding ungrouped direct MCBs!
     if (combCfgRow.enabled && row.items.length > 0) {
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
         const isGroupRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'rcd' && rcdIt.id;
         const isSeriesRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'circuit' && rcdIt.id && String(rcdIt.itemKey || '').startsWith('sr:');
-        if ((!isGroupRcd && !isSeriesRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
+        const isMainRcd = rcdIt.role === 'rcd' && rcdIt.itemKey === 'main-rcd';
+        if ((!isGroupRcd && !isSeriesRcd && !isMainRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
         const childMcbs = [];
         for (let j = i + 1; j < row.items.length; j++) {
           const cand = row.items[j];
           const isChild = isGroupRcd
             ? (cand.role === 'mcb' && cand.rcdGroupId === rcdIt.id)
-            : (cand.role === 'mcb' && cand.id === rcdIt.id);
+            : (isSeriesRcd
+              ? (cand.role === 'mcb' && cand.id === rcdIt.id)
+              : (cand.role === 'mcb' && !cand.rcdGroupId));
           if (isChild) childMcbs.push(cand);
           else break;
         }
@@ -974,7 +1032,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           rcdCombCoveredMcbKeys.add(cm.itemKey);
         });
         rcdCombCoveredRcdKeys.add(rcdIt.itemKey);
-        rcdCombRuns.push({ startCol, endCol, skipCol, rcdGroupId: rcdIt.id, rcdCode: rcdIt.code });
+        rcdCombRuns.push({ startCol, endCol, skipCol, rcdGroupId: rcdIt.id || 'main-rcd', rcdCode: rcdIt.code });
       }
     }
 
@@ -1117,13 +1175,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       });
 
-      // v169/v174/v183/v185: Per-RCD isolated bottom output buses — covers regular RCDs AND dedicated series RCDs (EV Charger -FR)!
+      // v169/v174/v183/v185/v186: Per-RCD isolated bottom output buses — covers group RCDs (-F1..), series RCDs (-FR..), AND Main RCD (-F0) feeding direct MCBs!
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
         const isGroupRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'rcd' && rcdIt.id;
         const isSeriesRcd = rcdIt.role === 'rcd' && rcdIt.kind === 'circuit' && rcdIt.id && String(rcdIt.itemKey || '').startsWith('sr:');
-        if ((!isGroupRcd && !isSeriesRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
-        // v183/v185: When direct RCD-to-MCB Comb Busbar is active for this RCD, L1/L2/L3 are bridged directly by the Comb Busbar — zero bottom phase jumper wires!
+        const isMainRcd = rcdIt.role === 'rcd' && rcdIt.itemKey === 'main-rcd';
+        if ((!isGroupRcd && !isSeriesRcd && !isMainRcd) || handledBotKeys.has(rcdIt.itemKey)) continue;
+        // v183/v185/v186: When direct RCD-to-MCB Comb Busbar is active for this RCD, L1/L2/L3 are bridged directly by the Comb Busbar — zero bottom phase jumper wires!
         if (rcdCombCoveredRcdKeys.has(rcdIt.itemKey)) {
           handledRcdPhaseBotKeys.add(rcdIt.itemKey);
           continue;
@@ -1134,7 +1193,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const cand = row.items[j];
           const isChild = isGroupRcd
             ? (cand.role === 'mcb' && cand.rcdGroupId === rcdIt.id)
-            : (cand.role === 'mcb' && cand.id === rcdIt.id);
+            : (isSeriesRcd
+              ? (cand.role === 'mcb' && cand.id === rcdIt.id)
+              : (cand.role === 'mcb' && !cand.rcdGroupId));
           if (isChild) childMcbs.push(cand);
           else break;
         }
