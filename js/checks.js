@@ -181,6 +181,13 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
     + (state.meta.hasSpd ? (state.meta.systemType === '3P' ? 4 : 2) : 0)
     + (state.meta.hasPhaseRelay ? 2 : 0) + (state.meta.hasMeter ? 4 : 0);
   state.rcdGroups.forEach(g => { usedMods += (g.poles === '4P' ? 4 : 2); });
+  const effDbsThermal = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(state)
+    : (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []);
+  effDbsThermal.forEach(db => {
+    const spec = typeof getDistBlockSpec === 'function' ? getDistBlockSpec(db.model) : { mods: 4 };
+    usedMods += (Number(spec.mods) || 4);
+  });
 
   state.circuits.forEach(c => {
     const cIs3P = isThreePhasePoles(c.poles);
@@ -798,13 +805,21 @@ function mutateIssueFix(fix) {
     return true;
   }
   if (fix.kind === 'upgrade_dist_block') {
-    const db = (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []).find(x => x.id === fix.dbId);
+    if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
+    let db = state.meta.distBlocks.find(x => x.id === fix.dbId);
+    if (!db && fix.dbId === 'auto-xd1') {
+      db = { id: uid('db'), model: fix.model || '4x11', after: 'main' };
+      state.meta.distBlocks.push(db);
+      state.meta.distBlockAutoDisabled = false;
+      return true;
+    }
     if (!db) return false;
     db.model = fix.model || '4x11';
     return true;
   }
   if (fix.kind === 'add_dist_block') {
     if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
+    state.meta.distBlockAutoDisabled = false;
     state.meta.distBlocks.push({ id: uid('db'), model: fix.model || '4x7', after: fix.after || 'main' });
     return true;
   }
@@ -2703,9 +2718,13 @@ function renderInlinePanelEditor() {
         <span class="text-[10px] font-bold text-[var(--muted-foreground)]">פסי צבירה מבודדים (-XD)</span>
         <button id="btn-pi-add-db" type="button" class="px-1.5 py-0.5 bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-semibold">+ הוסף פס</button>
       </div>
-      ${(Array.isArray(m.distBlocks) && m.distBlocks.length > 0) ? (() => {
+      ${(() => {
+        const effDbsUi = typeof getEffectiveDistBlocks === 'function'
+          ? getEffectiveDistBlocks(state)
+          : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+        if (effDbsUi.length === 0) return `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`;
         const dbCaps = typeof analyzeDistBlocksCapacity === 'function' ? analyzeDistBlocksCapacity() : [];
-        return m.distBlocks.map((db, idx) => {
+        return effDbsUi.map((db, idx) => {
           const models = typeof DIST_BLOCK_MODELS !== 'undefined' ? Object.values(DIST_BLOCK_MODELS) : [
             { id: '4x7', label: '4×7 (125A) — 4 מודולים' },
             { id: '4x11', label: '4×11 (125A) — 6 מודולים' },
@@ -2723,7 +2742,7 @@ function renderInlinePanelEditor() {
           return `
             <div class="p-1.5 bg-[var(--secondary)] border ${cap && cap.overload ? 'border-red-500' : 'border-[var(--border)]'} space-y-1">
               <div class="flex items-center justify-between gap-1">
-                <span class="font-mono text-[10px] font-bold text-sky-600">-XD${idx + 1}</span>
+                <span class="font-mono text-[10px] font-bold text-sky-600">-XD${idx + 1}${db.auto ? ' <span class="text-[9px] font-normal text-[var(--muted-foreground)]">(אוטומטי)</span>' : ''}</span>
                 <button type="button" data-db-del="${esc(db.id)}" title="הסר פס צבירה" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
               </div>
               <div class="space-y-0.5">
@@ -2743,7 +2762,7 @@ function renderInlinePanelEditor() {
             </div>
           `;
         }).join('');
-      })() : `<div class="text-[10px] text-[var(--muted-foreground)]">אין פסי צבירה — לחץ "+ הוסף פס" להוספה</div>`}
+      })()}
     </div>
     <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
       <div class="text-[10px] font-bold text-[var(--muted-foreground)]">פס גישור מא"זים (Comb Busbar)</div>
@@ -2808,9 +2827,19 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-meter').addEventListener('change', e => updM(x => x.hasMeter = e.target.checked));
   document.getElementById('inp-pi-pr').addEventListener('change', e => updM(x => x.hasPhaseRelay = e.target.checked));
   document.getElementById('inp-pi-ts').addEventListener('change', e => updM(x => x.hasTransferSwitch = e.target.checked));
+  const materializeAutoDb = (x) => {
+    if (!Array.isArray(x.distBlocks)) x.distBlocks = [];
+    if (x.distBlocks.length === 0 && typeof getEffectiveDistBlocks === 'function') {
+      const eff = getEffectiveDistBlocks({ ...state, meta: x });
+      eff.forEach(db => {
+        x.distBlocks.push({ id: uid('db'), model: db.model || '4x7', after: db.after || 'main' });
+      });
+    }
+    x.distBlockAutoDisabled = false;
+  };
   document.getElementById('btn-pi-add-db')?.addEventListener('click', () => {
     updM(x => {
-      if (!Array.isArray(x.distBlocks)) x.distBlocks = [];
+      materializeAutoDb(x);
       const defaultModel = x.systemType === '1P' ? '2x7' : '4x7';
       x.distBlocks.push({ id: uid('db'), model: defaultModel, after: 'main' });
     });
@@ -2820,7 +2849,13 @@ function renderInlinePanelEditor() {
     btn.addEventListener('click', () => {
       const delId = btn.getAttribute('data-db-del');
       updM(x => {
-        x.distBlocks = (Array.isArray(x.distBlocks) ? x.distBlocks : []).filter(b => b.id !== delId);
+        if (delId === 'auto-xd1') {
+          x.distBlocks = [];
+          x.distBlockAutoDisabled = true;
+        } else {
+          x.distBlocks = (Array.isArray(x.distBlocks) ? x.distBlocks : []).filter(b => b.id !== delId);
+          if (x.distBlocks.length === 0) x.distBlockAutoDisabled = true;
+        }
       });
       renderInlinePanelEditor();
     });
@@ -2830,8 +2865,13 @@ function renderInlinePanelEditor() {
       const id = btn.getAttribute('data-db-upg');
       const nextMod = btn.getAttribute('data-db-upg-model');
       updM(x => {
-        const b = (x.distBlocks || []).find(item => item.id === id);
-        if (b && nextMod) b.model = nextMod;
+        if (id === 'auto-xd1') {
+          materializeAutoDb(x);
+          if (x.distBlocks[0] && nextMod) x.distBlocks[0].model = nextMod;
+        } else {
+          const b = (x.distBlocks || []).find(item => item.id === id);
+          if (b && nextMod) b.model = nextMod;
+        }
       });
       renderInlinePanelEditor();
     });
@@ -2840,8 +2880,13 @@ function renderInlinePanelEditor() {
     sel.addEventListener('change', () => {
       const id = sel.getAttribute('data-db-model');
       updM(x => {
-        const b = (x.distBlocks || []).find(item => item.id === id);
-        if (b) b.model = sel.value;
+        if (id === 'auto-xd1') {
+          materializeAutoDb(x);
+          if (x.distBlocks[0]) x.distBlocks[0].model = sel.value;
+        } else {
+          const b = (x.distBlocks || []).find(item => item.id === id);
+          if (b) b.model = sel.value;
+        }
       });
       renderInlinePanelEditor();
     });
@@ -2850,8 +2895,13 @@ function renderInlinePanelEditor() {
     sel.addEventListener('change', () => {
       const id = sel.getAttribute('data-db-after');
       updM(x => {
-        const b = (x.distBlocks || []).find(item => item.id === id);
-        if (b) b.after = sel.value;
+        if (id === 'auto-xd1') {
+          materializeAutoDb(x);
+          if (x.distBlocks[0]) x.distBlocks[0].after = sel.value;
+        } else {
+          const b = (x.distBlocks || []).find(item => item.id === id);
+          if (b) b.after = sel.value;
+        }
       });
       renderInlinePanelEditor();
     });

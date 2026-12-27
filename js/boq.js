@@ -602,8 +602,11 @@ function buildBOM() {
     addItem('ממסר פחת ראשי', `RCD ${mr.poles} ${mr.amps}A / ${mr.ma}mA Type ${mr.type}`, polesToCount(mr.poles));
   }
 
-  if (Array.isArray(state.meta.distBlocks) && state.meta.distBlocks.length > 0) {
-    state.meta.distBlocks.forEach(db => {
+  const effDbsBoq = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(state)
+    : (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []);
+  if (effDbsBoq.length > 0) {
+    effDbsBoq.forEach(db => {
       const spec = typeof getDistBlockSpec === 'function'
         ? getDistBlockSpec(db.model)
         : { poles: 4, ways: 7, amps: 125, mods: 4 };

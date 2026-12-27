@@ -41,7 +41,9 @@ function buildPanelDinLayout(analysis) {
   });
 
   // 2. Special DIN devices on main supply (IEC 81346-2)
-  const allDistBlocks = Array.isArray(m.distBlocks) ? m.distBlocks : [];
+  const allDistBlocks = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(state)
+    : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
   const validRcdIdsSet = new Set(state.rcdGroups.map(r => r.id));
   const pushDistBlock = (db, xdNum) => {
     const spec = typeof getDistBlockSpec === 'function'
@@ -426,8 +428,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const PAD_X = 52;
   const HEADER_H = 54;
   const TOP_N_H = showWires ? 58 : 0;
-  const hasStarDist = showWires && Array.isArray(m.distBlocks) && m.distBlocks.length > 0 && state.rcdGroups.length >= 2;
-  const hasUpperRiser = showWires && layout.rows.length > 1 && Array.isArray(m.distBlocks) && m.distBlocks.length > 0;
+  const effDistBlocks = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(state)
+    : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+  const hasUpperSupplyTargets = layout.rows.length > 1 && layout.rows.slice(1).some(rr =>
+    rr && rr.items && rr.items.some(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay')
+  );
+  const hasStarDist = showWires && effDistBlocks.length > 0 && state.rcdGroups.length >= 2;
+  const hasUpperRiser = showWires && layout.rows.length > 1 && (effDistBlocks.length > 0 || hasUpperSupplyTargets);
   const WIRE_TOP_H = showWires ? (hasStarDist ? Math.min(78, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 19)) : (hasUpperRiser ? 56 : 34)) : 6;
   const BREAKER_H = 158;
   const WIRE_BOT_H = showWires ? 34 : 0;
@@ -829,7 +837,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     return str.length > n ? str.slice(0, n - 1) + '…' : str;
   };
 
-  // v182/v189: Continuous Left-Duct Vertical Supply Riser from -XD1 (Row 1) UP to EVERY upper-row RCD (dedicated star-branched feeders — NO daisy-chaining!)
+  // v182/v189/v190: Continuous Left-Duct Vertical Supply Riser from -XD1 (or fallback -F0/-Q0 when no -XD1) UP to EVERY upper-row RCD (dedicated star-branched feeders — NO daisy-chaining & ZERO dangling ends!)
   const xdStarHandledUpperKeys = new Set();
   if (showWires && layout.rows.length > 1) {
     const row0 = layout.rows[0];
@@ -840,16 +848,17 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const targets = (rr && rr.items) ? rr.items.filter(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay') : [];
       if (targets.length > 0) upperSupplyRows.push({ r, targets });
     }
-    if (mainXd && upperSupplyRows.length > 0) {
+    const fallbackSrc = !mainXd && row0 && row0.items
+      ? (row0.items.find(it => it.itemKey === 'main-rcd' && it.role === 'rcd') || row0.items.find(it => it.role === 'main'))
+      : null;
+    if ((mainXd || fallbackSrc) && upperSupplyRows.length > 0) {
       const is3PRiser = m.systemType === '3P';
       const riserKeys = is3PRiser ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
       const visRow0 = layout.rows.length - 1;
       const row0TopY = HEADER_H + TOP_N_H + visRow0 * ROW_TOTAL_H;
       const ry0 = row0TopY + WIRE_TOP_H;
-      const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
-      const xdBx = railX0 + xdVc * MOD_W;
-      const xdBw = mainXd.width * MOD_W;
       const rBend = 5.5;
+      const rStar = 4.8;
       const ductXByPhase = {};
       riserKeys.forEach((pk, p) => { ductXByPhase[pk] = railX0 - 25 + p * 5.2; });
 
@@ -888,27 +897,63 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
 
       parts.push(`<g filter="url(#wireShadow)">`);
-      // Exit riser cleanly from left-center of -XD1 when fed from bottom (after -F0), or center when fed from top-left (after -Q0)
-      const xdIdx0 = row0.items.indexOf(mainXd);
-      const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
-      riserKeys.forEach((pk, p) => {
-        const topStopY = minTopYByPhase[pk];
-        if (topStopY === undefined) return;
-        const srcX = xdFedFromBottom
-          ? (xdBx + xdBw * 0.18 + p * 7.2)
-          : (xdBx + xdBw * 0.44 + p * 5.8);
-        const laneY0 = row0TopY + 3.5 + p * 4.6;
-        const ductX = ductXByPhase[pk];
+      if (mainXd) {
+        const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
+        const xdBx = railX0 + xdVc * MOD_W;
+        const xdBw = mainXd.width * MOD_W;
+        // Exit riser cleanly from left-center of -XD1 when fed from bottom (after -F0), or center when fed from top-left (after -Q0)
+        const xdIdx0 = row0.items.indexOf(mainXd);
+        const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
+        riserKeys.forEach((pk, p) => {
+          const topStopY = minTopYByPhase[pk];
+          if (topStopY === undefined) return;
+          const srcX = xdFedFromBottom
+            ? (xdBx + xdBw * 0.18 + p * 7.2)
+            : (xdBx + xdBw * 0.44 + p * 5.8);
+          const laneY0 = row0TopY + 3.5 + p * 4.6;
+          const ductX = ductXByPhase[pk];
 
-        // Vertical trunk in left duct from -XD1 top up to the highest branch of this phase
-        const trunkD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rBend}`;
-        parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
-      });
+          // Vertical trunk in left duct from -XD1 top up to the highest branch of this phase
+          const trunkD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rStar}`;
+          parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
+        });
+      } else if (fallbackSrc) {
+        const srcVc = layout.rtl ? (layout.cols - fallbackSrc.startSlot - fallbackSrc.width) : fallbackSrc.startSlot;
+        const srcBx = railX0 + srcVc * MOD_W;
+        const srcIsNLast = (fallbackSrc.width === 4) || (fallbackSrc.width === 2 && (fallbackSrc.role === 'rcd' || fallbackSrc.role === 'main'));
+        const poleXMap = {};
+        for (let p = 0; p < fallbackSrc.width; p++) {
+          const isN = srcIsNLast && p === fallbackSrc.width - 1;
+          const phKey = polePhaseKey(fallbackSrc, p, isN, is3PRiser);
+          poleXMap[phKey] = srcBx + p * MOD_W + MOD_W / 2;
+        }
+        riserKeys.forEach((pk, p) => {
+          const topStopY = minTopYByPhase[pk];
+          if (topStopY === undefined) return;
+          const ductX = ductXByPhase[pk];
+          const srcX = poleXMap[pk];
+          if (fallbackSrc.role === 'rcd' && srcX !== undefined) {
+            // Exit bottom of -F0 -> dedicated lower channel -> up left duct to upper-row RCD
+            const botY0 = ry0 + BREAKER_H + 22 + p * 3.4;
+            const trunkD = `M ${srcX} ${ry0 + BREAKER_H - 4} L ${srcX} ${botY0 - rStar} C ${srcX} ${botY0 - rStar * 0.35}, ${srcX - rStar * 0.35} ${botY0}, ${srcX - rStar} ${botY0} L ${ductX + rStar} ${botY0} C ${ductX + rStar * 0.35} ${botY0}, ${ductX} ${botY0 - rStar * 0.35}, ${ductX} ${botY0 - rStar} L ${ductX} ${topStopY + rStar}`;
+            parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
+          } else if (srcX !== undefined) {
+            // Exit top of -Q0 -> upper band -> up left duct to upper-row RCD
+            const laneY0 = row0TopY + 3.5 + p * 4.6;
+            const trunkD = `M ${srcX} ${ry0 + 5} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rStar}`;
+            parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
+          } else {
+            // Supply Neutral when -Q0 is 3P without N pole: rise cleanly from bottom-left supply entry up left duct
+            const startY0 = ry0 + BREAKER_H + 24;
+            const trunkD = `M ${ductX} ${startY0} L ${ductX} ${topStopY + rStar}`;
+            parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
+          }
+        });
+      }
 
       // Draw every dedicated per-RCD horizontal star branch from the left duct straight into each RCD's top terminals
       upperBranches.forEach(br => {
         const ductX = ductXByPhase[br.pk] !== undefined ? ductXByPhase[br.pk] : (railX0 - 25);
-        const rStar = 4.8;
         const branchD = `M ${ductX} ${br.laneY + rStar} C ${ductX} ${br.laneY + rStar * 0.35}, ${ductX + rStar * 0.35} ${br.laneY}, ${ductX + rStar} ${br.laneY} L ${br.dstX - rStar} ${br.laneY} C ${br.dstX - rStar * 0.35} ${br.laneY}, ${br.dstX} ${br.laneY + rStar * 0.35}, ${br.dstX} ${br.laneY + rStar} L ${br.dstX} ${br.rRy + 5}`;
         parts.push(renderPhaseWire(branchD, br.pk, 2.35, true));
       });

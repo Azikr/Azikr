@@ -112,11 +112,42 @@ function getDistBlockSpec(modelId) {
   return DIST_BLOCK_MODELS[modelId] || DIST_BLOCK_MODELS['4x7'];
 }
 
+// v190: Auto-provision main insulated distribution block (-XD1) when 2+ downstream RCD/RCBO feeders exist
+// (unless user explicitly added custom blocks or explicitly removed the auto block via distBlockAutoDisabled)
+function getEffectiveDistBlocks(board) {
+  const b = board || (typeof state !== 'undefined' ? state : {});
+  const m = b.meta || {};
+  const explicit = Array.isArray(m.distBlocks) ? m.distBlocks : [];
+  if (explicit.length > 0) return explicit;
+  if (m.distBlockAutoDisabled === true) return [];
+
+  const rcdGroups = Array.isArray(b.rcdGroups) ? b.rcdGroups : [];
+  const circuits = Array.isArray(b.circuits) ? b.circuits : [];
+  const validRcdIds = new Set(rcdGroups.map(r => r.id));
+  const seriesRcdCount = circuits.filter(c => c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd).length;
+  const rcboCount = circuits.filter(c => c.device === 'RCBO').length;
+  const rcdFeeders = rcdGroups.length + seriesRcdCount + rcboCount;
+  if (rcdFeeders < 2) return [];
+
+  const directActive = circuits.filter(c => c.device !== 'Reserve' && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).length;
+  const auxTaps = (m.hasSpd ? 1 : 0) + (m.hasMeter ? 1 : 0) + (m.hasPhaseRelay ? 1 : 0);
+  const totalMainFeeders = rcdGroups.length + directActive + auxTaps;
+  let autoModel = '4x7';
+  if (m.systemType === '1P') {
+    autoModel = '2x7';
+  } else if (totalMainFeeders > 10) {
+    autoModel = '4x15';
+  } else if (totalMainFeeders > 6) {
+    autoModel = '4x11';
+  }
+  return [{ id: 'auto-xd1', model: autoModel, after: 'main', auto: true }];
+}
+
 // v178: Compute real terminal usage & capacity (ways - 1 outgoing terminals) for every configured distribution block (-XD)
 function analyzeDistBlocksCapacity(board) {
   const b = board || (typeof state !== 'undefined' ? state : {});
   const m = b.meta || {};
-  const dbs = Array.isArray(m.distBlocks) ? m.distBlocks : [];
+  const dbs = getEffectiveDistBlocks(b);
   if (dbs.length === 0) return [];
 
   const rcdGroups = Array.isArray(b.rcdGroups) ? b.rcdGroups : [];

@@ -372,7 +372,8 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
 
   const topOff = isFirstSheet && state.meta.hasTransferSwitch ? 64 : 0;
   const _validRcdIdsSld = new Set(state.rcdGroups.map(r => r.id));
-  const hasMainDbOnSheet = isFirstSheet && Array.isArray(state.meta.distBlocks) && state.meta.distBlocks.some(db => !db.after || db.after === 'main' || !_validRcdIdsSld.has(db.after));
+  const _effDbsSld = typeof getEffectiveDistBlocks === 'function' ? getEffectiveDistBlocks(state) : (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []);
+  const hasMainDbOnSheet = isFirstSheet && _effDbsSld.some(db => !db.after || db.after === 'main' || !_validRcdIdsSld.has(db.after));
   const mainRcdOff = (isFirstSheet && state.meta.hasMainRcd ? 76 : 0) + (hasMainDbOnSheet ? 34 : 0);
   const contYOff = isFirstSheet ? 0 : -82; // Continuation sheets start cleanly at main busbar without empty top gap
   const hasAnySeriesRcd = state.circuits.some(c => c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd);
@@ -641,7 +642,7 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     }
 
     // Trunk from main breaker bottom down to optional Main Selective RCD, optional Distribution Block (-XD1), and main distribution bus
-    const mainDbs = (Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : []).filter((db) => {
+    const mainDbs = _effDbsSld.filter((db) => {
       const validRcdIds = new Set(state.rcdGroups.map(r => r.id));
       return !db.after || db.after === 'main' || !validRcdIds.has(db.after);
     });
