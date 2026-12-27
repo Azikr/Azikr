@@ -882,15 +882,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
       parts.push(`</g>`);
     }
-    // v186: When Main RCD (-F0) exists without -XD1 and feeds direct MCBs (!rcdGroupId) on upper rows (Row 2+),
-    // route a clean 3P/1P feeder from -F0 bottom -> left vertical duct -> bottom of upper-row direct MCB Comb Busbar!
+    // v186/v187: When Main RCD (-F0) exists without -XD1 and feeds direct MCBs (!rcdGroupId) on upper rows (Row 2+),
+    // chain cleanly from the rightmost matching phase poles of Row 1's Comb Busbar (never double-wiring -F0 or crossing -Q0 incoming supply!)
+    // up the right vertical duct into the matching phase poles of each upper row's direct MCB Comb Busbar!
     const mainF0 = (!mainXd && row0 && row0.items) ? row0.items.find(it => it.itemKey === 'main-rcd' && it.role === 'rcd') : null;
     if (mainF0) {
       const upperDirectMcbRows = [];
       for (let r = 1; r < layout.rows.length; r++) {
         const rr = layout.rows[r];
         const directMcbs = (rr && rr.items) ? rr.items.filter(it => it.role === 'mcb' && !it.rcdGroupId) : [];
-        if (directMcbs.length > 0) upperDirectMcbRows.push({ r, firstMcb: directMcbs[0], totalMods: directMcbs.reduce((s, c) => s + c.width, 0) });
+        if (directMcbs.length > 0) upperDirectMcbRows.push({ r, mcbs: directMcbs });
       }
       if (upperDirectMcbRows.length > 0) {
         const is3PF0 = m.systemType === '3P' && mainF0.width >= 3;
@@ -898,38 +899,62 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const visRow0 = layout.rows.length - 1;
         const row0TopY = HEADER_H + TOP_N_H + visRow0 * ROW_TOTAL_H;
         const ry0 = row0TopY + WIRE_TOP_H;
-        const f0Vc = layout.rtl ? (layout.cols - mainF0.startSlot - mainF0.width) : mainF0.startSlot;
-        const f0Bx = railX0 + f0Vc * MOD_W;
         const rBend = 5.5;
         const maxUp = upperDirectMcbRows[upperDirectMcbRows.length - 1];
 
+        // Helper: find rightmost pole X for each phase across a list of MCBs
+        const rightmostPhaseX = (mcbList, fallbackItem) => {
+          const map = {};
+          mcbList.forEach(cm => {
+            const vc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
+            const bxC = railX0 + vc * MOD_W;
+            const isNLast = (cm.width === 4) || (cm.width === 2);
+            for (let cp = 0; cp < cm.width; cp++) {
+              const pk = polePhaseKey(cm, cp, isNLast && cp === cm.width - 1, is3PF0);
+              if (pk !== 'N') map[pk] = bxC + cp * MOD_W + MOD_W / 2;
+            }
+          });
+          if (fallbackItem) {
+            const fVc = layout.rtl ? (layout.cols - fallbackItem.startSlot - fallbackItem.width) : fallbackItem.startSlot;
+            const fBx = railX0 + fVc * MOD_W;
+            f0Phases.forEach((pk, p) => {
+              if (map[pk] === undefined) map[pk] = fBx + p * MOD_W + MOD_W / 2;
+            });
+          }
+          return map;
+        };
+
+        const row0DirectMcbs = (row0.items || []).filter(it => it.role === 'mcb' && !it.rcdGroupId);
+        const srcPhaseX = rightmostPhaseX(row0DirectMcbs, mainF0);
+        const maxDstPhaseX = rightmostPhaseX(maxUp.mcbs, null);
+
         parts.push(`<g filter="url(#wireShadow)">`);
         f0Phases.forEach((pk, p) => {
-          const srcX = f0Bx + p * MOD_W + MOD_W / 2;
-          // Strictly BELOW -Q0 incoming supply (+8..+19) and strictly ABOVE Row 0 label strip (+37)
-          const botLane0 = ry0 + BREAKER_H + 22 + p * 4.2;
-          const ductX = railX0 - 25 + p * 5.2;
+          const srcX = srcPhaseX[pk];
+          const maxDstX = maxDstPhaseX[pk];
+          if (srcX === undefined || maxDstX === undefined) return;
+          // Strictly BELOW -F0 blue N wire (+14.5) and strictly ABOVE Row 0 label strip (+37)
+          const botLane0 = ry0 + BREAKER_H + 20.5 + p * 4.5;
+          // Right vertical duct, neatly to the RIGHT of -XN0 blue N wire (+14)
+          const ductRightX = Math.min(svgW - 14, railX0 + railW + 21 + p * 4.8);
           const maxVis = (layout.rows.length - 1) - maxUp.r;
           const maxRy = HEADER_H + TOP_N_H + maxVis * ROW_TOTAL_H + WIRE_TOP_H;
-          const maxBotY = maxRy + BREAKER_H + 14 + p * 4.8;
-          const maxFirstVc = layout.rtl ? (layout.cols - maxUp.firstMcb.startSlot - maxUp.firstMcb.width) : maxUp.firstMcb.startSlot;
-          const maxTargetSlot = maxFirstVc + Math.min(p, Math.max(0, maxUp.totalMods - 1));
-          const maxDstX = railX0 + maxTargetSlot * MOD_W + MOD_W / 2;
+          const maxBotY = maxRy + BREAKER_H + 14.5 + p * 4.8;
 
-          // Continuous path: -F0 bottom -> sweep left below -Q0 -> up left duct -> curve right into bottom of upper-row direct MCBs
-          const f0RiserD = `M ${srcX} ${ry0 + BREAKER_H - 4} L ${srcX} ${botLane0 - rBend} C ${srcX} ${botLane0 - rBend * 0.35}, ${srcX - rBend * 0.35} ${botLane0}, ${srcX - rBend} ${botLane0} L ${ductX + rBend} ${botLane0} C ${ductX + rBend * 0.35} ${botLane0}, ${ductX} ${botLane0 - rBend * 0.35}, ${ductX} ${botLane0 - rBend} L ${ductX} ${maxBotY + rBend} C ${ductX} ${maxBotY + rBend * 0.35}, ${ductX + rBend * 0.35} ${maxBotY}, ${ductX + rBend} ${maxBotY} L ${maxDstX - rBend} ${maxBotY} C ${maxDstX - rBend * 0.35} ${maxBotY}, ${maxDstX} ${maxBotY - rBend * 0.35}, ${maxDstX} ${maxBotY - rBend} L ${maxDstX} ${maxRy + BREAKER_H - 4}`;
+          // Continuous path: Row 1 Comb Busbar right end -> right vertical duct -> Row N Comb Busbar right end (ZERO crossing over -Q0!)
+          const f0RiserD = `M ${srcX} ${ry0 + BREAKER_H - 4} L ${srcX} ${botLane0 - rBend} C ${srcX} ${botLane0 - rBend * 0.35}, ${srcX + rBend * 0.35} ${botLane0}, ${srcX + rBend} ${botLane0} L ${ductRightX - rBend} ${botLane0} C ${ductRightX - rBend * 0.35} ${botLane0}, ${ductRightX} ${botLane0 - rBend * 0.35}, ${ductRightX} ${botLane0 - rBend} L ${ductRightX} ${maxBotY + rBend} C ${ductRightX} ${maxBotY + rBend * 0.35}, ${ductRightX - rBend * 0.35} ${maxBotY}, ${ductRightX - rBend} ${maxBotY} L ${maxDstX + rBend} ${maxBotY} C ${maxDstX + rBend * 0.35} ${maxBotY}, ${maxDstX} ${maxBotY - rBend * 0.35}, ${maxDstX} ${maxBotY - rBend} L ${maxDstX} ${maxRy + BREAKER_H - 4}`;
           parts.push(renderPhaseWire(f0RiserD, pk, 2.35, true));
 
-          // Tap intermediate upper rows if there are 3+ rows of direct MCBs
+          // Tap any intermediate upper rows if 3+ rows of direct MCBs exist
           upperDirectMcbRows.forEach(entry => {
             if (entry.r === maxUp.r) return;
+            const eDstMap = rightmostPhaseX(entry.mcbs, null);
+            const eDstX = eDstMap[pk];
+            if (eDstX === undefined) return;
             const eVis = (layout.rows.length - 1) - entry.r;
             const eRy = HEADER_H + TOP_N_H + eVis * ROW_TOTAL_H + WIRE_TOP_H;
-            const eBotY = eRy + BREAKER_H + 14 + p * 4.8;
-            const eFirstVc = layout.rtl ? (layout.cols - entry.firstMcb.startSlot - entry.firstMcb.width) : entry.firstMcb.startSlot;
-            const eTargetSlot = eFirstVc + Math.min(p, Math.max(0, entry.totalMods - 1));
-            const eDstX = railX0 + eTargetSlot * MOD_W + MOD_W / 2;
-            const tapD = `M ${ductX} ${eBotY + rBend} C ${ductX} ${eBotY + rBend * 0.35}, ${ductX + rBend * 0.35} ${eBotY}, ${ductX + rBend} ${eBotY} L ${eDstX - rBend} ${eBotY} C ${eDstX - rBend * 0.35} ${eBotY}, ${eDstX} ${eBotY - rBend * 0.35}, ${eDstX} ${eBotY - rBend} L ${eDstX} ${eRy + BREAKER_H - 4}`;
+            const eBotY = eRy + BREAKER_H + 14.5 + p * 4.8;
+            const tapD = `M ${ductRightX} ${eBotY + rBend} C ${ductRightX} ${eBotY + rBend * 0.35}, ${ductRightX - rBend * 0.35} ${eBotY}, ${ductRightX - rBend} ${eBotY} L ${eDstX + rBend} ${eBotY} C ${eDstX + rBend * 0.35} ${eBotY}, ${eDstX} ${eBotY - rBend * 0.35}, ${eDstX} ${eBotY - rBend} L ${eDstX} ${eRy + BREAKER_H - 4}`;
             parts.push(renderPhaseWire(tapD, pk, 2.35, true));
           });
         });
