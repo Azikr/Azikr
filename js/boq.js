@@ -187,11 +187,14 @@ function buildPanelTerminalBarsSpec(targetBoard) {
   const directCircs = activeCircs.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId));
   const neutralBars = [];
 
+  const effDbs = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(b)
+    : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+  const hasMainDist = effDbs.some(db => !db.after || db.after === 'main' || !validRcdIds.has(db.after));
+
   const needMainN0 = rcdGroups.length === 0
-    || rcdGroups.length >= 2
     || directCircs.length > 0
-    || Boolean(m.hasSpd)
-    || Boolean(m.hasMeter);
+    || (!hasMainDist && (rcdGroups.length >= 2 || Boolean(m.hasSpd) || Boolean(m.hasMeter)));
 
   if (needMainN0) {
     const feeders = rcdGroups.length + directCircs.length + (m.hasSpd ? 1 : 0) + (m.hasMeter ? 1 : 0) + 1;

@@ -1349,7 +1349,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             }
             const endX = lsBx + Math.min(pIdx, lastSegIt.width - 1) * MOD_W + MOD_W / 2 - rTop;
             if (endX > startX) {
-              parts.push(renderPhaseWire(`M ${startX} ${topRailY[pk]} L ${endX} ${topRailY[pk]}`, pk, 3.6, false));
+              if (rIdx === 0 && firstSegIt.role === 'main' && pk === 'N' && !mainHasN) {
+                // v193: Incoming main Neutral rises continuously from bottom-left supply entry up beside -Q0 into -F0 TOP (no floating mid-air start!)
+                const nTurnX = railX0 - 5.5;
+                const nBotInY = botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 24.5);
+                const rN = 5.5;
+                const fullNPath = `M ${railX0 - 12} ${nBotInY} L ${nTurnX - rN} ${nBotInY} C ${nTurnX - rN * 0.35} ${nBotInY}, ${nTurnX} ${nBotInY - rN * 0.35}, ${nTurnX} ${nBotInY - rN} L ${nTurnX} ${topRailY[pk] + rN} C ${nTurnX} ${topRailY[pk] + rN * 0.35}, ${nTurnX + rN * 0.35} ${topRailY[pk]}, ${nTurnX + rN} ${topRailY[pk]} L ${endX} ${topRailY[pk]}`;
+                parts.push(renderPhaseWire(fullNPath, pk, 2.35, true));
+              } else {
+                parts.push(renderPhaseWire(`M ${startX} ${topRailY[pk]} L ${endX} ${topRailY[pk]}`, pk, 3.6, false));
+              }
             }
           });
         }
@@ -1646,8 +1655,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             if (!skipBot) {
               if (item.role === 'spd') {
                 if (isN) {
-                  const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${bY - rBot} C ${pcx} ${bY - rBot * 0.32}, ${pcx + rBot * 0.28} ${bY}, ${pcx + rBot + 4} ${bY}`;
-                  parts.push(renderPeWire(pePath, 4.0));
+                  // v193: SPD PE conductor connects continuously down to the -XPE earth bar (no floating stub!)
+                  const xpeBarTopY = HEADER_H + TOP_N_H + layout.rows.length * ROW_TOTAL_H + 24;
+                  const pePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${xpeBarTopY}`;
+                  parts.push(renderPeWire(pePath, 3.2));
                 }
               } else if (item.role === 'rcd' && isN) {
                 // v171/v184: RCD bottom Neutral (N) conductor runs in its own spaced lane between Comb Busbar and label strip -> right side duct -> Neutral bar (-XN1, -XN2...)
@@ -1872,8 +1883,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const leftX = bx + 8;
         const isWide = item.width >= 3;
         parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5" fill="#2563eb"/>`);
-        parts.push(`<text x="${leftX}" y="${ry + 39}" fill="#1e293b" font-size="8.2" font-weight="800" font-family="monospace">${esc(item.code)} • ${esc(item.rating)}</text>`);
-        parts.push(`<text x="${bx + bw - 8}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="7" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
+        parts.push(`<text x="${isWide ? leftX : (bx + 4.5)}" y="${ry + 39}" fill="#1e293b" font-size="${isWide ? '8.2' : '6.4'}" font-weight="800" font-family="monospace">${esc(item.code)}${isWide ? ' • ' : ' '}${esc(item.rating)}</text>`);
+        parts.push(`<text x="${bx + bw - (isWide ? 8 : 4.5)}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="${isWide ? '7' : '5.6'}" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
 
         // Hager blue pill TEST button
         const tbX = isWide ? (bx + bw - 74) : (bx + 10);
@@ -1918,15 +1929,20 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (hasBlueStripe) {
           // Crisp Hager horizontal blue accent stripe on Main & Multi-pole breakers
           parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="4.5" fill="#2563eb"/>`);
-          const shortSub = item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub;
-          parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1e293b" font-size="7.6" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
-          if (item.width >= 2) {
+          if (item.width === 1) {
+            const shortMainRating = String(item.rating || '').replace(/^1P\s*/i, '');
+            parts.push(`<text x="${midX}" y="${ry + 39}" text-anchor="middle" fill="#1e293b" font-size="6.4" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(shortMainRating)}</text>`);
+            parts.push(`<rect x="${midX - 13}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+            parts.push(`<text x="${midX}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.3" font-weight="700" font-family="monospace">${kaNum}</text>`);
+          } else {
+            const shortSub = item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub;
+            parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1e293b" font-size="7.6" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
             parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${esc(shortSub)}</text>`);
+            // Crisp subtle IEC [10000] / [6000] rating below blue stripe
+            parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+            parts.push(`<text x="${bx + 19}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
+            parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
           }
-          // Crisp subtle IEC [10000] / [6000] rating below blue stripe
-          parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
-          parts.push(`<text x="${bx + 19}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
-          parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
         } else {
           // Clean Crisp White Hager 1P MCB
           parts.push(`<circle cx="${bx + bw - 6.5}" cy="${ry + 35}" r="2.3" fill="${item.accent}"/>`);
@@ -1979,7 +1995,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       // Under-Rail Hebrew Sticker Strip (aligned 1:1 with module!)
       if (ui.panelShowLabels) {
         const ly = ry + BREAKER_H + WIRE_BOT_H + 3;
-        const maxChars = item.width === 1 ? 7 : (item.width === 2 ? 14 : 22);
+        const maxChars = item.width === 1 ? 7 : (item.width === 2 ? 11 : 22);
         const words = String(item.label || '').split(/\s+/);
         let line1 = '', line2 = '';
         words.forEach(w => {
@@ -1990,12 +2006,13 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (line2) line2 = trunc(line2, maxChars);
 
         const pFs = (typeof window !== 'undefined' && typeof window._sldFontScale === 'number' && isFinite(window._sldFontScale)) ? window._sldFontScale : 1;
-        const codeTitle = `${item.code} ${item.rating}`;
+        const compactRating = (item.width === 1 && item.role === 'main') ? String(item.rating || '').replace(/^1P\s*/i, '') : item.rating;
+        const codeTitle = `${item.code} ${compactRating}`;
         const baseCodeFs = (item.width === 1 && codeTitle.length > 7) ? 6.0 : (item.width === 1 ? 6.6 : 8.2);
         const fsCode = (baseCodeFs * pFs).toFixed(2);
-        const fsL1 = ((item.width === 1 ? 6.6 : 8.0) * pFs).toFixed(2);
-        const fsL2 = ((item.width === 1 ? 6.4 : 7.8) * pFs).toFixed(2);
-        const fsSingle = ((item.width === 1 ? 6.8 : 8.2) * pFs).toFixed(2);
+        const fsL1 = ((item.width === 1 ? 6.6 : (item.width === 2 ? 7.4 : 8.0)) * pFs).toFixed(2);
+        const fsL2 = ((item.width === 1 ? 6.4 : (item.width === 2 ? 7.2 : 7.8)) * pFs).toFixed(2);
+        const fsSingle = ((item.width === 1 ? 6.8 : (item.width === 2 ? 7.6 : 8.2)) * pFs).toFixed(2);
         parts.push(`<g class="svg-clickable" data-kind="${esc(item.kind)}" data-id="${esc(item.id || '')}" data-field-sticker-cid="${esc(item.kind === 'circuit' ? (item.id || '') : '')}" style="cursor:pointer;">`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="${LABEL_H - 5}" rx="3" fill="${item.fieldDone ? '#f0fdf4' : '#ffffff'}" stroke="${item.fieldDone ? '#16a34a' : '#cbd5e1'}" stroke-width="${item.fieldDone ? '1.15' : '0.95'}"/>`);
         parts.push(`<rect x="${bx + 1}" y="${ly}" width="${bw - 2}" height="3.5" rx="1.2" fill="${item.accent}"/>`);
@@ -2016,10 +2033,24 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
     });
 
-    // v165/v183: Photorealistic 3D Insulated Comb Busbar (פס גישור פינים / מזלג)
-    // Spans directly from RCD bottom L1/L2/L3 (skipping N pole cleanly for blue N wire) across all child MCBs, plus standalone 2+ module MCB runs
+    // v165/v183/v193: Photorealistic 3D Insulated Comb Busbar (פס גישור פינים / מזלג)
+    // Spans directly from RCD bottom L1/L2/L3 (skipping RCD N and any 2P MCB N pole cleanly), matching exact MCB phase colors!
     const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
+    let lastCombEndCol = -1;
     if (combCfg.enabled && row.items.length > 0) {
+      // Build visual-column -> actual pole phase & neutral map for exact phase indicator alignment
+      const colPoleMap = new Map();
+      const phaseColorHex = { L1: '#854d0e', L2: '#ea580c', L3: '#1c1917', N: '#2563eb' };
+      row.items.forEach(it => {
+        const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+        const isNLast = (it.width === 4) || (it.width === 2 && (it.role === 'rcd' || it.role === 'rcbo' || it.role === 'spd' || it.role === 'main' || it.role === 'mcb' || it.role === 'relay'));
+        for (let p = 0; p < it.width; p++) {
+          const isN = isNLast && p === it.width - 1;
+          const phKey = polePhaseKey(it, p, isN, is3PBoard);
+          colPoleMap.set(vc + p, { isN, phKey });
+        }
+      });
+
       const mcbRuns = [];
       let curRun = null;
       row.items.forEach(it => {
@@ -2053,6 +2084,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         : (combCfg.poles === 4 ? ['#854d0e', '#ea580c', '#1c1917', '#2563eb'] : ['#854d0e', '#ea580c', '#1c1917']);
 
       allCombRuns.forEach(run => {
+        lastCombEndCol = Math.max(lastCombEndCol, run.endCol);
         const spanMods = run.endCol - run.startCol;
         const barX = railX0 + run.startCol * MOD_W + 2;
         const barW = spanMods * MOD_W - 4;
@@ -2062,16 +2094,15 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const skipCol = typeof run.skipCol === 'number' ? run.skipCol : -1;
 
         parts.push(`<g class="comb-busbar" pointer-events="none">`);
-        // Copper pins or forks rising UP from bottom insulated shroud into each phase terminal screw (skips RCD N pole!)
+        // Copper pins or forks rising UP from bottom insulated shroud into each phase terminal screw (skips RCD N & any 2P MCB N pole!)
         for (let k = 0; k < spanMods; k++) {
           const col = run.startCol + k;
-          if (col === skipCol) continue;
+          const cInfo = colPoleMap.get(col);
+          if (col === skipCol || (cInfo && cInfo.isN && combCfg.poles !== 4)) continue;
           const pinX = railX0 + col * MOD_W + MOD_W / 2;
           if (combCfg.type === 'fork') {
-            // U-shaped copper fork prong rising upward into bottom terminal
             parts.push(`<path d="M ${pinX - 3.6} ${barY + 0.5} L ${pinX - 3.6} ${screwY} L ${pinX - 1.6} ${screwY} L ${pinX - 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY} L ${pinX + 3.6} ${screwY} L ${pinX + 3.6} ${barY + 0.5} Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
           } else {
-            // Solid rectangular copper pin prong rising upward into bottom terminal
             parts.push(`<rect x="${pinX - 2.2}" y="${screwY}" width="4.4" height="${(barY + 0.5) - screwY}" rx="0.9" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
             parts.push(`<rect x="${pinX - 1.1}" y="${screwY + 1}" width="1.2" height="${Math.max(2, barY - screwY - 1)}" fill="#fde68a" opacity="0.65"/>`);
           }
@@ -2082,18 +2113,18 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         // Dark-gray protective End Caps (מכסי קצה) on both ends
         parts.push(`<rect x="${barX - 1.5}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
         parts.push(`<rect x="${barX + barW - 4}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
-        // Phase color indicators per module slot on the insulated shroud (skipping RCD N pole with a clean N pass-through clearance!)
+        // Phase color indicators per module slot — matches ACTUAL MCB phase color, with recessed N clearance on Neutral poles!
         for (let k = 0; k < spanMods; k++) {
           const col = run.startCol + k;
           const dotX = railX0 + col * MOD_W + MOD_W / 2;
-          if (col === skipCol) {
-            // Clean recessed Neutral pass-through window so the blue N wire drops freely behind/past the busbar
+          const cInfo = colPoleMap.get(col);
+          if (col === skipCol || (cInfo && cInfo.isN && combCfg.poles !== 4)) {
             parts.push(`<rect x="${dotX - 6}" y="${barY + 1.2}" width="12" height="${barH - 2.4}" rx="1.4" fill="#eff6ff" stroke="#2563eb" stroke-width="0.7" stroke-dasharray="1.5,1"/>`);
             parts.push(`<text x="${dotX}" y="${barY + 7.4}" text-anchor="middle" fill="#1d4ed8" font-size="6.2" font-weight="800" font-family="monospace">N</text>`);
             continue;
           }
           const phaseIdx = (skipCol >= 0 && col > skipCol) ? (k - 1) : k;
-          const pCol = combPhaseCols[phaseIdx % combPhaseCols.length];
+          const pCol = (cInfo && phaseColorHex[cInfo.phKey]) ? phaseColorHex[cInfo.phKey] : combPhaseCols[phaseIdx % combPhaseCols.length];
           parts.push(`<rect x="${dotX - 4.5}" y="${barY + 3.2}" width="9" height="3.8" rx="1" fill="${pCol}" opacity="0.88"/>`);
         }
         // Subtle laser-etched spec badge (centered over child MCB segment when RCD N pole is skipped, so N notch stays 100% visible)
@@ -2109,8 +2140,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
     }
 
-    // Open Hager Volta DIN Rail Vacant Slots + Authentic Yellow Safety Caps (only on up to 2 adjacent busbar prongs!)
-    const lastOccSlot = occupied.lastIndexOf(true);
+    // Open Hager Volta DIN Rail Vacant Slots + Authentic Yellow Safety Caps (ONLY on up to 2 spare slots right next to an active Comb Busbar!)
     for (let s = 0; s < layout.cols; s++) {
       if (occupied[s]) continue;
       const visualCol = layout.rtl ? (layout.cols - 1 - s) : s;
@@ -2120,8 +2150,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       parts.push(`<rect x="${sx + 1.5}" y="${ry + 28}" width="${MOD_W - 3}" height="106" rx="2" fill="#ffffff" fill-opacity="0.12" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="0.6" stroke-dasharray="2.5,2.5"/>`);
       parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 73}" text-anchor="middle" fill="#94a3b8" font-size="12.5" font-weight="600">+</text>`);
       parts.push(`<text x="${sx + MOD_W / 2}" y="${ry + 86}" text-anchor="middle" fill="#94a3b8" font-size="7">פנוי</text>`);
-      // Authentic Hager yellow comb-busbar touch-protection cap ONLY on the 2 adjacent exposed prongs next to the last breaker!
-      if (showWires && lastOccSlot >= 0 && s > lastOccSlot && s <= lastOccSlot + 2) {
+      // v193: Authentic Hager yellow comb-busbar touch-protection cap ONLY immediately after an active Comb Busbar (NEVER next to -XD1 or on rows without a Comb Busbar!)
+      if (showWires && lastCombEndCol > 0 && visualCol >= lastCombEndCol && visualCol < lastCombEndCol + 2) {
         const capMidX = sx + MOD_W / 2;
         parts.push(`<g filter="url(#railShadow)">`);
         parts.push(`<rect x="${sx + 4}" y="${ry + 126}" width="${MOD_W - 8}" height="16" rx="2.2" fill="url(#qcYellow)" stroke="#a16207" stroke-width="0.8"/>`);
@@ -2206,7 +2236,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal)
   const thP = (analysis && analysis.thermal) || calculatePanelThermal(analysis ? analysis.maxPhaseDemand : 0, analysis ? analysis.totalKw : 0);
   const fy = svgH - 11;
-  parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="end" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה ${esc(m.rev)} • ${esc(m.date)} • פיזור חום ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W • פסי אפס: ${termSpec.neutralBars.length} • מומלץ: ${layout.recSize}M</text>`);
+  parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="start" direction="rtl" unicode-bidi="isolate" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה &#x2066;${esc(m.rev)}&#x2069; • &#x2066;${esc(m.date)}&#x2069; • פיזור חום &#x2066;ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W&#x2069; • פסי אפס: &#x2066;${termSpec.neutralBars.length}&#x2069; • מומלץ: &#x2066;${layout.recSize}M&#x2069;</text>`);
   parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">RazCAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
   parts.push(`</svg>`);
   return parts.join('');
