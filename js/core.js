@@ -89,7 +89,7 @@ function createEmptyBoard() {
       phaseRelaySpec: '3P U</U>',
       hasMeter: false,
       distBlocks: [],
-      combBusbar: 'none',
+      combBusbar: 'auto',
       combBusbarType: 'pin'
     },
     rcdGroups: [],
@@ -202,10 +202,10 @@ function analyzeDistBlocksCapacity(board) {
   return allEntries;
 }
 
-// v165: Comb Busbar (פס גישור פינים / מזלג) helper
+// v165/v183: Comb Busbar (פס גישור פינים / מזלג) helper — defaults to 'auto' when unset
 function getEffectiveCombBusbar(meta) {
   const m = meta || (typeof state !== 'undefined' && state.meta) || {};
-  const mode = m.combBusbar || 'none';
+  const mode = m.combBusbar === undefined ? 'auto' : (m.combBusbar || 'none');
   if (mode === 'none') return { enabled: false, mode: 'none', poles: 0, type: 'pin', amps: 63, typeHeb: 'פינים', label: '' };
   const poles = mode === 'auto' ? (m.systemType === '1P' ? 1 : 3) : (mode === '1P' ? 1 : (mode === '4P' ? 4 : 3));
   const type = m.combBusbarType === 'fork' ? 'fork' : 'pin';
@@ -949,7 +949,7 @@ function addSubPanel(parentBoardIdOverride) {
         hasPhaseRelay: false,
         hasMeter: false,
         distBlocks: [],
-        combBusbar: 'none',
+        combBusbar: 'auto',
         combBusbarType: 'pin'
       },
       rcdGroups: [{ id: subRcdId, name: isSubSub ? 'פחת תת-לוח' : 'פחת לוח משנה', poles: is3P ? '4P' : '2P', amps: 40, ma: 30, type: 'A' }],

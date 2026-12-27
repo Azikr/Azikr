@@ -905,6 +905,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     const handledTopKeys = new Set();
     const handledBotKeys = new Set();
     const handledRcdPhaseBotKeys = new Set();
+    const rcdCombRuns = [];
+    const rcdCombCoveredMcbKeys = new Set();
+    const rcdCombCoveredRcdKeys = new Set();
     if (showWires && row.items.length > 0) {
       for (let i = 0; i < row.items.length; i++) {
         const it = row.items[i];
@@ -921,6 +924,32 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             if (prev.role === 'rcd') handledBotKeys.add(prev.itemKey);
           }
         }
+      }
+    }
+    // v183: Direct RCD-to-MCB Comb Busbar runs (spans RCD L1/L2/L3, skips RCD N pole cleanly, continues across child MCBs)
+    if (combCfgRow.enabled && row.items.length > 0) {
+      for (let i = 0; i < row.items.length; i++) {
+        const rcdIt = row.items[i];
+        if (rcdIt.role !== 'rcd' || rcdIt.kind !== 'rcd' || !rcdIt.id || handledBotKeys.has(rcdIt.itemKey)) continue;
+        const childMcbs = [];
+        for (let j = i + 1; j < row.items.length; j++) {
+          if (row.items[j].role === 'mcb' && row.items[j].rcdGroupId === rcdIt.id) childMcbs.push(row.items[j]);
+          else break;
+        }
+        if (childMcbs.length === 0) continue;
+        const rcdVc = layout.rtl ? (layout.cols - rcdIt.startSlot - rcdIt.width) : rcdIt.startSlot;
+        const rcdIsNeutralLast = (rcdIt.width === 4) || (rcdIt.width === 2);
+        const skipCol = rcdIsNeutralLast ? (rcdVc + rcdIt.width - 1) : -1;
+        let startCol = rcdVc;
+        let endCol = rcdVc + rcdIt.width;
+        childMcbs.forEach(cm => {
+          const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
+          startCol = Math.min(startCol, cmVc);
+          endCol = Math.max(endCol, cmVc + cm.width);
+          rcdCombCoveredMcbKeys.add(cm.itemKey);
+        });
+        rcdCombCoveredRcdKeys.add(rcdIt.itemKey);
+        rcdCombRuns.push({ startCol, endCol, skipCol, rcdGroupId: rcdIt.id, rcdCode: rcdIt.code });
       }
     }
 
@@ -1063,10 +1092,15 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
       });
 
-      // v169/v174: Per-RCD isolated bottom output buses — ONLY regular RCDs feed ONLY their OWN child MCBs (rcdGroupId === rcdIt.id)!
+      // v169/v174/v183: Per-RCD isolated bottom output buses — ONLY regular RCDs feed ONLY their OWN child MCBs (rcdGroupId === rcdIt.id)!
       for (let i = 0; i < row.items.length; i++) {
         const rcdIt = row.items[i];
         if (rcdIt.role !== 'rcd' || rcdIt.kind !== 'rcd' || !rcdIt.id || handledBotKeys.has(rcdIt.itemKey)) continue;
+        // v183: When direct RCD-to-MCB Comb Busbar is active for this RCD, L1/L2/L3 are bridged directly by the Comb Busbar — zero bottom phase jumper wires!
+        if (rcdCombCoveredRcdKeys.has(rcdIt.itemKey)) {
+          handledRcdPhaseBotKeys.add(rcdIt.itemKey);
+          continue;
+        }
         // Collect immediately following child MCBs that ACTUALLY belong to this RCD (never feed another RCD's MCBs!)
         const childMcbs = [];
         for (let j = i + 1; j < row.items.length; j++) {
@@ -1080,12 +1114,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
         if (childMcbs.length > 0) {
           handledRcdPhaseBotKeys.add(rcdIt.itemKey);
-          const firstChild = childMcbs[0];
-          const fcVc = layout.rtl ? (layout.cols - firstChild.startSlot - firstChild.width) : firstChild.startSlot;
-          const totalChildMods = childMcbs.reduce((s, c) => s + c.width, 0);
-
-          // Map each phase to its first & last matching child MCB pole X
-          const firstPoleXByPhase = {};
+          // Map each phase to its rightmost matching child MCB pole X
           const maxPoleXByPhase = {};
           childMcbs.forEach(cm => {
             const cmVc = layout.rtl ? (layout.cols - cm.startSlot - cm.width) : cm.startSlot;
@@ -1094,7 +1123,6 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             for (let cp = 0; cp < cm.width; cp++) {
               const cpKey = polePhaseKey(cm, cp, cmIsNLast && cp === cm.width - 1, is3PBoard);
               const px = cmBx + cp * MOD_W + MOD_W / 2;
-              if (firstPoleXByPhase[cpKey] === undefined) firstPoleXByPhase[cpKey] = px;
               maxPoleXByPhase[cpKey] = Math.max(maxPoleXByPhase[cpKey] || 0, px);
             }
           });
@@ -1103,24 +1131,12 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const spcx = rcdBx + p * MOD_W + MOD_W / 2;
             const phKey = polePhaseKey(rcdIt, p, false, is3PBoard);
             const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
-
-            if (combCfgRow.enabled && totalChildMods >= 2) {
-              // Feed directly from RCD bottom pole -> matching child MCB pole under Comb Busbar (NEVER short 2 phases into 1 slot!)
-              const matchedX = firstPoleXByPhase[phKey];
-              const fallbackSlot = p < totalChildMods ? (fcVc + p) : -1;
-              const tpcx = matchedX !== undefined ? matchedX : (fallbackSlot >= 0 ? (railX0 + fallbackSlot * MOD_W + MOD_W / 2) : 0);
-              if (tpcx > spcx + rBot) {
-                const feedPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${tpcx - rBot} ${bY} C ${tpcx - rBot * 0.28} ${bY}, ${tpcx} ${bY - rBot * 0.32}, ${tpcx} ${bY - rBot} L ${tpcx} ${ry + BREAKER_H - 4}`;
-                parts.push(renderPhaseWire(feedPath, phKey, 3.8, true));
-              }
-            } else {
-              // Wire jumpers: run strictly from this RCD's pole to the EXACT rightmost child MCB pole using this phase (ZERO dead ends!)
-              const maxPoleX = maxPoleXByPhase[phKey] || 0;
-              if (maxPoleX > spcx + rBot) {
-                const endX = maxPoleX - rBot;
-                const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${endX} ${bY}`;
-                parts.push(renderPhaseWire(runPath, phKey, 3.8, true));
-              }
+            // Wire jumpers (when combBusbar === 'none'): run strictly from this RCD's pole to the EXACT rightmost child MCB pole using this phase
+            const maxPoleX = maxPoleXByPhase[phKey] || 0;
+            if (maxPoleX > spcx + rBot) {
+              const endX = maxPoleX - rBot;
+              const runPath = `M ${spcx} ${ry + BREAKER_H - 4} L ${spcx} ${bY - rBot} C ${spcx} ${bY - rBot * 0.32}, ${spcx + rBot * 0.28} ${bY}, ${spcx + rBot} ${bY} L ${endX} ${bY}`;
+              parts.push(renderPhaseWire(runPath, phKey, 3.8, true));
             }
           }
         }
@@ -1237,8 +1253,8 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       parts.push(`</g>`);
     }
 
-    // Pre-compute exact MCB keys covered by a 2+ module Comb Busbar so standalone 1-module MCBs still get bottom feed wires!
-    const combCoveredKeys = new Set();
+    // Pre-compute exact MCB keys covered by a Comb Busbar (either direct RCD-to-MCB busbar or 2+ module direct MCB run)
+    const combCoveredKeys = new Set(rcdCombCoveredMcbKeys);
     if (showWires && combCfgRow.enabled && row.items.length > 0) {
       let runItems = [];
       let runMods = 0;
@@ -1248,7 +1264,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         runItems = []; runMods = 0; runGrp = null;
       };
       row.items.forEach(it => {
-        if (it.role === 'mcb') {
+        if (it.role === 'mcb' && !rcdCombCoveredMcbKeys.has(it.itemKey)) {
           const gKey = it.rcdGroupId || '__direct__';
           if (runGrp !== null && runGrp !== gKey) flushRun();
           runGrp = gKey;
@@ -1724,24 +1740,25 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
     });
 
-    // v165: Photorealistic 3D Insulated Comb Busbar (פס גישור פינים / מזלג) across contiguous MCB runs on this DIN row
+    // v165/v183: Photorealistic 3D Insulated Comb Busbar (פס גישור פינים / מזלג)
+    // Spans directly from RCD bottom L1/L2/L3 (skipping N pole cleanly for blue N wire) across all child MCBs, plus standalone 2+ module MCB runs
     const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
     if (combCfg.enabled && row.items.length > 0) {
       const mcbRuns = [];
       let curRun = null;
       row.items.forEach(it => {
-        if (it.role === 'mcb') {
+        if (it.role === 'mcb' && !rcdCombCoveredMcbKeys.has(it.itemKey)) {
           const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
           const grpKey = it.rcdGroupId || '__direct__';
           if (!curRun) {
-            curRun = { startCol: vc, endCol: vc + it.width, rcdGroupId: grpKey };
+            curRun = { startCol: vc, endCol: vc + it.width, skipCol: -1, rcdGroupId: grpKey };
           } else if (curRun.rcdGroupId === grpKey && vc === curRun.endCol) {
             curRun.endCol = vc + it.width;
           } else if (curRun.rcdGroupId === grpKey && vc + it.width === curRun.startCol) {
             curRun.startCol = vc;
           } else {
             mcbRuns.push(curRun);
-            curRun = { startCol: vc, endCol: vc + it.width, rcdGroupId: grpKey };
+            curRun = { startCol: vc, endCol: vc + it.width, skipCol: -1, rcdGroupId: grpKey };
           }
         } else if (curRun) {
           mcbRuns.push(curRun);
@@ -1750,22 +1767,30 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
       if (curRun) mcbRuns.push(curRun);
 
+      const allCombRuns = [
+        ...rcdCombRuns,
+        ...mcbRuns.filter(run => (run.endCol - run.startCol) >= 2)
+      ];
+
       const combPhaseCols = combCfg.poles === 1
         ? ['#854d0e']
         : (combCfg.poles === 4 ? ['#854d0e', '#ea580c', '#1c1917', '#2563eb'] : ['#854d0e', '#ea580c', '#1c1917']);
 
-      mcbRuns.filter(run => (run.endCol - run.startCol) >= 2).forEach(run => {
+      allCombRuns.forEach(run => {
         const spanMods = run.endCol - run.startCol;
         const barX = railX0 + run.startCol * MOD_W + 2;
         const barW = spanMods * MOD_W - 4;
         const barY = ry + BREAKER_H - 4;
         const barH = 10.5;
         const screwY = ry + 139.5;
+        const skipCol = typeof run.skipCol === 'number' ? run.skipCol : -1;
 
         parts.push(`<g class="comb-busbar" pointer-events="none">`);
-        // Copper pins or forks rising UP from bottom insulated shroud into each MCB's bottom terminal screw
+        // Copper pins or forks rising UP from bottom insulated shroud into each phase terminal screw (skips RCD N pole!)
         for (let k = 0; k < spanMods; k++) {
-          const pinX = railX0 + (run.startCol + k) * MOD_W + MOD_W / 2;
+          const col = run.startCol + k;
+          if (col === skipCol) continue;
+          const pinX = railX0 + col * MOD_W + MOD_W / 2;
           if (combCfg.type === 'fork') {
             // U-shaped copper fork prong rising upward into bottom terminal
             parts.push(`<path d="M ${pinX - 3.6} ${barY + 0.5} L ${pinX - 3.6} ${screwY} L ${pinX - 1.6} ${screwY} L ${pinX - 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY + 5.2} L ${pinX + 1.6} ${screwY} L ${pinX + 3.6} ${screwY} L ${pinX + 3.6} ${barY + 0.5} Z" fill="#d97706" stroke="#92400e" stroke-width="0.6"/>`);
@@ -1781,18 +1806,28 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         // Dark-gray protective End Caps (מכסי קצה) on both ends
         parts.push(`<rect x="${barX - 1.5}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
         parts.push(`<rect x="${barX + barW - 4}" y="${barY - 0.5}" width="5.5" height="${barH + 1}" rx="1.4" fill="#64748b" stroke="#334155" stroke-width="0.65"/>`);
-        // Phase color indicators per module slot on the insulated shroud
+        // Phase color indicators per module slot on the insulated shroud (skipping RCD N pole with a clean N pass-through clearance!)
         for (let k = 0; k < spanMods; k++) {
-          const dotX = railX0 + (run.startCol + k) * MOD_W + MOD_W / 2;
-          const pCol = combPhaseCols[k % combPhaseCols.length];
+          const col = run.startCol + k;
+          const dotX = railX0 + col * MOD_W + MOD_W / 2;
+          if (col === skipCol) {
+            // Clean recessed Neutral pass-through window so the blue N wire drops freely behind/past the busbar
+            parts.push(`<rect x="${dotX - 6}" y="${barY + 1.2}" width="12" height="${barH - 2.4}" rx="1.4" fill="#eff6ff" stroke="#2563eb" stroke-width="0.7" stroke-dasharray="1.5,1"/>`);
+            parts.push(`<text x="${dotX}" y="${barY + 7.4}" text-anchor="middle" fill="#1d4ed8" font-size="6.2" font-weight="800" font-family="monospace">N</text>`);
+            continue;
+          }
+          const phaseIdx = (skipCol >= 0 && col > skipCol) ? (k - 1) : k;
+          const pCol = combPhaseCols[phaseIdx % combPhaseCols.length];
           parts.push(`<rect x="${dotX - 4.5}" y="${barY + 3.2}" width="9" height="3.8" rx="1" fill="${pCol}" opacity="0.88"/>`);
         }
-        // Subtle laser-etched spec badge when wide enough
-        if (barW >= 110) {
-          const tagW = 68;
-          const tagX = barX + (barW - tagW) / 2;
+        // Subtle laser-etched spec badge (centered over child MCB segment when RCD N pole is skipped, so N notch stays 100% visible)
+        const badgeStartX = skipCol >= 0 ? (railX0 + (skipCol + 1) * MOD_W + 2) : barX;
+        const badgeAvailW = (barX + barW) - badgeStartX;
+        if (badgeAvailW >= 82) {
+          const tagW = Math.min(68, badgeAvailW - 10);
+          const tagX = badgeStartX + (badgeAvailW - tagW) / 2;
           parts.push(`<rect x="${tagX}" y="${barY + 1.4}" width="${tagW}" height="7.6" rx="1.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.5"/>`);
-          parts.push(`<text x="${tagX + tagW / 2}" y="${barY + 7.1}" text-anchor="middle" fill="#1e293b" font-size="5.8" font-weight="800" font-family="monospace">${combCfg.poles}P ${combCfg.amps}A ${combCfg.type === 'fork' ? 'FORK' : 'PIN'}</text>`);
+          parts.push(`<text x="${tagX + tagW / 2}" y="${barY + 7.1}" text-anchor="middle" fill="#1e293b" font-size="5.6" font-weight="800" font-family="monospace">${combCfg.poles}P ${combCfg.amps}A ${combCfg.type === 'fork' ? 'FORK' : 'PIN'}</text>`);
         }
         parts.push(`</g>`);
       });
