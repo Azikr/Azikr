@@ -1101,22 +1101,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
       if (curSeg.length > 0) topSegments.push(curSeg);
 
-      // v170: Helper — Star-wired thin dedicated feeders (L1,L2,L3,N) directly from -XD to EACH downstream RCD/supply device!
+      // v170/v188: Helper — Star-wired thin dedicated feeders (L1,L2,L3,N) directly from -XD to EACH downstream RCD/supply device on this row!
+      // Upper rows are already fed by the continuous left-duct vertical riser — NEVER draw dangling open stubs!
       const drawXdTopToDownstreamRcds = (db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw) => {
         const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
-        if (downstreamTopItems.length === 0 && !hasUpperActiveRows) return;
-
-        // If no downstream RCDs on this row (only upper rows), route clean outgoing stub upward/right
-        if (downstreamTopItems.length === 0) {
-          for (let p = 0; p < wireCols; p++) {
-            const phKey = dbPoles[p];
-            const dcx = outColX[phKey];
-            const tY = topRailY[phKey] !== undefined ? topRailY[phKey] : topRailY.L1;
-            const outTopPath = `M ${dcx} ${ry + 11} L ${dcx} ${tY + rTop} C ${dcx} ${tY + rTop * 0.35}, ${dcx + rTop * 0.28} ${tY}, ${dcx + rTop} ${tY} L ${dbBx + dbBw + 14} ${tY}`;
-            parts.push(renderPhaseWire(outTopPath, phKey, 3.4, true));
-          }
-          return;
-        }
+        if (downstreamTopItems.length === 0) return;
 
         const nRcds = downstreamTopItems.length;
         const isMultiStar = nRcds >= 2;
