@@ -425,18 +425,26 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const showWires = ui.panelShowWires !== false;
   const termSpec = buildPanelTerminalBarsSpec();
   const MOD_W = 42;
-  const PAD_X = 52;
-  const HEADER_H = 54;
-  const TOP_N_H = showWires ? 58 : 0;
   const effDistBlocks = typeof getEffectiveDistBlocks === 'function'
     ? getEffectiveDistBlocks(state)
     : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+  const row0HasXd = layout.rows.length > 0 && layout.rows[0].items && layout.rows[0].items.some(it => it.role === 'distblock');
+  const upperXdTargetCount = (showWires && row0HasXd && layout.rows.length > 1)
+    ? layout.rows.slice(1).reduce((sum, rr) => sum + ((rr && rr.items) ? rr.items.filter(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay').length : 0), 0)
+    : 0;
+  const PAD_X = upperXdTargetCount >= 4 ? 76 : (upperXdTargetCount === 3 ? 68 : (upperXdTargetCount === 2 ? 58 : 52));
+  const HEADER_H = 54;
+  const TOP_N_H = showWires ? 58 : 0;
   const hasUpperSupplyTargets = layout.rows.length > 1 && layout.rows.slice(1).some(rr =>
     rr && rr.items && rr.items.some(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay')
   );
   const hasStarDist = showWires && effDistBlocks.length > 0 && state.rcdGroups.length >= 2;
   const hasUpperRiser = showWires && layout.rows.length > 1 && (effDistBlocks.length > 0 || hasUpperSupplyTargets);
-  const WIRE_TOP_H = showWires ? (hasStarDist ? Math.min(78, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 19)) : (hasUpperRiser ? 56 : 34)) : 6;
+  const baseWireTopH = hasStarDist
+    ? Math.min(78, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 19))
+    : (hasUpperRiser ? 56 : 34);
+  const multiBundleTopMin = upperXdTargetCount >= 2 ? Math.min(92, 42 + upperXdTargetCount * 11.5) : 0;
+  const WIRE_TOP_H = showWires ? Math.max(baseWireTopH, multiBundleTopMin) : 6;
   const BREAKER_H = 158;
   const WIRE_BOT_H = showWires ? 34 : 0;
   const LABEL_H = ui.panelShowLabels ? 48 : 0;
@@ -634,40 +642,42 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   `;
 
   // Helper: photorealistic Israeli insulated 3D wire path (L1 brown, L2 brown-orange, L3 brown-black, N blue)
-  // v185: Unified sleek gauge across entire panel (2.35px internal distribution/load/neutral, 2.6px main supply) for crystal-clear tracing
+  // v185/v191: Unified sleek gauge across panel (2.35px standard, 2.6px main supply, or thin 1.3-1.8px for multi-bundle -XD1 risers)
   const renderPhaseWire = (d, phKey, w = 2.35, isTap = false) => {
-    const ew = w >= 4.1 ? 2.6 : 2.35;
+    const ew = w >= 4.1 ? 2.6 : (w < 2.35 ? Math.max(1.15, w) : 2.35);
+    const outW = (ew + Math.min(0.72, ew * 0.30)).toFixed(2);
+    const hiW = Math.min(0.72, ew * 0.30).toFixed(2);
     const cap = isTap ? 'butt' : 'round';
     if (phKey === 'N') {
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${outW}" stroke-linecap="${cap}"/>
         <path d="${d}" fill="none" stroke="#2563eb" stroke-width="${ew}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#93c5fd" stroke-opacity="0.50" stroke-width="0.72" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#93c5fd" stroke-opacity="0.50" stroke-width="${hiW}" stroke-linecap="${cap}"/>
       `;
     }
     if (phKey === 'L2') {
       // חום-כתום: Brown outer PVC insulation with vivid orange longitudinal tracer stripe
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${outW}" stroke-linecap="${cap}"/>
         <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${ew}" stroke-linecap="${cap}"/>
         <path d="${d}" fill="none" stroke="#f97316" stroke-width="${(ew * 0.48).toFixed(2)}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#fed7aa" stroke-opacity="0.45" stroke-width="0.52" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#fed7aa" stroke-opacity="0.45" stroke-width="${Math.min(0.52, ew * 0.22).toFixed(2)}" stroke-linecap="${cap}"/>
       `;
     }
     if (phKey === 'L3') {
       // חום-שחור: Warm brown outer PVC insulation with jet-black longitudinal tracer stripe
       return `
-        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${outW}" stroke-linecap="${cap}"/>
         <path d="${d}" fill="none" stroke="#92400e" stroke-width="${ew}" stroke-linecap="${cap}"/>
         <path d="${d}" fill="none" stroke="#09090b" stroke-width="${(ew * 0.50).toFixed(2)}" stroke-linecap="${cap}"/>
-        <path d="${d}" fill="none" stroke="#6b7280" stroke-opacity="0.38" stroke-width="0.48" stroke-linecap="${cap}"/>
+        <path d="${d}" fill="none" stroke="#6b7280" stroke-opacity="0.38" stroke-width="${Math.min(0.48, ew * 0.20).toFixed(2)}" stroke-linecap="${cap}"/>
       `;
     }
     // L1 = חום (Solid rich brown)
     return `
-      <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${(ew + 0.72).toFixed(2)}" stroke-linecap="${cap}"/>
+      <path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.30" stroke-width="${outW}" stroke-linecap="${cap}"/>
       <path d="${d}" fill="none" stroke="#7c2d12" stroke-width="${ew}" stroke-linecap="${cap}"/>
-      <path d="${d}" fill="none" stroke="#d97706" stroke-opacity="0.46" stroke-width="0.72" stroke-linecap="${cap}"/>
+      <path d="${d}" fill="none" stroke="#d97706" stroke-opacity="0.46" stroke-width="${hiW}" stroke-linecap="${cap}"/>
     `;
   };
 
@@ -859,21 +869,62 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const ry0 = row0TopY + WIRE_TOP_H;
       const rBend = 5.5;
       const rStar = 4.8;
-      const ductXByPhase = {};
-      riserKeys.forEach((pk, p) => { ductXByPhase[pk] = railX0 - 25 + p * 5.2; });
 
-      // Pre-compute dedicated star-branched feeders for every upper-row RCD/supply device
-      const upperBranches = [];
-      const minTopYByPhase = {};
-      upperSupplyRows.forEach(({ r, targets }) => {
-        const rVis = (layout.rows.length - 1) - r;
-        const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
-        const rRy = rTopY + WIRE_TOP_H;
-        const isMulti = targets.length >= 2;
-        const pitch = isMulti ? 4.2 : 5.8;
-        const bundleGap = isMulti ? 4.5 : 0;
-        targets.forEach((dst, dIdx) => {
-          xdStarHandledUpperKeys.add(dst.itemKey);
+      if (mainXd) {
+        // v191: Every upper-row RCD gets its OWN separate physical 4-conductor (L1, L2, L3, N) ribbon exiting -XD1 TOP
+        // Ordered lowest-row-first (innermost/lowest) to highest-row-last (outermost/highest), and L1-innermost to N-outermost -> ZERO wire crossings!
+        const allUpperTargets = [];
+        upperSupplyRows.forEach(({ r, targets }) => {
+          const rVis = (layout.rows.length - 1) - r;
+          const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
+          const rRy = rTopY + WIRE_TOP_H;
+          targets.forEach((dst, dIdx) => {
+            xdStarHandledUpperKeys.add(dst.itemKey);
+            allUpperTargets.push({ r, rTopY, rRy, dst, dIdx, rowTargetCount: targets.length });
+          });
+        });
+
+        const nBundles = allUpperTargets.length;
+        const wWire = nBundles === 1 ? 2.35 : (nBundles === 2 ? 1.65 : (nBundles === 3 ? 1.42 : 1.25));
+        const intraPitch = nBundles === 1 ? 5.2 : (nBundles === 2 ? 2.6 : (nBundles === 3 ? 2.2 : 1.9));
+        const bundleGapX = nBundles === 1 ? 0 : (nBundles === 2 ? 4.5 : (nBundles === 3 ? 3.8 : 3.2));
+        const bundleGapY = nBundles === 1 ? 0 : (nBundles === 2 ? 4.0 : 3.2);
+        const rCur = nBundles === 1 ? 5.2 : (nBundles === 2 ? 4.0 : 3.2);
+
+        const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
+        const xdBx = railX0 + xdVc * MOD_W;
+        const xdBw = mainXd.width * MOD_W;
+        const xdIdx0 = row0.items.indexOf(mainXd);
+        const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
+        const hasRow0RightRcds = row0.items.slice(xdIdx0 + 1).some(it => it.role !== 'mcb' && it.role !== 'rcbo');
+
+        // Allocate clean horizontal exit zone on -XD1 TOP for all upper-row bundles
+        const xdZoneX0 = xdFedFromBottom ? (xdBx + 10) : (xdBx + xdBw * 0.42);
+        const xdZoneX1 = hasRow0RightRcds ? (xdBx + xdBw * 0.62) : (xdBx + xdBw - 10);
+        const xdZoneW = Math.max(20, xdZoneX1 - xdZoneX0);
+        const xdSlotW = xdZoneW / Math.max(1, nBundles);
+
+        // Compute left-duct vertical X range (outermost-left = highest RCD, innermost-right = lowest RCD)
+        const polesPerBundle = is3PRiser ? 4 : 2;
+        const singleBundleW = (polesPerBundle - 1) * intraPitch;
+        const totalDuctW = nBundles * singleBundleW + Math.max(0, nBundles - 1) * bundleGapX;
+        const ductRightX = railX0 - 9;
+        const ductLeftX = Math.max(21, ductRightX - totalDuctW);
+
+        // Compute Row 0 horizontal sweep Y range (strictly ABOVE Row 0's local -Q0/-F0 lower band ry0-26)
+        const sweepTopY = row0TopY + 3.0;
+        const sweepBotLimit = ry0 - 30;
+        const singleBundleH = (polesPerBundle - 1) * intraPitch;
+        const naturalSweepH = nBundles * singleBundleH + Math.max(0, nBundles - 1) * bundleGapY;
+        const sweepScaleY = naturalSweepH > Math.max(10, sweepBotLimit - sweepTopY)
+          ? ((sweepBotLimit - sweepTopY) / naturalSweepH)
+          : 1;
+
+        parts.push(`<g filter="url(#wireShadow)">`);
+        // Draw highest/outermost bundles first, innermost last for crisp visual layering
+        for (let bIdx = nBundles - 1; bIdx >= 0; bIdx--) {
+          const itemB = allUpperTargets[bIdx];
+          const { dst, rTopY, rRy, dIdx, rowTargetCount } = itemB;
           const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
           const dstBx = railX0 + dstVc * MOD_W;
           const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
@@ -883,41 +934,84 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const phKey = polePhaseKey(dst, p, isN, is3PRiser);
             polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
           }
-          const bundleH = polesToFeed.length * pitch + bundleGap;
-          const baseBottomY = rRy - 8 - dIdx * bundleH;
+
+          // Reverse index from top: revB = 0 for highest RCD (-F4, outermost-left / highest Y), revB = nBundles-1 for lowest RCD (-F1, innermost-right / lowest Y)
+          const revB = (nBundles - 1) - bIdx;
+          const bundleDuctStartX = ductLeftX + revB * (singleBundleW + bundleGapX);
+          const bundleSweepStartY = sweepTopY + revB * (singleBundleH + bundleGapY) * sweepScaleY;
+
+          // Target row horizontal bundle Y (dIdx=0 lowest/closest to breaker, dIdx=1 above it)
+          const rowPitch = rowTargetCount >= 2 ? 3.8 : 5.2;
+          const rowBundleGap = rowTargetCount >= 2 ? 4.5 : 0;
+          const rowBundleH = (polesToFeed.length - 1) * rowPitch + rowBundleGap;
+          const rowBaseBottomY = rRy - 8 - dIdx * rowBundleH;
+
+          // Exit X slot on -XD1 TOP: bIdx=0 (-F1, lowest Y) is LEFTMOST so higher bundles rise cleanly to its right with ZERO crossings!
+          const slotX0 = xdZoneX0 + bIdx * xdSlotW;
+          const slotInnerW = Math.max(8, xdSlotW - (nBundles > 1 ? 3 : 0));
+
           polesToFeed.forEach((pf, k) => {
-            const revIdx = (polesToFeed.length - 1) - k;
-            const laneY = Math.max(rTopY + 3 + k * 2.4, baseBottomY - revIdx * pitch);
-            if (minTopYByPhase[pf.phKey] === undefined || laneY < minTopYByPhase[pf.phKey]) {
-              minTopYByPhase[pf.phKey] = laneY;
+            // Inside bundle: k=0 (L1) is LOWEST Y & INNERMOST-RIGHT in duct & LEFTMOST on -XD1;
+            // k=n-1 (N) is HIGHEST Y & OUTERMOST-LEFT in duct & RIGHTMOST on -XD1 -> ZERO crossings at all 4 corners!
+            const revK = (polesToFeed.length - 1) - k;
+            const srcX = slotX0 + (polesToFeed.length > 1 ? (k * (slotInnerW / (polesToFeed.length - 1))) : (slotInnerW / 2));
+            const sweepY = bundleSweepStartY + revK * intraPitch * sweepScaleY;
+            const ductX = bundleDuctStartX + revK * intraPitch;
+            const dstY = Math.max(rTopY + 3 + revK * 2.2, rowBaseBottomY - k * rowPitch);
+            const dstX = pf.dstX;
+
+            const pathD =
+              `M ${srcX} ${ry0 + 11} ` +
+              `L ${srcX} ${sweepY + rCur} ` +
+              `C ${srcX} ${sweepY + rCur * 0.35}, ${srcX - rCur * 0.35} ${sweepY}, ${srcX - rCur} ${sweepY} ` +
+              `L ${ductX + rCur} ${sweepY} ` +
+              `C ${ductX + rCur * 0.35} ${sweepY}, ${ductX} ${sweepY - rCur * 0.35}, ${ductX} ${sweepY - rCur} ` +
+              `L ${ductX} ${dstY + rCur} ` +
+              `C ${ductX} ${dstY + rCur * 0.35}, ${ductX + rCur * 0.35} ${dstY}, ${ductX + rCur} ${dstY} ` +
+              `L ${dstX - rCur} ${dstY} ` +
+              `C ${dstX - rCur * 0.35} ${dstY}, ${dstX} ${dstY + rCur * 0.35}, ${dstX} ${dstY + rCur} ` +
+              `L ${dstX} ${rRy + 5}`;
+            parts.push(renderPhaseWire(pathD, pf.phKey, wWire, true));
+          });
+        }
+        parts.push(`</g>`);
+      } else if (fallbackSrc) {
+        const ductXByPhase = {};
+        riserKeys.forEach((pk, p) => { ductXByPhase[pk] = railX0 - 25 + p * 5.2; });
+        const upperBranches = [];
+        const minTopYByPhase = {};
+        upperSupplyRows.forEach(({ r, targets }) => {
+          const rVis = (layout.rows.length - 1) - r;
+          const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
+          const rRy = rTopY + WIRE_TOP_H;
+          const isMulti = targets.length >= 2;
+          const pitch = isMulti ? 4.2 : 5.8;
+          const bundleGap = isMulti ? 4.5 : 0;
+          targets.forEach((dst, dIdx) => {
+            xdStarHandledUpperKeys.add(dst.itemKey);
+            const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
+            const dstBx = railX0 + dstVc * MOD_W;
+            const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
+            const polesToFeed = [];
+            for (let p = 0; p < dst.width; p++) {
+              const isN = dstIsNeutralLast && p === dst.width - 1;
+              const phKey = polePhaseKey(dst, p, isN, is3PRiser);
+              polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
             }
-            upperBranches.push({ pk: pf.phKey, laneY, dstX: pf.dstX, rRy });
+            const bundleH = polesToFeed.length * pitch + bundleGap;
+            const baseBottomY = rRy - 8 - dIdx * bundleH;
+            polesToFeed.forEach((pf, k) => {
+              const revIdx = (polesToFeed.length - 1) - k;
+              const laneY = Math.max(rTopY + 3 + k * 2.4, baseBottomY - revIdx * pitch);
+              if (minTopYByPhase[pf.phKey] === undefined || laneY < minTopYByPhase[pf.phKey]) {
+                minTopYByPhase[pf.phKey] = laneY;
+              }
+              upperBranches.push({ pk: pf.phKey, laneY, dstX: pf.dstX, rRy });
+            });
           });
         });
-      });
 
-      parts.push(`<g filter="url(#wireShadow)">`);
-      if (mainXd) {
-        const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
-        const xdBx = railX0 + xdVc * MOD_W;
-        const xdBw = mainXd.width * MOD_W;
-        // Exit riser cleanly from left-center of -XD1 when fed from bottom (after -F0), or center when fed from top-left (after -Q0)
-        const xdIdx0 = row0.items.indexOf(mainXd);
-        const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
-        riserKeys.forEach((pk, p) => {
-          const topStopY = minTopYByPhase[pk];
-          if (topStopY === undefined) return;
-          const srcX = xdFedFromBottom
-            ? (xdBx + xdBw * 0.18 + p * 7.2)
-            : (xdBx + xdBw * 0.44 + p * 5.8);
-          const laneY0 = row0TopY + 3.5 + p * 4.6;
-          const ductX = ductXByPhase[pk];
-
-          // Vertical trunk in left duct from -XD1 top up to the highest branch of this phase
-          const trunkD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rStar}`;
-          parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
-        });
-      } else if (fallbackSrc) {
+        parts.push(`<g filter="url(#wireShadow)">`);
         const srcVc = layout.rtl ? (layout.cols - fallbackSrc.startSlot - fallbackSrc.width) : fallbackSrc.startSlot;
         const srcBx = railX0 + srcVc * MOD_W;
         const srcIsNLast = (fallbackSrc.width === 4) || (fallbackSrc.width === 2 && (fallbackSrc.role === 'rcd' || fallbackSrc.role === 'main'));
@@ -933,31 +1027,26 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const ductX = ductXByPhase[pk];
           const srcX = poleXMap[pk];
           if (fallbackSrc.role === 'rcd' && srcX !== undefined) {
-            // Exit bottom of -F0 -> dedicated lower channel -> up left duct to upper-row RCD
             const botY0 = ry0 + BREAKER_H + 22 + p * 3.4;
             const trunkD = `M ${srcX} ${ry0 + BREAKER_H - 4} L ${srcX} ${botY0 - rStar} C ${srcX} ${botY0 - rStar * 0.35}, ${srcX - rStar * 0.35} ${botY0}, ${srcX - rStar} ${botY0} L ${ductX + rStar} ${botY0} C ${ductX + rStar * 0.35} ${botY0}, ${ductX} ${botY0 - rStar * 0.35}, ${ductX} ${botY0 - rStar} L ${ductX} ${topStopY + rStar}`;
             parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
           } else if (srcX !== undefined) {
-            // Exit top of -Q0 -> upper band -> up left duct to upper-row RCD
             const laneY0 = row0TopY + 3.5 + p * 4.6;
             const trunkD = `M ${srcX} ${ry0 + 5} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rStar}`;
             parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
           } else {
-            // Supply Neutral when -Q0 is 3P without N pole: rise cleanly from bottom-left supply entry up left duct
             const startY0 = ry0 + BREAKER_H + 24;
             const trunkD = `M ${ductX} ${startY0} L ${ductX} ${topStopY + rStar}`;
             parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
           }
         });
+        upperBranches.forEach(br => {
+          const ductX = ductXByPhase[br.pk] !== undefined ? ductXByPhase[br.pk] : (railX0 - 25);
+          const branchD = `M ${ductX} ${br.laneY + rStar} C ${ductX} ${br.laneY + rStar * 0.35}, ${ductX + rStar * 0.35} ${br.laneY}, ${ductX + rStar} ${br.laneY} L ${br.dstX - rStar} ${br.laneY} C ${br.dstX - rStar * 0.35} ${br.laneY}, ${br.dstX} ${br.laneY + rStar * 0.35}, ${br.dstX} ${br.laneY + rStar} L ${br.dstX} ${br.rRy + 5}`;
+          parts.push(renderPhaseWire(branchD, br.pk, 2.35, true));
+        });
+        parts.push(`</g>`);
       }
-
-      // Draw every dedicated per-RCD horizontal star branch from the left duct straight into each RCD's top terminals
-      upperBranches.forEach(br => {
-        const ductX = ductXByPhase[br.pk] !== undefined ? ductXByPhase[br.pk] : (railX0 - 25);
-        const branchD = `M ${ductX} ${br.laneY + rStar} C ${ductX} ${br.laneY + rStar * 0.35}, ${ductX + rStar * 0.35} ${br.laneY}, ${ductX + rStar} ${br.laneY} L ${br.dstX - rStar} ${br.laneY} C ${br.dstX - rStar * 0.35} ${br.laneY}, ${br.dstX} ${br.laneY + rStar * 0.35}, ${br.dstX} ${br.laneY + rStar} L ${br.dstX} ${br.rRy + 5}`;
-        parts.push(renderPhaseWire(branchD, br.pk, 2.35, true));
-      });
-      parts.push(`</g>`);
     }
     // v186/v187: When Main RCD (-F0) exists without -XD1 and feeds direct MCBs (!rcdGroupId) on upper rows (Row 2+),
     // chain cleanly from the rightmost matching phase poles of Row 1's Comb Busbar (never double-wiring -F0 or crossing -Q0 incoming supply!)
