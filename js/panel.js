@@ -829,16 +829,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     return str.length > n ? str.slice(0, n - 1) + '…' : str;
   };
 
-  // v182: Continuous Left-Duct Vertical Supply Riser from -XD1 (Row 1) UP to all upper-row RCDs (Row 2, Row 3...)
+  // v182/v189: Continuous Left-Duct Vertical Supply Riser from -XD1 (Row 1) UP to EVERY upper-row RCD (dedicated star-branched feeders — NO daisy-chaining!)
+  const xdStarHandledUpperKeys = new Set();
   if (showWires && layout.rows.length > 1) {
     const row0 = layout.rows[0];
     const mainXd = row0 && row0.items ? row0.items.find(it => it.role === 'distblock') : null;
     const upperSupplyRows = [];
     for (let r = 1; r < layout.rows.length; r++) {
       const rr = layout.rows[r];
-      if (rr && rr.items && rr.items.some(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay')) {
-        upperSupplyRows.push(r);
-      }
+      const targets = (rr && rr.items) ? rr.items.filter(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay') : [];
+      if (targets.length > 0) upperSupplyRows.push({ r, targets });
     }
     if (mainXd && upperSupplyRows.length > 0) {
       const is3PRiser = m.systemType === '3P';
@@ -849,36 +849,68 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
       const xdBx = railX0 + xdVc * MOD_W;
       const xdBw = mainXd.width * MOD_W;
-      const maxUpRow = upperSupplyRows[upperSupplyRows.length - 1];
-      const rBend = 6;
+      const rBend = 5.5;
+      const ductXByPhase = {};
+      riserKeys.forEach((pk, p) => { ductXByPhase[pk] = railX0 - 25 + p * 5.2; });
+
+      // Pre-compute dedicated star-branched feeders for every upper-row RCD/supply device
+      const upperBranches = [];
+      const minTopYByPhase = {};
+      upperSupplyRows.forEach(({ r, targets }) => {
+        const rVis = (layout.rows.length - 1) - r;
+        const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
+        const rRy = rTopY + WIRE_TOP_H;
+        const isMulti = targets.length >= 2;
+        const pitch = isMulti ? 4.2 : 5.8;
+        const bundleGap = isMulti ? 4.5 : 0;
+        targets.forEach((dst, dIdx) => {
+          xdStarHandledUpperKeys.add(dst.itemKey);
+          const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
+          const dstBx = railX0 + dstVc * MOD_W;
+          const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
+          const polesToFeed = [];
+          for (let p = 0; p < dst.width; p++) {
+            const isN = dstIsNeutralLast && p === dst.width - 1;
+            const phKey = polePhaseKey(dst, p, isN, is3PRiser);
+            polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
+          }
+          const bundleH = polesToFeed.length * pitch + bundleGap;
+          const baseBottomY = rRy - 8 - dIdx * bundleH;
+          polesToFeed.forEach((pf, k) => {
+            const revIdx = (polesToFeed.length - 1) - k;
+            const laneY = Math.max(rTopY + 3 + k * 2.4, baseBottomY - revIdx * pitch);
+            if (minTopYByPhase[pf.phKey] === undefined || laneY < minTopYByPhase[pf.phKey]) {
+              minTopYByPhase[pf.phKey] = laneY;
+            }
+            upperBranches.push({ pk: pf.phKey, laneY, dstX: pf.dstX, rRy });
+          });
+        });
+      });
 
       parts.push(`<g filter="url(#wireShadow)">`);
       // Exit riser cleanly from left-center of -XD1 when fed from bottom (after -F0), or center when fed from top-left (after -Q0)
       const xdIdx0 = row0.items.indexOf(mainXd);
       const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
       riserKeys.forEach((pk, p) => {
+        const topStopY = minTopYByPhase[pk];
+        if (topStopY === undefined) return;
         const srcX = xdFedFromBottom
           ? (xdBx + xdBw * 0.18 + p * 7.2)
           : (xdBx + xdBw * 0.44 + p * 5.8);
         const laneY0 = row0TopY + 3.5 + p * 4.6;
-        const ductX = railX0 - 25 + p * 5.2;
-        const topVis = (layout.rows.length - 1) - maxUpRow;
-        const topRowY0 = HEADER_H + TOP_N_H + topVis * ROW_TOTAL_H;
-        const topTargetY = topRowY0 + (is3PRiser ? (5 + p * 6.5) : (10 + p * 8));
+        const ductX = ductXByPhase[pk];
 
-        // Continuous path: -XD1 top -> sweep left in dedicated UPPER band above -Q0/-F0 -> up left vertical cable duct -> curve right into highest upper row
-        const mainRiserD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topTargetY + rBend} C ${ductX} ${topTargetY + rBend * 0.35}, ${ductX + rBend * 0.35} ${topTargetY}, ${ductX + rBend} ${topTargetY} L ${railX0 - 8} ${topTargetY}`;
-        parts.push(renderPhaseWire(mainRiserD, pk, 2.35, true));
+        // Vertical trunk in left duct from -XD1 top up to the highest branch of this phase
+        const trunkD = `M ${srcX} ${ry0 + 11} L ${srcX} ${laneY0 + rBend} C ${srcX} ${laneY0 + rBend * 0.35}, ${srcX - rBend * 0.35} ${laneY0}, ${srcX - rBend} ${laneY0} L ${ductX + rBend} ${laneY0} C ${ductX + rBend * 0.35} ${laneY0}, ${ductX} ${laneY0 - rBend * 0.35}, ${ductX} ${laneY0 - rBend} L ${ductX} ${topStopY + rBend}`;
+        parts.push(renderPhaseWire(trunkD, pk, 2.35, true));
+      });
 
-        // Branch smoothly into any intermediate upper rows (e.g. Row 2 when Row 3 also exists)
-        upperSupplyRows.forEach(r => {
-          if (r === maxUpRow) return;
-          const rVis = (layout.rows.length - 1) - r;
-          const rTopY = HEADER_H + TOP_N_H + rVis * ROW_TOTAL_H;
-          const tapY = rTopY + (is3PRiser ? (5 + p * 6.5) : (10 + p * 8));
-          const tapD = `M ${ductX} ${tapY + rBend} C ${ductX} ${tapY + rBend * 0.35}, ${ductX + rBend * 0.35} ${tapY}, ${ductX + rBend} ${tapY} L ${railX0 - 8} ${tapY}`;
-          parts.push(renderPhaseWire(tapD, pk, 2.35, true));
-        });
+      // Draw every dedicated per-RCD horizontal star branch from the left duct straight into each RCD's top terminals
+      upperBranches.forEach(br => {
+        const ductX = ductXByPhase[br.pk] !== undefined ? ductXByPhase[br.pk] : (railX0 - 25);
+        const rStar = 4.8;
+        const branchD = `M ${ductX} ${br.laneY + rStar} C ${ductX} ${br.laneY + rStar * 0.35}, ${ductX + rStar * 0.35} ${br.laneY}, ${ductX + rStar} ${br.laneY} L ${br.dstX - rStar} ${br.laneY} C ${br.dstX - rStar * 0.35} ${br.laneY}, ${br.dstX} ${br.laneY + rStar * 0.35}, ${br.dstX} ${br.laneY + rStar} L ${br.dstX} ${br.rRy + 5}`;
+        parts.push(renderPhaseWire(branchD, br.pk, 2.35, true));
       });
       parts.push(`</g>`);
     }
@@ -1001,7 +1033,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     const hasUpperActiveRows = layout.rows.some((rr, idx) => idx > rIdx && rr.items && rr.items.length > 0);
     const combCfgRow = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
     const dbSeriesPairs = [];
-    const handledTopKeys = new Set();
+    const handledTopKeys = new Set(xdStarHandledUpperKeys);
     const handledBotKeys = new Set();
     const handledRcdPhaseBotKeys = new Set();
     const rcdCombRuns = [];
