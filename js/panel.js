@@ -72,6 +72,55 @@ function buildPanelDinLayout(analysis) {
       label: 'מחליף רשת/גנר׳', phase: '3~', accent: '#7c3aed'
     });
   }
+  // Helper to push a circuit (plus optional series RCD right before it)
+  const circIndexMap = new Map();
+  state.circuits.forEach((c, idx) => circIndexMap.set(c.id, idx));
+
+  const phaseAccent = (ph) => {
+    if (ph === 'L1') return '#854d0e'; // חום
+    if (ph === 'L2') return '#ea580c'; // חום-כתום
+    if (ph === 'L3') return '#1c1917'; // חום-שחור
+    return '#047857';                  // 3P
+  };
+
+  const pushCircuit = (c, extraProps) => {
+    const origIdx = circIndexMap.has(c.id) ? circIndexMap.get(c.id) : 0;
+    const num = origIdx + 1;
+    if (c.hasSeriesRcd && c.device !== 'RCBO') {
+      const srW = (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') ? 4 : 2;
+      items.push({
+        itemKey: `sr:${c.id}`, kind: 'circuit', id: c.id, role: 'rcd', width: srW,
+        code: `-FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
+        label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7',
+        fieldDone: Boolean(c.fieldDone)
+      });
+    }
+    const cw = getDinPolesWidth(c.poles);
+    const isRcbo = c.device === 'RCBO';
+    const effectiveW = isRcbo ? Math.max(2, cw) : cw;
+    const scC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
+    items.push(Object.assign({
+      itemKey: `c:${c.id}`,
+      kind: 'circuit',
+      id: c.id,
+      role: isRcbo ? 'rcbo' : 'mcb',
+      width: effectiveW,
+      code: (ui.showIecTags === false) ? `C${num}` : getIecDeviceTag(c, origIdx),
+      rating: `${c.curve || 'C'}${c.amps}`,
+      sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
+      label: c.name || `מעגל ${num}`,
+      phase: c.phase || 'L1',
+      accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
+      fieldDone: Boolean(c.fieldDone),
+      rcdGroupId: isRcbo ? null : (validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null),
+      ka: Number(c.ka) || 6,
+      icuOk: scC ? scC.icuOk : true,
+      recommendedKa: scC ? scC.recommendedKa : 6
+    }, extraProps || {}));
+  };
+
+  // v199: MCBs belonging to Main RCD (-F0) sit IMMEDIATELY adjacent right after -F0 for direct Comb Busbar & clear grouping!
+  const mainRcdDirectIds = new Set();
   if (m.hasMainRcd) {
     const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
     const mrType = mr.type || 'S';
@@ -80,6 +129,12 @@ function buildPanelDinLayout(analysis) {
       code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA ${mrType}`,
       label: mrType === 'S' ? 'פחת ראשי S' : 'פחת ראשי', phase: mr.poles === '2P' ? 'L1' : '3~', accent: '#0369a1'
     });
+    state.circuits
+      .filter(c => c.device !== 'RCBO' && !c.hasSeriesRcd && !validRcdIdsSet.has(c.rcdGroupId))
+      .forEach(c => {
+        mainRcdDirectIds.add(c.id);
+        pushCircuit(c, { belongsToMainRcd: true });
+      });
   }
   // Distribution blocks positioned after main breaker / main RCD (or orphaned from deleted RCD)
   allDistBlocks.forEach((db, idx) => {
@@ -109,53 +164,6 @@ function buildPanelDinLayout(analysis) {
     });
   }
 
-  // Helper to push a circuit (plus optional series RCD right before it)
-  const circIndexMap = new Map();
-  state.circuits.forEach((c, idx) => circIndexMap.set(c.id, idx));
-
-  const phaseAccent = (ph) => {
-    if (ph === 'L1') return '#854d0e'; // חום
-    if (ph === 'L2') return '#ea580c'; // חום-כתום
-    if (ph === 'L3') return '#1c1917'; // חום-שחור
-    return '#047857';                  // 3P
-  };
-
-  const pushCircuit = (c) => {
-    const origIdx = circIndexMap.has(c.id) ? circIndexMap.get(c.id) : 0;
-    const num = origIdx + 1;
-    if (c.hasSeriesRcd && c.device !== 'RCBO') {
-      const srW = (c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P') ? 4 : 2;
-      items.push({
-        itemKey: `sr:${c.id}`, kind: 'circuit', id: c.id, role: 'rcd', width: srW,
-        code: `-FR${num}`, rating: `${c.amps}A`, sub: `30mA ${c.seriesRcdType || 'A'}`,
-        label: `פחת ${c.name}`, phase: c.phase, accent: '#0284c7',
-        fieldDone: Boolean(c.fieldDone)
-      });
-    }
-    const cw = getDinPolesWidth(c.poles);
-    const isRcbo = c.device === 'RCBO';
-    const effectiveW = isRcbo ? Math.max(2, cw) : cw;
-    const scC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
-    items.push({
-      itemKey: `c:${c.id}`,
-      kind: 'circuit',
-      id: c.id,
-      role: isRcbo ? 'rcbo' : 'mcb',
-      width: effectiveW,
-      code: (ui.showIecTags === false) ? `C${num}` : getIecDeviceTag(c, origIdx),
-      rating: `${c.curve || 'C'}${c.amps}`,
-      sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
-      label: c.name || `מעגל ${num}`,
-      phase: c.phase || 'L1',
-      accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
-      fieldDone: Boolean(c.fieldDone),
-      rcdGroupId: isRcbo ? null : (validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null),
-      ka: Number(c.ka) || 6,
-      icuOk: scC ? scC.icuOk : true,
-      recommendedKa: scC ? scC.recommendedKa : 6
-    });
-  };
-
   // 3. RCD groups followed immediately by any assigned distribution blocks & their child circuits
   state.rcdGroups.forEach((rcd, rIdx) => {
     const rcdW = getDinPolesWidth(rcd.poles || (m.systemType === '3P' ? '4P' : '2P'));
@@ -175,12 +183,12 @@ function buildPanelDinLayout(analysis) {
     allDistBlocks.forEach((db, idx) => {
       if (db.after === rcd.id) pushDistBlock(db, idx + 1);
     });
-    state.circuits.filter(c => c.rcdGroupId === rcd.id && c.device !== 'RCBO').forEach(pushCircuit);
+    state.circuits.filter(c => c.rcdGroupId === rcd.id && c.device !== 'RCBO').forEach(c => pushCircuit(c));
   });
 
-  // 4. Direct circuits (RCBOs & non-grouped feeders)
+  // 4. Direct circuits (RCBOs, series-RCD circuits, & non-grouped feeders when no Main RCD exists)
   const validRcdIds = validRcdIdsSet;
-  state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
+  state.circuits.filter(c => !mainRcdDirectIds.has(c.id) && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).forEach(c => pushCircuit(c));
 
   // 5. v194: Modular DIN-Rail Control & Automation Modules (Contactor, Relay, Time Switch, Impulse, Timer, 24V PSU)
   const ctrlMods = typeof getControlModules === 'function' ? getControlModules(state) : [];
@@ -208,7 +216,7 @@ function buildPanelDinLayout(analysis) {
   }
 
   // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving:
-  // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> main -XD -> SPD/Relay/Meter) ALWAYS first at bottom-left!
+  // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> direct -F0 MCBs -> main -XD -> SPD/Relay/Meter) ALWAYS first at bottom-left!
   // (b) Each RCD electrically bound to its own child MCBs!
   if (Array.isArray(state.dinOrder) && state.dinOrder.length > 0) {
     const ordMap = new Map();
@@ -218,7 +226,7 @@ function buildPanelDinLayout(analysis) {
     const units = [];
     const rcdUnitMap = new Map();
     items.forEach((it, orig) => {
-      if (it.kind === 'panel' && it.role !== 'control') {
+      if ((it.kind === 'panel' && it.role !== 'control') || it.belongsToMainRcd) {
         if (it.role === 'distblock') {
           const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
           if (dbObj && dbObj.after && validRcdIdsSet.has(dbObj.after)) {
@@ -227,7 +235,7 @@ function buildPanelDinLayout(analysis) {
             return;
           }
         }
-        // Main breaker (-Q0) and everything in series right after it in the SLD stays locked in exact SLD order at bottom-left!
+        // Main breaker (-Q0), Main RCD (-F0) + its adjacent MCBs, and series backbone stay locked at bottom-left!
         lockedMainChain.push(it);
       } else if (it.kind === 'rcd' && it.id) {
         const u = { key: it.itemKey, orig, head: it, dbs: [], children: [] };
@@ -1295,13 +1303,15 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           handledBotKeys.add(it.itemKey);
         }
         if (it.role === 'distblock' && i > 0) {
-          const prev = row.items[i - 1];
+          let sIdx = i - 1;
+          while (sIdx > 0 && row.items[sIdx].belongsToMainRcd) sIdx--;
+          const prev = row.items[sIdx];
           if (prev.role === 'main' || prev.role === 'rcd' || prev.role === 'transfer') {
-            dbSeriesPairs.push({ src: prev, db: it, srcIdx: i - 1, dbIdx: i });
+            dbSeriesPairs.push({ src: prev, db: it, srcIdx: sIdx, dbIdx: i });
             handledTopKeys.add(it.itemKey);
             handledBotKeys.add(it.itemKey);
             if (prev.role === 'main') handledTopKeys.add(prev.itemKey);
-            if (prev.role === 'rcd') handledBotKeys.add(prev.itemKey);
+            if (prev.role === 'rcd' && sIdx === i - 1) handledBotKeys.add(prev.itemKey);
           }
         }
       }
