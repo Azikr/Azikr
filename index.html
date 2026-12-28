@@ -1893,6 +1893,21 @@
             <div id="cable-schedule-body" class="overflow-x-auto text-xs"></div>
           </div>
 
+          <!-- v204: EPLAN Phase 4 — Multi-Board Hierarchy & Cascaded Ik / Cumulative ΔU% -->
+          <div id="eplan-multiboard-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🏗️ היררכיית לוחות ושרשור הנדסי (לוח ראשי MDB ← לוחות משנה SDB)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">שרשור זרם קצר (Ik) דרך עכבת כבל ההזנה + חישוב מפל מתח מצטבר (ΔU הזנה + ΔU מעגל קצה ≤ 5%)</p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="btn-checks-add-subpanel" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">+ הוסף לוח משנה</button>
+                <button id="btn-checks-print-insp" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">🖨 הדפס דוח בודק PDF</button>
+              </div>
+            </div>
+            <div id="multiboard-cascade-body" class="overflow-x-auto text-xs"></div>
+          </div>
+
           <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
           <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">

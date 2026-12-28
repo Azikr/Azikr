@@ -1285,11 +1285,20 @@ function printInspectionProtocol() {
       </div>
 
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; margin-top:20px; padding-top:10px; border-top:1px dashed #94a3b8; font-size:9pt;">
+        ${(() => {
+          const prof = typeof loadContractorProfile === 'function' ? loadContractorProfile() : {};
+          const sigImg = prof && prof.signatureDataUrl
+            ? `<img src="${prof.signatureDataUrl}" alt="חתימה" style="max-height:36px; max-width:130px; object-fit:contain; display:block; margin:4px 0 2px;"/>`
+            : `<div style="margin-top:18px;"></div>`;
+          const licTxt = prof && prof.licenseNo ? `${esc(prof.businessName || m.designer || 'חשמלאי')} • רישיון ${esc(prof.licenseNo)}` : 'שם, מס׳ רישיון וחתימה';
+          return `
         <div>
           <div style="font-weight:700;">חשמלאי מבצע:</div>
-          <div style="margin-top:18px; border-bottom:1px solid #334155;"></div>
-          <div style="font-size:8pt; color:#64748b; margin-top:2px;">שם, מס׳ רישיון וחתימה</div>
-        </div>
+          ${sigImg}
+          <div style="border-bottom:1px solid #334155;"></div>
+          <div style="font-size:8pt; color:#64748b; margin-top:2px;">${licTxt}</div>
+        </div>`;
+        })()}
         <div>
           <div style="font-weight:700;">בודק חשמל מוסמך:</div>
           <div style="margin-top:18px; border-bottom:1px solid #334155;"></div>
@@ -4056,5 +4065,134 @@ function renderEplanSelectivityAndCableSchedule(analysis) {
       if (typeof showToast === 'function') showToast('טבלת כבלים וצינורות יוצאה ל-CSV');
     };
   }
+
+  renderEplanMultiBoardCascade(analysis);
 }
+
+// v204: EPLAN Phase 4 — Multi-Board Hierarchy & Cascaded Short-Circuit (Ik) + Cumulative Voltage Drop (ΔU%)
+function renderEplanMultiBoardCascade(analysis) {
+  const body = document.getElementById('multiboard-cascade-body');
+  const addBtn = document.getElementById('btn-checks-add-subpanel');
+  const printBtn = document.getElementById('btn-checks-print-insp');
+  if (addBtn) addBtn.onclick = () => { if (typeof addSubPanel === 'function') addSubPanel(); };
+  if (printBtn) printBtn.onclick = () => { if (typeof printInspectionProtocol === 'function') printInspectionProtocol(); };
+  if (!body) return;
+
+  const boards = (Array.isArray(state.boards) && state.boards.length > 0) ? state.boards : [state];
+  const baseIkKa = (analysis && analysis.shortCircuit && analysis.shortCircuit.ik3Ka) ? analysis.shortCircuit.ik3Ka : 4.5;
+  const baseZOhm = 230 / Math.max(100, baseIkKa * 1000); // Equivalent upstream source impedance (Ω)
+
+  // Compute cascaded Ik & cumulative ΔU% for each board following parentBoardId -> feeder circuit
+  const boardMetrics = new Map();
+  const computeBoard = (b, depth = 0) => {
+    if (!b || depth > 8) return { ikKa: baseIkKa, feederVd: 0, totalZ: baseZOhm };
+    if (boardMetrics.has(b.id)) return boardMetrics.get(b.id);
+    const bm = b.meta || {};
+    const bCircs = (b.circuits || []).filter(c => c.device !== 'Reserve');
+    const bKw = bCircs.reduce((s, c) => s + (Number(c.kw) || 0), 0);
+    const is3P = bm.systemType === '3P';
+    const df = Number(bm.diversityFactor) || 0.7;
+    const bAmps = is3P ? ((bKw * 1000 * df) / (400 * 1.732 * 0.95)) : ((bKw * 1000 * df) / (230 * 0.95));
+
+    if (b.isMain || !b.parentBoardId) {
+      const mObj = {
+        board: b, depth: 0, parentName: 'הזנה ראשית (חח״י)', feederSpec: bm.incomingCable || 'NYY 5×10mm²',
+        feederVd: 0, maxSubVd: 1.5, cumVd: 1.5, ikKa: baseIkKa, totalZ: baseZOhm, kw: bKw, amps: bAmps, circCount: bCircs.length
+      };
+      boardMetrics.set(b.id, mObj);
+      return mObj;
+    }
+
+    const parent = boards.find(p => p.id === b.parentBoardId) || boards[0];
+    const pMet = computeBoard(parent, depth + 1);
+    const feederCirc = (parent.circuits || []).find(c => c.id === b.linkedCircuitId) || null;
+    const fLen = feederCirc ? (Number(feederCirc.lengthM) || 20) : 20;
+    const fSec = feederCirc ? (Number(feederCirc.crossSection) || 10) : 10;
+    const fCores = feederCirc ? (Number(feederCirc.cores) || (is3P ? 5 : 3)) : (is3P ? 5 : 3);
+    const fType = feederCirc ? (feederCirc.cableType || 'NYY').split(' ')[0] : 'NYY';
+
+    // Feeder cable impedance & cascaded short-circuit Ik
+    const rFeeder = fLen / (56 * fSec); // Copper 56 m/(Ω·mm²)
+    const totalZ = pMet.totalZ + (is3P ? rFeeder : 2 * rFeeder);
+    const ikKa = Math.max(0.2, (230 / totalZ) / 1000);
+
+    // Feeder voltage drop ΔU%
+    const feederVd = is3P
+      ? ((1.732 * Math.max(1, bAmps) * fLen * 0.95) / (56 * fSec * 400)) * 100
+      : ((2 * Math.max(1, bAmps) * fLen * 0.95) / (56 * fSec * 230)) * 100;
+
+    // Worst final circuit ΔU% inside this sub-panel
+    let maxSubVd = 0;
+    bCircs.forEach(c => {
+      const cLen = Number(c.lengthM) || 16;
+      const cSec = Number(c.crossSection) || 2.5;
+      const cKw = Number(c.kw) || 1.5;
+      const c3P = c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P';
+      const cI = c3P ? ((cKw * 1000) / (400 * 1.732 * 0.95)) : ((cKw * 1000) / (230 * 0.95));
+      const cVd = c3P ? ((1.732 * cI * cLen * 0.95) / (56 * cSec * 400)) * 100 : ((2 * cI * cLen * 0.95) / (56 * cSec * 230)) * 100;
+      if (cVd > maxSubVd) maxSubVd = cVd;
+    });
+
+    const mObj = {
+      board: b, depth: pMet.depth + 1, parentName: (parent.meta && parent.meta.panelName) || 'לוח ראשי',
+      feederSpec: `${fType} ${fCores}×${fSec}mm² (${fLen}m)`,
+      feederVd: pMet.feederVd + feederVd, maxSubVd, cumVd: pMet.feederVd + feederVd + maxSubVd,
+      ikKa, totalZ, kw: bKw, amps: bAmps, circCount: bCircs.length
+    };
+    boardMetrics.set(b.id, mObj);
+    return mObj;
+  };
+
+  const rows = boards.map(b => computeBoard(b));
+  body.innerHTML = `
+    <table class="w-full text-xs border-collapse">
+      <thead>
+        <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] text-right">
+          <th class="p-1.5 border border-[var(--border)]">לוח</th>
+          <th class="p-1.5 border border-[var(--border)]">מוזן מ-</th>
+          <th class="p-1.5 border border-[var(--border)]">כבל הזנה</th>
+          <th class="p-1.5 border border-[var(--border)]">מעגלים / עומס</th>
+          <th class="p-1.5 border border-[var(--border)]">זרם קצר משורשר Ik</th>
+          <th class="p-1.5 border border-[var(--border)]">מפל מתח מצטבר ΔU%</th>
+          <th class="p-1.5 border border-[var(--border)]">פעולה</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => {
+          const isCur = r.board.id === state.activeBoardId;
+          const vdOk = r.cumVd <= 5.0;
+          const roleTag = r.depth === 0 ? 'MDB' : (r.depth === 1 ? 'SDB' : 'SSDB');
+          return `
+            <tr class="${isCur ? 'bg-[var(--primary)]/10' : 'hover:bg-[var(--secondary)]/50'}">
+              <td class="p-1.5 border border-[var(--border)] font-bold">
+                <span class="px-1 py-0.5 rounded bg-[var(--secondary)] font-mono text-[10px] ml-1">${roleTag}</span>
+                ${esc((r.board.meta && r.board.meta.panelName) || 'לוח')}
+              </td>
+              <td class="p-1.5 border border-[var(--border)] text-[var(--muted-foreground)]">${esc(r.parentName)}</td>
+              <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${esc(r.feederSpec)}</td>
+              <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${r.circCount} מע׳ • ${r.kw.toFixed(1)}kW (${r.amps.toFixed(1)}A)</td>
+              <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num text-[var(--primary)]">${r.ikKa.toFixed(2)} kA</td>
+              <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num" style="color:${vdOk ? '#16a34a' : '#dc2626'};">
+                ${r.cumVd.toFixed(2)}% ${vdOk ? '✓' : '⚠ >5%'}
+              </td>
+              <td class="p-1.5 border border-[var(--border)]">
+                ${isCur
+                  ? '<span class="text-[10px] font-bold text-[var(--primary)]">לוח פעיל</span>'
+                  : `<button type="button" data-mb-switch="${esc(r.board.id)}" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10.5px] font-semibold">עבור ללוח</button>`}
+              </td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+
+  body.querySelectorAll('[data-mb-switch]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const bid = btn.getAttribute('data-mb-switch');
+      if (typeof switchActiveBoard === 'function') switchActiveBoard(bid);
+    });
+  });
+}
+
 
