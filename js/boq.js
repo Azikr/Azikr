@@ -251,6 +251,61 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
     if (swapped) state = prevState;
   }
 
+  // v201: Real-world Israeli store manufacturer SKU lookup (Hager / ABB / Chint)
+  const getManufacturerPartSku = (tier, key, name) => {
+    const s = String(name || '');
+    const k = String(key || '');
+    const t = tier === 'abb' ? 'abb' : (tier === 'chint' ? 'chint' : 'hager');
+    if (k === 'panel||enclosure') {
+      const mMatch = s.match(/(\d+)M/);
+      const mods = mMatch ? parseInt(mMatch[1], 10) : 36;
+      const isSurf = s.includes('על-הטיח');
+      if (t === 'hager') return isSurf ? `Hager VS${mods}TD` : `Hager VA${mods}CN`;
+      if (t === 'abb')   return isSurf ? `ABB 1SLM004101A${mods}` : `ABB 1SLM004100A${mods}`;
+      return `Chint NX8-${mods}M`;
+    }
+    if (k === 'panel||neutral_bars') return t === 'hager' ? 'Hager KN10N' : (t === 'abb' ? 'ABB N-BAR-10' : 'Chint N-10');
+    if (k === 'panel||earth_bar')    return t === 'hager' ? 'Hager KN14E' : (t === 'abb' ? 'ABB PE-BAR-14' : 'Chint PE-14');
+    if (s.includes('בלוק חלוקה') || s.includes('פס צבירה')) {
+      return t === 'hager' ? 'Hager KJ01C' : (t === 'abb' ? 'ABB DBL125-4' : 'Chint UKK-125A');
+    }
+    if (s.includes('פס גישור')) {
+      return t === 'hager' ? 'Hager KDN363A' : (t === 'abb' ? 'ABB PS3/12' : 'Chint BB-3P-63');
+    }
+    if (s.includes('קונטקטור 4P')) return t === 'hager' ? 'Hager ESC440' : (t === 'abb' ? 'ABB ESB40-40N' : 'Chint NCH8-40/40');
+    if (s.includes('קונטקטור 2P')) return t === 'hager' ? 'Hager ESC225' : (t === 'abb' ? 'ABB ESB25-20N' : 'Chint NCH8-25/20');
+    if (s.includes('ריליי פיקוד')) return t === 'hager' ? 'Hager ERM116' : (t === 'abb' ? 'ABB CR-P230AC' : 'Chint NJR-16');
+    if (s.includes('שעון שבת דיגיטלי')) return t === 'hager' ? 'Hager EG103E' : (t === 'abb' ? 'ABB D1-ASTRO' : 'Chint KG316T');
+    if (s.includes('שעון שבת מכני')) return t === 'hager' ? 'Hager EH010' : (t === 'abb' ? 'ABB AT3e' : 'Chint NKG3-M');
+    if (s.includes('ממסר צעד')) return t === 'hager' ? 'Hager EPN510' : (t === 'abb' ? 'ABB E290-16-10' : 'Chint NJB-16');
+    if (s.includes('טיימר השהיה')) return t === 'hager' ? 'Hager EZN001' : (t === 'abb' ? 'ABB CT-MFD.12' : 'Chint JSZ3-A');
+    if (s.includes('ספק כח 24V')) return t === 'hager' ? 'Hager TGA200' : (t === 'abb' ? 'ABB CP-D 24/2.5' : 'Chint NDR-60-24');
+    if (s.includes('MCCB')) return t === 'hager' ? 'Hager HDA160Z' : (t === 'abb' ? 'ABB XT2N 160' : 'Chint NM8N-160');
+    if (s.includes('אנלייזר רשת')) return t === 'hager' ? 'Hager EC360' : (t === 'abb' ? 'ABB M4M 20' : 'Chint DTSU666');
+    if (s.includes('בקר בית חכם')) return t === 'hager' ? 'Hager TJA470' : (t === 'abb' ? 'ABB KNX-SA/S4' : 'Shelly Pro 4PM');
+    if (s.includes('איזון עומסים')) return t === 'hager' ? 'Hager XEV304' : (t === 'abb' ? 'ABB B23-DLB' : 'Chint DDSU666-EV');
+    if (s.includes('SPD') || s.includes('מגן ברקים')) return t === 'hager' ? 'Hager SPN440D' : (t === 'abb' ? 'ABB OVR T2 3N 40' : 'Chint NU6-II/40');
+    if (s.includes('פחת') || s.includes('RCD')) {
+      const aMatch = s.match(/(\d+)A/);
+      const amps = aMatch ? aMatch[1] : '40';
+      const is4P = s.includes('4P');
+      if (t === 'hager') return is4P ? `Hager CDA4${amps}D` : `Hager CDA2${amps}D`;
+      if (t === 'abb')   return is4P ? `ABB F204 A-${amps}/0.03` : `ABB F202 A-${amps}/0.03`;
+      return `Chint NL1-63 ${is4P ? '4P' : '2P'} ${amps}A`;
+    }
+    if (s.includes('מא"ז') || s.includes('MCB') || s.includes('מפסק ראשי')) {
+      const cMatch = s.match(/([BCD])(\d+)/);
+      const curve = cMatch ? cMatch[1] : 'C';
+      const amps = cMatch ? cMatch[2] : ((s.match(/(\d+)A/) || [])[1] || '16');
+      const pMatch = s.match(/([1234])P/);
+      const pNum = pMatch ? pMatch[1] : '1';
+      if (t === 'hager') return `Hager M${curve}N${pNum}${amps.padStart(2, '0')}`;
+      if (t === 'abb')   return `ABB S20${pNum}-${curve}${amps}`;
+      return `Chint NB1-63 ${pNum}P ${curve}${amps}`;
+    }
+    return '';
+  };
+
   const items = [];
   const addRow = (key, group, groupLabel, name, unit, qty, customId) => {
     if (!qty || qty <= 0) return;
@@ -263,11 +318,14 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
     const labUnit = hasLabOverride ? ov.lab : defP.lab;
     const matTotal = qty * matUnit;
     const labTotal = qty * labUnit;
+    const sku = (group === 'panel' && !customId) ? getManufacturerPartSku(brandTier, key, name) : '';
+    const displayName = sku ? `${name} [${sku}]` : name;
     items.push({
       key,
       group,
       groupLabel,
-      name,
+      name: displayName,
+      sku,
       unit,
       qty,
       matUnit,

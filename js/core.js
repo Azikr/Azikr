@@ -121,8 +121,12 @@ const CONTROL_MODULE_CATALOG = {
   timeswitch:      { id: 'timeswitch',      kind: 'timeswitch',      prefix: '-KT', name: 'שעון שבת דיגיטלי / אסטרו', sub: '16A ASTRO', rating: '16A', mods: 2, accent: '#0284c7', mat: 195, lab: 85 },
   timeswitch_mech: { id: 'timeswitch_mech', kind: 'timeswitch_mech', prefix: '-KT', name: 'שעון שבת מכני (אנלוגי)',  sub: '16A 24h',   rating: '16A', mods: 2, accent: '#2563eb', mat: 135, lab: 85 },
   impulse:      { id: 'impulse',      kind: 'impulse',   prefix: '-KA', name: 'ממסר צעד 16A',     sub: '16A 1NO',   rating: '16A', mods: 1, accent: '#f59e0b', mat: 95,  lab: 65 },
-  timer:        { id: 'timer',        kind: 'timer',     prefix: '-KT', name: 'טיימר השהיה',       sub: '0.1s–10h',  rating: '16A', mods: 1, accent: '#10b981', mat: 125, lab: 70 },
-  psu_24v:      { id: 'psu_24v',      kind: 'psu',       prefix: '-G',  name: 'ספק כח 24V DC',     sub: '24V 2.5A',  rating: '60W', mods: 3, accent: '#475569', mat: 185, lab: 85 }
+  timer:           { id: 'timer',           kind: 'timer',           prefix: '-KT', name: 'טיימר השהיה',              sub: '0.1s–10h',  rating: '16A',  mods: 1, accent: '#10b981', mat: 125, lab: 70 },
+  psu_24v:         { id: 'psu_24v',         kind: 'psu',             prefix: '-G',  name: 'ספק כח 24V DC',            sub: '24V 2.5A',  rating: '60W',  mods: 3, accent: '#475569', mat: 185, lab: 85 },
+  mccb_160:        { id: 'mccb_160',        kind: 'mccb',            prefix: '-Q',  name: 'מפסק תיבה יצוקה MCCB 160A', sub: '3P 36kA',   rating: '160A', mods: 4, accent: '#dc2626', mat: 680, lab: 220 },
+  power_analyzer:  { id: 'power_analyzer',  kind: 'analyzer',        prefix: '-P',  name: 'אנלייזר רשת + שנאי זרם CT', sub: '3×400V CT', rating: 'MID',  mods: 4, accent: '#0f766e', mat: 540, lab: 190 },
+  plc_smart:       { id: 'plc_smart',       kind: 'plc',             prefix: '-A',  name: 'בקר בית חכם / PLC (KNX)',   sub: '4DI / 4DO', rating: 'LAN',  mods: 4, accent: '#4f46e5', mat: 720, lab: 240 },
+  dlb_ev:          { id: 'dlb_ev',          kind: 'dlb',             prefix: '-K',  name: 'בקר איזון עומסים EV (DLB)', sub: 'RS485 CT',  rating: 'DLB',  mods: 2, accent: '#16a34a', mat: 390, lab: 140 }
 };
 
 function getControlModuleSpec(typeId) {

@@ -1222,6 +1222,9 @@ if (riserModal) {
 document.getElementById('btn-panel-move-right').addEventListener('click', () => moveSelectedDinItem(1));
 document.getElementById('btn-panel-move-left').addEventListener('click', () => moveSelectedDinItem(-1));
 document.getElementById('btn-panel-reset-order').addEventListener('click', resetDinOrder);
+document.getElementById('btn-panel-print-labels')?.addEventListener('click', () => {
+  if (typeof printPanelLabels === 'function') printPanelLabels();
+});
 document.getElementById('act-save-json').addEventListener('click', () => {
   downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');
   showToast('קובץ פרויקט JSON נשמר');

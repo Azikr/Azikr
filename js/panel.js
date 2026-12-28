@@ -2089,6 +2089,67 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           parts.push(`<line x1="${rxCol - 4}" y1="${ry + 86}" x2="${rxCol + 4}" y2="${ry + 86}" stroke="#334155" stroke-width="1.3"/>`);
           parts.push(`<text x="${rxCol}" y="${ry + 99}" text-anchor="middle" fill="#475569" font-size="5.2" font-weight="700" font-family="monospace">Vadj</text>`);
           parts.push(`<text x="${cxMid}" y="${ry + 115}" text-anchor="middle" fill="#334155" font-size="6.8" font-weight="800" font-family="monospace">24V DC • 60W</text>`);
+        } else if (ck === 'mccb') {
+          // Molded Case Circuit Breaker 4M (-Q MCCB 160A): Heavy-duty industrial handle + Ir/Im trip dials + Red TEST push
+          parts.push(`<rect x="${bx + 6}" y="${ry + 48}" width="${bw - 12}" height="70" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
+          // Industrial wide black toggle handle + red ON indicator
+          parts.push(`<rect x="${bx + 18}" y="${ry + 55}" width="${bw - 36}" height="24" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1"/>`);
+          parts.push(`<rect x="${bx + 26}" y="${ry + 59}" width="${bw - 52}" height="9" rx="1.5" fill="#dc2626"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 65.5}" text-anchor="middle" fill="#ffffff" font-size="6.4" font-weight="800" font-family="monospace">ON • 160A</text>`);
+          // Adjustable Thermal Ir & Magnetic Im rotary trip dials + yellow TEST button
+          const d1x = bx + 26, d2x = cxMid, tBtnX = bx + bw - 34;
+          parts.push(`<circle cx="${d1x}" cy="${ry + 94}" r="8" fill="#ffffff" stroke="#475569" stroke-width="0.9"/><line x1="${d1x}" y1="${ry + 94}" x2="${d1x + 5}" y2="${ry + 90}" stroke="#dc2626" stroke-width="1.4"/>`);
+          parts.push(`<text x="${d1x}" y="${ry + 109}" text-anchor="middle" fill="#334155" font-size="5.5" font-weight="800" font-family="monospace">Ir 0.8-1</text>`);
+          parts.push(`<circle cx="${d2x}" cy="${ry + 94}" r="8" fill="#ffffff" stroke="#475569" stroke-width="0.9"/><line x1="${d2x}" y1="${ry + 94}" x2="${d2x - 4}" y2="${ry + 89}" stroke="#0f172a" stroke-width="1.4"/>`);
+          parts.push(`<text x="${d2x}" y="${ry + 109}" text-anchor="middle" fill="#334155" font-size="5.5" font-weight="800" font-family="monospace">Im 5-10</text>`);
+          parts.push(`<rect x="${tBtnX}" y="${ry + 87}" width="22" height="14" rx="2" fill="#facc15" stroke="#a16207" stroke-width="0.8"/>`);
+          parts.push(`<text x="${tBtnX + 11}" y="${ry + 96}" text-anchor="middle" fill="#422006" font-size="5.6" font-weight="800" font-family="monospace">TRIP</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 116}" text-anchor="middle" fill="#991b1b" font-size="5.8" font-weight="800" font-family="monospace">MCCB 36kA • IEC 60947-2</text>`);
+        } else if (ck === 'analyzer') {
+          // Digital 3P Power Analyzer + CT 4M (-P): Dark OLED V/A/kW/cosφ display + 4 nav keys
+          parts.push(`<rect x="${bx + 9}" y="${ry + 49}" width="${bw - 18}" height="44" rx="3" fill="#0f172a" stroke="#334155" stroke-width="1.1"/>`);
+          parts.push(`<text x="${bx + 15}" y="${ry + 61}" fill="#38bdf8" font-size="7.2" font-weight="800" font-family="monospace">400V  50.0Hz</text>`);
+          parts.push(`<text x="${bx + 15}" y="${ry + 73}" fill="#4ade80" font-size="7.8" font-weight="800" font-family="monospace">${(analysis ? analysis.totalKw : 12.4).toFixed(1)} kW  PF 0.96</text>`);
+          parts.push(`<text x="${bx + 15}" y="${ry + 85}" fill="#facc15" font-size="6.6" font-weight="700" font-family="monospace">CT 100/5A • THD 2.1%</text>`);
+          // 4 tactile buttons below OLED
+          const aBtnW = (bw - 32) / 4;
+          ['V/I', 'kW', 'THD', 'SET'].forEach((lbl, bi) => {
+            const bxx = bx + 10 + bi * (aBtnW + 4);
+            parts.push(`<rect x="${bxx}" y="${ry + 98}" width="${aBtnW}" height="12" rx="2" fill="${bi === 3 ? '#0f766e' : '#334155'}"/>`);
+            parts.push(`<text x="${bxx + aBtnW / 2}" y="${ry + 106}" text-anchor="middle" fill="#ffffff" font-size="5.4" font-weight="800" font-family="monospace">${lbl}</text>`);
+          });
+          parts.push(`<text x="${cxMid}" y="${ry + 119}" text-anchor="middle" fill="#0f766e" font-size="5.6" font-weight="700" font-family="monospace">RS485 MODBUS • MID</text>`);
+        } else if (ck === 'plc') {
+          // Smart Home / KNX / PLC Controller 4M (-A): RUN/LAN/WIFI LEDs + 4DI/4DO status bar + RJ45 Ethernet port
+          parts.push(`<rect x="${bx + 8}" y="${ry + 49}" width="${bw - 16}" height="20" rx="2.5" fill="#1e293b"/>`);
+          const leds = [['RUN', '#22c55e'], ['LAN', '#38bdf8'], ['BUS', '#facc15'], ['ERR', '#475569']];
+          leds.forEach(([lbl, col], li) => {
+            const lx = bx + 20 + li * ((bw - 40) / 3);
+            parts.push(`<circle cx="${lx}" cy="${ry + 56}" r="2.8" fill="${col}"/>`);
+            parts.push(`<text x="${lx}" y="${ry + 65.5}" text-anchor="middle" fill="#e2e8f0" font-size="4.8" font-weight="700" font-family="monospace">${lbl}</text>`);
+          });
+          // I/O status matrix
+          parts.push(`<rect x="${bx + 8}" y="${ry + 74}" width="${bw * 0.54}" height="32" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8"/>`);
+          parts.push(`<text x="${bx + 13}" y="${ry + 84}" fill="#4f46e5" font-size="5.8" font-weight="800" font-family="monospace">IN:  I1 I2 I3 I4</text>`);
+          parts.push(`<text x="${bx + 13}" y="${ry + 97}" fill="#0f766e" font-size="5.8" font-weight="800" font-family="monospace">OUT: Q1 Q2 Q3 Q4</text>`);
+          // RJ45 Ethernet jack on right
+          const rjX = bx + bw * 0.68;
+          parts.push(`<rect x="${rjX}" y="${ry + 76}" width="26" height="24" rx="2" fill="#334155" stroke="#94a3b8" stroke-width="0.9"/>`);
+          parts.push(`<rect x="${rjX + 4}" y="${ry + 80}" width="18" height="14" rx="1" fill="#0f172a"/>`);
+          parts.push(`<text x="${rjX + 13}" y="${ry + 107}" text-anchor="middle" fill="#475569" font-size="5.2" font-weight="800" font-family="monospace">RJ45</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 118}" text-anchor="middle" fill="#4338ca" font-size="5.8" font-weight="800" font-family="monospace">KNX / PLC • 24V DC</text>`);
+        } else if (ck === 'dlb') {
+          // EV Dynamic Load Balancer 2M (-K DLB): Green EV LED + 3-phase bargraph + RS485
+          parts.push(`<circle cx="${cxMid - 14}" cy="${ry + 56}" r="3.4" fill="#22c55e" stroke="#15803d" stroke-width="0.7"/>`);
+          parts.push(`<text x="${cxMid + 6}" y="${ry + 58.5}" text-anchor="middle" fill="#15803d" font-size="6.4" font-weight="800" font-family="monospace">EV DLB</text>`);
+          // 3-phase live load bargraph
+          parts.push(`<rect x="${bx + 9}" y="${ry + 66}" width="${bw - 18}" height="32" rx="2" fill="#0f172a" stroke="#475569" stroke-width="0.8"/>`);
+          [['L1', '#854d0e', 0.72], ['L2', '#ea580c', 0.58], ['L3', '#38bdf8', 0.64]].forEach(([lbl, col, pct], bi) => {
+            const by = ry + 71 + bi * 9;
+            parts.push(`<text x="${bx + 13}" y="${by + 5}" fill="#cbd5e1" font-size="5.2" font-weight="700" font-family="monospace">${lbl}</text>`);
+            parts.push(`<rect x="${bx + 24}" y="${by}" width="${Math.round((bw - 38) * pct)}" height="5.5" rx="1" fill="${col}"/>`);
+          });
+          parts.push(`<text x="${cxMid}" y="${ry + 111}" text-anchor="middle" fill="#166534" font-size="5.8" font-weight="800" font-family="monospace">CT • RS485</text>`);
         }
       } else if (item.role === 'spd') {
         // Pluggable Replaceable SPD Cartridges
