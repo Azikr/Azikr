@@ -2781,10 +2781,17 @@ function renderInlinePanelEditor() {
         const cms = typeof getControlModules === 'function' ? getControlModules(state) : [];
         if (cms.length === 0) return `<div class="text-[10px] text-[var(--muted-foreground)]">קונטקטור, ריליי, שעון שבת, טיימר, ספק 24V</div>`;
         const prefixCounters = {};
-        return cms.map(cm => {
+        const cmTags = cms.map(cm => {
           const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : { prefix: '-KM', name: 'מודול', mods: 1, accent: '#7c3aed' };
           prefixCounters[spec.prefix] = (prefixCounters[spec.prefix] || 0) + 1;
-          const tag = `${spec.prefix}${prefixCounters[spec.prefix]}`;
+          return { cm, spec, tag: `${spec.prefix}${prefixCounters[spec.prefix]}` };
+        });
+        return cmTags.map(({ cm, spec, tag }) => {
+          const targetOpts = [
+            `<option value="">ללא קישור פיקוד</option>`,
+            ...cmTags.filter(o => o.cm.id !== cm.id).map(o => `<option value="cm:${esc(o.cm.id)}" ${cm.targetKey === 'cm:' + o.cm.id ? 'selected' : ''}>${esc(o.tag)} — ${esc(o.cm.label || o.spec.name)}</option>`),
+            ...(state.circuits || []).filter(c => c.device !== 'Reserve').map((c, ci) => `<option value="c:${esc(c.id)}" ${cm.targetKey === 'c:' + c.id ? 'selected' : ''}>-Q${ci + 1} — ${esc(c.name || 'מעגל ' + (ci + 1))}</option>`)
+          ].join('');
           return `
             <div class="p-1.5 bg-[var(--secondary)] border border-[var(--border)] space-y-1">
               <div class="flex items-center justify-between gap-1">
@@ -2792,6 +2799,12 @@ function renderInlinePanelEditor() {
                 <button type="button" data-cm-del="${esc(cm.id)}" title="הסר מודול" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
               </div>
               <input type="text" data-cm-label="${esc(cm.id)}" value="${esc(cm.label || spec.name)}" placeholder="תיאור במדבקה" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]" />
+              <div class="flex items-center gap-1">
+                <span class="text-[9.5px] text-[var(--muted-foreground)] shrink-0">שולט על:</span>
+                <select data-cm-target="${esc(cm.id)}" class="flex-1 min-w-0 px-1 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10px]">
+                  ${targetOpts}
+                </select>
+              </div>
             </div>
           `;
         }).join('');
@@ -3000,6 +3013,16 @@ function renderInlinePanelEditor() {
         const cm = (x.controlModules || []).find(item => item.id === id);
         if (cm) cm.label = inp.value;
       });
+    });
+  });
+  host.querySelectorAll('[data-cm-target]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const id = sel.getAttribute('data-cm-target');
+      updM(x => {
+        const cm = (x.controlModules || []).find(item => item.id === id);
+        if (cm) cm.targetKey = sel.value || '';
+      });
+      renderInlinePanelEditor();
     });
   });
   document.getElementById('sel-pi-enc-size')?.addEventListener('change', e => {

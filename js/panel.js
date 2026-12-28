@@ -210,7 +210,8 @@ function buildPanelDinLayout(analysis) {
         sub: spec.sub,
         label: cm.label || spec.name,
         phase: spec.kind === 'contactor' && spec.mods >= 3 ? '3~' : '230V',
-        accent: spec.accent
+        accent: spec.accent,
+        targetKey: cm.targetKey || ''
       });
     });
   }
@@ -2560,6 +2561,61 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     parts.push(`</g>`);
   }
 
+  // 2c. v202: EPLAN Purple Control Wiring (חיווט פיקוד סגול) between linked control modules (Time Switch / Relay / PLC -> Contactor / Circuit)
+  if (showWires) {
+    const posByKey = new Map();
+    layout.rows.forEach((rObj, rIdx) => {
+      const vRow = (layout.rows.length - 1) - rIdx;
+      const rTopY = HEADER_H + TOP_N_H + vRow * ROW_TOTAL_H;
+      const rRy = rTopY + WIRE_TOP_H;
+      (rObj.items || []).forEach(it => {
+        const vc = layout.rtl ? (layout.cols - it.startSlot - it.width) : it.startSlot;
+        posByKey.set(it.itemKey, { bx: railX0 + vc * MOD_W, bw: it.width * MOD_W, ry: rRy, rTopY, rIdx, item: it });
+      });
+    });
+    const ctrlLinks = [];
+    posByKey.forEach(src => {
+      if (src.item.role === 'control' && src.item.targetKey && posByKey.has(src.item.targetKey)) {
+        ctrlLinks.push({ src, dst: posByKey.get(src.item.targetKey) });
+      }
+    });
+    if (ctrlLinks.length > 0) {
+      parts.push(`<g filter="url(#wireShadow)">`);
+      ctrlLinks.forEach(({ src, dst }, li) => {
+        const srcX = src.bx + src.bw - MOD_W * 0.5;
+        const srcY = src.ry + 6;
+        const dstX = dst.bx + MOD_W * 0.5;
+        const dstY = dst.ry + 6;
+        const rC = 5;
+        let pathD = '';
+        let badgeX = (srcX + dstX) / 2;
+        let badgeY = src.ry - 15 - (li % 3) * 6;
+        if (src.rIdx === dst.rIdx) {
+          const laneY = Math.max(src.rTopY + 5, src.ry - 14 - (li % 3) * 6.5);
+          const dir = dstX >= srcX ? 1 : -1;
+          pathD = `M ${srcX} ${srcY} L ${srcX} ${laneY + rC} C ${srcX} ${laneY + rC * 0.35}, ${srcX + dir * rC * 0.35} ${laneY}, ${srcX + dir * rC} ${laneY} L ${dstX - dir * rC} ${laneY} C ${dstX - dir * rC * 0.35} ${laneY}, ${dstX} ${laneY + rC * 0.35}, ${dstX} ${laneY + rC} L ${dstX} ${dstY}`;
+          badgeX = (srcX + dstX) / 2;
+          badgeY = laneY;
+        } else {
+          // Cross-row control wire neatly routed along inner right duct (railX0 + railW + 9)
+          const laneSrcY = Math.max(src.rTopY + 5, src.ry - 13 - (li % 2) * 6);
+          const laneDstY = Math.max(dst.rTopY + 5, dst.ry - 13 - (li % 2) * 6);
+          const ductX = railX0 + railW + 9 + (li % 2) * 3.5;
+          pathD = `M ${srcX} ${srcY} L ${srcX} ${laneSrcY} L ${ductX} ${laneSrcY} L ${ductX} ${laneDstY} L ${dstX} ${laneDstY} L ${dstX} ${dstY}`;
+          badgeX = (srcX + ductX) / 2;
+          badgeY = laneSrcY;
+        }
+        parts.push(`<path d="${pathD}" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>`);
+        parts.push(`<path d="${pathD}" fill="none" stroke="#7c3aed" stroke-width="2.1" stroke-dasharray="5,2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(`<circle cx="${srcX}" cy="${srcY + 1}" r="2.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.7"/>`);
+        parts.push(`<circle cx="${dstX}" cy="${dstY + 1}" r="2.6" fill="#7c3aed" stroke="#ffffff" stroke-width="0.7"/>`);
+        parts.push(`<rect x="${badgeX - 13}" y="${badgeY - 5.5}" width="26" height="10.5" rx="2.5" fill="#7c3aed" stroke="#ffffff" stroke-width="0.6"/>`);
+        parts.push(`<text x="${badgeX}" y="${badgeY + 2}" text-anchor="middle" fill="#ffffff" font-size="6.0" font-weight="800" font-family="monospace">CTRL</text>`);
+      });
+      parts.push(`</g>`);
+    }
+  }
+
   // 3. Photorealistic Bottom Hager QuickConnect Green-Yellow PE Earth Bar (-XPE) + Curved PE Trunk
   if (showWires && BOT_PE_H > 0) {
     const tbTop = HEADER_H + TOP_N_H + layout.rows.length * ROW_TOTAL_H + 6;
@@ -2887,3 +2943,280 @@ function printPanelLabels() {
   `;
   setTimeout(() => window.print(), 70);
 }
+
+// v202: EPLAN-Grade Automatic Wire Numbering (From-To Wire List) & Terminal Strip Schedule (-X1)
+function generateEplanWireAndTerminalData() {
+  const m = state.meta || {};
+  const is3P = m.systemType === '3P';
+  const mainAmps = Number((m.mainBreaker && m.mainBreaker.amps) || 40);
+  const mainSec = mainAmps >= 80 ? '16mm²' : (mainAmps >= 50 ? '10mm²' : '6mm²');
+  const layout = typeof buildPanelDinLayout === 'function' ? buildPanelDinLayout() : { items: [] };
+  const allItems = layout.items || [];
+  const itemByKey = new Map(allItems.map(it => [it.itemKey, it]));
+
+  const wires = [];
+  let wNum = 1;
+  const sigMeta = {
+    L1:   { color: 'חום',        hex: '#854d0e' },
+    L2:   { color: 'חום-כתום',   hex: '#ea580c' },
+    L3:   { color: 'חום-שחור',   hex: '#1c1917' },
+    N:    { color: 'כחול',       hex: '#2563eb' },
+    PE:   { color: 'צהוב-ירוק',  hex: '#16a34a' },
+    CTRL: { color: 'סגול (פיקוד)', hex: '#7c3aed' }
+  };
+  const addW = (sig, sec, from, to, note) => {
+    const sm = sigMeta[sig] || sigMeta.L1;
+    wires.push({
+      no: `W${String(wNum++).padStart(2, '0')}`,
+      sig,
+      color: sm.color,
+      hex: sm.hex,
+      sec,
+      from,
+      to,
+      note: note || ''
+    });
+  };
+
+  const phases = is3P ? ['L1', 'L2', 'L3'] : ['L1'];
+  const mainXd = allItems.find(it => it.role === 'distblock');
+  const mainRcd = allItems.find(it => it.itemKey === 'main-rcd');
+  const rcdGroupsItems = allItems.filter(it => it.role === 'rcd' && it.kind === 'rcd');
+
+  // 1. Incoming supply -> -Q0 -> (-F0) -> (-XD1)
+  phases.forEach((ph, idx) => {
+    const tIn = idx * 2 + 1;
+    const tOut = idx * 2 + 2;
+    addW(ph, mainSec, `הזנה ראשית (${ph})`, `-Q0:${tIn}`, 'כבל הזנה ראשי');
+    if (mainRcd) {
+      addW(ph, mainSec, `-Q0:${tOut}`, `-F0:${tIn}`, 'גישור ראשי לפחת ראשי');
+      if (mainXd) addW(ph, mainSec, `-F0:${tOut}`, `${mainXd.code}:${ph}`, 'הזנת מודול חלוקה');
+    } else if (mainXd) {
+      addW(ph, mainSec, `-Q0:${tOut}`, `${mainXd.code}:${ph}`, 'הזנת מודול חלוקה');
+    }
+  });
+  // Main Neutral & PE
+  if (mainRcd) {
+    addW('N', mainSec, 'הזנה ראשית (N)', '-F0:N(1)', 'אפס ראשי לפחת ראשי');
+    if (mainXd) addW('N', mainSec, '-F0:N(2)', `${mainXd.code}:N`, 'אפס למודול חלוקה');
+    else addW('N', mainSec, '-F0:N(2)', '-XN0:1', 'אפס לפס אפסים ראשי');
+  } else if (mainXd) {
+    addW('N', mainSec, 'הזנה ראשית (N)', `${mainXd.code}:N`, 'אפס למודול חלוקה');
+  } else {
+    addW('N', mainSec, 'הזנה ראשית (N)', '-XN0:1', 'אפס לפס אפסים ראשי');
+  }
+  addW('PE', mainSec, 'הזנה ראשית (PE)', '-XPE:1', 'הארקה ראשית ישירה');
+
+  // 2. Distribution block (-XD1) -> Group RCDs (-F1, -F2...) & RCD -> Neutral bars (-XN1..)
+  rcdGroupsItems.forEach((rcd, ri) => {
+    const rcdPhases = rcd.width >= 4 ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'N'];
+    const rcdSec = (parseInt(rcd.rating, 10) || 40) >= 63 ? '10mm²' : '6mm²';
+    const srcCode = mainXd ? mainXd.code : (mainRcd ? '-F0' : '-Q0');
+    rcdPhases.forEach((ph, pi) => {
+      const dstTerm = ph === 'N' ? 'N(1)' : String(pi * 2 + 1);
+      addW(ph, rcdSec, `${srcCode}:${ph}`, `${rcd.code}:${dstTerm}`, mainXd ? 'צמה עם אזיקונים' : 'הזנת פחת');
+    });
+    const xnCode = String(rcd.code || '-F1').replace(/^-?F/, '-XN');
+    addW('N', rcdSec, `${rcd.code}:N(2)`, `${xnCode}:1`, `אפס מבודד לפחת ${rcd.code}`);
+  });
+
+  // 3. RCD -> Child MCBs (Comb Busbar / Jumpers) + Control Wiring (Purple CTRL)
+  const combEnabled = (typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m).enabled : true);
+  allItems.filter(it => it.role === 'mcb' || it.role === 'rcbo').forEach(mc => {
+    const parentRcd = mc.rcdGroupId
+      ? rcdGroupsItems.find(r => r.id === mc.rcdGroupId)
+      : (mainRcd && mc.belongsToMainRcd ? mainRcd : null);
+    const srcDev = parentRcd ? parentRcd.code : (mainXd ? mainXd.code : '-Q0');
+    const mcPhases = mc.phase === '3P' ? ['L1', 'L2', 'L3'] : [mc.phase || 'L1'];
+    mcPhases.forEach((ph, pi) => {
+      addW(ph, combEnabled ? 'פס גישור' : '4mm²', `${srcDev}:${ph}`, `${mc.code}:${pi * 2 + 1}`, combEnabled ? 'Comb Busbar' : 'גישור פנימי');
+    });
+  });
+
+  allItems.filter(it => it.role === 'control' && it.targetKey).forEach(cm => {
+    const dst = itemByKey.get(cm.targetKey);
+    if (!dst) return;
+    addW('CTRL', '1.5mm²', `${cm.code}:14`, `${dst.code}:${dst.role === 'control' ? 'A1' : '1'}`, `פיקוד: ${cm.label} ← ${dst.label}`);
+  });
+
+  // 4. Terminal Strip Schedule (-X1:1..N) for every outgoing field circuit
+  const terminals = [];
+  let termNo = 1;
+  const rcdNameMap = new Map((state.rcdGroups || []).map((g, i) => [g.id, `-F${i + 1} (${g.name || 'פחת'})`]));
+  (state.circuits || []).filter(c => c.device !== 'Reserve').forEach((c, ci) => {
+    const code = `-Q${ci + 1}`;
+    const is3PCirc = c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P';
+    const cPhases = is3PCirc ? ['L1', 'L2', 'L3'] : [c.phase || 'L1'];
+    const cableSpec = `${(c.cableType || 'NYY').split(' ')[0]} ${c.cores || (is3PCirc ? 5 : 3)}×${c.crossSection || 2.5}mm²`;
+    const rcdLabel = rcdNameMap.get(c.rcdGroupId) || (mainRcd ? '-F0 (פחת ראשי)' : 'ישיר');
+    const xnCode = c.rcdGroupId && rcdNameMap.has(c.rcdGroupId)
+      ? `-XN${(state.rcdGroups || []).findIndex(g => g.id === c.rcdGroupId) + 1}`
+      : '-XN0';
+    cPhases.forEach((ph, pi) => {
+      const sm = sigMeta[ph] || sigMeta.L1;
+      terminals.push({
+        term: `-X1:${termNo++}`,
+        sig: ph,
+        color: sm.color,
+        hex: sm.hex,
+        src: `${code}:${pi * 2 + 2}`,
+        cable: cableSpec,
+        load: c.name || `מעגל ${ci + 1}`,
+        rcd: rcdLabel
+      });
+    });
+    terminals.push({
+      term: `-X1:${termNo++}`,
+      sig: 'N',
+      color: sigMeta.N.color,
+      hex: sigMeta.N.hex,
+      src: `${xnCode}`,
+      cable: cableSpec,
+      load: c.name || `מעגל ${ci + 1}`,
+      rcd: rcdLabel
+    });
+    terminals.push({
+      term: `-X1:${termNo++}`,
+      sig: 'PE',
+      color: sigMeta.PE.color,
+      hex: sigMeta.PE.hex,
+      src: '-XPE',
+      cable: cableSpec,
+      load: c.name || `מעגל ${ci + 1}`,
+      rcd: rcdLabel
+    });
+  });
+
+  return { wires, terminals };
+}
+
+function openEplanWireTerminalModal() {
+  const existing = document.getElementById('eplan-wire-modal');
+  if (existing) existing.remove();
+  const data = generateEplanWireAndTerminalData();
+  const m = state.meta || {};
+
+  const modal = document.createElement('div');
+  modal.id = 'eplan-wire-modal';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,0.62);';
+  modal.innerHTML = `
+    <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl" style="width:100%;max-width:880px;max-height:86vh;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;" dir="rtl">
+      <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--secondary)]">
+        <div>
+          <div class="text-sm font-extrabold">טבלת חיווט פנימי (From–To) ופסי מהדקים (-X1) — EPLAN</div>
+          <div class="text-[11px] text-[var(--muted-foreground)]">${esc(m.panelName || 'לוח חשמל')} • ${data.wires.length} מוליכים • ${data.terminals.length} מהדקים</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-eplan-csv" type="button" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:bg-[var(--secondary)]">ייצוא CSV</button>
+          <button id="btn-eplan-print" type="button" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">הדפס / PDF</button>
+          <button id="btn-eplan-close" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div class="px-4 pt-2 border-b border-[var(--border)] flex gap-2 bg-[var(--background)]">
+        <button id="tab-eplan-wires" type="button" class="px-3 py-1.5 text-xs font-bold border-b-2 border-[var(--primary)] text-[var(--primary)]">טבלת חיווט (${data.wires.length})</button>
+        <button id="tab-eplan-terms" type="button" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)]">פסי מהדקים -X1 (${data.terminals.length})</button>
+      </div>
+      <div id="eplan-modal-body" class="flex-1 overflow-auto p-3"></div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  let activeTab = 'wires';
+  const bodyEl = document.getElementById('eplan-modal-body');
+
+  const renderTab = () => {
+    const tW = document.getElementById('tab-eplan-wires');
+    const tT = document.getElementById('tab-eplan-terms');
+    if (activeTab === 'wires') {
+      tW.className = 'px-3 py-1.5 text-xs font-bold border-b-2 border-[var(--primary)] text-[var(--primary)]';
+      tT.className = 'px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)]';
+      bodyEl.innerHTML = `
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] text-right">
+              <th class="p-1.5 border border-[var(--border)]">מס׳ חוט</th>
+              <th class="p-1.5 border border-[var(--border)]">אות / צבע</th>
+              <th class="p-1.5 border border-[var(--border)]">חתך</th>
+              <th class="p-1.5 border border-[var(--border)]">מאיפה (From)</th>
+              <th class="p-1.5 border border-[var(--border)]">לאן (To)</th>
+              <th class="p-1.5 border border-[var(--border)]">הערה</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.wires.map(w => `
+              <tr class="hover:bg-[var(--secondary)]">
+                <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num">${esc(w.no)}</td>
+                <td class="p-1.5 border border-[var(--border)] whitespace-nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${w.hex};margin-left:5px;vertical-align:middle;"></span><strong>${esc(w.sig)}</strong> (${esc(w.color)})</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${esc(w.sec)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num font-semibold">${esc(w.from)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num font-semibold">${esc(w.to)}</td>
+                <td class="p-1.5 border border-[var(--border)] text-[var(--muted-foreground)]">${esc(w.note)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else {
+      tT.className = 'px-3 py-1.5 text-xs font-bold border-b-2 border-[var(--primary)] text-[var(--primary)]';
+      tW.className = 'px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-[var(--muted-foreground)]';
+      bodyEl.innerHTML = data.terminals.length === 0
+        ? `<div class="p-6 text-center text-xs text-[var(--muted-foreground)]">אין עדיין מעגלי יציאה בלוח. הוסף מעגלים כדי להפיק פס מהדקים -X1.</div>`
+        : `
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] text-right">
+              <th class="p-1.5 border border-[var(--border)]">מהדק</th>
+              <th class="p-1.5 border border-[var(--border)]">פאזה / צבע</th>
+              <th class="p-1.5 border border-[var(--border)]">הזנה פנימית</th>
+              <th class="p-1.5 border border-[var(--border)]">כבל יציאה</th>
+              <th class="p-1.5 border border-[var(--border)]">צרכן / מעגל</th>
+              <th class="p-1.5 border border-[var(--border)]">קבוצת פחת</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.terminals.map(t => `
+              <tr class="hover:bg-[var(--secondary)]">
+                <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num">${esc(t.term)}</td>
+                <td class="p-1.5 border border-[var(--border)] whitespace-nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.hex};margin-left:5px;vertical-align:middle;"></span><strong>${esc(t.sig)}</strong> (${esc(t.color)})</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num font-semibold">${esc(t.src)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${esc(t.cable)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-semibold">${esc(t.load)}</td>
+                <td class="p-1.5 border border-[var(--border)] text-[var(--muted-foreground)]">${esc(t.rcd)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  };
+  renderTab();
+
+  document.getElementById('tab-eplan-wires').addEventListener('click', () => { activeTab = 'wires'; renderTab(); });
+  document.getElementById('tab-eplan-terms').addEventListener('click', () => { activeTab = 'terms'; renderTab(); });
+  document.getElementById('btn-eplan-close').addEventListener('click', () => modal.remove());
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  document.getElementById('btn-eplan-csv').addEventListener('click', () => {
+    const bom = '\uFEFF';
+    const csv = activeTab === 'wires'
+      ? bom + 'WireNo,Signal,Color,Section,From,To,Note\n' + data.wires.map(w => [w.no, w.sig, w.color, w.sec, w.from, w.to, w.note].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+      : bom + 'Terminal,Signal,Color,InternalSource,Cable,Load,RCD\n' + data.terminals.map(t => [t.term, t.sig, t.color, t.src, t.cable, t.load, t.rcd].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), activeTab === 'wires' ? 'razcad_wire_list.csv' : 'razcad_terminal_strip_X1.csv');
+    if (typeof showToast === 'function') showToast('קובץ CSV יוצא בהצלחה');
+  });
+  document.getElementById('btn-eplan-print').addEventListener('click', () => {
+    const host = document.getElementById('print-sheet-host');
+    if (!host) { window.print(); return; }
+    if (typeof setPrintPageOrientation === 'function') setPrintPageOrientation('portrait');
+    host.innerHTML = `
+      <div class="print-page" style="direction:rtl; padding:6mm;">
+        <h2 style="font-size:14pt; font-weight:800; border-bottom:2px solid #0f172a; padding-bottom:2mm; margin-bottom:4mm;">
+          ${activeTab === 'wires' ? 'טבלת חיווט פנימי (From–To Wire List)' : 'רשימת פסי מהדקים (-X1 Terminal Strip)'} — ${esc(m.panelName || 'לוח חשמל')}
+        </h2>
+        ${bodyEl.innerHTML}
+      </div>
+    `;
+    modal.remove();
+    setTimeout(() => window.print(), 70);
+  });
+}
+
