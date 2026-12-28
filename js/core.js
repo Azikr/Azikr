@@ -89,6 +89,7 @@ function createEmptyBoard() {
       phaseRelaySpec: '3P U</U>',
       hasMeter: false,
       distBlocks: [],
+      controlModules: [],
       combBusbar: 'auto',
       combBusbarType: 'pin'
     },
@@ -110,6 +111,27 @@ const DIST_BLOCK_MODELS = {
 
 function getDistBlockSpec(modelId) {
   return DIST_BLOCK_MODELS[modelId] || DIST_BLOCK_MODELS['4x7'];
+}
+
+// v194: Modular DIN-Rail Control & Automation Modules (קונטקטור, ריליי, שעון שבת, ממסר צעד, טיימר, ספק 24V)
+const CONTROL_MODULE_CATALOG = {
+  contactor_4p: { id: 'contactor_4p', kind: 'contactor', prefix: '-KM', name: 'קונטקטור 4P 40A',  sub: '4NO 230V',  rating: '40A', mods: 3, accent: '#7c3aed', mat: 165, lab: 95 },
+  contactor_2p: { id: 'contactor_2p', kind: 'contactor', prefix: '-KM', name: 'קונטקטור 2P 25A',  sub: '2NO 230V',  rating: '25A', mods: 2, accent: '#7c3aed', mat: 115, lab: 80 },
+  relay:        { id: 'relay',        kind: 'relay',     prefix: '-KA', name: 'ריליי פיקוד 16A',  sub: '1CO 230V',  rating: '16A', mods: 1, accent: '#0d9488', mat: 68,  lab: 55 },
+  timeswitch:   { id: 'timeswitch',   kind: 'timeswitch',prefix: '-KT', name: 'שעון שבת / אסטרו', sub: '16A ASTRO', rating: '16A', mods: 2, accent: '#0284c7', mat: 195, lab: 85 },
+  impulse:      { id: 'impulse',      kind: 'impulse',   prefix: '-KA', name: 'ממסר צעד 16A',     sub: '16A 1NO',   rating: '16A', mods: 1, accent: '#f59e0b', mat: 95,  lab: 65 },
+  timer:        { id: 'timer',        kind: 'timer',     prefix: '-KT', name: 'טיימר השהיה',       sub: '0.1s–10h',  rating: '16A', mods: 1, accent: '#10b981', mat: 125, lab: 70 },
+  psu_24v:      { id: 'psu_24v',      kind: 'psu',       prefix: '-G',  name: 'ספק כח 24V DC',     sub: '24V 2.5A',  rating: '60W', mods: 3, accent: '#475569', mat: 185, lab: 85 }
+};
+
+function getControlModuleSpec(typeId) {
+  return CONTROL_MODULE_CATALOG[typeId] || CONTROL_MODULE_CATALOG.contactor_4p;
+}
+
+function getControlModules(board) {
+  const b = board || (typeof state !== 'undefined' ? state : {});
+  const m = b.meta || {};
+  return Array.isArray(m.controlModules) ? m.controlModules : [];
 }
 
 // v190: Auto-provision main insulated distribution block (-XD1) when 2+ downstream RCD/RCBO feeders exist

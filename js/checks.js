@@ -188,6 +188,11 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
     const spec = typeof getDistBlockSpec === 'function' ? getDistBlockSpec(db.model) : { mods: 4 };
     usedMods += (Number(spec.mods) || 4);
   });
+  const ctrlModsThermal = typeof getControlModules === 'function' ? getControlModules(state) : [];
+  ctrlModsThermal.forEach(cm => {
+    const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : { mods: 1 };
+    usedMods += (Number(spec.mods) || 1);
+  });
 
   state.circuits.forEach(c => {
     const cIs3P = isThreePhasePoles(c.poles);
@@ -2764,6 +2769,34 @@ function renderInlinePanelEditor() {
         }).join('');
       })()}
     </div>
+    <div class="pt-1.5 border-t border-[var(--border)] space-y-1.5">
+      <div class="text-[10px] font-bold text-[var(--muted-foreground)]">מודולי פיקוד ובקרה (DIN)</div>
+      <div class="flex items-center gap-1">
+        <select id="sel-pi-ctrl-type" class="flex-1 min-w-0 px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          ${Object.values(typeof CONTROL_MODULE_CATALOG !== 'undefined' ? CONTROL_MODULE_CATALOG : {}).map(cm => `<option value="${cm.id}">${cm.name} (${cm.mods}M)</option>`).join('')}
+        </select>
+        <button id="btn-pi-add-ctrl" type="button" class="px-2 py-1 bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold shrink-0">+ הוסף</button>
+      </div>
+      ${(() => {
+        const cms = typeof getControlModules === 'function' ? getControlModules(state) : [];
+        if (cms.length === 0) return `<div class="text-[10px] text-[var(--muted-foreground)]">קונטקטור, ריליי, שעון שבת, טיימר, ספק 24V</div>`;
+        const prefixCounters = {};
+        return cms.map(cm => {
+          const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : { prefix: '-KM', name: 'מודול', mods: 1, accent: '#7c3aed' };
+          prefixCounters[spec.prefix] = (prefixCounters[spec.prefix] || 0) + 1;
+          const tag = `${spec.prefix}${prefixCounters[spec.prefix]}`;
+          return `
+            <div class="p-1.5 bg-[var(--secondary)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-mono text-[10px] font-bold" style="color:${spec.accent};">${tag} • ${esc(spec.name)} (${spec.mods}M)</span>
+                <button type="button" data-cm-del="${esc(cm.id)}" title="הסר מודול" class="px-1 py-0.2 bg-[var(--background)] border border-[var(--border)] text-[10px] font-bold text-red-600">✕</button>
+              </div>
+              <input type="text" data-cm-label="${esc(cm.id)}" value="${esc(cm.label || spec.name)}" placeholder="תיאור במדבקה" class="w-full px-1.5 py-0.5 bg-[var(--background)] border border-[var(--border)] text-[10.5px]" />
+            </div>
+          `;
+        }).join('');
+      })()}
+    </div>
     <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
       <div class="text-[10px] font-bold text-[var(--muted-foreground)]">פס גישור מא"זים (Comb Busbar)</div>
       ${(() => {
@@ -2904,6 +2937,34 @@ function renderInlinePanelEditor() {
         }
       });
       renderInlinePanelEditor();
+    });
+  });
+  document.getElementById('btn-pi-add-ctrl')?.addEventListener('click', () => {
+    const sel = document.getElementById('sel-pi-ctrl-type');
+    const typeId = sel ? sel.value : 'contactor_4p';
+    const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(typeId) : { name: 'קונטקטור 4P 40A' };
+    updM(x => {
+      if (!Array.isArray(x.controlModules)) x.controlModules = [];
+      x.controlModules.push({ id: uid('cm'), type: typeId, label: spec.name });
+    });
+    renderInlinePanelEditor();
+  });
+  host.querySelectorAll('[data-cm-del]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-cm-del');
+      updM(x => {
+        x.controlModules = (x.controlModules || []).filter(cm => cm.id !== id);
+      });
+      renderInlinePanelEditor();
+    });
+  });
+  host.querySelectorAll('[data-cm-label]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const id = inp.getAttribute('data-cm-label');
+      updM(x => {
+        const cm = (x.controlModules || []).find(item => item.id === id);
+        if (cm) cm.label = inp.value;
+      });
     });
   });
   document.getElementById('inp-pi-comb')?.addEventListener('change', e => {

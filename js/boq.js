@@ -617,6 +617,14 @@ function buildBOM() {
     });
   }
 
+  // v194: Modular DIN-Rail Control & Automation Modules (קונטקטור, ריליי, שעון שבת, ממסר צעד, טיימר, ספק 24V)
+  const ctrlModsBoq = typeof getControlModules === 'function' ? getControlModules(state) : [];
+  ctrlModsBoq.forEach(cm => {
+    const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
+    if (!spec) return;
+    addItem('מודול פיקוד ובקרה', `${spec.name} (${spec.sub}) — ${spec.mods} מודולים`, spec.mods);
+  });
+
   // v165: Comb Busbar (פס גישור פינים / מזלג) strips (12M) + End Caps & Feed Terminals
   const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(state.meta) : { enabled: false };
   if (combCfg.enabled) {

@@ -182,6 +182,31 @@ function buildPanelDinLayout(analysis) {
   const validRcdIds = validRcdIdsSet;
   state.circuits.filter(c => c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId)).forEach(pushCircuit);
 
+  // 5. v194: Modular DIN-Rail Control & Automation Modules (Contactor, Relay, Time Switch, Impulse, Timer, 24V PSU)
+  const ctrlMods = typeof getControlModules === 'function' ? getControlModules(state) : [];
+  if (ctrlMods.length > 0) {
+    const prefixCounts = {};
+    ctrlMods.forEach(cm => {
+      const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
+      if (!spec) return;
+      prefixCounts[spec.prefix] = (prefixCounts[spec.prefix] || 0) + 1;
+      items.push({
+        itemKey: `cm:${cm.id}`,
+        kind: 'panel',
+        id: cm.id,
+        role: 'control',
+        ctrlKind: spec.kind,
+        width: spec.mods,
+        code: `${spec.prefix}${prefixCounts[spec.prefix]}`,
+        rating: spec.rating,
+        sub: spec.sub,
+        label: cm.label || spec.name,
+        phase: spec.kind === 'contactor' && spec.mods >= 3 ? '3~' : '230V',
+        accent: spec.accent
+      });
+    });
+  }
+
   // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving:
   // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> main -XD -> SPD/Relay/Meter) ALWAYS first at bottom-left!
   // (b) Each RCD electrically bound to its own child MCBs!
@@ -193,7 +218,7 @@ function buildPanelDinLayout(analysis) {
     const units = [];
     const rcdUnitMap = new Map();
     items.forEach((it, orig) => {
-      if (it.kind === 'panel') {
+      if (it.kind === 'panel' && it.role !== 'control') {
         if (it.role === 'distblock') {
           const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
           if (dbObj && dbObj.after && validRcdIdsSet.has(dbObj.after)) {
@@ -432,7 +457,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const upperXdTargetCount = (showWires && row0HasXd && layout.rows.length > 1)
     ? layout.rows.slice(1).reduce((sum, rr) => sum + ((rr && rr.items) ? rr.items.filter(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay').length : 0), 0)
     : 0;
-  const PAD_X = upperXdTargetCount >= 4 ? 76 : (upperXdTargetCount === 3 ? 68 : (upperXdTargetCount === 2 ? 58 : 52));
+  const PAD_X = upperXdTargetCount >= 2 ? 56 : 52;
   const HEADER_H = 54;
   const TOP_N_H = showWires ? 58 : 0;
   const hasUpperSupplyTargets = layout.rows.length > 1 && layout.rows.slice(1).some(rr =>
@@ -441,10 +466,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const hasStarDist = showWires && effDistBlocks.length > 0 && state.rcdGroups.length >= 2;
   const hasUpperRiser = showWires && layout.rows.length > 1 && (effDistBlocks.length > 0 || hasUpperSupplyTargets);
   const baseWireTopH = hasStarDist
-    ? Math.min(78, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 19))
+    ? Math.min(72, Math.max(hasUpperRiser ? 58 : 36, 36 + Math.min(3, state.rcdGroups.length - 1) * 16))
     : (hasUpperRiser ? 56 : 34);
-  const multiBundleTopMin = upperXdTargetCount >= 2 ? Math.min(92, 42 + upperXdTargetCount * 11.5) : 0;
-  const WIRE_TOP_H = showWires ? Math.max(baseWireTopH, multiBundleTopMin) : 6;
+  const WIRE_TOP_H = showWires ? baseWireTopH : 6;
   const BREAKER_H = 158;
   const WIRE_BOT_H = showWires ? 34 : 0;
   const LABEL_H = ui.panelShowLabels ? 48 : 0;
@@ -871,8 +895,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       const rStar = 4.8;
 
       if (mainXd) {
-        // v191: Every upper-row RCD gets its OWN separate physical 4-conductor (L1, L2, L3, N) ribbon exiting -XD1 TOP
-        // Ordered lowest-row-first (innermost/lowest) to highest-row-last (outermost/highest), and L1-innermost to N-outermost -> ZERO wire crossings!
+        // v194: Style 5 — Zip-Tied Bundled Cable Harness (צמה עם אזיקונים שחורים) from -XD1 TOP to upper-row RCDs
         const allUpperTargets = [];
         upperSupplyRows.forEach(({ r, targets }) => {
           const rVis = (layout.rows.length - 1) - r;
@@ -885,46 +908,18 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         });
 
         const nBundles = allUpperTargets.length;
-        const wWire = nBundles === 1 ? 2.35 : (nBundles === 2 ? 1.65 : (nBundles === 3 ? 1.42 : 1.25));
-        const intraPitch = nBundles === 1 ? 5.2 : (nBundles === 2 ? 2.6 : (nBundles === 3 ? 2.2 : 1.9));
-        const bundleGapX = nBundles === 1 ? 0 : (nBundles === 2 ? 4.5 : (nBundles === 3 ? 3.8 : 3.2));
-        const bundleGapY = nBundles === 1 ? 0 : (nBundles === 2 ? 4.0 : 3.2);
-        const rCur = nBundles === 1 ? 5.2 : (nBundles === 2 ? 4.0 : 3.2);
-
         const xdVc = layout.rtl ? (layout.cols - mainXd.startSlot - mainXd.width) : mainXd.startSlot;
         const xdBx = railX0 + xdVc * MOD_W;
         const xdBw = mainXd.width * MOD_W;
         const xdIdx0 = row0.items.indexOf(mainXd);
         const xdFedFromBottom = xdIdx0 > 0 && row0.items[xdIdx0 - 1].role === 'rcd';
-        const hasRow0RightRcds = row0.items.slice(xdIdx0 + 1).some(it => it.role !== 'mcb' && it.role !== 'rcbo');
-
-        // Allocate clean horizontal exit zone on -XD1 TOP for all upper-row bundles
-        const xdZoneX0 = xdFedFromBottom ? (xdBx + 10) : (xdBx + xdBw * 0.42);
-        const xdZoneX1 = hasRow0RightRcds ? (xdBx + xdBw * 0.62) : (xdBx + xdBw - 10);
-        const xdZoneW = Math.max(20, xdZoneX1 - xdZoneX0);
-        const xdSlotW = xdZoneW / Math.max(1, nBundles);
-
-        // Compute left-duct vertical X range (outermost-left = highest RCD, innermost-right = lowest RCD)
+        const hasRow0RightRcds = row0.items.slice(xdIdx0 + 1).some(it => it.role !== 'mcb' && it.role !== 'rcbo' && it.role !== 'control');
         const polesPerBundle = is3PRiser ? 4 : 2;
-        const singleBundleW = (polesPerBundle - 1) * intraPitch;
-        const totalDuctW = nBundles * singleBundleW + Math.max(0, nBundles - 1) * bundleGapX;
-        const ductRightX = railX0 - 9;
-        const ductLeftX = Math.max(21, ductRightX - totalDuctW);
 
-        // Compute Row 0 horizontal sweep Y range (strictly ABOVE Row 0's local -Q0/-F0 lower band ry0-26)
-        const sweepTopY = row0TopY + 3.0;
-        const sweepBotLimit = ry0 - 30;
-        const singleBundleH = (polesPerBundle - 1) * intraPitch;
-        const naturalSweepH = nBundles * singleBundleH + Math.max(0, nBundles - 1) * bundleGapY;
-        const sweepScaleY = naturalSweepH > Math.max(10, sweepBotLimit - sweepTopY)
-          ? ((sweepBotLimit - sweepTopY) / naturalSweepH)
-          : 1;
-
-        parts.push(`<g filter="url(#wireShadow)">`);
-        // Draw highest/outermost bundles first, innermost last for crisp visual layering
-        for (let bIdx = nBundles - 1; bIdx >= 0; bIdx--) {
-          const itemB = allUpperTargets[bIdx];
-          const { dst, rTopY, rRy, dIdx, rowTargetCount } = itemB;
+        if (nBundles === 1) {
+          // Single upper-row RCD: crisp 4-conductor ribbon directly from -XD1 TOP
+          const itemB = allUpperTargets[0];
+          const { dst, rTopY, rRy } = itemB;
           const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
           const dstBx = railX0 + dstVc * MOD_W;
           const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
@@ -934,32 +929,23 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             const phKey = polePhaseKey(dst, p, isN, is3PRiser);
             polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
           }
+          const xdZoneX0 = xdFedFromBottom ? (xdBx + 12) : (xdBx + xdBw * 0.44);
+          const xdZoneX1 = hasRow0RightRcds ? (xdBx + xdBw * 0.62) : (xdBx + xdBw - 12);
+          const slotInnerW = Math.max(12, xdZoneX1 - xdZoneX0);
+          const intraPitch = 5.0;
+          const singleBundleW = (polesToFeed.length - 1) * intraPitch;
+          const ductLeftX = Math.max(18, (railX0 - 10) - singleBundleW);
+          const sweepTopY = row0TopY + 4.5;
+          const rCur = 5.2;
 
-          // Reverse index from top: revB = 0 for highest RCD (-F4, outermost-left / highest Y), revB = nBundles-1 for lowest RCD (-F1, innermost-right / lowest Y)
-          const revB = (nBundles - 1) - bIdx;
-          const bundleDuctStartX = ductLeftX + revB * (singleBundleW + bundleGapX);
-          const bundleSweepStartY = sweepTopY + revB * (singleBundleH + bundleGapY) * sweepScaleY;
-
-          // Target row horizontal bundle Y (dIdx=0 lowest/closest to breaker, dIdx=1 above it)
-          const rowPitch = rowTargetCount >= 2 ? 3.8 : 5.2;
-          const rowBundleGap = rowTargetCount >= 2 ? 4.5 : 0;
-          const rowBundleH = (polesToFeed.length - 1) * rowPitch + rowBundleGap;
-          const rowBaseBottomY = rRy - 8 - dIdx * rowBundleH;
-
-          // Exit X slot on -XD1 TOP: bIdx=0 (-F1, lowest Y) is LEFTMOST so higher bundles rise cleanly to its right with ZERO crossings!
-          const slotX0 = xdZoneX0 + bIdx * xdSlotW;
-          const slotInnerW = Math.max(8, xdSlotW - (nBundles > 1 ? 3 : 0));
-
+          parts.push(`<g filter="url(#wireShadow)">`);
           polesToFeed.forEach((pf, k) => {
-            // Inside bundle: k=0 (L1) is LOWEST Y & INNERMOST-RIGHT in duct & LEFTMOST on -XD1;
-            // k=n-1 (N) is HIGHEST Y & OUTERMOST-LEFT in duct & RIGHTMOST on -XD1 -> ZERO crossings at all 4 corners!
             const revK = (polesToFeed.length - 1) - k;
-            const srcX = slotX0 + (polesToFeed.length > 1 ? (k * (slotInnerW / (polesToFeed.length - 1))) : (slotInnerW / 2));
-            const sweepY = bundleSweepStartY + revK * intraPitch * sweepScaleY;
-            const ductX = bundleDuctStartX + revK * intraPitch;
-            const dstY = Math.max(rTopY + 3 + revK * 2.2, rowBaseBottomY - k * rowPitch);
+            const srcX = xdZoneX0 + (polesToFeed.length > 1 ? (k * (slotInnerW / (polesToFeed.length - 1))) : (slotInnerW / 2));
+            const sweepY = sweepTopY + revK * intraPitch;
+            const ductX = ductLeftX + revK * intraPitch;
+            const dstY = Math.max(rTopY + 3 + revK * 2.2, (rRy - 8) - k * 5.2);
             const dstX = pf.dstX;
-
             const pathD =
               `M ${srcX} ${ry0 + 11} ` +
               `L ${srcX} ${sweepY + rCur} ` +
@@ -971,10 +957,104 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               `L ${dstX - rCur} ${dstY} ` +
               `C ${dstX - rCur * 0.35} ${dstY}, ${dstX} ${dstY + rCur * 0.35}, ${dstX} ${dstY + rCur} ` +
               `L ${dstX} ${rRy + 5}`;
-            parts.push(renderPhaseWire(pathD, pf.phKey, wWire, true));
+            parts.push(renderPhaseWire(pathD, pf.phKey, 2.25, true));
           });
+          parts.push(`</g>`);
+        } else {
+          // 2+ upper-row RCDs: Style 5 Zip-Tied Bundled Cable Harness
+          const xdExitX = xdFedFromBottom
+            ? (hasRow0RightRcds ? (xdBx + xdBw * 0.38) : (xdBx + xdBw * 0.50))
+            : (hasRow0RightRcds ? (xdBx + xdBw * 0.52) : (xdBx + xdBw * 0.66));
+          const hSweepY = row0TopY + 12.5;
+          const hx = Math.max(20, railX0 - 22);
+          const hRad = 9;
+
+          // Pre-compute peel-out branches for each upper RCD
+          let topMostDstY = hSweepY - 20;
+          const harnessBranches = [];
+          allUpperTargets.forEach((itemB) => {
+            const { dst, rTopY, rRy, dIdx, rowTargetCount } = itemB;
+            const dstVc = layout.rtl ? (layout.cols - dst.startSlot - dst.width) : dst.startSlot;
+            const dstBx = railX0 + dstVc * MOD_W;
+            const dstIsNeutralLast = (dst.width === 4) || (dst.width === 2 && (dst.role === 'rcd' || dst.role === 'spd' || dst.role === 'relay'));
+            const polesToFeed = [];
+            for (let p = 0; p < dst.width; p++) {
+              const isN = dstIsNeutralLast && p === dst.width - 1;
+              const phKey = polePhaseKey(dst, p, isN, is3PRiser);
+              polesToFeed.push({ p, phKey, dstX: dstBx + p * MOD_W + MOD_W / 2 });
+            }
+            const rowPitch = rowTargetCount >= 2 ? 4.0 : 5.2;
+            const rowBundleGap = rowTargetCount >= 2 ? 4.8 : 0;
+            const rowBundleH = (polesToFeed.length - 1) * rowPitch + rowBundleGap;
+            const rowBaseBottomY = rRy - 8 - dIdx * rowBundleH;
+            const branchWires = polesToFeed.map((pf, k) => {
+              const revK = (polesToFeed.length - 1) - k;
+              const dstY = Math.max(rTopY + 3 + revK * 2.2, rowBaseBottomY - k * rowPitch);
+              if (dstY < topMostDstY) topMostDstY = dstY;
+              return { phKey: pf.phKey, dstX: pf.dstX, dstY, rRy };
+            });
+            harnessBranches.push({ branchWires, midY: (branchWires[0].dstY + branchWires[branchWires.length - 1].dstY) / 2 });
+          });
+
+          parts.push(`<g filter="url(#wireShadow)">`);
+          // 1. Sleek dark-slate outer cable harness jacket
+          const trunkPath =
+            `M ${xdExitX} ${ry0 + 11} ` +
+            `L ${xdExitX} ${hSweepY + hRad} ` +
+            `C ${xdExitX} ${hSweepY + hRad * 0.35}, ${xdExitX - hRad * 0.35} ${hSweepY}, ${xdExitX - hRad} ${hSweepY} ` +
+            `L ${hx + hRad} ${hSweepY} ` +
+            `C ${hx + hRad * 0.35} ${hSweepY}, ${hx} ${hSweepY - hRad * 0.35}, ${hx} ${hSweepY - hRad} ` +
+            `L ${hx} ${topMostDstY}`;
+          parts.push(`<path d="${trunkPath}" fill="none" stroke="#334155" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`);
+
+          // 2. Color-coded inner phase/neutral strands visible along the harness
+          riserKeys.forEach((pk, k) => {
+            const off = (k - (riserKeys.length - 1) / 2) * 2.15;
+            const sx = xdExitX + off;
+            const sy = hSweepY - off;
+            const vx = hx - off;
+            const strandPath =
+              `M ${sx} ${ry0 + 11} ` +
+              `L ${sx} ${sy + hRad} ` +
+              `C ${sx} ${sy + hRad * 0.35}, ${sx - hRad * 0.35} ${sy}, ${sx - hRad} ${sy} ` +
+              `L ${vx + hRad} ${sy} ` +
+              `C ${vx + hRad * 0.35} ${sy}, ${vx} ${sy - hRad * 0.35}, ${vx} ${sy - hRad} ` +
+              `L ${vx} ${topMostDstY}`;
+            parts.push(renderPhaseWire(strandPath, pk, 1.45, false));
+          });
+
+          // 3. Clean 4-wire peel-outs from left harness into every upper-row RCD's top terminals
+          const rPeel = 4.6;
+          harnessBranches.forEach(({ branchWires }) => {
+            branchWires.forEach((bwIt) => {
+              const peelPath =
+                `M ${hx + 3} ${bwIt.dstY} ` +
+                `L ${bwIt.dstX - rPeel} ${bwIt.dstY} ` +
+                `C ${bwIt.dstX - rPeel * 0.35} ${bwIt.dstY}, ${bwIt.dstX} ${bwIt.dstY + rPeel * 0.35}, ${bwIt.dstX} ${bwIt.dstY + rPeel} ` +
+                `L ${bwIt.dstX} ${bwIt.rRy + 5}`;
+              parts.push(renderPhaseWire(peelPath, bwIt.phKey, 2.0, true));
+            });
+          });
+
+          // 4. Black nylon zip-ties (אזיקונים שחורים) evenly spaced along horizontal & vertical harness
+          for (let zx = hx + 22; zx < xdExitX - 18; zx += 34) {
+            parts.push(`<rect x="${zx}" y="${hSweepY - 6.8}" width="3.2" height="13.6" rx="1" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+          }
+          for (let zy = topMostDstY + 20; zy < hSweepY - 18; zy += 34) {
+            parts.push(`<rect x="${hx - 6.8}" y="${zy}" width="13.6" height="3.2" rx="1" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+          }
+          // Extra zip-tie collar just below each row's peel-out point
+          harnessBranches.forEach(({ midY }) => {
+            parts.push(`<rect x="${hx - 6.8}" y="${midY + 9}" width="13.6" height="3.2" rx="1" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+          });
+
+          // 5. Crisp harness feeder-count badge (e.g. 4×4) near the bottom-left elbow
+          const badgeTxt = `${polesPerBundle}×${nBundles}`;
+          parts.push(`<rect x="${hx - 14}" y="${hSweepY + 9}" width="28" height="11.5" rx="2.5" fill="#0f172a" stroke="#64748b" stroke-width="0.6"/>`);
+          parts.push(`<text x="${hx}" y="${hSweepY + 17.2}" text-anchor="middle" fill="#f8fafc" font-size="7.2" font-weight="800" font-family="monospace">${badgeTxt}</text>`);
+
+          parts.push(`</g>`);
         }
-        parts.push(`</g>`);
       } else if (fallbackSrc) {
         const ductXByPhase = {};
         riserKeys.forEach((pk, p) => { ductXByPhase[pk] = railX0 - 25 + p * 5.2; });
@@ -1179,6 +1259,10 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         if (it.role === 'main') {
           handledBotKeys.add(it.itemKey);
         }
+        if (it.role === 'control') {
+          handledTopKeys.add(it.itemKey);
+          handledBotKeys.add(it.itemKey);
+        }
         if (it.role === 'distblock' && i > 0) {
           const prev = row.items[i - 1];
           if (prev.role === 'main' || prev.role === 'rcd' || prev.role === 'transfer') {
@@ -1231,9 +1315,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     if (showWires && row.items.length > 0) {
       const rTop = 8.5;
       const rBot = 7.5;
-      // Top supply bus ONLY spans supply-side devices (main without -XD, rcd, spd, meter, relay, transfer) — NEVER MCB/RCBO tops!
-      const topBusItems = row.items.filter(it => !handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo');
-      // Bottom distribution bus ONLY spans RCDs + MCBs/RCBOs (not -Q0 or -XD1)
+      // Top supply bus ONLY spans supply-side devices (main without -XD, rcd, spd, meter, relay, transfer) — NEVER MCB/RCBO/control tops!
+      const topBusItems = row.items.filter(it => !handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo' && it.role !== 'control');
+      // Bottom distribution bus ONLY spans RCDs + MCBs/RCBOs (not -Q0, -XD1, or control modules)
       const botBusItems = row.items.filter(it => !handledBotKeys.has(it.itemKey) && (it.role === 'rcd' || it.role === 'mcb' || it.role === 'rcbo'));
 
       parts.push(`<g filter="url(#wireShadow)">`);
@@ -1261,7 +1345,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       row.items.forEach(it => {
         if (it.role === 'distblock') {
           if (curSeg.length > 0) { topSegments.push(curSeg); curSeg = []; }
-        } else if (!handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo') {
+        } else if (!handledTopKeys.has(it.itemKey) && it.role !== 'mcb' && it.role !== 'rcbo' && it.role !== 'control') {
           curSeg.push(it);
         }
       });
@@ -1270,7 +1354,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       // v170/v188: Helper — Star-wired thin dedicated feeders (L1,L2,L3,N) directly from -XD to EACH downstream RCD/supply device on this row!
       // Upper rows are already fed by the continuous left-duct vertical riser — NEVER draw dangling open stubs!
       const drawXdTopToDownstreamRcds = (db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw) => {
-        const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo');
+        const downstreamTopItems = row.items.slice(dbIdx + 1).filter(it => it.role !== 'mcb' && it.role !== 'rcbo' && it.role !== 'control');
         if (downstreamTopItems.length === 0) return;
 
         const nRcds = downstreamTopItems.length;
@@ -1810,7 +1894,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
         // Hairline vertical molding seam between 18mm poles (hidden on smooth RCD faceplate)
         if (p > 0) {
-          if (item.role === 'rcd') {
+          if (item.role === 'rcd' || item.role === 'control') {
             parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 4}" x2="${bx + p * MOD_W}" y2="${ry + 28}" stroke="#c2c7be" stroke-width="0.8"/>`);
             parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 125}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.8"/>`);
           } else {
@@ -1820,7 +1904,111 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
 
       // 3. Photorealistic Hardware Faceplate Details by Device Type (ABB System Pro M Compact)
-      if (item.role === 'spd') {
+      if (item.role === 'control') {
+        const ck = item.ctrlKind || 'relay';
+        const acc = item.accent || '#7c3aed';
+        const cxMid = bx + bw / 2;
+        // Top colored identification band
+        parts.push(`<rect x="${bx + 1.5}" y="${ry + 40}" width="${bw - 3}" height="4.2" fill="${acc}"/>`);
+        if (bw >= 72) {
+          parts.push(`<text x="${bx + 6}" y="${ry + 37}" fill="#0f172a" font-size="7.2" font-weight="800" font-family="monospace">${esc(item.code)}</text>`);
+          parts.push(`<text x="${bx + bw - 6}" y="${ry + 37}" text-anchor="end" fill="${acc}" font-size="6.4" font-weight="700" font-family="monospace">${esc(item.rating || '')}</text>`);
+        } else {
+          parts.push(`<text x="${cxMid}" y="${ry + 37}" text-anchor="middle" fill="#0f172a" font-size="7.0" font-weight="800" font-family="monospace">${esc(item.code)}</text>`);
+        }
+
+        if (ck === 'contactor') {
+          // Modular Installation Contactor (-KM): Coil A1/A2 + Contacts diagram + Red I-ON status + 0-AUTO-I selector
+          parts.push(`<text x="${bx + 6}" y="${ry + 26.5}" fill="#7c3aed" font-size="6.0" font-weight="800" font-family="monospace">A1</text>`);
+          parts.push(`<text x="${bx + 6}" y="${ry + 133}" fill="#7c3aed" font-size="6.0" font-weight="800" font-family="monospace">A2</text>`);
+          const diagW = bw >= 110 ? 52 : 34;
+          parts.push(`<rect x="${bx + 6}" y="${ry + 50}" width="${diagW}" height="28" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>`);
+          // Coil symbol inside diagram box
+          parts.push(`<rect x="${bx + 10}" y="${ry + 58}" width="8" height="12" fill="none" stroke="#6d28d9" stroke-width="0.9"/>`);
+          const nContacts = item.width >= 3 ? 4 : 2;
+          for (let c = 0; c < nContacts; c++) {
+            const lx = bx + 23 + c * (bw >= 110 ? 8.5 : 7);
+            parts.push(`<line x1="${lx}" y1="${ry + 54}" x2="${lx}" y2="${ry + 61}" stroke="#334155" stroke-width="0.9"/>`);
+            parts.push(`<line x1="${lx - 2}" y1="${ry + 62}" x2="${lx}" y2="${ry + 67}" stroke="#334155" stroke-width="0.9"/>`);
+            parts.push(`<line x1="${lx}" y1="${ry + 67}" x2="${lx}" y2="${ry + 74}" stroke="#334155" stroke-width="0.9"/>`);
+          }
+          // Right side: Red I-ON mechanical status window + 0-AUTO-I manual override selector
+          const selX = bx + 6 + diagW + 5;
+          const selW = Math.max(28, (bx + bw - 6) - selX);
+          parts.push(`<rect x="${selX}" y="${ry + 51}" width="${selW}" height="14" rx="2" fill="#0f172a"/>`);
+          parts.push(`<rect x="${selX + 3}" y="${ry + 54}" width="${selW - 6}" height="8" rx="1" fill="#dc2626"/>`);
+          parts.push(`<text x="${selX + selW / 2}" y="${ry + 60.2}" text-anchor="middle" fill="#ffffff" font-size="6.0" font-weight="800" font-family="monospace">I-ON</text>`);
+          parts.push(`<rect x="${selX}" y="${ry + 71}" width="${selW}" height="28" rx="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>`);
+          parts.push(`<text x="${selX + selW / 2}" y="${ry + 79.5}" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="700" font-family="monospace">0 AUTO I</text>`);
+          parts.push(`<rect x="${selX + selW / 2 - 5}" y="${ry + 83}" width="10" height="12" rx="1.5" fill="#1e293b"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 114}" text-anchor="middle" fill="#475569" font-size="6.2" font-weight="700" font-family="monospace">${esc(item.sub || '230V~')}</text>`);
+        } else if (ck === 'relay') {
+          // Control Relay 1M (-KA): Green LED + 16A rating + Teal TEST pushbutton + A1/A2 markings
+          parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#0d9488" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
+          parts.push(`<text x="${bx + 5}" y="${ry + 133}" fill="#0d9488" font-size="5.8" font-weight="800" font-family="monospace">A2</text>`);
+          parts.push(`<circle cx="${cxMid - 7}" cy="${ry + 56}" r="3.4" fill="#22c55e" stroke="#15803d" stroke-width="0.7"/>`);
+          parts.push(`<text x="${cxMid + 6}" y="${ry + 58.5}" text-anchor="middle" fill="#0f766e" font-size="6.5" font-weight="800" font-family="monospace">16A</text>`);
+          // Contact symbol
+          parts.push(`<rect x="${bx + 6}" y="${ry + 67}" width="${bw - 12}" height="20" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.7"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 79.5}" text-anchor="middle" fill="#334155" font-size="6.0" font-weight="700" font-family="monospace">11-14</text>`);
+          // Teal TEST button
+          parts.push(`<rect x="${bx + 7}" y="${ry + 94}" width="${bw - 14}" height="16" rx="2.5" fill="#0d9488" stroke="#0f766e" stroke-width="0.8"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 104.5}" text-anchor="middle" fill="#ffffff" font-size="6.6" font-weight="800" font-family="monospace">TEST</text>`);
+        } else if (ck === 'timeswitch') {
+          // Digital Time Switch / Astro 2M (-KT): Green backlit LCD 07:53 + 4 programming buttons
+          parts.push(`<rect x="${bx + 8}" y="${ry + 50}" width="${bw - 16}" height="32" rx="2.5" fill="#0f172a" stroke="#475569" stroke-width="0.9"/>`);
+          parts.push(`<rect x="${bx + 11}" y="${ry + 53}" width="${bw - 22}" height="26" rx="1.5" fill="#a7f3d0"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 68}" text-anchor="middle" fill="#064e3b" font-size="11.5" font-weight="800" font-family="monospace">07:53</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 76.5}" text-anchor="middle" fill="#047857" font-size="5.5" font-weight="700" font-family="monospace">AUTO • ON</text>`);
+          // 4 tactile keypad buttons
+          const btnW = (bw - 24) / 4;
+          ['MENU', '-', '+', 'OK'].forEach((lbl, bi) => {
+            const bxx = bx + 8 + bi * (btnW + 2.6);
+            parts.push(`<rect x="${bxx}" y="${ry + 89}" width="${btnW}" height="12" rx="1.8" fill="${bi === 3 ? '#0284c7' : '#334155'}"/>`);
+            parts.push(`<text x="${bxx + btnW / 2}" y="${ry + 97}" text-anchor="middle" fill="#ffffff" font-size="4.8" font-weight="800" font-family="monospace">${lbl}</text>`);
+          });
+          parts.push(`<text x="${cxMid}" y="${ry + 115}" text-anchor="middle" fill="#0369a1" font-size="6.0" font-weight="700" font-family="monospace">ASTRO 16A</text>`);
+        } else if (ck === 'impulse') {
+          // Impulse / Latching Relay 1M (-KA): Amber toggle indicator + A1/A2
+          parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#b45309" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
+          parts.push(`<text x="${bx + 5}" y="${ry + 133}" fill="#b45309" font-size="5.8" font-weight="800" font-family="monospace">A2</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 55}" text-anchor="middle" fill="#b45309" font-size="6.5" font-weight="800" font-family="monospace">16A</text>`);
+          parts.push(`<rect x="${bx + 8}" y="${ry + 62}" width="${bw - 16}" height="28" rx="2.5" fill="#1e293b"/>`);
+          parts.push(`<rect x="${bx + 11}" y="${ry + 80}" width="${bw - 22}" height="6.5" rx="1" fill="#f59e0b"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 73}" text-anchor="middle" fill="#f8fafc" font-size="5.6" font-weight="700" font-family="monospace">STEP</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 106}" text-anchor="middle" fill="#475569" font-size="6.0" font-weight="700" font-family="monospace">1NO</text>`);
+        } else if (ck === 'timer') {
+          // Multifunction Delay Timer 1M (-KT): Power/Relay LEDs + 2 rotary dials
+          parts.push(`<circle cx="${cxMid - 7}" cy="${ry + 53}" r="2.8" fill="#22c55e"/>`);
+          parts.push(`<circle cx="${cxMid + 7}" cy="${ry + 53}" r="2.8" fill="#ef4444"/>`);
+          // Top rotary dial (Time Range)
+          parts.push(`<circle cx="${cxMid}" cy="${ry + 73}" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${cxMid}" y1="${ry + 73}" x2="${cxMid + 6}" y2="${ry + 67}" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>`);
+          // Bottom rotary dial (Delay Value)
+          parts.push(`<circle cx="${cxMid}" cy="${ry + 99}" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${cxMid}" y1="${ry + 99}" x2="${cxMid - 6}" y2="${ry + 93}" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 118}" text-anchor="middle" fill="#047857" font-size="5.8" font-weight="800" font-family="monospace">0.1s–10h</text>`);
+        } else if (ck === 'psu') {
+          // DIN 24V DC Power Supply 3M (-G): Cooling vents + Green DC OK LED + Vadj trimmer + +24V/-24V labels
+          parts.push(`<text x="${bx + 10}" y="${ry + 26.5}" fill="#dc2626" font-size="5.8" font-weight="800" font-family="monospace">+24V</text>`);
+          parts.push(`<text x="${bx + bw - 10}" y="${ry + 26.5}" text-anchor="end" fill="#1e293b" font-size="5.8" font-weight="800" font-family="monospace">-24V</text>`);
+          parts.push(`<text x="${bx + MOD_W * 0.5}" y="${ry + 123.2}" text-anchor="middle" fill="#854d0e" font-size="6.0" font-weight="800" font-family="monospace">L</text>`);
+          parts.push(`<text x="${bx + MOD_W * 1.5}" y="${ry + 123.2}" text-anchor="middle" fill="#2563eb" font-size="6.0" font-weight="800" font-family="monospace">N</text>`);
+          parts.push(`<text x="${bx + MOD_W * 2.5}" y="${ry + 123.2}" text-anchor="middle" fill="#15803d" font-size="6.0" font-weight="800" font-family="monospace">PE</text>`);
+          // Cooling louver slots on left
+          for (let v = 0; v < 6; v++) {
+            parts.push(`<rect x="${bx + 9}" y="${ry + 52 + v * 7.5}" width="${bw * 0.44}" height="3.8" rx="1" fill="#94a3b8" opacity="0.72"/>`);
+          }
+          // Right side: DC OK LED + Voltage adjust trimmer
+          const rxCol = bx + bw * 0.74;
+          parts.push(`<circle cx="${rxCol}" cy="${ry + 59}" r="4.0" fill="#22c55e" stroke="#15803d" stroke-width="0.8"/>`);
+          parts.push(`<text x="${rxCol}" y="${ry + 71}" text-anchor="middle" fill="#15803d" font-size="6.0" font-weight="800" font-family="monospace">DC OK</text>`);
+          parts.push(`<circle cx="${rxCol}" cy="${ry + 86}" r="6.5" fill="#e2e8f0" stroke="#475569" stroke-width="0.9"/>`);
+          parts.push(`<line x1="${rxCol - 4}" y1="${ry + 86}" x2="${rxCol + 4}" y2="${ry + 86}" stroke="#334155" stroke-width="1.3"/>`);
+          parts.push(`<text x="${rxCol}" y="${ry + 99}" text-anchor="middle" fill="#475569" font-size="5.2" font-weight="700" font-family="monospace">Vadj</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 115}" text-anchor="middle" fill="#334155" font-size="6.8" font-weight="800" font-family="monospace">24V DC • 60W</text>`);
+        }
+      } else if (item.role === 'spd') {
         // Pluggable Replaceable SPD Cartridges
         for (let p = 0; p < item.width; p++) {
           const isNpe = p === item.width - 1 && item.width >= 4;
