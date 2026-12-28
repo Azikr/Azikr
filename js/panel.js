@@ -393,7 +393,7 @@ function applyPanelTransform() {
   const pad = vp && vp.clientWidth < 640 ? 4 : 8;
   const baseZ = computeBaseFitZoom(vp, lastPanelSvgW, lastPanelSvgH, pad);
   if (baseZ > 0) panelBaseZoom = baseZ;
-  panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 4, panelZoom));
+  panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 5, panelZoom));
   const clamped = clampViewportPan(vp, lastPanelSvgW, lastPanelSvgH, panelZoom, panelPanX, panelPanY);
   panelPanX = clamped.x;
   panelPanY = clamped.y;

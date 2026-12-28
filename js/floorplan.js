@@ -2721,7 +2721,7 @@ const fpSvgHost = document.getElementById('fp-svg-host');
 function applyFpTransform() {
   const baseZ = computeBaseFitZoom(fpViewport, lastFpSvgW, lastFpSvgH, 0);
   if (baseZ > 0) fpBaseZoom = baseZ;
-  ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 4, ui.fpZoom));
+  ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 5, ui.fpZoom));
   const clamped = clampViewportPan(fpViewport, lastFpSvgW, lastFpSvgH, ui.fpZoom, ui.fpPanX, ui.fpPanY);
   ui.fpPanX = clamped.x;
   ui.fpPanY = clamped.y;
@@ -3584,7 +3584,7 @@ window.addEventListener('pointermove', (e) => {
 
   if (fpPointers.size === 2) {
     const m = getFpPinchMetrics();
-    const newZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 4, fpPinchZoom * (m.dist / fpPinchDist)));
+    const newZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 5, fpPinchZoom * (m.dist / fpPinchDist)));
     const ratio = newZoom / fpPinchZoom;
     ui.fpZoom = newZoom;
     ui.fpPanX = m.midX - (fpPinchMidX - fpPinchPanX) * ratio;
@@ -3904,7 +3904,7 @@ fpViewport.addEventListener('wheel', (e) => {
   const pt = toLocalPoint(fpViewport, e.clientX, e.clientY);
   const prevZoom = ui.fpZoom;
   const factor = e.deltaY < 0 ? 1.1 : 0.9;
-  ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 4, prevZoom * factor));
+  ui.fpZoom = Math.max(fpBaseZoom, Math.min(fpBaseZoom * 5, prevZoom * factor));
   ui.fpPanX = pt.x - (pt.x - ui.fpPanX) * (ui.fpZoom / prevZoom);
   ui.fpPanY = pt.y - (pt.y - ui.fpPanY) * (ui.fpZoom / prevZoom);
   applyFpTransform();
