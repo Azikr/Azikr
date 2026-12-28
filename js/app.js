@@ -1073,7 +1073,7 @@ if (panelVp) {
       const pts = Array.from(panelPointers.values());
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       const mid = toLocalPoint(panelVp, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
-      const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
+      const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 4, panelPinchStart.zoom * (dist / panelPinchStart.dist)));
       panelPanX = mid.x - (panelPinchStart.midX - panelPinchStart.panX) * (nextZ / panelPinchStart.zoom);
       panelPanY = mid.y - (panelPinchStart.midY - panelPinchStart.panY) * (nextZ / panelPinchStart.zoom);
       panelZoom = nextZ;
@@ -1107,7 +1107,7 @@ if (panelVp) {
     const pt = toLocalPoint(panelVp, e.clientX, e.clientY);
     const prevZ = panelZoom;
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, prevZ * factor));
+    panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 4, prevZ * factor));
     panelPanX = pt.x - (pt.x - panelPanX) * (panelZoom / prevZ);
     panelPanY = pt.y - (pt.y - panelPanY) * (panelZoom / prevZ);
     applyPanelTransform();
@@ -1918,7 +1918,7 @@ function zoomSldBy(factor) {
   const vp = document.getElementById('cad-viewport');
   if (!vp || typeof applyTransform !== 'function') return;
   const prevZ = ui.zoom;
-  const nextZ = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, prevZ * factor));
+  const nextZ = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 4, prevZ * factor));
   if (Math.abs(nextZ - prevZ) < 0.0005) return;
   const p = typeof zoomAroundCenter === 'function' ? zoomAroundCenter(vp, prevZ, nextZ, ui.panX, ui.panY) : { x: ui.panX, y: ui.panY };
   ui.zoom = nextZ;
@@ -1930,7 +1930,7 @@ function zoomPanelBy(factor) {
   const vp = document.getElementById('panel-viewport');
   if (!vp || typeof applyPanelTransform !== 'function') return;
   const prevZ = panelZoom;
-  const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 3, prevZ * factor));
+  const nextZ = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 4, prevZ * factor));
   if (Math.abs(nextZ - prevZ) < 0.0005) return;
   const p = typeof zoomAroundCenter === 'function' ? zoomAroundCenter(vp, prevZ, nextZ, panelPanX, panelPanY) : { x: panelPanX, y: panelPanY };
   panelZoom = nextZ;

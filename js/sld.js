@@ -1295,7 +1295,7 @@ function applyTransform() {
   const pad = viewport && viewport.clientWidth < 640 ? 6 : 10;
   const baseZ = computeBaseFitZoom(viewport, lastSvgWidth, lastSvgHeight, pad);
   if (baseZ > 0) sldBaseZoom = baseZ;
-  ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, ui.zoom));
+  ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 4, ui.zoom));
   const clamped = clampViewportPan(viewport, lastSvgWidth, lastSvgHeight, ui.zoom, ui.panX, ui.panY);
   ui.panX = clamped.x;
   ui.panY = clamped.y;
@@ -1392,7 +1392,7 @@ window.addEventListener('pointermove', (e) => {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 2) {
     const m = getPinchMetrics();
-    const newZoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, pinchStartZoom * (m.dist / pinchStartDist)));
+    const newZoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 4, pinchStartZoom * (m.dist / pinchStartDist)));
     const scaleRatio = newZoom / pinchStartZoom;
     ui.zoom = newZoom;
     ui.panX = m.midX - (pinchMidX - pinchPanX) * scaleRatio;
@@ -1432,7 +1432,7 @@ viewport.addEventListener('wheel', (e) => {
   const pt = toLocalPoint(viewport, e.clientX, e.clientY);
   const prevZoom = ui.zoom;
   const factor = e.deltaY < 0 ? 1.1 : 0.9;
-  ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 3, prevZoom * factor));
+  ui.zoom = Math.max(sldBaseZoom, Math.min(sldBaseZoom * 4, prevZoom * factor));
   ui.panX = pt.x - (pt.x - ui.panX) * (ui.zoom / prevZoom);
   ui.panY = pt.y - (pt.y - ui.panY) * (ui.zoom / prevZoom);
   applyTransform();
