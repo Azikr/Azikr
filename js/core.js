@@ -134,6 +134,55 @@ function getControlModules(board) {
   return Array.isArray(m.controlModules) ? m.controlModules : [];
 }
 
+// v198: Standard Israeli Electrical Store DIN Enclosures Catalog (Hager Volta/Golf, ABB Mistral/AT, Schneider Pragma, Gewiss 40CD — DIN 43880 / SI 61439)
+const STANDARD_ENCLOSURES = [
+  { id: '12x1',  cols: 12, rows: 1,  mods: 12,  wMm: 300, hMm: 250,  dFlush: 95,  dSurface: 115, dInd: 150, cat: 'ביתי קטן' },
+  { id: '18x1',  cols: 18, rows: 1,  mods: 18,  wMm: 410, hMm: 250,  dFlush: 95,  dSurface: 115, dInd: 150, cat: 'ביתי קטן' },
+  { id: '12x2',  cols: 12, rows: 2,  mods: 24,  wMm: 300, hMm: 380,  dFlush: 100, dSurface: 120, dInd: 160, cat: 'דירת 2–3 חדרים' },
+  { id: '18x2',  cols: 18, rows: 2,  mods: 36,  wMm: 410, hMm: 380,  dFlush: 105, dSurface: 125, dInd: 160, cat: 'דירת 3–4 חדרים' },
+  { id: '12x3',  cols: 12, rows: 3,  mods: 36,  wMm: 300, hMm: 510,  dFlush: 105, dSurface: 125, dInd: 160, cat: 'צר וגבוה' },
+  { id: '12x4',  cols: 12, rows: 4,  mods: 48,  wMm: 300, hMm: 640,  dFlush: 110, dSurface: 130, dInd: 180, cat: 'צר 4 שורות' },
+  { id: '24x2',  cols: 24, rows: 2,  mods: 48,  wMm: 550, hMm: 450,  dFlush: 120, dSurface: 145, dInd: 200, cat: 'רחב 2 שורות' },
+  { id: '18x3',  cols: 18, rows: 3,  mods: 54,  wMm: 410, hMm: 510,  dFlush: 115, dSurface: 135, dInd: 180, cat: 'דירת 4–5 חדרים (נפוץ)' },
+  { id: '18x4',  cols: 18, rows: 4,  mods: 72,  wMm: 410, hMm: 640,  dFlush: 120, dSurface: 145, dInd: 200, cat: 'וילה / דירה גדולה' },
+  { id: '24x3',  cols: 24, rows: 3,  mods: 72,  wMm: 550, hMm: 600,  dFlush: 130, dSurface: 160, dInd: 210, cat: 'מסחרי / עומק מוגדל' },
+  { id: '24x4',  cols: 24, rows: 4,  mods: 96,  wMm: 550, hMm: 750,  dFlush: 140, dSurface: 165, dInd: 220, cat: 'מסחרי / בית חכם' },
+  { id: '18x6',  cols: 18, rows: 6,  mods: 108, wMm: 430, hMm: 900,  dFlush: 140, dSurface: 165, dInd: 220, cat: 'רב-שורות צר' },
+  { id: '24x5',  cols: 24, rows: 5,  mods: 120, wMm: 550, hMm: 900,  dFlush: 160, dSurface: 190, dInd: 250, cat: 'קומתי / תעשייתי' },
+  { id: '24x6',  cols: 24, rows: 6,  mods: 144, wMm: 550, hMm: 1050, dFlush: 160, dSurface: 200, dInd: 250, cat: 'לוח ראשי גדול' },
+  { id: '24x8',  cols: 24, rows: 8,  mods: 192, wMm: 600, hMm: 1350, dFlush: 200, dSurface: 250, dInd: 300, cat: 'ארון פח תעשייתי' },
+  { id: '24x10', cols: 24, rows: 10, mods: 240, wMm: 600, hMm: 1650, dFlush: 220, dSurface: 280, dInd: 320, cat: 'ארון פח ראשי' }
+];
+
+function getEnclosureSpec(cols, rows, meta) {
+  const c = Math.max(12, Number(cols) || 18);
+  const r = Math.max(1, Number(rows) || 1);
+  const m = meta || (typeof state !== 'undefined' && state && state.meta ? state.meta : {});
+  const mount = m.enclosureMount || (c >= 24 && r >= 6 ? 'industrial' : 'flush');
+  const ip = m.enclosureIp || (mount === 'industrial' ? 'IP55' : 'IP40');
+  const mountLabels = { flush: 'שקוע בקיר', surface: 'על-הטיח', industrial: 'ארון פח תעשייתי' };
+  const exact = STANDARD_ENCLOSURES.find(e => e.cols === c && e.rows === r);
+  const wMm = exact ? exact.wMm : (c <= 12 ? 300 : (c <= 18 ? 410 : (r >= 8 ? 600 : 550)));
+  const hMm = exact ? exact.hMm : (120 + r * (c >= 24 ? 150 : 130));
+  const dMm = exact
+    ? (mount === 'industrial' ? exact.dInd : (mount === 'surface' ? exact.dSurface : exact.dFlush))
+    : (mount === 'industrial' ? 250 : (mount === 'surface' ? 145 : 115));
+  return {
+    id: exact ? exact.id : `${c}x${r}`,
+    cols: c,
+    rows: r,
+    mods: c * r,
+    wMm,
+    hMm,
+    dMm,
+    mount,
+    mountLabel: mountLabels[mount] || 'שקוע בקיר',
+    ip,
+    dimText: `${wMm}×${hMm}×${dMm} מ"מ`,
+    cat: exact ? exact.cat : 'מותאם אישית'
+  };
+}
+
 // v190: Auto-provision main insulated distribution block (-XD1) when 2+ downstream RCD/RCBO feeders exist
 // (unless user explicitly added custom blocks or explicitly removed the auto block via distBlockAutoDisabled)
 function getEffectiveDistBlocks(board) {

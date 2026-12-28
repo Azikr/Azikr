@@ -2797,6 +2797,41 @@ function renderInlinePanelEditor() {
         }).join('');
       })()}
     </div>
+    <div class="pt-1.5 border-t border-[var(--border)] space-y-1.5">
+      <div class="text-[10px] font-bold text-[var(--muted-foreground)]">ארון חשמל תקני (קטלוג חנויות)</div>
+      ${(() => {
+        const curCols = Number(ui.panelCols) || 18;
+        const curRows = Number(ui.panelRows) || 0;
+        const curKey = curRows > 0 ? `${curCols}x${curRows}` : 'auto';
+        const effRows = curRows > 0 ? curRows : (typeof buildPanelDinLayout === 'function' ? buildPanelDinLayout().rows.length : 3);
+        const enc = typeof getEnclosureSpec === 'function' ? getEnclosureSpec(curCols, effRows, m) : null;
+        const catalog = typeof STANDARD_ENCLOSURES !== 'undefined' ? STANDARD_ENCLOSURES : [];
+        return `
+        <div class="space-y-0.5">
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">דגם ארון (מודולים ושורות)</label>
+          <select id="sel-pi-enc-size" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+            <option value="auto" ${curKey === 'auto' ? 'selected' : ''}>אוטומטי (לפי עומס + 25% רזרבה)</option>
+            ${catalog.map(e => `<option value="${e.id}" ${curKey === e.id ? 'selected' : ''}>${e.mods}M (${e.rows}×${e.cols}) — ${e.wMm}×${e.hMm} מ"מ • ${e.cat}</option>`).join('')}
+          </select>
+        </div>
+        <div class="space-y-0.5">
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">סוג התקנה</label>
+          <select id="sel-pi-enc-mount" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+            <option value="flush" ${(enc && enc.mount === 'flush') ? 'selected' : ''}>שקוע בקיר (Flush)</option>
+            <option value="surface" ${(enc && enc.mount === 'surface') ? 'selected' : ''}>על-הטיח (Surface)</option>
+            <option value="industrial" ${(enc && enc.mount === 'industrial') ? 'selected' : ''}>ארון פח תעשייתי</option>
+          </select>
+        </div>
+        <div class="space-y-0.5">
+          <label class="block text-[9.5px] text-[var(--muted-foreground)]">דרגת אטימות (IP)</label>
+          <select id="sel-pi-enc-ip" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[10.5px]">
+            ${['IP30', 'IP40', 'IP55', 'IP65'].map(ip => `<option value="${ip}" ${(enc && enc.ip === ip) ? 'selected' : ''}>${ip}</option>`).join('')}
+          </select>
+        </div>
+        ${enc ? `<div class="px-1.5 py-1 bg-[var(--secondary)] border border-[var(--border)] text-[10px] font-mono text-[var(--foreground)]">מידות: <strong>${enc.dimText}</strong> • ${esc(enc.mountLabel)} • ${esc(enc.ip)}</div>` : ''}
+        `;
+      })()}
+    </div>
     <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
       <div class="text-[10px] font-bold text-[var(--muted-foreground)]">פס גישור מא"זים (Comb Busbar)</div>
       ${(() => {
@@ -2966,6 +3001,28 @@ function renderInlinePanelEditor() {
         if (cm) cm.label = inp.value;
       });
     });
+  });
+  document.getElementById('sel-pi-enc-size')?.addEventListener('change', e => {
+    const val = e.target.value;
+    if (val === 'auto') {
+      ui.panelRows = 0;
+    } else {
+      const found = (typeof STANDARD_ENCLOSURES !== 'undefined' ? STANDARD_ENCLOSURES : []).find(x => x.id === val);
+      if (found) {
+        ui.panelCols = found.cols;
+        ui.panelRows = found.rows;
+      }
+    }
+    if (typeof renderAll === 'function') renderAll();
+    renderInlinePanelEditor();
+  });
+  document.getElementById('sel-pi-enc-mount')?.addEventListener('change', e => {
+    updM(x => { x.enclosureMount = e.target.value; });
+    renderInlinePanelEditor();
+  });
+  document.getElementById('sel-pi-enc-ip')?.addEventListener('change', e => {
+    updM(x => { x.enclosureIp = e.target.value; });
+    renderInlinePanelEditor();
   });
   document.getElementById('inp-pi-comb')?.addEventListener('change', e => {
     updM(x => x.combBusbar = e.target.value);

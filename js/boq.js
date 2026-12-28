@@ -282,8 +282,14 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
 
   // 1. Panel Enclosure + DIN Switchgear + Per-RCD Isolated Neutral Bars (-XN#) & Shared Earth Bar (-XPE)
   if (bom.rows.length > 0 && (b.circuits.length > 0 || b.rcdGroups.length > 0)) {
-    const slots = Math.max(24, Math.ceil((bom.totalDin * 1.25) / 12) * 12);
-    addRow('panel||enclosure', 'panel', 'ציוד לוח', `ארון לוח חשמל תקני ${slots} מקום + פסי צבירה וחיווט פנימי`, 'יח׳', 1);
+    const pCols = (typeof ui !== 'undefined' && Number(ui.panelCols)) ? Number(ui.panelCols) : 18;
+    const autoRows = Math.max(1, Math.ceil((bom.totalDin * 1.25) / pCols));
+    const pRows = (typeof ui !== 'undefined' && Number(ui.panelRows) > 0) ? Math.max(autoRows, Number(ui.panelRows)) : autoRows;
+    const enc = typeof getEnclosureSpec === 'function' ? getEnclosureSpec(pCols, pRows, b.meta) : null;
+    const encDesc = enc
+      ? `ארון לוח חשמל תקני ${enc.mods}M (${enc.rows}×${enc.cols}) • ${enc.mountLabel} • ${enc.ip} • מידות ${enc.dimText} + פסי צבירה וחיווט פנימי`
+      : `ארון לוח חשמל תקני ${Math.max(24, Math.ceil((bom.totalDin * 1.25) / 12) * 12)} מקום + פסי צבירה וחיווט פנימי`;
+    addRow('panel||enclosure', 'panel', 'ציוד לוח', encDesc, 'יח׳', 1);
     const termSpec = buildPanelTerminalBarsSpec(b);
     const nCodes = termSpec.neutralBars.map(nb => nb.code).join(', ');
     addRow('panel||neutral_bars', 'panel', 'ציוד לוח', `פס אפסים מבודד DIN — נפרד לכל פחת (${nCodes})`, 'יח׳', termSpec.neutralBars.length);

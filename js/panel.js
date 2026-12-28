@@ -822,12 +822,15 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   });
 
   // Clean White/Slate Hager Technical Nameplate Header (recessed with crisp top shadow)
+  const encSpec = typeof getEnclosureSpec === 'function' ? getEnclosureSpec(layout.cols, layout.rows.length, m) : null;
+  const encDimPart = encSpec ? ` • &#x2066;${encSpec.wMm}×${encSpec.hMm}×${encSpec.dMm}&#x2069; מ"מ` : '';
+  const encLeftPart = encSpec ? `${encSpec.mountLabel} • ${encSpec.ip}` : 'IP30/40';
   parts.push(`<rect x="${railX0}" y="18" width="${railW}" height="32" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" filter="url(#railShadow)"/>`);
   parts.push(`<rect x="${railX0}" y="18" width="4.5" height="32" rx="1.5" fill="url(#qcBlue)"/>`);
-  parts.push(`<text x="${railX0 + railW - 12}" y="32" text-anchor="end" fill="#0f172a" font-size="12.2" font-weight="800">${esc(m.panelName)} — ${esc(m.projectName)}</text>`);
-  parts.push(`<text x="${railX0 + railW - 12}" y="44" text-anchor="end" fill="#64748b" font-size="9.2">ת"י 61439 • ארון ${layout.totalSlots} מודולים (${layout.rows.length}×${layout.cols}) • ${layout.usedModules} בשימוש / ${layout.spareModules} פנויים</text>`);
+  parts.push(`<text x="${railX0 + railW - 12}" y="32" text-anchor="start" direction="rtl" unicode-bidi="isolate" fill="#0f172a" font-size="12.2" font-weight="800">${esc(m.panelName)} — ${esc(m.projectName)}</text>`);
+  parts.push(`<text x="${railX0 + railW - 12}" y="44" text-anchor="start" direction="rtl" unicode-bidi="isolate" fill="#64748b" font-size="9.0">ת"י 61439 • ארון &#x2066;${layout.totalSlots}M (${layout.rows.length}×${layout.cols})&#x2069;${encDimPart} • &#x2066;${layout.usedModules}&#x2069; בשימוש / &#x2066;${layout.spareModules}&#x2069; פנויים</text>`);
   parts.push(`<text x="${railX0 + 12}" y="32" text-anchor="start" fill="#1d4ed8" font-size="11.2" font-weight="800" font-family="monospace">${esc(sysTxt)} • ${esc(m.earthing)}</text>`);
-  parts.push(`<text x="${railX0 + 12}" y="44" text-anchor="start" fill="#475569" font-size="9" font-family="monospace">${esc(m.incomingCable)} • IP30/40</text>`);
+  parts.push(`<text x="${railX0 + 12}" y="44" text-anchor="start" fill="#475569" font-size="9" font-family="monospace">${esc(m.incomingCable)} • ${esc(encLeftPart)}</text>`);
 
   // 1b. TOP Hager QuickConnect Isolated Blue Neutral Blocks (-XN0, -XN1, -XN2...)
   const neutralBarPos = new Map();
