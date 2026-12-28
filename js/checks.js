@@ -3818,5 +3818,243 @@ function renderChecksAndBOM(analysis) {
     `).join('');
   }
 
+  renderEplanSelectivityAndCableSchedule(analysis);
   renderPricedBOQ();
 }
+
+// v203: EPLAN Phase 3 — Time-Current Selectivity Curves (IEC 60898 B/C/D) & Cable Schedule + 40% Conduit Fill
+let _selectedTccCircuitId = '';
+function renderEplanSelectivityAndCableSchedule(analysis) {
+  // 1. Time-Current Selectivity Curves (Log-Log SVG: I = 10..10000A, t = 0.01..1000s)
+  const selEl = document.getElementById('sel-tcc-circuit');
+  const pillEl = document.getElementById('tcc-verdict-pill');
+  const hostEl = document.getElementById('tcc-svg-host');
+  const activeCircs = (state.circuits || []).filter(c => c.device !== 'Reserve');
+
+  if (selEl && hostEl) {
+    if (activeCircs.length === 0) {
+      selEl.innerHTML = '<option value="">אין מעגלים</option>';
+      if (pillEl) { pillEl.textContent = '—'; pillEl.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]'; }
+      hostEl.innerHTML = '<div class="p-4 text-center text-xs text-[var(--muted-foreground)]">הוסף לפחות מעגל אחד להצגת גרף סלקטיביות ועקומות ניתוק.</div>';
+    } else {
+      if (!_selectedTccCircuitId || !activeCircs.some(c => c.id === _selectedTccCircuitId)) {
+        _selectedTccCircuitId = activeCircs[0].id;
+      }
+      selEl.innerHTML = activeCircs.map((c, idx) => `<option value="${esc(c.id)}" ${c.id === _selectedTccCircuitId ? 'selected' : ''}>-Q${idx + 1} (${esc(c.curve || 'C')}${c.amps}A) — ${esc(c.name || 'מעגל')}</option>`).join('');
+      selEl.onchange = () => {
+        _selectedTccCircuitId = selEl.value;
+        renderEplanSelectivityAndCableSchedule(analysis);
+      };
+
+      const circ = activeCircs.find(c => c.id === _selectedTccCircuitId) || activeCircs[0];
+      const cIdx = activeCircs.indexOf(circ);
+      const mb = (state.meta && state.meta.mainBreaker) || { amps: 40, curve: 'C', type: 'MCB' };
+      const inMain = Math.max(16, Number(mb.amps) || 40);
+      const curveMain = (mb.curve || 'C').toUpperCase();
+      const inCirc = Math.max(6, Number(circ.amps) || 16);
+      const curveCirc = (circ.curve || 'C').toUpperCase();
+
+      const magBounds = (crv) => crv === 'B' ? [3, 5] : (crv === 'D' ? [10, 20] : [5, 10]);
+      const [mLoMain, mHiMain] = magBounds(curveMain);
+      const [mLoCirc, mHiCirc] = magBounds(curveCirc);
+
+      const scBoardKa = (analysis && analysis.shortCircuit && analysis.shortCircuit.ik3Ka) ? analysis.shortCircuit.ik3Ka : 4.5;
+      const ikAmps = Math.max(100, Math.round(scBoardKa * 1000));
+      const isLimit = Math.round(inMain * mLoMain);
+
+      // Selectivity verdict
+      let verdictTxt = '';
+      let verdictStyle = '';
+      if (inMain < inCirc * 1.55) {
+        verdictTxt = `⚠ אין סלקטיביות (יחס ${ (inMain / inCirc).toFixed(2) } < 1.6)`;
+        verdictStyle = 'background:rgba(220,38,38,0.12);color:#dc2626;';
+      } else if (ikAmps <= isLimit) {
+        verdictTxt = `✓ סלקטיביות מלאה עד ${ikAmps}A`;
+        verdictStyle = 'background:rgba(22,163,74,0.12);color:#16a34a;';
+      } else {
+        verdictTxt = `⚡ סלקטיביות חלקית עד Is=${isLimit}A (Ik=${ikAmps}A)`;
+        verdictStyle = 'background:rgba(217,119,6,0.12);color:#d97706;';
+      }
+      if (pillEl) {
+        pillEl.textContent = verdictTxt;
+        pillEl.style.cssText = verdictStyle;
+      }
+
+      // Build Log-Log SVG Chart
+      const W = 740, H = 290, padL = 54, padR = 24, padT = 22, padB = 38;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const logImin = 1, logImax = 4; // 10A .. 10,000A
+      const logTmin = -2, logTmax = 3; // 0.01s .. 1000s
+      const mapX = (I) => padL + ((Math.log10(Math.max(10, Math.min(10000, I))) - logImin) / (logImax - logImin)) * plotW;
+      const mapY = (t) => padT + ((logTmax - Math.log10(Math.max(0.01, Math.min(1000, t)))) / (logTmax - logTmin)) * plotH;
+
+      const buildTripCurveBand = (In, mLo, mHi) => {
+        const upperPts = [];
+        const lowerPts = [];
+        // Thermal region: 1.13*In (1000s) down to magnetic threshold
+        const mults = [1.13, 1.25, 1.45, 1.8, 2.2, 2.8, mLo * 0.98];
+        mults.forEach(k => {
+          const I = In * k;
+          const tMin = Math.max(0.08, 60 / Math.pow(Math.max(0.15, k - 1.0), 2.1));
+          const tMax = Math.min(1000, tMin * 3.8);
+          lowerPts.push([mapX(I), mapY(tMin)]);
+          upperPts.push([mapX(I), mapY(tMax)]);
+        });
+        // Magnetic drop
+        lowerPts.push([mapX(In * mLo), mapY(0.015)]);
+        lowerPts.push([mapX(10000), mapY(0.012)]);
+        upperPts.push([mapX(In * mHi), mapY(0.09)]);
+        upperPts.push([mapX(In * mHi), mapY(0.022)]);
+        upperPts.push([mapX(10000), mapY(0.020)]);
+        const poly = [...upperPts, ...lowerPts.reverse()].map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+        return poly;
+      };
+
+      const mainPoly = buildTripCurveBand(inMain, mLoMain, mHiMain);
+      const circPoly = buildTripCurveBand(inCirc, mLoCirc, mHiCirc);
+      const ikX = mapX(ikAmps);
+      const isX = mapX(isLimit);
+
+      let gridSvg = '';
+      [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].forEach(I => {
+        const x = mapX(I);
+        const major = [10, 100, 1000, 10000].includes(I);
+        gridSvg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="${major ? 0.9 : 0.45}" stroke-dasharray="${major ? '' : '2,2'}"/>`;
+        gridSvg += `<text x="${x.toFixed(1)}" y="${padT + plotH + 14}" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="monospace">${I >= 1000 ? (I / 1000) + 'kA' : I + 'A'}</text>`;
+      });
+      [0.01, 0.1, 1, 10, 100, 1000].forEach(t => {
+        const y = mapY(t);
+        gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + plotW}" y2="${y.toFixed(1)}" stroke="#cbd5e1" stroke-width="0.7"/>`;
+        gridSvg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="8.5" font-family="monospace">${t}s</text>`;
+      });
+
+      hostEl.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:780px;display:block;margin:0 auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;" direction="ltr">
+          ${gridSvg}
+          <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#475569" stroke-width="1"/>
+          <polygon points="${mainPoly}" fill="#2563eb" fill-opacity="0.28" stroke="#1d4ed8" stroke-width="1.5"/>
+          <polygon points="${circPoly}" fill="#ea580c" fill-opacity="0.34" stroke="#c2410c" stroke-width="1.5"/>
+          <line x1="${isX.toFixed(1)}" y1="${padT}" x2="${isX.toFixed(1)}" y2="${padT + plotH}" stroke="#16a34a" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <text x="${(isX + 4).toFixed(1)}" y="${padT + 13}" fill="#15803d" font-size="8.5" font-weight="800" font-family="monospace">Is=${isLimit}A</text>
+          <line x1="${ikX.toFixed(1)}" y1="${padT}" x2="${ikX.toFixed(1)}" y2="${padT + plotH}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <text x="${(ikX - 4).toFixed(1)}" y="${padT + 25}" text-anchor="end" fill="#dc2626" font-size="8.5" font-weight="800" font-family="monospace">Ik=${scBoardKa.toFixed(1)}kA</text>
+          <text x="${padL + plotW / 2}" y="${H - 6}" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700">Current I (Amperes — Log Scale)</text>
+          <text x="14" y="${padT + plotH / 2}" text-anchor="middle" fill="#334155" font-size="9.5" font-weight="700" transform="rotate(-90 14 ${padT + plotH / 2})">Trip Time t (s)</text>
+          <!-- Legend -->
+          <rect x="${padL + 8}" y="${padT + plotH - 36}" width="215" height="30" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="0.8"/>
+          <rect x="${padL + 14}" y="${padT + plotH - 30}" width="10" height="7" fill="#2563eb" fill-opacity="0.45" stroke="#1d4ed8"/>
+          <text x="${padL + 29}" y="${padT + plotH - 24}" fill="#0f172a" font-size="8.5" font-weight="700" font-family="monospace">-Q0 Main: ${curveMain}${inMain}A (${mLoMain}-${mHiMain}×In)</text>
+          <rect x="${padL + 14}" y="${padT + plotH - 18}" width="10" height="7" fill="#ea580c" fill-opacity="0.45" stroke="#c2410c"/>
+          <text x="${padL + 29}" y="${padT + plotH - 12}" fill="#0f172a" font-size="8.5" font-weight="700" font-family="monospace">-Q${cIdx + 1} Load: ${curveCirc}${inCirc}A (${mLoCirc}-${mHiCirc}×In)</text>
+        </svg>
+      `;
+    }
+  }
+
+  // 2. Cable Schedule & 40% Conduit Fill Table
+  const csBody = document.getElementById('cable-schedule-body');
+  const csvBtn = document.getElementById('btn-cable-sched-csv');
+  if (!csBody) return;
+
+  // Approximate outer diameters (mm) for standard Israeli NYY / XLPE / H07V-U cables
+  const estimateCableOdMm = (cores, sec, cType) => {
+    const isSingleWires = String(cType || '').includes('H07V');
+    if (isSingleWires) {
+      const singleOd = ({ 1.5: 2.9, 2.5: 3.5, 4: 4.2, 6: 4.8, 10: 6.2, 16: 7.4 })[sec] || 4.0;
+      return { areaMm2: cores * Math.PI * Math.pow(singleOd / 2, 2), odMm: Math.sqrt(cores) * singleOd };
+    }
+    const baseOd = ({ 1.5: 9.2, 2.5: 10.6, 4: 12.0, 6: 13.6, 10: 16.5, 16: 19.5, 25: 24.0 })[sec] || 11.5;
+    const od = cores >= 5 ? baseOd * 1.16 : baseOd;
+    return { areaMm2: Math.PI * Math.pow(od / 2, 2), odMm: od };
+  };
+  // Standard Israeli rigid/corrugated conduits (outer Ø -> inner diameter mm)
+  const stdConduits = [
+    { label: 'Ø16', innerMm: 11.8 },
+    { label: 'Ø20', innerMm: 15.2 },
+    { label: 'Ø25', innerMm: 19.8 },
+    { label: 'Ø32', innerMm: 26.2 },
+    { label: 'Ø40', innerMm: 33.4 },
+    { label: 'Ø50', innerMm: 42.6 }
+  ];
+
+  const schedRows = activeCircs.map((c, idx) => {
+    const is3P = c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P';
+    const cores = Number(c.cores) || (is3P ? 5 : 3);
+    const sec = Number(c.crossSection) || 2.5;
+    const len = Number(c.lengthM) || 18;
+    const cType = (c.cableType || 'NYY (XLPE)').split(' ')[0];
+    const vdObj = analysis && analysis.vdMap ? analysis.vdMap.get(c.id) : null;
+    const vdPct = vdObj && typeof vdObj.duPct === 'number' ? vdObj.duPct : 0;
+    const { areaMm2, odMm } = estimateCableOdMm(cores, sec, c.cableType);
+    const chosen = stdConduits.find(cd => (areaMm2 / (Math.PI * Math.pow(cd.innerMm / 2, 2))) <= 0.40) || stdConduits[stdConduits.length - 1];
+    const fillPct = Math.round((areaMm2 / (Math.PI * Math.pow(chosen.innerMm / 2, 2))) * 100);
+    return {
+      wTag: `-W${idx + 1}`,
+      qTag: `-Q${idx + 1}`,
+      name: c.name || `מעגל ${idx + 1}`,
+      spec: `${cType} ${cores}×${sec}mm²`,
+      len,
+      vdPct,
+      odMm: odMm.toFixed(1),
+      conduit: chosen.label,
+      fillPct
+    };
+  });
+
+  if (schedRows.length === 0) {
+    csBody.innerHTML = '<div class="p-4 text-center text-[var(--muted-foreground)]">הוסף מעגלים בלוח כדי להפיק טבלת כבלים וחישוב קוטר צינורות.</div>';
+  } else {
+    const totalMeters = schedRows.reduce((s, r) => s + r.len, 0);
+    csBody.innerHTML = `
+      <table class="w-full text-xs border-collapse">
+        <thead>
+          <tr class="bg-[var(--secondary)] text-[var(--muted-foreground)] text-right">
+            <th class="p-1.5 border border-[var(--border)]">כבל</th>
+            <th class="p-1.5 border border-[var(--border)]">מא"ז</th>
+            <th class="p-1.5 border border-[var(--border)]">צרכן / מעגל</th>
+            <th class="p-1.5 border border-[var(--border)]">סוג וחתך</th>
+            <th class="p-1.5 border border-[var(--border)]">אורך</th>
+            <th class="p-1.5 border border-[var(--border)]">מפל מתח ΔU%</th>
+            <th class="p-1.5 border border-[var(--border)]">קוטר חיצוני</th>
+            <th class="p-1.5 border border-[var(--border)]">צינור מומלץ (≤40%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${schedRows.map(r => {
+            const vdClr = r.vdPct > 5 ? '#dc2626' : (r.vdPct > 3 ? '#d97706' : '#16a34a');
+            return `
+              <tr class="hover:bg-[var(--secondary)]/50">
+                <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num">${esc(r.wTag)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${esc(r.qTag)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-semibold">${esc(r.name)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${esc(r.spec)}</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${r.len} מ׳</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num" style="color:${vdClr};">${r.vdPct.toFixed(2)}%</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">~${r.odMm} מ"מ</td>
+                <td class="p-1.5 border border-[var(--border)] font-mono font-bold ltr-num text-[var(--primary)]">${esc(r.conduit)} (${r.fillPct}%)</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+        <tfoot>
+          <tr class="bg-[var(--secondary)] font-bold">
+            <td colspan="4" class="p-1.5 border border-[var(--border)]">סה״כ ${schedRows.length} כבלי יציאה</td>
+            <td class="p-1.5 border border-[var(--border)] font-mono ltr-num">${totalMeters} מ׳</td>
+            <td colspan="3" class="p-1.5 border border-[var(--border)] text-[var(--muted-foreground)] font-normal">מחושב לפי כלל 40% מילוי צינור (ת"י / חוק החשמל)</td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+  }
+
+  if (csvBtn) {
+    csvBtn.onclick = () => {
+      const bom = '\uFEFF';
+      const csv = bom + 'CableTag,Breaker,Load,Spec,LengthM,VdPct,OuterDiaMm,Conduit,FillPct\n' +
+        schedRows.map(r => [r.wTag, r.qTag, r.name, r.spec, r.len, r.vdPct.toFixed(2), r.odMm, r.conduit, r.fillPct + '%'].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'razcad_cable_conduit_schedule.csv');
+      if (typeof showToast === 'function') showToast('טבלת כבלים וצינורות יוצאה ל-CSV');
+    };
+  }
+}
+

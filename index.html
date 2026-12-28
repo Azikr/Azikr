@@ -1863,6 +1863,36 @@
             <div id="derating-selectivity-body" class="space-y-2.5 text-xs"></div>
           </div>
 
+          <!-- v203: EPLAN Phase 3 — Time-Current Selectivity Curves (IEC 60898 B/C/D) -->
+          <div id="eplan-selectivity-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">📈 גרף סלקטיביות ועקומות ניתוק (Time–Current Curves B/C/D)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">השוואה לוגריתמית (IEC 60898) בין המפסק הראשי (-Q0) למא"ז הקצה ואימות סלקטיביות מול זרם קצר Ik</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <label class="flex items-center gap-1">
+                  <span class="text-[var(--muted-foreground)]">מעגל להשוואה:</span>
+                  <select id="sel-tcc-circuit" class="px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs"></select>
+                </label>
+                <span id="tcc-verdict-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+              </div>
+            </div>
+            <div id="tcc-svg-host" class="w-full overflow-x-auto"></div>
+          </div>
+
+          <!-- v203: EPLAN Phase 3 — Cable Schedule & 40% Conduit Fill Calculator -->
+          <div id="eplan-cable-schedule-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-bold">🧵 טבלת כבלים וחישוב קוטר צינורות (Cable Schedule — כלל 40% מילוי)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">רשימת כבלי יציאה (-W1..), מפל מתח (%ΔU), שטח חתך חיצוני וקוטר צינור מינימלי תקני (Ø16–Ø50)</p>
+              </div>
+              <button id="btn-cable-sched-csv" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">⬇ ייצוא CSV כבלים</button>
+            </div>
+            <div id="cable-schedule-body" class="overflow-x-auto text-xs"></div>
+          </div>
+
           <!-- Floor Plan Electrical Code Checks (Israeli Electricity Law) -->
           <div id="fp-checks-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
