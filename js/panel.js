@@ -457,9 +457,17 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const upperXdTargetCount = (showWires && row0HasXd && layout.rows.length > 1)
     ? layout.rows.slice(1).reduce((sum, rr) => sum + ((rr && rr.items) ? rr.items.filter(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay').length : 0), 0)
     : 0;
-  const PAD_X = upperXdTargetCount >= 2 ? 56 : 52;
+  const railW = layout.cols * MOD_W;
+  const nBarCount = (termSpec && Array.isArray(termSpec.neutralBars)) ? termSpec.neutralBars.length : 0;
+  const nBarGap = nBarCount > 8 ? 6 : (nBarCount > 5 ? 9 : 14);
+  const maxBarsPerRow = Math.max(4, Math.floor((railW + nBarGap) / (60 + nBarGap)));
+  const nBarRowCount = nBarCount > 0 ? Math.max(1, Math.ceil(nBarCount / maxBarsPerRow)) : 1;
+  const useNeutralHarness = showWires && nBarCount >= 4;
+  const PAD_X = (upperXdTargetCount >= 2 || useNeutralHarness) ? 56 : 52;
   const HEADER_H = 54;
-  const TOP_N_H = showWires ? 58 : 0;
+  const TOP_N_H = showWires
+    ? (nBarRowCount * 36 + (useNeutralHarness ? 26 : Math.max(22, 10 + nBarCount * 4.5)))
+    : 0;
   const hasUpperSupplyTargets = layout.rows.length > 1 && layout.rows.slice(1).some(rr =>
     rr && rr.items && rr.items.some(it => it.role === 'rcd' || it.role === 'spd' || it.role === 'meter' || it.role === 'relay')
   );
@@ -477,7 +485,6 @@ function generatePanelDinSVG(layout, analysis, forExport) {
   const BOT_PE_H = showWires ? 54 : 0;
   const FOOTER_H = 26;
 
-  const railW = layout.cols * MOD_W;
   const svgW = Math.max(700, railW + PAD_X * 2);
   const railX0 = Math.round((svgW - railW) / 2);
   const svgH = HEADER_H + TOP_N_H + layout.rows.length * ROW_TOTAL_H + BOT_PE_H + FOOTER_H;
@@ -824,46 +831,67 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 
   // 1b. TOP Hager QuickConnect Isolated Blue Neutral Blocks (-XN0, -XN1, -XN2...)
   const neutralBarPos = new Map();
+  const neutralHarnessTaps = [];
   const topCarrierY = HEADER_H + 5;
+  const nBarRowH = 36;
+  const lastCarrierBotY = topCarrierY + (nBarRowCount - 1) * nBarRowH + 28;
   if (showWires && TOP_N_H > 0) {
     const nBars = termSpec.neutralBars;
-    const gap = 14;
-    const usableW = railW - gap * Math.max(0, nBars.length - 1);
-    const totalWeight = nBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
+    const gap = nBarGap;
+    const perRow = Math.max(1, Math.ceil(nBars.length / nBarRowCount));
 
-    // Molded light-gray QuickConnect carrier rail across top
-    parts.push(`<rect x="${railX0 - 4}" y="${topCarrierY + 4}" width="${railW + 8}" height="14" rx="2" fill="url(#hagerBusbar)" stroke="#94a3b8" stroke-width="0.8" filter="url(#railShadow)"/>`);
-    let curX = railX0;
-    nBars.forEach((nb, idx) => {
-      const weight = Math.max(4, nb.terminals);
-      const wBar = idx === nBars.length - 1
-        ? Math.max(88, (railX0 + railW) - curX)
-        : Math.max(88, Math.floor((usableW * weight) / totalWeight));
-      const bxN = curX;
-      neutralBarPos.set(nb.code, { x: bxN + Math.min(28, wBar * 0.25), midX: bxN + wBar / 2, bxN, wBar, portY: topCarrierY + 26, idx });
-      const tip = nb.role === 'main-n'
-        ? `פס אפס ראשי QuickConnect (${nb.code}) — חלוקת אפס לפני הפחתים`
-        : `פס אפסים מבודד QuickConnect (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים)`;
-      parts.push(`<g filter="url(#breakerShadow)"><title>${esc(tip)}</title>`);
-      // 3D Blue Hager QuickConnect upper polymer housing
-      parts.push(`<rect x="${bxN}" y="${topCarrierY}" width="${wBar}" height="18" rx="3" fill="url(#qcBlue)" stroke="#1e3a8a" stroke-width="0.85"/>`);
-      parts.push(`<line x1="${bxN + 3}" y1="${topCarrierY + 1.8}" x2="${bxN + wBar - 3}" y2="${topCarrierY + 1.8}" stroke="#93c5fd" stroke-opacity="0.7" stroke-width="1.2" stroke-linecap="round"/>`);
-      // Lower sculpted white QuickConnect push-in terminal ports strip
-      parts.push(`<rect x="${bxN + 2}" y="${topCarrierY + 17}" width="${wBar - 4}" height="11.5" rx="2" fill="url(#abbFace)" stroke="#60a5fa" stroke-width="0.8"/>`);
-      const ports = Math.max(4, Math.min(nb.terminals, Math.floor((wBar - 16) / 9)));
-      const pStep = ports > 1 ? Math.min(11, (wBar - 20) / (ports - 1)) : 0;
-      for (let i = 0; i < ports; i++) {
-        const px = bxN + 10 + i * pStep;
-        parts.push(`<rect x="${px - 2.2}" y="${topCarrierY + 19.5}" width="4.4" height="6.5" rx="1" fill="#e2e8f0" stroke="#64748b" stroke-width="0.5"/>`);
-        parts.push(`<rect x="${px - 1.1}" y="${topCarrierY + 21.5}" width="2.2" height="2.6" rx="0.4" fill="#334155"/>`);
-        parts.push(`<circle cx="${px}" cy="${topCarrierY + 10.5}" r="2.5" fill="url(#screwWell)"/>`);
-        parts.push(`<circle cx="${px}" cy="${topCarrierY + 10.5}" r="1.4" fill="url(#screwHead)"/>`);
-      }
-      // Crisp white label badge on right end of blue block
-      parts.push(`<text x="${bxN + wBar - 5}" y="${topCarrierY + 12}" text-anchor="end" fill="#ffffff" font-size="7.2" font-weight="800" font-family="monospace">${esc(nb.code)}</text>`);
-      parts.push(`</g>`);
-      curX += wBar + gap;
-    });
+    let globalIdx = 0;
+    for (let rN = 0; rN < nBarRowCount; rN++) {
+      const rowBars = nBars.slice(rN * perRow, (rN + 1) * perRow);
+      if (rowBars.length === 0) continue;
+      const rowY = topCarrierY + rN * nBarRowH;
+      const usableW = Math.max(60, railW - gap * Math.max(0, rowBars.length - 1));
+      const totalWeight = rowBars.reduce((s, nb) => s + Math.max(4, nb.terminals), 0);
+
+      // Molded light-gray QuickConnect carrier rail across top
+      parts.push(`<rect x="${railX0 - 4}" y="${rowY + 4}" width="${railW + 8}" height="14" rx="2" fill="url(#hagerBusbar)" stroke="#94a3b8" stroke-width="0.8" filter="url(#railShadow)"/>`);
+
+      // Compute exact integer widths that STRICTLY sum to usableW (ZERO right-edge overflow!)
+      const rawWidths = rowBars.map(nb => Math.max(48, (usableW * Math.max(4, nb.terminals)) / totalWeight));
+      const rawSum = rawWidths.reduce((a, b) => a + b, 0);
+      const scaleW = rawSum > usableW ? (usableW / rawSum) : 1;
+
+      let curX = railX0;
+      rowBars.forEach((nb, localIdx) => {
+        const isLastInRow = localIdx === rowBars.length - 1;
+        const wBar = isLastInRow
+          ? Math.max(44, (railX0 + railW) - curX)
+          : Math.max(44, Math.floor(rawWidths[localIdx] * scaleW));
+        const bxN = curX;
+        const idx = globalIdx++;
+        neutralBarPos.set(nb.code, { x: bxN + Math.min(24, wBar * 0.25), midX: bxN + wBar / 2, bxN, wBar, portY: rowY + 26, rowIdx: rN, idx });
+        const tip = nb.role === 'main-n'
+          ? `פס אפס ראשי QuickConnect (${nb.code}) — חלוקת אפס לפני הפחתים`
+          : `פס אפסים מבודד QuickConnect (${nb.code}) עבור ${nb.rcdCode} (${nb.circuits} מעגלים)`;
+        parts.push(`<g filter="url(#breakerShadow)"><title>${esc(tip)}</title>`);
+        // 3D Blue Hager QuickConnect upper polymer housing
+        parts.push(`<rect x="${bxN}" y="${rowY}" width="${wBar}" height="18" rx="3" fill="url(#qcBlue)" stroke="#1e3a8a" stroke-width="0.85"/>`);
+        parts.push(`<line x1="${bxN + 3}" y1="${rowY + 1.8}" x2="${bxN + wBar - 3}" y2="${rowY + 1.8}" stroke="#93c5fd" stroke-opacity="0.7" stroke-width="1.2" stroke-linecap="round"/>`);
+        // Lower sculpted white QuickConnect push-in terminal ports strip
+        parts.push(`<rect x="${bxN + 2}" y="${rowY + 17}" width="${wBar - 4}" height="11.5" rx="2" fill="url(#abbFace)" stroke="#60a5fa" stroke-width="0.8"/>`);
+        const labelReserve = wBar < 76 ? 26 : 30;
+        const ports = Math.max(2, Math.min(nb.terminals, Math.floor((wBar - labelReserve) / 8.5)));
+        const pSpan = Math.max(8, wBar - labelReserve - 6);
+        const pStep = ports > 1 ? Math.min(10.5, pSpan / (ports - 1)) : 0;
+        for (let i = 0; i < ports; i++) {
+          const px = bxN + 8 + i * pStep;
+          parts.push(`<rect x="${px - 2.1}" y="${rowY + 19.5}" width="4.2" height="6.5" rx="1" fill="#e2e8f0" stroke="#64748b" stroke-width="0.5"/>`);
+          parts.push(`<rect x="${px - 1.0}" y="${rowY + 21.5}" width="2.0" height="2.6" rx="0.4" fill="#334155"/>`);
+          parts.push(`<circle cx="${px}" cy="${rowY + 10.5}" r="2.3" fill="url(#screwWell)"/>`);
+          parts.push(`<circle cx="${px}" cy="${rowY + 10.5}" r="1.3" fill="url(#screwHead)"/>`);
+        }
+        // Crisp white label badge on right end of blue block
+        const lblFs = wBar < 72 ? 6.4 : 7.2;
+        parts.push(`<text x="${bxN + wBar - 4.5}" y="${rowY + 12}" text-anchor="end" fill="#ffffff" font-size="${lblFs}" font-weight="800" font-family="monospace">${esc(nb.code)}</text>`);
+        parts.push(`</g>`);
+        curX += wBar + gap;
+      });
+    }
   }
 
   const trunc = (s, n) => {
@@ -1754,11 +1782,18 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                   ? Math.min(ry + BREAKER_H + WIRE_BOT_H - 3, ry + BREAKER_H + 14.5 + localNIdx * 5.8)
                   : Math.min(ry + BREAKER_H + WIRE_BOT_H - 2, (botRailY.N !== undefined ? botRailY.N : (ry + BREAKER_H + 24)) + localNIdx * 4.2);
                 if (barInfo) {
-                  const sideX = Math.min(svgW - 18, railX0 + railW + 14 + nIdx * 5.5);
-                  const topLaneY = barInfo.portY + 6 + nIdx * 4.5;
                   const rTurn = 5.5;
-                  const sidePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rTurn} C ${pcx} ${nY - rTurn * 0.35}, ${pcx + rTurn * 0.35} ${nY}, ${pcx + rTurn} ${nY} L ${sideX - rTurn} ${nY} C ${sideX - rTurn * 0.35} ${nY}, ${sideX} ${nY - rTurn * 0.35}, ${sideX} ${nY - rTurn} L ${sideX} ${topLaneY + rTurn} C ${sideX} ${topLaneY + rTurn * 0.35}, ${sideX - rTurn * 0.35} ${topLaneY}, ${sideX - rTurn} ${topLaneY} L ${barInfo.midX + rTurn} ${topLaneY} C ${barInfo.midX + rTurn * 0.35} ${topLaneY}, ${barInfo.midX} ${topLaneY - rTurn * 0.35}, ${barInfo.midX} ${topLaneY - rTurn} L ${barInfo.midX} ${barInfo.portY}`;
-                  parts.push(renderPhaseWire(sidePath, 'N', 2.2, true));
+                  if (useNeutralHarness) {
+                    const nHarnessX = railX0 + railW + 22;
+                    const tapPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rTurn} C ${pcx} ${nY - rTurn * 0.35}, ${pcx + rTurn * 0.35} ${nY}, ${pcx + rTurn} ${nY} L ${nHarnessX - 3} ${nY}`;
+                    parts.push(renderPhaseWire(tapPath, 'N', 2.0, true));
+                    neutralHarnessTaps.push({ nY, barInfo });
+                  } else {
+                    const sideX = Math.min(svgW - 18, railX0 + railW + 14 + nIdx * 5.0);
+                    const topLaneY = barInfo.portY + 6 + nIdx * 4.5;
+                    const sidePath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - rTurn} C ${pcx} ${nY - rTurn * 0.35}, ${pcx + rTurn * 0.35} ${nY}, ${pcx + rTurn} ${nY} L ${sideX - rTurn} ${nY} C ${sideX - rTurn * 0.35} ${nY}, ${sideX} ${nY - rTurn * 0.35}, ${sideX} ${nY - rTurn} L ${sideX} ${topLaneY + rTurn} C ${sideX} ${topLaneY + rTurn * 0.35}, ${sideX - rTurn * 0.35} ${topLaneY}, ${sideX - rTurn} ${topLaneY} L ${barInfo.midX + rTurn} ${topLaneY} C ${barInfo.midX + rTurn * 0.35} ${topLaneY}, ${barInfo.midX} ${topLaneY - rTurn * 0.35}, ${barInfo.midX} ${topLaneY - rTurn} L ${barInfo.midX} ${barInfo.portY}`;
+                    parts.push(renderPhaseWire(sidePath, 'N', 2.2, true));
+                  }
                 } else {
                   const nBotPath = `M ${pcx} ${ry + BREAKER_H - 4} L ${pcx} ${nY - 2}`;
                   parts.push(renderPhaseWire(nBotPath, 'N', 2.4, true));
@@ -2355,6 +2390,67 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       }
     }
   });
+
+  // 2b. v196: Right-Duct Zip-Tied Blue Neutral Harness (צמת אפסים עם אזיקונים) when 4+ Neutral bars exist — ZERO overflow!
+  if (useNeutralHarness && neutralHarnessTaps.length > 0) {
+    const nHarnessX = railX0 + railW + 22;
+    const nTopBusY = lastCarrierBotY + 12;
+    const maxTapY = Math.max(...neutralHarnessTaps.map(t => t.nY));
+    const hRad = 8;
+
+    // Group tapped Neutral bars by their carrier row (usually row 0, or row 0 + row 1 on huge 16+ bar panels)
+    const barsByRow = new Map();
+    neutralHarnessTaps.forEach(({ barInfo }) => {
+      const rKey = barInfo.rowIdx || 0;
+      if (!barsByRow.has(rKey)) barsByRow.set(rKey, new Map());
+      barsByRow.get(rKey).set(barInfo.idx, barInfo);
+    });
+
+    const topMostRowBusY = Math.min(
+      nTopBusY,
+      ...Array.from(barsByRow.keys()).map(rKey => (rKey === nBarRowCount - 1 ? nTopBusY : (topCarrierY + rKey * nBarRowH + 31.5)))
+    );
+
+    parts.push(`<g filter="url(#wireShadow)">`);
+    // Vertical right-duct Neutral harness jacket + inner blue strands
+    const vPath = `M ${nHarnessX} ${maxTapY} L ${nHarnessX} ${topMostRowBusY}`;
+    parts.push(`<path d="${vPath}" fill="none" stroke="#1e3a8a" stroke-width="9.5" stroke-linecap="round"/>`);
+    [-2.4, 0, 2.4].forEach(off => {
+      parts.push(renderPhaseWire(`M ${nHarnessX + off} ${maxTapY} L ${nHarnessX + off} ${topMostRowBusY}`, 'N', 1.4, false));
+    });
+
+    // Horizontal top Neutral harness per carrier row + clean peel-outs into every -XN block
+    barsByRow.forEach((barMap, rKey) => {
+      const rowBars = Array.from(barMap.values());
+      const minMidX = Math.min(...rowBars.map(b => b.midX));
+      const rowBusY = rKey === nBarRowCount - 1 ? nTopBusY : (topCarrierY + rKey * nBarRowH + 31.5);
+      const hPath = `M ${nHarnessX} ${rowBusY + hRad} C ${nHarnessX} ${rowBusY + hRad * 0.35}, ${nHarnessX - hRad * 0.35} ${rowBusY}, ${nHarnessX - hRad} ${rowBusY} L ${minMidX} ${rowBusY}`;
+      parts.push(`<path d="${hPath}" fill="none" stroke="#1e3a8a" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+      [-1.7, 0, 1.7].forEach(off => {
+        const sPath = `M ${nHarnessX + off} ${rowBusY + hRad} C ${nHarnessX + off} ${rowBusY + off + hRad * 0.35}, ${nHarnessX + off - hRad * 0.35} ${rowBusY + off}, ${nHarnessX + off - hRad} ${rowBusY + off} L ${minMidX} ${rowBusY + off}`;
+        parts.push(renderPhaseWire(sPath, 'N', 1.25, false));
+      });
+      // Peel-out blue lead straight UP into each Neutral block's push-in port
+      rowBars.forEach(b => {
+        parts.push(renderPhaseWire(`M ${b.midX} ${rowBusY - 2} L ${b.midX} ${b.portY}`, 'N', 2.0, true));
+      });
+      // Black nylon zip-ties along horizontal top Neutral harness
+      for (let zx = minMidX + 26; zx < nHarnessX - 18; zx += 48) {
+        parts.push(`<rect x="${zx}" y="${rowBusY - 5.0}" width="2.8" height="10.0" rx="0.9" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
+      }
+    });
+
+    // Black nylon zip-ties along vertical right-duct Neutral harness
+    for (let zy = topMostRowBusY + 22; zy < maxTapY - 14; zy += 36) {
+      parts.push(`<rect x="${nHarnessX - 6.0}" y="${zy}" width="12.0" height="3.0" rx="0.9" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
+    }
+
+    // Crisp N×count badge near top-right elbow
+    const nBadgeTxt = `N×${nBarCount}`;
+    parts.push(`<rect x="${nHarnessX - 15}" y="${topMostRowBusY - 16}" width="30" height="11" rx="2.5" fill="#1e3a8a" stroke="#93c5fd" stroke-width="0.6"/>`);
+    parts.push(`<text x="${nHarnessX}" y="${topMostRowBusY - 8.2}" text-anchor="middle" fill="#ffffff" font-size="6.8" font-weight="800" font-family="monospace">${nBadgeTxt}</text>`);
+    parts.push(`</g>`);
+  }
 
   // 3. Photorealistic Bottom Hager QuickConnect Green-Yellow PE Earth Bar (-XPE) + Curved PE Trunk
   if (showWires && BOT_PE_H > 0) {
