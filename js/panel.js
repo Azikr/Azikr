@@ -2016,6 +2016,40 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             parts.push(`<text x="${bxx + btnW / 2}" y="${ry + 97}" text-anchor="middle" fill="#ffffff" font-size="4.8" font-weight="800" font-family="monospace">${lbl}</text>`);
           });
           parts.push(`<text x="${cxMid}" y="${ry + 115}" text-anchor="middle" fill="#0369a1" font-size="6.0" font-weight="700" font-family="monospace">ASTRO 16A</text>`);
+        } else if (ck === 'timeswitch_mech') {
+          // Classic Mechanical Analog 24h Time Switch 2M (-KT): Circular dial with tappet pins + clock hands + I/AUTO/0 switch
+          const dialCy = ry + 72;
+          const dialR = 20.5;
+          // Outer recessed dial bezel
+          parts.push(`<circle cx="${cxMid}" cy="${dialCy}" r="${dialR + 2.5}" fill="#e2e8f0" stroke="#64748b" stroke-width="0.9"/>`);
+          // 24 radial tappet segments around circumference (evening/night hours pushed out in blue)
+          for (let h = 0; h < 24; h++) {
+            const ang = (h / 24) * Math.PI * 2 - Math.PI / 2;
+            const isOnPin = (h >= 17 && h <= 23) || (h >= 5 && h <= 7);
+            const r1 = dialR - 3.2;
+            const r2 = isOnPin ? (dialR + 1.8) : (dialR - 0.3);
+            const x1 = cxMid + Math.cos(ang) * r1;
+            const y1 = dialCy + Math.sin(ang) * r1;
+            const x2 = cxMid + Math.cos(ang) * r2;
+            const y2 = dialCy + Math.sin(ang) * r2;
+            parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${isOnPin ? '#2563eb' : '#94a3b8'}" stroke-width="${isOnPin ? 2.1 : 1.1}" stroke-linecap="round"/>`);
+          }
+          // Inner white clock face + 24/6/12/18 markings + pointer arrow + hands
+          parts.push(`<circle cx="${cxMid}" cy="${dialCy}" r="${dialR - 4.2}" fill="#ffffff" stroke="#475569" stroke-width="0.8"/>`);
+          parts.push(`<text x="${cxMid}" y="${dialCy - 9.5}" text-anchor="middle" fill="#1e293b" font-size="4.6" font-weight="800" font-family="monospace">24</text>`);
+          parts.push(`<text x="${cxMid + 11.5}" y="${dialCy + 1.5}" text-anchor="middle" fill="#475569" font-size="4.4" font-weight="700" font-family="monospace">6</text>`);
+          parts.push(`<text x="${cxMid}" y="${dialCy + 12.8}" text-anchor="middle" fill="#1e293b" font-size="4.6" font-weight="800" font-family="monospace">12</text>`);
+          parts.push(`<text x="${cxMid - 11}" y="${dialCy + 1.5}" text-anchor="middle" fill="#475569" font-size="4.4" font-weight="700" font-family="monospace">18</text>`);
+          // Clock hands (hour + minute) + center pin
+          parts.push(`<line x1="${cxMid}" y1="${dialCy}" x2="${cxMid - 5.5}" y2="${dialCy - 4.5}" stroke="#0f172a" stroke-width="1.6" stroke-linecap="round"/>`);
+          parts.push(`<line x1="${cxMid}" y1="${dialCy}" x2="${cxMid + 7}" y2="${dialCy - 6}" stroke="#dc2626" stroke-width="1.1" stroke-linecap="round"/>`);
+          parts.push(`<circle cx="${cxMid}" cy="${dialCy}" r="1.8" fill="#1e293b"/>`);
+          // Bottom manual override switch (I  AUTO  0)
+          parts.push(`<rect x="${bx + 12}" y="${ry + 98}" width="${bw - 24}" height="12" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.7"/>`);
+          parts.push(`<rect x="${cxMid - 7}" y="${ry + 99.5}" width="14" height="9" rx="1.2" fill="#1e293b"/>`);
+          parts.push(`<text x="${bx + 17}" y="${ry + 106.2}" text-anchor="middle" fill="#dc2626" font-size="5.5" font-weight="800" font-family="monospace">I</text>`);
+          parts.push(`<text x="${bx + bw - 17}" y="${ry + 106.2}" text-anchor="middle" fill="#475569" font-size="5.5" font-weight="800" font-family="monospace">0</text>`);
+          parts.push(`<text x="${cxMid}" y="${ry + 118}" text-anchor="middle" fill="#1d4ed8" font-size="5.8" font-weight="700" font-family="monospace">24h MECH 16A</text>`);
         } else if (ck === 'impulse') {
           // Impulse / Latching Relay 1M (-KA): Amber toggle indicator + A1/A2
           parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#b45309" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
