@@ -1054,10 +1054,13 @@
       border-top: none !important;
     }
 
-    /* v216: Interactive Live Simulation, Animated Current Flow & Smart Wiring Mode */
+    /* v216-v217: Interactive Live Simulation, Physical Lever Flip, Current Flow & Smart Wiring Mode */
     @keyframes simCurrentFlow {
       from { stroke-dashoffset: 28; }
       to   { stroke-dashoffset: 0; }
+    }
+    .din-lever-handle, .din-lever-flag {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .sim-flow-pulse {
       stroke-dasharray: 8 6;
@@ -1066,18 +1069,25 @@
     }
     .sim-flow-pulse-fast {
       stroke-dasharray: 8 6;
-      animation: simCurrentFlow 0.42s linear infinite;
+      animation: simCurrentFlow 0.38s linear infinite;
       pointer-events: none;
     }
     .sim-trace-dim {
-      opacity: 0.24 !important;
+      opacity: 0.22 !important;
       transition: opacity 0.18s ease;
     }
     .sim-trace-lit {
-      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.85)) !important;
+      filter: drop-shadow(0 0 7px rgba(6, 182, 212, 0.9)) !important;
     }
     .wire-src-selected {
-      filter: drop-shadow(0 0 8px rgba(124, 58, 237, 0.95)) !important;
+      filter: drop-shadow(0 0 9px rgba(124, 58, 237, 1)) !important;
+    }
+    .wire-target-valid {
+      filter: drop-shadow(0 0 7px rgba(16, 185, 129, 0.92)) !important;
+    }
+    .wire-target-dim {
+      opacity: 0.32 !important;
+      transition: opacity 0.15s ease;
     }
     #wire-hud-bar {
       display: flex;
@@ -1842,7 +1852,8 @@
           <div id="sim-hud-metrics" class="flex items-center gap-2 flex-wrap text-xs"></div>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
-          <button id="btn-sim-trace" type="button" title="לחץ על מא&quot;ז כדי להאיר את נתיב הזרם המלא שלו מ--Q0 ועד הצרכן" class="sim-hud-btn">🔍 מעקב זרם</button>
+          <button id="btn-sim-trace" type="button" title="בחר מא&quot;ז כדי לעקוב אחרי נתיב הזרם שלו גם תוך כדי הרמה והורדה של מפסקים" class="sim-hud-btn">🔍 מעקב זרם</button>
+          <button id="btn-sim-clear-trace" type="button" class="hidden sim-hud-btn">✕ נקה מעקב</button>
           <button id="btn-sim-reset" type="button" class="sim-hud-btn">⚡ הפעל הכל</button>
           <button id="btn-sim-main" type="button" class="sim-hud-btn">⛔ כבה ראשי</button>
           <button id="btn-sim-trip-rcd" type="button" class="sim-hud-btn">🧪 הקפץ פחת</button>
@@ -1851,14 +1862,14 @@
         </div>
       </div>
 
-      <!-- v216: Smart Interactive Wiring Mode HUD Bar ("מי מתחבר לאן") -->
+      <!-- v216-v217: Smart Interactive Wiring Mode HUD Bar ("מי מתחבר לאן") -->
       <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט חכם">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט חכם</span>
-          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על רכיב מקור (-Q0 / -F1 / קונטקטור / שעון שבת)</span>
+          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על כל רכיב (מא״ז, פחת, ראשי או קונטקטור) כדי לחבר אותו לרכיב אחר</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה מקור</button>
+          <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה בחירה</button>
           <button id="btn-wire-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ סיום חיווט</button>
         </div>
       </div>

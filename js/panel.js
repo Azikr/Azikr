@@ -827,11 +827,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       out.push(`<rect x="${cx}" y="${y}" width="${cw}" height="31" rx="2.2" fill="url(#abbPocket)" stroke="#374151" stroke-width="0.6"/>`);
       // Red I-ON mechanical indicator window inside pocket (authentic ABB System Pro M look!)
       if (showRedFlag) {
+        out.push(`<g class="din-lever-flag">`);
         out.push(`<rect x="${cx + 2}" y="${y + 21}" width="${cw - 4}" height="8" rx="1.2" fill="#b91c1c" stroke="#7f1d1d" stroke-width="0.45"/>`);
         out.push(`<text x="${px + pW / 2}" y="${y + 27}" text-anchor="middle" fill="#ffffff" font-size="5.6" font-weight="800" font-family="monospace">I-ON</text>`);
+        out.push(`</g>`);
       }
     }
 
+    out.push(`<g class="din-lever-handle">`);
     if (pCount > 1) {
       // Cast shadow beneath ganged charcoal tie-bar
       out.push(`<rect x="${x + 4.5}" y="${y + 13}" width="${w - 9}" height="7.5" rx="1.5" fill="url(#dollyShadow)"/>`);
@@ -853,6 +856,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       // Top specular highlight
       out.push(`<line x1="${cx + 4}" y1="${y + 3.6}" x2="${cx + cw - 4}" y2="${y + 3.6}" stroke="#ffffff" stroke-opacity="0.36" stroke-width="1.15" stroke-linecap="round"/>`);
     }
+    out.push(`</g>`);
     return out.join('');
   };
 
