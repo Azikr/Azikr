@@ -1236,10 +1236,13 @@ document.getElementById('btn-panel-wire-list')?.addEventListener('click', () => 
     if (typeof openComponentLibraryModal === 'function') openComponentLibraryModal();
   });
 });
-['btn-sld-full-dossier', 'btn-panel-full-dossier', 'btn-checks-full-dossier'].forEach(id => {
+['btn-sld-full-dossier', 'btn-panel-full-dossier', 'btn-checks-full-dossier', 'btn-footer-quick-pdf'].forEach(id => {
   document.getElementById(id)?.addEventListener('click', () => {
     if (typeof printFullInstallationDossier === 'function') printFullInstallationDossier();
   });
+});
+document.getElementById('btn-footer-quick-save')?.addEventListener('click', () => {
+  if (typeof saveCurrentProjectToLibrary === 'function') saveCurrentProjectToLibrary(false);
 });
 
 // v211 Option 5: Two-Tab Right Panel Controller (🛠 כלים | ✎ עריכה) with Auto-Switch
