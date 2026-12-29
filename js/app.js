@@ -1238,6 +1238,49 @@ document.getElementById('btn-panel-wire-list')?.addEventListener('click', () => 
     if (typeof printFullInstallationDossier === 'function') printFullInstallationDossier();
   });
 });
+
+// v211 Option 5: Two-Tab Right Panel Controller (🛠 כלים | ✎ עריכה) with Auto-Switch
+function setRailModeTab(target, tab) {
+  const t = tab === 'edit' ? 'edit' : 'tools';
+  document.querySelectorAll(`[data-rail-target="${target}"]`).forEach(btn => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-rail-tab') === t);
+  });
+  const toolsPane = document.querySelector(`[data-rail-pane="${target}:tools"]`);
+  const editPane = document.querySelector(`[data-rail-pane="${target}:edit"]`);
+  if (toolsPane) toolsPane.classList.toggle('is-hidden', t !== 'tools');
+  if (editPane) {
+    editPane.classList.toggle('is-hidden', t !== 'edit');
+    if (t === 'edit') editPane.scrollTop = 0;
+  }
+}
+document.querySelectorAll('[data-rail-target]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    setRailModeTab(btn.getAttribute('data-rail-target'), btn.getAttribute('data-rail-tab'));
+  });
+});
+[
+  { target: 'sld', id: 'sld-smart-inline' },
+  { target: 'panel', id: 'panel-inline-dock' }
+].forEach(({ target, id }) => {
+  const el = document.getElementById(id);
+  if (!el || typeof MutationObserver === 'undefined') return;
+  let wasHidden = el.classList.contains('hidden');
+  let lastMode = el.getAttribute('data-inline-mode') || '';
+  const obs = new MutationObserver(() => {
+    const isHidden = el.classList.contains('hidden');
+    const curMode = el.getAttribute('data-inline-mode') || '';
+    if (wasHidden && !isHidden) {
+      setRailModeTab(target, 'edit');
+    } else if (!wasHidden && isHidden) {
+      setRailModeTab(target, 'tools');
+    } else if (!isHidden && curMode && curMode !== lastMode) {
+      setRailModeTab(target, 'edit');
+    }
+    wasHidden = isHidden;
+    lastMode = curMode;
+  });
+  obs.observe(el, { attributes: true, attributeFilter: ['class', 'data-inline-mode'] });
+});
 document.getElementById('act-save-json').addEventListener('click', () => {
   downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');
   showToast('קובץ פרויקט JSON נשמר');
