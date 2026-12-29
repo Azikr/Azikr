@@ -29,53 +29,60 @@ function getFloorPlanCircuitLengthM(circuitId) {
   return maxM > 0 ? Math.round(maxM) : 0;
 }
 
-// Israeli Standard Voltage Drop Calculator (Cu rho70=0.0217, Al rho70=0.0355, cosPhi=0.95)
+// Israeli Standard Voltage Drop Calculator (Cu rho70=0.0217, Al rho70=0.0355, R*cosPhi + X*sinPhi, cumulative feeder ΔU%)
 function calculateVoltageDrop(opts) {
-  const cosPhi = 0.95;
+  const cosPhi = (isFinite(Number(opts.cosPhi)) && Number(opts.cosPhi) >= 0.5 && Number(opts.cosPhi) <= 1.0) ? Number(opts.cosPhi) : 0.95;
+  const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
   const is3P = Boolean(opts.is3P);
   const isLighting = Boolean(opts.isLighting);
   const lengthM = Math.max(0, Number(opts.lengthM) || 0);
   const conductor = opts.conductor === 'Al' ? 'Al' : 'Cu';
   const rho = conductor === 'Al' ? 0.0355 : 0.0217;
+  const xPerM = 0.00008; // 0.08 mΩ/m cable reactance (relevant for >=16mm²)
   const sec = Math.max(0.5, Number(opts.crossSection) || 2.5);
   const amps = Math.max(1, Number(opts.amps) || 16);
   const kw = Math.max(0, Number(opts.kw) || 0);
+  const upstreamDuPct = Math.max(0, Number(opts.upstreamDuPct) || 0);
   const vNom = is3P ? 400 : 230;
   // Design current Ib: from kW when specified, else 80% of breaker In
   const ib = kw > 0
     ? (is3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi))
     : amps * 0.8;
   const factor = is3P ? Math.sqrt(3) : 2;
-  const duV = lengthM > 0 ? (factor * lengthM * ib * rho * cosPhi) / sec : 0;
+  const duForSec = (s) => lengthM > 0 ? (factor * lengthM * ib * ((rho / s) * cosPhi + xPerM * sinPhi)) : 0;
+  const duV = duForSec(sec);
   const duPct = (duV / vNom) * 100;
+  const totalDuPct = duPct + upstreamDuPct;
   const limitPct = isLighting ? 3.0 : 5.0;
 
-  // Minimum standard cross-section meeting BOTH breaker ampacity & Israeli voltage drop limit
-  const minByBreaker = minCrossSectionForBreaker(amps);
-  const minByAl = conductor === 'Al' ? Math.max(16, minByBreaker) : minByBreaker;
+  // Minimum standard cross-section meeting BOTH breaker ampacity & Israeli cumulative voltage drop limit
+  const minByBreaker = minCrossSectionForBreaker(amps, conductor);
   let recommendedSec = CROSS_SECTIONS[CROSS_SECTIONS.length - 1];
   for (let i = 0; i < CROSS_SECTIONS.length; i++) {
     const cand = CROSS_SECTIONS[i];
-    if (cand < minByAl) continue;
-    const candPct = lengthM > 0 ? (((factor * lengthM * ib * rho * cosPhi) / cand) / vNom) * 100 : 0;
+    if (cand < minByBreaker) continue;
+    const candPct = ((duForSec(cand) / vNom) * 100) + upstreamDuPct;
     if (candPct <= limitPct) {
       recommendedSec = cand;
       break;
     }
   }
   let severity = 'ok';
-  if (duPct > limitPct) severity = 'error';
-  else if (!isLighting && duPct > 3.0) severity = 'warning';
+  if (totalDuPct > limitPct) severity = 'error';
+  else if (!isLighting && totalDuPct > 3.5) severity = 'warning';
 
   return {
     lengthM,
     conductor,
+    cosPhi,
     ib,
     duV,
     duPct,
+    upstreamDuPct,
+    totalDuPct,
     limitPct,
     recommendedSec,
-    ok: duPct <= limitPct,
+    ok: totalDuPct <= limitPct,
     severity
   };
 }
@@ -127,15 +134,36 @@ function getIecDeviceTag(c, origIdx) {
   return `-Q${n}`;
 }
 
-// IEC 60364-4-41 / Israeli Electricity Law Fault Loop Impedance (Zs) Validator (U0 = 230V, 0.4s trip)
-function calculateZsLimit(c) {
+// IEC 60364-4-41 / Israeli Electricity Law Fault Loop Impedance (Zs) Validator (U0 = 230V, cMin = 0.95, 0.4s trip + TT Ra support)
+function calculateZsLimit(c, meta, shortCircuit) {
+  const m = meta || (typeof state !== 'undefined' && state && state.meta) || {};
   const amps = Math.max(1, Number(c && c.amps) || 16);
   const curve = String((c && c.curve) || 'C').toUpperCase();
   const mult = curve === 'B' ? 5 : (curve === 'D' ? 20 : 10); // C & TM = 10xIn
   const ia = amps * mult;
-  const zsMax = 230 / ia;        // Theoretical 0.4s trip limit (U0 / Ia)
+  const cMin = 0.95; // IEC 60364-4-41 voltage factor
+  const zsMaxTn = (cMin * 230) / ia; // 0.4s trip limit (cMin * U0 / Ia)
+  const isTT = String(m.earthing || '').toUpperCase() === 'TT';
+  // Check if protected by RCD (30mA/300mA) in TT system: Ra <= 50 / IΔn (Israeli practice <= 100Ω for 30mA)
+  let rcdMa = 0;
+  if (c && c.device === 'RCBO') rcdMa = Number(c.rcdMa) || 30;
+  else if (c && c.hasSeriesRcd) rcdMa = Number((c.seriesRcd && c.seriesRcd.ma) || 30);
+  else if (c && typeof state !== 'undefined' && Array.isArray(state.rcdGroups)) {
+    const grp = state.rcdGroups.find(g => g.id === c.rcdGroupId);
+    if (grp) rcdMa = Number(grp.ma) || 30;
+  }
+  if (!rcdMa && m.hasMainRcd) rcdMa = Number((m.mainRcd && m.mainRcd.ma) || 300);
+  const ttRcdProtected = isTT && rcdMa > 0;
+  const zsMax = ttRcdProtected ? Math.min(100, 50 / (rcdMa / 1000)) : zsMaxTn;
   const zsField = zsMax * 0.8;   // Cold-conductor field test limit (0.8 safety factor)
-  const rawStr = String((c && c.zs) || '').trim().replace(',', '.');
+
+  // Theoretical calculated Zs from IEC 60909 short-circuit engine
+  const scC = (shortCircuit && shortCircuit.circuitMap && c) ? shortCircuit.circuitMap.get(c.id) : null;
+  const zsCalc = (scC && scC.ikEndA > 0) ? ((cMin * 230) / scC.ikEndA) : null;
+
+  // Read BOTH c.zsOhm (Inspection Modal / Table) and c.zs (Inspector) seamlessly
+  const rawVal = (c && c.zsOhm !== undefined && c.zsOhm !== '') ? c.zsOhm : (c ? c.zs : '');
+  const rawStr = String(rawVal ?? '').trim().replace(',', '.');
   const parsed = rawStr !== '' ? Number(rawStr) : NaN;
   const hasVal = Number.isFinite(parsed) && parsed > 0;
   let status = 'none'; // 'none' | 'ok' | 'warning' | 'error'
@@ -144,7 +172,7 @@ function calculateZsLimit(c) {
     else if (parsed > zsField) status = 'warning';
     else status = 'ok';
   }
-  return { amps, curve, mult, ia, zsMax, zsField, measured: hasVal ? parsed : null, status };
+  return { amps, curve, mult, ia, zsMax, zsField, zsCalc, isTT, ttRcdProtected, rcdMa, measured: hasVal ? parsed : null, status };
 }
 
 // SI 61439-1/2 / IEC 60890 Cabinet Thermal Power Dissipation Calculator (Watts)
@@ -199,7 +227,8 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
     if (c.device === 'Reserve') return;
     const cIn = Math.max(6, Number(c.amps) || 16);
     const kw = Math.max(0, Number(c.kw) || 0);
-    const iCalc = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * 0.95) : (kw * 1000) / (230 * 0.95);
+    const cCos = getCircuitCosPhi(c);
+    const iCalc = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cCos) : (kw * 1000) / (230 * cCos);
     const loadFrac = Math.min(1.1, iCalc / cIn);
     const ratedPerPole = cIn <= 10 ? 1.8 : (cIn <= 16 ? 2.4 : (cIn <= 25 ? 3.1 : (cIn <= 40 ? 3.9 : 5.2)));
     const activePoles = cIs3P ? 3 : 1;
@@ -214,15 +243,16 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
   const wiringWatts = (mainWatts + rcdWatts + circWatts) * 0.15;
   const totalWatts = mainWatts + rcdWatts + circWatts + auxWatts + wiringWatts;
 
-  // Standard residential/commercial enclosure thermal capacity (IEC 60890 / SI 61439-3)
+  // Standard residential/commercial/industrial enclosure thermal capacity (IEC 60890 / SI 61439-3, up to 240M)
   const cols = Number(ui.panelCols) || 18;
   const autoRows = Math.max(1, Math.ceil((Math.max(usedMods, 6) * 1.25) / cols));
   const effRows = Number(ui.panelRows) > 0 ? Math.max(autoRows, Number(ui.panelRows)) : autoRows;
   const enclosureMods = effRows * cols;
   const capTable = [
-    [12, 22], [18, 28], [24, 34], [36, 46], [48, 58], [54, 64], [72, 80], [96, 102]
+    [12, 22], [18, 28], [24, 34], [36, 46], [48, 58], [54, 64], [72, 80], [96, 102],
+    [108, 118], [120, 132], [144, 155], [192, 195], [240, 235]
   ];
-  let maxWatts = 115;
+  let maxWatts = 250;
   for (const [mSz, cap] of capTable) {
     if (enclosureMods <= mSz) { maxWatts = cap; break; }
   }
@@ -248,12 +278,12 @@ function calculateCableIz(c, meta) {
   const sec = Number(c.crossSection) || 2.5;
   const amps = Number(c.amps) || 16;
   const kw = Math.max(0, Number(c.kw) || 0);
-  const cosPhi = 0.95;
+  const cosPhi = getCircuitCosPhi(c);
   const ib = cIs3P ? (kw * 1000) / (Math.sqrt(3) * 400 * cosPhi) : (kw * 1000) / (230 * cosPhi);
 
-  // Base copper PVC 70°C ampacity Iz0 in concealed conduit (Method B1, IEC 60364-5-52 Table B.52.4)
-  const base1P = { 1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101, 35: 125, 50: 151 };
-  const base3P = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 110, 50: 134 };
+  // Base copper PVC 70°C ampacity Iz0 in concealed conduit (Method B1, IEC 60364-5-52 Table B.52.4, up to 120mm²)
+  const base1P = { 1.5: 17.5, 2.5: 24, 4: 32, 6: 41, 10: 57, 16: 76, 25: 101, 35: 125, 50: 151, 70: 192, 95: 232, 120: 269 };
+  const base3P = { 1.5: 15.5, 2.5: 21, 4: 28, 6: 36, 10: 50, 16: 68, 25: 89, 35: 110, 50: 134, 70: 171, 95: 207, 120: 239 };
   const table = cIs3P ? base3P : base1P;
 
   const cableStr = String(c.cableType || '');
@@ -283,8 +313,8 @@ function calculateCableIz(c, meta) {
   };
 
   const iz = calcForSec(sec);
-  const minRuleSec = minCrossSectionForBreaker(amps);
-  const recSec = CROSS_SECTIONS.find(s => s >= minRuleSec && calcForSec(s) >= amps) || 50;
+  const minRuleSec = minCrossSectionForBreaker(amps, c.conductor === 'Al' ? 'Al' : 'Cu');
+  const recSec = CROSS_SECTIONS.find(s => s >= minRuleSec && calcForSec(s) >= amps) || 120;
   const okInIz = amps <= iz + 0.05;
   const okIbIn = ib <= amps + 0.1;
 
@@ -298,6 +328,7 @@ function calculateCableIz(c, meta) {
     grouping: grp,
     methodCode,
     isXlpe,
+    peMinSec: typeof minPeCrossSection === 'function' ? minPeCrossSection(sec) : sec,
     ok: okInIz && okIbIn,
     okInIz,
     okIbIn,
@@ -338,6 +369,63 @@ function analyzePanel() {
   const mainIn = Number(state.meta.mainBreaker.amps) || 40;
   const mainRcd = state.meta.hasMainRcd ? getMainRcd() : null;
 
+  // Stage 2 (v209): Israeli Electricity Law Main Incoming Feeder Validation (Iz, min section, PE, ΔU_feeder)
+  const incomingStr = String(state.meta.incomingCable || (is3P ? 'NYY 5x10mm²' : 'NYY 3x10mm²'));
+  const incomingCond = /\bAl\b|אלומיניום/i.test(incomingStr) ? 'Al' : 'Cu';
+  const incomingSec = typeof parseCableCrossSectionMm2 === 'function'
+    ? parseCableCrossSectionMm2(incomingStr, mainIn >= 63 ? 16 : 10)
+    : 10;
+  const feederLenM = Math.max(1, Number(state.meta.feederLengthM) || 12);
+  const incomingVirtual = {
+    poles: is3P ? '3P' : '1P',
+    amps: mainIn,
+    crossSection: incomingSec,
+    cableType: incomingStr,
+    conductor: incomingCond,
+    install: 'צינור סמוי',
+    kw: 0
+  };
+  const incomingIz = calculateCableIz(incomingVirtual, state.meta);
+  const incomingReqSec = minCrossSectionForBreaker(mainIn, incomingCond);
+  const incomingVd = calculateVoltageDrop({
+    lengthM: feederLenM,
+    kw: 0,
+    amps: mainIn,
+    is3P,
+    crossSection: incomingSec,
+    conductor: incomingCond,
+    cosPhi: 0.95,
+    isLighting: false
+  });
+  const incomingPeMin = typeof minPeCrossSection === 'function' ? minPeCrossSection(incomingSec) : incomingSec;
+  const incomingFeeder = {
+    cable: incomingStr,
+    conductor: incomingCond,
+    crossSection: incomingSec,
+    reqSec: Math.max(incomingReqSec, incomingIz.recommendedSec),
+    peMinSec: incomingPeMin,
+    iz: incomingIz.iz,
+    duPct: incomingVd.duPct,
+    duV: incomingVd.duV,
+    lengthM: feederLenM,
+    ok: incomingSec >= incomingReqSec && incomingIz.okInIz
+  };
+  if (!incomingFeeder.ok) {
+    const recS = incomingFeeder.reqSec;
+    issues.push({
+      severity: 'error',
+      target: { kind: 'panel', id: null },
+      msg: `כבל הזנה ראשי (${incomingStr}): חתך ${incomingSec}mm² אינו מספיק למפסק ראשי ${mainIn}A (Iz=${incomingIz.iz.toFixed(1)}A, נדרש ≥${recS}mm² ${incomingCond} + הארקה ${minPeCrossSection(recS)}mm² לפי חוק החשמל).`,
+      fix: { kind: 'upgrade_incoming_cable', sec: recS, label: `שדרג כבל הזנה ל-${recS}mm²` }
+    });
+  } else if (incomingVd.duPct > 1.5) {
+    issues.push({
+      severity: 'warning',
+      target: { kind: 'panel', id: null },
+      msg: `מפל מתח בכבל ההזנה הראשי גבוה (${incomingVd.duPct.toFixed(1)}% באורך ${feederLenM}m) — מצמצם את יתרת מפל המתח המותרת למעגלים הסופיים.`
+    });
+  }
+
   // Mission 3: IEC 60909 Short-Circuit Current (Ik3/Ik1), Breaking Capacity (Icu) & Selectivity
   const shortCircuit = typeof calculateBoardShortCircuit === 'function' ? calculateBoardShortCircuit() : null;
   if (shortCircuit && !shortCircuit.mainIcuOk) {
@@ -349,15 +437,23 @@ function analyzePanel() {
     });
   }
 
-  // Validate optional Main Selective RCD + Selectivity vs Downstream RCDs
+  // Validate optional Main Selective RCD + Selectivity vs Downstream RCDs + Type AC prohibition
   if (mainRcd) {
     if (mainRcd.amps < mainIn) {
       const targetA = nextStdRcdRating(mainIn);
       issues.push({
-        severity: 'warning',
+        severity: 'error',
         target: { kind: 'panel', id: null },
-        msg: `פחת ראשי (${mainRcd.amps}A) קטן מהמפסק הראשי (${mainIn}A) — יש לוודא שהזרם הנקוב של הפחת גדול או שווה לראשי.`,
+        msg: `פחת ראשי -F0 (${mainRcd.amps}A) קטן מהמפסק הראשי (${mainIn}A) — חריגה מחוק החשמל (אין הגנה מעומס יתר לפחת)!`,
         fix: { kind: 'upgrade_main_rcd_amps', amps: targetA, label: `שדרג ל-${targetA}A` }
+      });
+    }
+    if (String(mainRcd.type || '').toUpperCase() === 'AC') {
+      issues.push({
+        severity: 'error',
+        target: { kind: 'panel', id: null },
+        msg: `פחת ראשי -F0 מוגדר כ-Type AC — אסור לשימוש לפי חוק החשמל בישראל (נדרש Type A או Type S).`,
+        fix: { kind: 'upgrade_main_rcd_type_a', label: 'שנה ל-Type A' }
       });
     }
     if (!is3P && mainRcd.poles === '4P') {
@@ -385,16 +481,37 @@ function analyzePanel() {
     }
   }
 
-  // Validate RCD ratings vs Main Breaker
+  // Validate RCD ratings vs Main Breaker OR downstream MCB phase sum (IEC 61008 / Israeli Electricity Law) + Type AC prohibition
   const validRcdMap = new Map(state.rcdGroups.map(g => [g.id, g]));
   state.rcdGroups.forEach(g => {
-    if (Number(g.amps) < mainIn) {
-      const targetA = nextStdRcdRating(mainIn);
+    const gAmps = Number(g.amps) || 40;
+    const kids = state.circuits.filter(c => c.rcdGroupId === g.id && c.device !== 'Reserve' && c.device !== 'RCBO');
+    const phaseSums = { L1: 0, L2: 0, L3: 0 };
+    kids.forEach(c => {
+      const a = Number(c.amps) || 16;
+      if (isThreePhasePoles(c.poles)) { phaseSums.L1 += a; phaseSums.L2 += a; phaseSums.L3 += a; }
+      else {
+        const ph = (is3P && ['L1', 'L2', 'L3'].includes(c.phase)) ? c.phase : 'L1';
+        phaseSums[ph] += a;
+      }
+    });
+    const maxPhaseMcbSum = is3P ? Math.max(phaseSums.L1, phaseSums.L2, phaseSums.L3) : phaseSums.L1;
+    if (gAmps < mainIn && (maxPhaseMcbSum === 0 || gAmps < maxPhaseMcbSum)) {
+      const targetA = nextStdRcdRating(Math.min(mainIn, maxPhaseMcbSum > 0 ? maxPhaseMcbSum : mainIn));
+      const isHardErr = maxPhaseMcbSum > gAmps || kids.length === 0;
       issues.push({
-        severity: 'warning',
+        severity: isHardErr ? 'error' : 'warning',
         target: { kind: 'rcd', id: g.id },
-        msg: `ממסר פחת "${g.name}" (${g.amps}A) קטן מהמפסק הראשי (${mainIn}A) — יש לוודא הגנת עומס יתר.`,
+        msg: `ממסר פחת "${g.name}" (${gAmps}A) אינו מוגן מעומס יתר (ראשי ${mainIn}A${maxPhaseMcbSum > 0 ? `, סכום מא"זים בפאזה ${maxPhaseMcbSum}A` : ''}) — לפי חוק החשמל נדרש ≥${targetA}A.`,
         fix: { kind: 'upgrade_rcd_amps', rcdId: g.id, amps: targetA, label: `שדרג ל-${targetA}A` }
+      });
+    }
+    if (String(g.type || '').toUpperCase() === 'AC') {
+      issues.push({
+        severity: 'error',
+        target: { kind: 'rcd', id: g.id },
+        msg: `פחת "${g.name}" מוגדר כ-Type AC — אסור לשימוש לפי חוק החשמל בישראל (נדרש Type A לפחות).`,
+        fix: { kind: 'upgrade_rcd_type_a', rcdId: g.id, label: 'שנה ל-Type A' }
       });
     }
     if (!is3P && (g.poles === '4P')) {
@@ -416,7 +533,7 @@ function analyzePanel() {
 
     const cList = [];
     const devHe = c.device === 'MCCB' ? 'מאמ"ת' : (c.device === 'RCBO' ? 'משולב פחת' : 'מא"ז');
-    const reqSec = minCrossSectionForBreaker(Number(c.amps));
+    const reqSec = minCrossSectionForBreaker(Number(c.amps), c.conductor === 'Al' ? 'Al' : 'Cu');
     const izRes = calculateCableIz(c, state.meta);
     izMap.set(c.id, izRes);
 
@@ -489,6 +606,16 @@ function analyzePanel() {
           fix: { kind: 'upgrade_series_rcd_amps', circuitId: c.id, amps: targetA, label: `שדרג ל-${targetA}A` }
         });
       }
+      if (String(sr.type || '').toUpperCase() === 'AC') {
+        const msg = `מעגל ${cNum} (${c.name}): פחת טורי Type AC אסור לפי חוק החשמל בישראל (נדרש Type A לפחות).`;
+        cList.push({ severity: 'error', msg });
+        issues.push({
+          severity: 'error',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          fix: { kind: 'upgrade_series_rcd_type_a', circuitId: c.id, label: 'שנה ל-Type A' }
+        });
+      }
       const parentRcd = validRcdMap.get(c.rcdGroupId);
       if (parentRcd && Number(parentRcd.ma) <= 30 && sr.ma <= 30) {
         const msg = `מעגל ${cNum} (${c.name}): מחובר גם לקבוצת פחת ${parentRcd.ma}mA וגם לפחת טורי ${sr.ma}mA — להפרדה מלאה העבר להזנה ישירה.`;
@@ -501,15 +628,28 @@ function analyzePanel() {
         });
       }
     }
+    if (c.device === 'RCBO' && String(c.rcdType || 'A').toUpperCase() === 'AC') {
+      const msg = `מעגל ${cNum} (${c.name}): משולב פחת-מא"ז (RCBO) מוגדר Type AC — אסור לפי חוק החשמל בישראל (נדרש Type A לפחות).`;
+      cList.push({ severity: 'error', msg });
+      issues.push({
+        severity: 'error',
+        target: { kind: 'circuit', id: c.id },
+        msg,
+        fix: { kind: 'upgrade_rcbo_type_a', circuitId: c.id, label: 'שנה ל-Type A' }
+      });
+    }
 
     const hasMain30mA = Boolean(mainRcd && mainRcd.ma <= 30);
     if (!validRcdMap.has(c.rcdGroupId) && c.device !== 'RCBO' && !hasSeriesRcd && !hasMain30mA && c.icon !== 'subpanel') {
+      const isMandatory30mA = c.icon === 'socket' || c.icon === 'boiler' || isEvCircuit(c)
+        || /שקע|רחצה|אמבט|מטבח|חצר|גינה|כביסה|מדיח|דוד/.test(String(c.name || ''));
+      const sev30 = isMandatory30mA ? 'error' : 'warning';
       const msg = mainRcd
-        ? `מעגל ${cNum} (${c.name}): משויך אוטומטית לפחת ראשי -F0 (${mainRcd.ma}mA ${mainRcd.type || 'S'}) — להגנת אדם נדרש 30mA (שנה את -F0 ל-30mA או הוסף פחת קבוצתי).`
-        : `מעגל ${cNum} (${c.name}): אינו מוגן בפחת קבוצתי, פחת טורי או RCBO — בדוק דרישת הגנת פחת 30mA.`;
-      cList.push({ severity: 'warning', msg });
+        ? `מעגל ${cNum} (${c.name}): משויך לפחת ראשי -F0 (${mainRcd.ma}mA ${mainRcd.type || 'S'}) — ${isMandatory30mA ? 'חובה לפי חוק החשמל הגנת פחת 30mA!' : 'להגנת אדם נדרש 30mA.'}`
+        : `מעגל ${cNum} (${c.name}): אינו מוגן בפחת 30mA — ${isMandatory30mA ? 'חובה לפי חוק החשמל לשקעים/חדרים רטובים/דוד/EV!' : 'בדוק דרישת הגנת פחת 30mA.'}`;
+      cList.push({ severity: sev30, msg });
       issues.push({
-        severity: 'warning',
+        severity: sev30,
         target: { kind: 'circuit', id: c.id },
         msg,
         fix: { kind: 'assign_rcd', circuitId: c.id, label: 'שייך לפחת 30mA' }
@@ -542,10 +682,11 @@ function analyzePanel() {
       }
     }
 
-    // Voltage Drop calculation (uses explicit lengthM, or auto Floor Plan run, or 15m default)
+    // Voltage Drop calculation (uses circuit cosφ, reactance X, and cumulative feeder ΔU% per Israeli Electricity Law)
     const fpAutoLen = getFloorPlanCircuitLengthM(c.id);
     const explicitLen = Number(c.lengthM) || 0;
     const effLen = explicitLen > 0 ? explicitLen : (fpAutoLen > 0 ? fpAutoLen : 15);
+    const cCosForVd = getCircuitCosPhi(c);
     const vd = calculateVoltageDrop({
       lengthM: effLen,
       kw,
@@ -553,6 +694,8 @@ function analyzePanel() {
       is3P: cIs3P,
       crossSection: Number(c.crossSection) || 2.5,
       conductor: c.conductor === 'Al' ? 'Al' : 'Cu',
+      cosPhi: cCosForVd,
+      upstreamDuPct: incomingVd.duPct,
       isLighting: c.icon === 'lighting'
     });
     vd.lenSource = explicitLen > 0 ? 'manual' : (fpAutoLen > 0 ? 'floorplan' : 'default');
@@ -561,7 +704,7 @@ function analyzePanel() {
 
     if (!vd.ok) {
       const recS = Math.max(Number(c.crossSection), vd.recommendedSec);
-      const msg = `מעגל ${cNum} (${c.name}): מפל מתח חורג ${vd.duPct.toFixed(1)}% (${vd.duV.toFixed(1)}V באורך ${effLen}m, מותר ≤${vd.limitPct}%) — מומלץ להגדיל חתך ל-${recS}mm².`;
+      const msg = `מעגל ${cNum} (${c.name}): מפל מתח מצטבר חורג ${vd.totalDuPct.toFixed(1)}% (מעגל ${vd.duPct.toFixed(1)}% + הזנה ${incomingVd.duPct.toFixed(1)}%, מותר ≤${vd.limitPct}%) — מומלץ להגדיל חתך ל-${recS}mm².`;
       cList.push({ severity: 'error', msg });
       issues.push({
         severity: 'error',
@@ -571,7 +714,7 @@ function analyzePanel() {
       });
     } else if (vd.severity === 'warning') {
       const recS = Math.max(Number(c.crossSection), vd.recommendedSec);
-      const msg = `מעגל ${cNum} (${c.name}): מפל מתח גבוה יחסית ${vd.duPct.toFixed(1)}% (${effLen}m) — לשקול הגדלת חתך ל-${recS}mm².`;
+      const msg = `מעגל ${cNum} (${c.name}): מפל מתח מצטבר גבוה יחסית ${vd.totalDuPct.toFixed(1)}% (מעגל ${vd.duPct.toFixed(1)}% + הזנה ${incomingVd.duPct.toFixed(1)}%) — לשקול הגדלת חתך ל-${recS}mm².`;
       cList.push({ severity: 'warning', msg });
       issues.push({
         severity: 'warning',
@@ -581,8 +724,8 @@ function analyzePanel() {
       });
     }
 
-    // IEC 60364-4-41 Fault Loop Impedance (Zs) verification against breaker magnetic trip curve (B/C/D)
-    const zsRes = calculateZsLimit(c);
+    // IEC 60364-4-41 Fault Loop Impedance (Zs) verification against breaker magnetic trip curve (B/C/D) + TT support
+    const zsRes = calculateZsLimit(c, state.meta, shortCircuit);
     zsMap.set(c.id, zsRes);
     if (zsRes.status === 'error') {
       const canCurveB = (c.curve || 'C') !== 'B';
@@ -757,6 +900,7 @@ function analyzePanel() {
     izMap,
     thermal,
     shortCircuit,
+    incomingFeeder,
     errorCount,
     warnCount
   };
@@ -765,6 +909,39 @@ function analyzePanel() {
 // Priority 2: Execute a single structured engineering auto-fix inside current mutation or commitChange
 function mutateIssueFix(fix) {
   if (!fix || !fix.kind) return false;
+  if (fix.kind === 'upgrade_incoming_cable') {
+    const is3P = state.meta.systemType === '3P';
+    const curStr = String(state.meta.incomingCable || (is3P ? 'NYY 5x10mm²' : 'NYY 3x10mm²'));
+    const sec = Number(fix.sec) || 16;
+    if (/[x×]\s*\d+(?:\.\d+)?/i.test(curStr)) {
+      state.meta.incomingCable = curStr.replace(/([x×]\s*)\d+(?:\.\d+)?/i, `$1${sec}`);
+    } else {
+      state.meta.incomingCable = is3P ? `NYY 5x${sec}mm²` : `NYY 3x${sec}mm²`;
+    }
+    return true;
+  }
+  if (fix.kind === 'upgrade_main_rcd_type_a') {
+    state.meta.mainRcd = { ...getMainRcd(), type: 'A' };
+    return true;
+  }
+  if (fix.kind === 'upgrade_rcd_type_a') {
+    const g = state.rcdGroups.find(x => x.id === fix.rcdId);
+    if (!g) return false;
+    g.type = 'A';
+    return true;
+  }
+  if (fix.kind === 'upgrade_series_rcd_type_a') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.seriesRcd = { ...getSeriesRcd(c), type: 'A' };
+    return true;
+  }
+  if (fix.kind === 'upgrade_rcbo_type_a') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.rcdType = 'A';
+    return true;
+  }
   if (fix.kind === 'upgrade_main_rcd_amps') {
     state.meta.mainRcd = { ...getMainRcd(), amps: fix.amps };
     return true;
@@ -1160,7 +1337,10 @@ function renderInspectionModal() {
       const c = state.circuits.find(x => x.id === cid);
       if (!c) return;
       commitChange(() => {
-        if (f === 'zsOhm') c.zsOhm = el.value === '' ? '' : Number(el.value);
+        if (f === 'zsOhm') {
+          c.zsOhm = el.value === '' ? '' : Number(el.value);
+          c.zs = el.value === '' ? '' : String(el.value).trim();
+        }
         else c.insulMohm = el.value;
       });
       renderInspectionModal();
@@ -4192,5 +4372,368 @@ function renderEplanMultiBoardCascade(analysis) {
     });
   });
 }
+
+// =========================================================================
+// STAGE 3 (v209): UNIFIED STANDARDS-COMPLIANT COMPONENT LIBRARY (8 CATEGORIES)
+// =========================================================================
+const COMPONENT_LIBRARY_CATEGORIES = [
+  { id: 'all',        label: 'הכל', icon: '⚡' },
+  { id: 'protection', label: 'הגנה ומיתוג', icon: '🛡' },
+  { id: 'control',    label: 'פיקוד ובקרה', icon: '⚙' },
+  { id: 'motors',     label: 'מנועים והנעה', icon: '🔄' },
+  { id: 'metering',   label: 'מדידה וחלוקה', icon: '📊' },
+  { id: 'energy',     label: 'אנרגיה וטעינה', icon: '🔋' },
+  { id: 'cables',     label: 'כבלים ומוליכים', icon: '〰' },
+  { id: 'field',      label: 'מעגלי שטח (בית)', icon: '🏠' },
+  { id: 'earthing',   label: 'הארקה וברקים', icon: '⏚' }
+];
+
+const ELECTRICAL_COMPONENT_LIBRARY = [
+  // 1. Protection & Switching
+  { id: 'lib_mcb_1p_10b', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '1M', sku: 'Hager MBN110', name: 'מא"ז 1P 10A אופיין B (תאורה)', desc: 'הגנת מעגל תאורה 1.5mm² נחושת, ניתוק מגנטי 5×In', action: { kind: 'circuit', name: 'מעגל תאורה (10A B)', poles: '1P', amps: 10, curve: 'B', sec: 1.5, kw: 1.0, icon: 'lighting' } },
+  { id: 'lib_mcb_1p_16c', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '1M', sku: 'Hager MCN116', name: 'מא"ז 1P 16A אופיין C (שקעים/כוח)', desc: 'מעגל סופי 2.5mm² נחושת, חובה פחת 30mA Type A', action: { kind: 'circuit', name: 'מעגל שקעים (16A C)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.2, icon: 'socket' } },
+  { id: 'lib_mcb_3p_25c', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '3M', sku: 'Hager MCN325', name: 'מא"ז תלת-פאזי 3P 25A C', desc: 'כבל 5×4mm² / 5×6mm² נחושת לצרכן 3P או לוח משנה', action: { kind: 'circuit', name: 'מעגל כוח 3P 25A', poles: '3P', amps: 25, curve: 'C', sec: 6, cores: 5, kw: 9.0, icon: 'general' } },
+  { id: 'lib_rcd_4p_40a', cat: 'protection', iec: '-F', std: 'IEC 61008', mods: '4M', sku: 'Hager CDA440D', name: 'מפסק פחת 4P 40A 30mA Type A', desc: 'תקן ישראלי חובה (Type A), הגנה בפני התחשמלות', action: { kind: 'rcd', name: 'פחת 30mA Type A', poles: '4P', amps: 40, ma: 30, type: 'A' } },
+  { id: 'lib_rcd_4p_63a', cat: 'protection', iec: '-F', std: 'IEC 61008', mods: '4M', sku: 'Hager CDA463D', name: 'מפסק פחת 4P 63A 30mA Type A', desc: 'ללוחות 3×63A או קבוצות מרובות מא"זים', action: { kind: 'rcd', name: 'פחת 63A Type A', poles: '4P', amps: 63, ma: 30, type: 'A' } },
+  { id: 'lib_rcbo_1p_16a', cat: 'protection', iec: '-FC', std: 'IEC 61009', mods: '2M', sku: 'Hager ADA916D', name: 'משולב פחת-מא"ז RCBO 1P+N 16A Type A', desc: 'הגנה עצמאית ללא הפלת שאר המעגלים (מקרר/שרת/אבטחה)', action: { kind: 'circuit', device: 'RCBO', name: 'מעגל חיוני (RCBO)', poles: '1P+N', amps: 16, curve: 'C', sec: 2.5, kw: 2.0, icon: 'comm', rcdMa: 30, rcdType: 'A', rcd: 'none' } },
+  { id: 'lib_mccb_160', cat: 'protection', iec: '-Q', std: 'IEC 60947-2', mods: '4M', sku: 'ABB XT1N 160', name: 'מפסק תיבה יצוקה MCCB 3P 160A 36kA', desc: 'מפסק כוח ראשי ללוחות מסחריים ותעשייתיים', action: { kind: 'ctrl', type: 'mccb_160' } },
+
+  // 2. Control & Automation
+  { id: 'lib_km_4p', cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '3M', sku: 'Hager ESC440', name: 'קונטקטור 4P 40A (230V)', desc: 'מגען כוח לפיקוד תאורה/מיזוג/דודים', action: { kind: 'ctrl', type: 'contactor_4p' } },
+  { id: 'lib_km_2p', cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '2M', sku: 'Hager ESC225', name: 'קונטקטור 2P 25A (230V)', desc: 'מגען חד-פאזי להדלקות ודודים', action: { kind: 'ctrl', type: 'contactor_2p' } },
+  { id: 'lib_ka_relay', cat: 'control', iec: '-KA', std: 'IEC 61810', mods: '1M', sku: 'Finder 40.52', name: 'ריליי פיקוד 16A (1CO)', desc: 'ממסר פיקוד עזר 230V / מגע יבש', action: { kind: 'ctrl', type: 'relay' } },
+  { id: 'lib_kt_astro', cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EGN100', name: 'שעון שבת דיגיטלי / אסטרונומי', desc: 'תזמון שבועי ואסטרונומי 16A עם סוללת גיבוי', action: { kind: 'ctrl', type: 'timeswitch' } },
+  { id: 'lib_kt_mech', cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EH111', name: 'שעון שבת מכני (אנלוגי 24h)', desc: 'חוגה אנלוגית עם זיזים + בורר I / AUTO / 0', action: { kind: 'ctrl', type: 'timeswitch_mech' } },
+  { id: 'lib_ka_impulse', cat: 'control', iec: '-KA', std: 'IEC 60669', mods: '1M', sku: 'Hager EPN510', name: 'ממסר צעד 16A (Impulse Relay)', desc: 'הדלקת תאורה מלחצנים מרובים', action: { kind: 'ctrl', type: 'impulse' } },
+  { id: 'lib_kt_timer', cat: 'control', iec: '-KT', std: 'IEC 61812', mods: '1M', sku: 'Hager EZN001', name: 'טיימר השהיה (0.1s–10h)', desc: 'השהיית הפעלה/כיבוי למאווררים ופיקוד', action: { kind: 'ctrl', type: 'timer' } },
+  { id: 'lib_g_psu24', cat: 'control', iec: '-G', std: 'IEC 61204', mods: '3M', sku: 'MeanWell HDR-60-24', name: 'ספק כח 24V DC (60W)', desc: 'הזנת מתח נמוך מאוד לבקרי PLC / KNX / מגע יבש', action: { kind: 'ctrl', type: 'psu_24v' } },
+  { id: 'lib_a_plc', cat: 'control', iec: '-A', std: 'IEC 61131', mods: '4M', sku: 'Siemens LOGO! 8', name: 'בקר בית חכם / PLC (KNX)', desc: 'בקר אוטומציה 4DI/4DO + תקשורת LAN', action: { kind: 'ctrl', type: 'plc_smart' } },
+
+  // 3. Motors & Drives
+  { id: 'lib_motor_3p_d', cat: 'motors', iec: '-Q', std: 'IEC 60898 / 60947', mods: '3M', sku: 'Hager MND316', name: 'מעגל מנוע / משאבה 3P 16A אופיין D', desc: 'אופיין D לזרם התנעה גבוה (20×In), כבל 5×2.5mm²', action: { kind: 'circuit', name: 'מנוע / משאבה 3P', poles: '3P', amps: 16, curve: 'D', sec: 2.5, cores: 5, kw: 5.5, icon: 'motor' } },
+  { id: 'lib_ac_vrf_3p', cat: 'motors', iec: '-Q', std: 'חוק החשמל', mods: '3M', sku: 'Hager MCN325', name: 'מעגל מיזוג VRF תלת-פאזי 3P 25A C', desc: 'מעגל ייעודי למיזוג מרכזי, כבל XLPE 5×6mm²', action: { kind: 'circuit', name: 'מיזוג מרכזי VRF (3P)', poles: '3P', amps: 25, curve: 'C', sec: 6, cores: 5, cableType: 'XLPE (N2XY)', kw: 9.0, icon: 'ac' } },
+
+  // 4. Metering & Distribution
+  { id: 'lib_xd_4x7', cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '4M', sku: 'Legrand 004884', name: 'בלוק חלוקה מבודד 4×7 (125A)', desc: 'פס חלוקה ראשי ל-L1/L2/L3/N עם 6 יציאות נקיות', action: { kind: 'distblock', model: '4x7' } },
+  { id: 'lib_xd_4x11', cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '6M', sku: 'Legrand 004886', name: 'בלוק חלוקה מבודד 4×11 (125A)', desc: 'פס חלוקה מורחב עד 10 פחתים/יציאות', action: { kind: 'distblock', model: '4x11' } },
+  { id: 'lib_p_analyzer', cat: 'metering', iec: '-P', std: 'IEC 62053', mods: '4M', sku: 'Socomec Diris A-20', name: 'אנלייזר רשת + שנאי זרם CT', desc: 'מדידת הספקים, cosφ, הרמוניות וזרם בכל פאזה', action: { kind: 'ctrl', type: 'power_analyzer' } },
+  { id: 'lib_meter', cat: 'metering', iec: '-P', std: 'MID EN 50470', mods: '4M', sku: 'ABB B23 112', name: 'מונה חשמל תלת-פאזי DIN (MID)', desc: 'הפעלת מונה חשמל ראשי בלוח וב-SLD', action: { kind: 'metaToggle', key: 'hasMeter', label: 'מונה חשמל DIN' } },
+  { id: 'lib_phase_relay', cat: 'metering', iec: '-K', std: 'IEC 60255', mods: '2M', sku: 'ABB CM-PVS', name: 'ממסר פאזות והגנת מתח (U</U>)', desc: 'הגנה מפני אובדן פאזה, היפוך פאזות ומתח יתר', action: { kind: 'metaToggle', key: 'hasPhaseRelay', label: 'ממסר פאזות U</U>' } },
+
+  // 5. Energy, Backup & EV
+  { id: 'lib_ev_11kw', cat: 'energy', iec: '-FC', std: 'חוק החשמל EV / IEC 61851', mods: '4M', sku: 'ABB DS203NC B', name: 'עמדת טעינה EV 11kW (RCBO 3P+N 20A Type B)', desc: 'מעגל ייעודי מופרד עם הגנת זליגת DC Type B וכבל 5×6mm² XLPE', action: { kind: 'circuit', device: 'RCBO', name: 'עמדת טעינה EV 11kW', poles: '3P+N', amps: 20, curve: 'C', sec: 6, cores: 5, cableType: 'XLPE (N2XY)', kw: 11.0, len: 25, icon: 'ev', rcdMa: 30, rcdType: 'B', rcd: 'none' } },
+  { id: 'lib_dlb_ev', cat: 'energy', iec: '-K', std: 'IEC 61851', mods: '2M', sku: 'RazCAD DLB-CT', name: 'בקר איזון עומסים דינמי EV (DLB)', desc: 'מניעת קפיצת ראשי בזמן טעינת רכב חשמלי (RS485 + CT)', action: { kind: 'ctrl', type: 'dlb_ev' } },
+  { id: 'lib_ats', cat: 'energy', iec: '-Q', std: 'IEC 60947-6-1', mods: '4M', sku: 'Hager SFT440', name: 'מחליף רשת-גנרטור (1-0-2 / ATS)', desc: 'הפעלת בורר רשת-גנרטור 4P בראש הלוח', action: { kind: 'metaToggle', key: 'hasTransferSwitch', label: 'מחליף רשת-גנרטור 1-0-2' } },
+
+  // 6. Cables & Conductors (Israeli Electricity Law table)
+  { id: 'lib_cab_15', cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '1M', sku: 'H07V-U 3×1.5mm²', name: 'כבל/מוליך 3×1.5mm² Cu (עד 10A, Iz=17.5A)', desc: 'חתך תקני למאור 10A • PE=1.5mm²', action: { kind: 'circuit', name: 'מעגל 10A (1.5mm²)', poles: '1P', amps: 10, curve: 'C', sec: 1.5, kw: 1.0, icon: 'lighting' } },
+  { id: 'lib_cab_25', cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '1M', sku: 'H07V-U 3×2.5mm²', name: 'כבל/מוליך 3×2.5mm² Cu (עד 16A, Iz=24A)', desc: 'חתך תקני לשקעים וכוח 16A • PE=2.5mm²', action: { kind: 'circuit', name: 'מעגל 16A (2.5mm²)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.4, icon: 'socket' } },
+  { id: 'lib_cab_6',  cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '3M', sku: 'NYY 5×6mm²', name: 'כבל NYY 5×6mm² Cu (עד 32A, Iz=36A)', desc: 'הזנת לוח משנה / צרכן כוח 3P • PE=6mm²', action: { kind: 'circuit', name: 'מעגל כוח 32A (6mm²)', poles: '3P', amps: 32, curve: 'C', sec: 6, cores: 5, cableType: 'NYY', kw: 11.0, icon: 'general' } },
+
+  // 7. Field / Residential Dedicated Circuits (חוק החשמל — מעגלים ייעודיים)
+  { id: 'lib_fld_boiler', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + מפסק דו-קוטבי', name: 'מעגל דוד שמש ייעודי (16A, 2.5mm²)', desc: 'חובה מעגל סופי ייעודי + פחת 30mA + מפסק דו-קוטבי', action: { kind: 'circuit', name: 'דוד שמש (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.5, icon: 'boiler' } },
+  { id: 'lib_fld_induct', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '3M', sku: 'MCB 3P 16A + 5×2.5mm²', name: 'כיריים אינדוקציה 3P 16A (7.2kW)', desc: 'מעגל ייעודי תלת-פאזי עם כבל 5×2.5mm² ושקע שוקו/CEE', action: { kind: 'circuit', name: 'כיריים אינדוקציה (3P)', poles: '3P', amps: 16, curve: 'C', sec: 2.5, cores: 5, kw: 7.2, icon: 'stove' } },
+  { id: 'lib_fld_oven',   cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + 3×2.5mm²', name: 'תנור אפייה ייעודי (16A, 3.2kW)', desc: 'מעגל כוח ייעודי למטבח + פחת 30mA Type A', action: { kind: 'circuit', name: 'תנור אפייה (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 3.2, icon: 'stove' } },
+  { id: 'lib_fld_washer', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + 3×2.5mm²', name: 'מכונת כביסה ייעודי (16A, 2.2kW)', desc: 'מעגל כוח ייעודי לאזור רטוב + פחת 30mA Type A', action: { kind: 'circuit', name: 'מכונת כביסה (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.2, icon: 'socket' } },
+
+  // 8. Earthing & Surge Protection
+  { id: 'lib_spd_t2', cat: 'earthing', iec: '-F', std: 'IEC 61643-11', mods: '4M', sku: 'Hager SPN440D', name: 'מגן ברקים ונחשולי מתח SPD Type 2 (40kA)', desc: 'הגנת לוח וציוד אלקטרוני בפני נחשולי מתח', action: { kind: 'metaToggle', key: 'hasSpd', label: 'מגן ברקים SPD Type 2' } },
+  { id: 'lib_earth_tncs', cat: 'earthing', iec: '-XPE', std: 'חוק החשמל — הארקות', mods: '—', sku: 'פה"פ + איפוס TN-C-S', name: 'הגדרת שיטת הארקה TN-C-S (איפוס)', desc: 'מבנה עם הארקת יסוד + פס השוואת פוטנציאלים (פה"פ)', action: { kind: 'earthing', mode: 'TN-C-S' } },
+  { id: 'lib_earth_tt', cat: 'earthing', iec: '-XPE', std: 'חוק החשמל — הארקות', mods: '—', sku: 'אלקטרודה TT', name: 'הגדרת שיטת הארקה TT (הארקת הגנה)', desc: 'מבנה ללא איפוס — חובת פחת 30mA/300mA ו-Ra תקני', action: { kind: 'earthing', mode: 'TT' } }
+];
+
+function addComponentFromLibrary(itemId) {
+  const item = ELECTRICAL_COMPONENT_LIBRARY.find(x => x.id === itemId);
+  if (!item || !item.action) return;
+  const act = item.action;
+  if (act.kind === 'circuit') {
+    commitChange(() => {
+      const is3P = state.meta.systemType === '3P';
+      let rcdId = act.rcd !== undefined ? act.rcd : (state.rcdGroups[0] ? state.rcdGroups[0].id : 'none');
+      if (rcdId === 'none' && act.device !== 'RCBO' && act.rcd !== 'none') {
+        const newRcd = { id: uid('rcd'), name: 'פחת 1', poles: is3P ? '4P' : '2P', amps: nextStdRcdRating(Number(state.meta.mainBreaker.amps) || 40), ma: 30, type: 'A' };
+        state.rcdGroups.push(newRcd);
+        rcdId = newRcd.id;
+      }
+      const cPoles = (!is3P && isThreePhasePoles(act.poles)) ? '1P' : (act.poles || '1P');
+      const phase = isThreePhasePoles(cPoles) ? '3~' : (is3P ? ['L1', 'L2', 'L3'][state.circuits.length % 3] : 'L1');
+      state.circuits.push({
+        id: uid('c'),
+        name: act.name,
+        rcdGroupId: rcdId,
+        device: act.device || 'MCB',
+        poles: cPoles,
+        amps: act.amps || 16,
+        curve: act.curve || 'C',
+        phase,
+        cableType: act.cableType || 'H07V-U (בצינור)',
+        cores: act.cores || (isThreePhasePoles(cPoles) ? 5 : 3),
+        crossSection: act.sec || 2.5,
+        install: 'צינור סמוי',
+        kw: act.kw ?? 2.0,
+        lengthM: act.len || 16,
+        icon: act.icon || 'general',
+        hasSeriesRcd: false,
+        ...(act.rcdMa ? { rcdMa: act.rcdMa } : {}),
+        ...(act.rcdType ? { rcdType: act.rcdType } : {})
+      });
+    });
+    showToast(`✓ נוסף ללוח: ${item.name}`);
+  } else if (act.kind === 'rcd') {
+    commitChange(() => {
+      const is3P = state.meta.systemType === '3P';
+      state.rcdGroups.push({
+        id: uid('rcd'),
+        name: act.name || `פחת ${state.rcdGroups.length + 1}`,
+        poles: is3P ? (act.poles || '4P') : '2P',
+        amps: Math.max(Number(act.amps) || 40, Number(state.meta.mainBreaker.amps) || 40),
+        ma: act.ma || 30,
+        type: act.type || 'A'
+      });
+    });
+    showToast(`✓ נוסף פחת תקני: ${item.name}`);
+  } else if (act.kind === 'ctrl') {
+    commitChange(() => {
+      if (!Array.isArray(state.meta.controlModules)) state.meta.controlModules = [];
+      const spec = getControlModuleSpec(act.type);
+      state.meta.controlModules.push({ id: uid('cm'), type: act.type, label: spec.name, targetId: '' });
+    });
+    showToast(`✓ נוסף מודול DIN: ${item.name}`);
+  } else if (act.kind === 'distblock') {
+    commitChange(() => {
+      if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
+      state.meta.distBlockAutoDisabled = false;
+      state.meta.distBlocks.push({ id: uid('db'), model: act.model || '4x7', after: 'main' });
+    });
+    showToast(`✓ נוסף בלוק חלוקה: ${item.name}`);
+  } else if (act.kind === 'metaToggle') {
+    commitChange(() => { state.meta[act.key] = true; });
+    showToast(`✓ הופעל בלוח: ${act.label}`);
+  } else if (act.kind === 'earthing') {
+    commitChange(() => { state.meta.earthing = act.mode; });
+    showToast(`✓ שיטת הארקה עודכנה ל-${act.mode}`);
+  }
+}
+
+function openComponentLibraryModal() {
+  let modal = document.getElementById('comp-lib-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'comp-lib-modal';
+    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);';
+    modal.innerHTML = `
+      <div dir="rtl" style="width:100%;max-width:860px;max-height:86vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 24px 60px rgba(0,0,0,0.32);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--secondary);gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800;font-size:14px;">📚 ספריית רכיבי חשמל תקנית (8 קטגוריות — חוק החשמל / IEC)</div>
+            <div style="font-size:11px;color:var(--muted-foreground);">מקור אמת אחיד: סימון IEC 81346 • מודול DIN • מק"ט יצרן • הוספה בלחיצה ללוח ולשרטוט</div>
+          </div>
+          <button type="button" id="btn-close-comp-lib" style="padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);font-weight:700;font-size:12px;cursor:pointer;">✕ סגור</button>
+        </div>
+        <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <input id="inp-comp-lib-search" type="search" placeholder="חפש רכיב, תקן, מק&quot;ט או סימון IEC (לדוגמה: פחת, קונטקטור, EV, -KM, Hager)..." style="width:100%;padding:7px 11px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:12px;" />
+          <div id="comp-lib-cats" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+        </div>
+        <div id="comp-lib-grid" style="padding:12px 16px;overflow-y:auto;flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;align-content:start;"></div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+    modal.querySelector('#btn-close-comp-lib').addEventListener('click', () => { modal.style.display = 'none'; });
+  }
+  modal.style.display = 'flex';
+  let activeCat = 'all';
+
+  const renderGrid = () => {
+    const q = (modal.querySelector('#inp-comp-lib-search').value || '').trim().toLowerCase();
+    const catsEl = modal.querySelector('#comp-lib-cats');
+    catsEl.innerHTML = COMPONENT_LIBRARY_CATEGORIES.map(c => `
+      <button type="button" data-lib-cat="${c.id}" style="padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ${activeCat === c.id ? 'var(--primary)' : 'var(--border)'};background:${activeCat === c.id ? 'var(--primary)' : 'var(--background)'};color:${activeCat === c.id ? 'var(--primary-foreground)' : 'var(--foreground)'};">
+        ${c.icon} ${esc(c.label)}
+      </button>
+    `).join('');
+    catsEl.querySelectorAll('[data-lib-cat]').forEach(btn => {
+      btn.addEventListener('click', () => { activeCat = btn.getAttribute('data-lib-cat'); renderGrid(); });
+    });
+
+    const filtered = ELECTRICAL_COMPONENT_LIBRARY.filter(item => {
+      if (activeCat !== 'all' && item.cat !== activeCat) return false;
+      if (!q) return true;
+      return (item.name + ' ' + item.desc + ' ' + item.std + ' ' + item.sku + ' ' + item.iec).toLowerCase().includes(q);
+    });
+
+    const grid = modal.querySelector('#comp-lib-grid');
+    if (!filtered.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--muted-foreground);font-size:12px;">לא נמצאו רכיבים תואמים לחיפוש.</div>`;
+      return;
+    }
+    grid.innerHTML = filtered.map(item => `
+      <div style="border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--background);display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+            <span dir="ltr" style="font-family:monospace;font-weight:800;font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--secondary);color:var(--primary);">${esc(item.iec)} • ${esc(item.mods)}</span>
+            <span style="font-size:9.5px;color:var(--muted-foreground);font-family:monospace;">${esc(item.std)}</span>
+          </div>
+          <div style="font-weight:700;font-size:12px;line-height:1.3;">${esc(item.name)}</div>
+          <div style="font-size:10.5px;color:var(--muted-foreground);margin-top:3px;line-height:1.35;">${esc(item.desc)}</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
+          <span style="font-family:monospace;font-size:10px;color:var(--muted-foreground);">${esc(item.sku)}</span>
+          <button type="button" data-lib-add="${esc(item.id)}" style="padding:4px 10px;border-radius:7px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:11px;cursor:pointer;">+ הוסף ללוח</button>
+        </div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('[data-lib-add]').forEach(btn => {
+      btn.addEventListener('click', () => addComponentFromLibrary(btn.getAttribute('data-lib-add')));
+    });
+  };
+
+  modal.querySelector('#inp-comp-lib-search').oninput = renderGrid;
+  renderGrid();
+}
+
+// =========================================================================
+// STAGE 4 (v209): ONE-CLICK FULL INSTALLATION DOSSIER PDF (תיק מתקן להגשה)
+// =========================================================================
+function printFullInstallationDossier() {
+  const an = analyzePanel();
+  const m = state.meta || {};
+  const mb = m.mainBreaker || { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+  const insp = typeof ensureInspectionData === 'function' ? ensureInspectionData() : {};
+  const sldSvg = typeof generateSLDSVG === 'function' ? generateSLDSVG(an, true) : '';
+  const panelSvg = (typeof buildPanelDinLayout === 'function' && typeof generatePanelDinSVG === 'function')
+    ? generatePanelDinSVG(buildPanelDinLayout(an), an, true)
+    : '';
+  const fd = an.incomingFeeder || { cable: m.incomingCable, crossSection: 10, peMinSec: 10, iz: 50, duPct: 0.5, lengthM: 12, ok: true };
+  const sc = an.shortCircuit || { busMaxIkKa: 4.6, mainKa: mb.ka || 10 };
+  const th = an.thermal || { totalWatts: 0, maxWatts: 46, loadPct: 0 };
+
+  const activeCircs = (state.circuits || []).filter(c => c.device !== 'Reserve');
+  const circRows = activeCircs.map((c, i) => {
+    const vd = an.vdMap.get(c.id);
+    const iz = an.izMap.get(c.id);
+    const zs = an.zsMap.get(c.id);
+    const scC = sc.circuitMap ? sc.circuitMap.get(c.id) : null;
+    const tag = getIecDeviceTag(c, i);
+    const peSec = typeof minPeCrossSection === 'function' ? minPeCrossSection(c.crossSection) : c.crossSection;
+    const zsDisp = zs && zs.measured !== null
+      ? `${zs.measured.toFixed(2)}Ω`
+      : (zs && zs.zsCalc ? `~${zs.zsCalc.toFixed(2)}Ω` : '—');
+    return `<tr>
+      <td style="font-family:monospace;font-weight:700;">${esc(tag)}</td>
+      <td>${esc(c.name)}</td>
+      <td style="font-family:monospace;">${esc(c.device)} ${esc(c.poles)} ${c.amps}A ${esc(c.curve || 'C')}</td>
+      <td style="font-family:monospace;">${esc(c.cableType)} ${c.cores}×${c.crossSection}mm² (PE ${peSec})</td>
+      <td style="font-family:monospace;">${Number(c.kw || 0).toFixed(1)}kW / ${iz ? iz.ib.toFixed(1) : '—'}A</td>
+      <td style="font-family:monospace;">${iz ? iz.iz.toFixed(1) + 'A' : '—'}</td>
+      <td style="font-family:monospace;color:${vd && !vd.ok ? '#dc2626' : '#0f172a'};">${vd ? vd.totalDuPct.toFixed(2) + '%' : '—'}</td>
+      <td style="font-family:monospace;">${scC ? scC.ikEndKa.toFixed(2) + 'kA' : '—'}</td>
+      <td style="font-family:monospace;">${zsDisp} / ≤${zs ? zs.zsMax.toFixed(2) : '—'}Ω</td>
+      <td style="font-family:monospace;">${esc(c.insulMohm || '—')}</td>
+    </tr>`;
+  }).join('');
+
+  const issueRows = an.issues.length
+    ? an.issues.map(it => `<li style="margin:3px 0;color:${it.severity === 'error' ? '#b91c1c' : '#92400e'};"><strong>${it.severity === 'error' ? '✕ שגיאת תקן:' : '⚠ אזהרה:'}</strong> ${esc(it.msg)}</li>`).join('')
+    : '<li style="color:#15803d;font-weight:700;">✓ כל בדיקות חוק החשמל, ת"י 61439, IEC 60364 ו-IEC 60909 עברו בהצלחה ללא חריגות!</li>';
+
+  const sigImg = (insp && insp.signatureDataUrl)
+    ? `<img src="${insp.signatureDataUrl}" alt="חתימה" style="max-height:68px;max-width:220px;border-bottom:1px solid #334155;" />`
+    : '<div style="height:48px;border-bottom:1px solid #64748b;width:200px;"></div>';
+
+  const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8" />
+    <title>תיק מתקן חשמל מלא — ${esc(m.projectName || 'RazCAD')}</title>
+    <style>
+      @page { size: A4 landscape; margin: 10mm; }
+      body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #fff; }
+      .page { page-break-after: always; }
+      .page:last-child { page-break-after: auto; }
+      h1 { margin: 0 0 6px; font-size: 20px; color: #0f172a; }
+      h2 { margin: 0 0 8px; font-size: 14px; color: #1d4ed8; border-bottom: 2px solid #1d4ed8; padding-bottom: 3px; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 14px; }
+      .kpi { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+      .kpi-l { font-size: 10px; color: #475569; }
+      .kpi-v { font-size: 14px; font-weight: 800; font-family: monospace; margin-top: 2px; direction: ltr; text-align: right; }
+      table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+      th, td { border: 1px solid #cbd5e1; padding: 5px 6px; text-align: right; }
+      th { background: #e2e8f0; font-weight: 700; }
+      .svg-box { border: 1px solid #cbd5e1; padding: 6px; background: #fff; text-align: center; }
+      .svg-box svg { max-width: 100%; max-height: 165mm; height: auto; }
+      .no-print { margin-bottom: 12px; display: flex; gap: 8px; }
+      @media print { .no-print { display: none !important; } body { padding: 0; } }
+    </style></head><body>
+    <div class="no-print">
+      <button onclick="window.print()" style="padding:8px 16px;background:#1d4ed8;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">🖨 הדפס / שמור תיק מתקן PDF</button>
+      <button onclick="window.close()" style="padding:8px 14px;background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">סגור</button>
+    </div>
+
+    <div class="page">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0f172a;padding-bottom:10px;margin-bottom:12px;">
+        <div>
+          <h1>תיק מתקן חשמל להגשה — ${esc(m.projectName || 'פרויקט')}</h1>
+          <div style="font-size:13px;color:#334155;">לוח: <strong>${esc(m.panelName || 'לוח ראשי')}</strong> • מתכנן: <strong>${esc(m.designer || '—')}</strong> • תאריך: <span style="font-family:monospace;">${esc(m.date || '')}</span> • מהדורה: ${esc(m.rev || 'A')}</div>
+        </div>
+        <div style="text-align:left;font-family:monospace;font-size:11px;color:#475569;">
+          <div><strong>RazCAD Engineering</strong></div>
+          <div>חוק החשמל • IEC 60364 • SI 61439 • IEC 81346</div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-l">הזנה ראשית ושיטת הארקה</div><div class="kpi-v">${m.systemType === '3P' ? '3×' : '1×'}${mb.amps}A • ${esc(m.earthing || 'TN-C-S')}</div></div>
+        <div class="kpi"><div class="kpi-l">כבל הזנה + הארקה (PE)</div><div class="kpi-v">${esc(fd.cable)} • PE≥${fd.peMinSec}mm²</div></div>
+        <div class="kpi"><div class="kpi-l">זרם קצר בלוח (Ik / Icu)</div><div class="kpi-v">${sc.busMaxIkKa.toFixed(2)}kA / ${sc.mainKa}kA</div></div>
+        <div class="kpi"><div class="kpi-l">עומס כולל / פיזור חום (61439)</div><div class="kpi-v">${an.totalKw.toFixed(1)}kW • ${th.totalWatts.toFixed(1)}/${th.maxWatts}W</div></div>
+      </div>
+
+      <h2>תמצית בדיקות תקינות לפי חוק החשמל (${an.errorCount} שגיאות, ${an.warnCount} אזהרות)</h2>
+      <ul style="font-size:11.5px;line-height:1.55;padding-right:18px;">${issueRows}</ul>
+
+      <div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #cbd5e1;padding-top:12px;">
+        <div style="font-size:11.5px;">
+          <div><strong>שם החשמלאי / המתכנן:</strong> ${esc(insp.electricianName || m.designer || '________________')}</div>
+          <div><strong>מספר רישיון חשמלאי:</strong> ${esc(insp.licenseNo || '________________')}</div>
+          <div><strong>מכשיר בדיקה (מגר / לופ טסטר):</strong> ${esc(insp.meterModel || '________________')}</div>
+        </div>
+        <div style="text-align:center;">
+          ${sigImg}
+          <div style="font-size:10.5px;color:#475569;margin-top:4px;">חתימה וחותמת מתכנן / חשמלאי מוסמך</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page">
+      <h2>עמוד 2 — שרטוט חד-קווי (SLD — IEC 60617 / IEC 81346)</h2>
+      <div class="svg-box">${sldSvg}</div>
+    </div>
+
+    <div class="page">
+      <h2>עמוד 3 — תכנית חזית לוח חשמל וחיווט (DIN — SI 61439)</h2>
+      <div class="svg-box">${panelSvg}</div>
+    </div>
+
+    <div class="page">
+      <h2>עמוד 4 — טבלת מעגלים, כבלים וחישובי תקן (חוק החשמל / IEC 60364)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>סימון</th><th>תיאור מעגל</th><th>מבטח</th><th>כבל + PE</th><th>הספק / Ib</th><th>Iz מתמיד</th><th>ΔU% מצטבר</th><th>Ik קצה</th><th>Zs (מדוד/מחושב / מקס׳)</th><th>בידוד MΩ</th>
+          </tr>
+        </thead>
+        <tbody>${circRows || '<tr><td colspan="10" style="text-align:center;">אין מעגלים פעילים בלוח</td></tr>'}</tbody>
+      </table>
+    </div>
+  </body></html>`;
+
+  const w = window.open('', '_blank', 'width=1180,height=820');
+  if (!w) {
+    showToast('הדפדפן חסם חלון קופץ — אפשר חלונות קופצים להפקת תיק המתקן');
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
 
 

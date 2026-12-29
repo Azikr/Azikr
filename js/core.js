@@ -22,21 +22,40 @@ const LOAD_ICONS = [
 ];
 
 const RATINGS = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160];
-const CROSS_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50];
+const CROSS_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120];
 const CABLE_TYPES = ['NYY', 'XLPE (N2XY)', 'H07V-U (בצינור)', 'FRLS (חסינת אש)'];
 const INSTALL_METHODS = ['צינור סמוי', 'תעלת כבלים', 'התקנה גלויה', 'תת-קרקעי'];
 
-// Minimum copper cross-section (mm²) per MCB rating (Israeli standard conservative conduit rule)
-function minCrossSectionForBreaker(amps) {
-  if (amps <= 10) return 1.5;
-  if (amps <= 16) return 2.5;
-  if (amps <= 25) return 4;
-  if (amps <= 32) return 6;
-  if (amps <= 50) return 10;
-  if (amps <= 63) return 16;
-  if (amps <= 80) return 25;
-  if (amps <= 100) return 35;
-  return 50;
+// Minimum cross-section (mm²) per breaker rating (Israeli Electricity Law — תקנות העמסה והגנה של מוליכים)
+function minCrossSectionForBreaker(amps, conductor) {
+  let minCu = 50;
+  if (amps <= 10) minCu = 1.5;
+  else if (amps <= 16) minCu = 2.5;
+  else if (amps <= 25) minCu = 4;
+  else if (amps <= 32) minCu = 6;
+  else if (amps <= 50) minCu = 10;
+  else if (amps <= 63) minCu = 16;
+  else if (amps <= 80) minCu = 25;
+  else if (amps <= 100) minCu = 35;
+  else if (amps <= 125) minCu = 50;
+  else if (amps <= 160) minCu = 70;
+  else minCu = 95;
+  if (conductor === 'Al') {
+    // Israeli Electricity Law: Aluminum minimum cross-section is 16mm² and ~1 step above copper
+    const alIdx = CROSS_SECTIONS.findIndex(s => s >= minCu);
+    const bumped = CROSS_SECTIONS[Math.min(CROSS_SECTIONS.length - 1, Math.max(0, alIdx) + 1)] || 95;
+    return Math.max(16, bumped);
+  }
+  return minCu;
+}
+
+// IEC 60364-5-54 / Israeli Electricity Law minimum PE conductor cross-section (mm²)
+function minPeCrossSection(phaseSec) {
+  const s = Number(phaseSec) || 2.5;
+  if (s <= 16) return s;
+  if (s <= 35) return 16;
+  const half = s / 2;
+  return CROSS_SECTIONS.find(x => x >= half) || half;
 }
 
 function polesToCount(poles) {
@@ -1496,7 +1515,10 @@ function computeFieldProgress() {
     : [];
   const circTotal = activeCircs.length;
   const circDone = activeCircs.filter(c => Boolean(c.fieldDone)).length;
-  const zsDone = activeCircs.filter(c => c.zsOhm !== undefined && c.zsOhm !== '' && !isNaN(Number(c.zsOhm))).length;
+  const zsDone = activeCircs.filter(c => {
+    const v = (c.zsOhm !== undefined && c.zsOhm !== '') ? c.zsOhm : c.zs;
+    return v !== undefined && String(v).trim() !== '' && !isNaN(Number(String(v).replace(',', '.')));
+  }).length;
   const insulDone = activeCircs.filter(c => String(c.insulMohm || '').trim() !== '').length;
 
   let ptTotal = 0;

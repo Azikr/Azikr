@@ -1228,6 +1228,16 @@ document.getElementById('btn-panel-print-labels')?.addEventListener('click', () 
 document.getElementById('btn-panel-wire-list')?.addEventListener('click', () => {
   if (typeof openEplanWireTerminalModal === 'function') openEplanWireTerminalModal();
 });
+['btn-sld-comp-lib', 'btn-panel-comp-lib'].forEach(id => {
+  document.getElementById(id)?.addEventListener('click', () => {
+    if (typeof openComponentLibraryModal === 'function') openComponentLibraryModal();
+  });
+});
+['btn-sld-full-dossier', 'btn-panel-full-dossier', 'btn-checks-full-dossier'].forEach(id => {
+  document.getElementById(id)?.addEventListener('click', () => {
+    if (typeof printFullInstallationDossier === 'function') printFullInstallationDossier();
+  });
+});
 document.getElementById('act-save-json').addEventListener('click', () => {
   downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');
   showToast('קובץ פרויקט JSON נשמר');

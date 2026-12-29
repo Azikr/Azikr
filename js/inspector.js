@@ -1831,7 +1831,11 @@ function renderInspector(analysis) {
     if (rcboMaEl) rcboMaEl.addEventListener('change', e => updateField(x => { x.rcdMa = Number(e.target.value) || 30; }));
     const rcboTypeEl = document.getElementById('inp-c-rcbo-type');
     if (rcboTypeEl) rcboTypeEl.addEventListener('change', e => updateField(x => { x.rcdType = e.target.value || 'A'; }));
-    document.getElementById('inp-c-zs').addEventListener('change', e => updateField(x => x.zs = e.target.value.trim()));
+    document.getElementById('inp-c-zs').addEventListener('change', e => updateField(x => {
+      const s = e.target.value.trim().replace(',', '.');
+      x.zs = s;
+      x.zsOhm = s === '' ? '' : (isFinite(Number(s)) ? Number(s) : '');
+    }));
     document.getElementById('inp-c-insul').addEventListener('change', e => updateField(x => x.insulMohm = e.target.value.trim()));
     document.getElementById('inp-c-model').addEventListener('change', e => updateField(x => x.model = e.target.value.trim()));
     document.getElementById('inp-c-notes').addEventListener('change', e => updateField(x => x.testNotes = e.target.value.trim()));
