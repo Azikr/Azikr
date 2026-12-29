@@ -4434,39 +4434,47 @@ function addComponentFromLibrary(itemId) {
 }
 
 function openComponentLibraryModal() {
-  let modal = document.getElementById('comp-lib-modal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'comp-lib-modal';
-    modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);';
-    modal.innerHTML = `
-      <div dir="rtl" style="width:100%;max-width:820px;max-height:84vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 24px 60px rgba(0,0,0,0.32);overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--secondary);gap:10px;flex-wrap:wrap;">
-          <div>
-            <div style="font-weight:800;font-size:14px;">⚡ אביזרי לוח DIN (פיקוד, בקרה, מדידה והגנות)</div>
-            <div style="font-size:11px;color:var(--muted-foreground);">רכיבי לוח ייעודיים לפי תקן IEC 81346 (ללא כפילות עם הוספת מעגל או פחת) • הוספה בלחיצה ללוח ולשרטוט</div>
-          </div>
-          <button type="button" id="btn-close-comp-lib" style="padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);font-weight:700;font-size:12px;cursor:pointer;">✕ סגור</button>
-        </div>
-        <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
-          <input id="inp-comp-lib-search" type="search" placeholder="חפש אביזר לוח, מק&quot;ט או סימון IEC (לדוגמה: קונטקטור, שעון שבת, SPD, -KM, Hager)..." style="width:100%;padding:7px 11px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:12px;" />
-          <div id="comp-lib-cats" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
-        </div>
-        <div id="comp-lib-grid" style="padding:12px 16px;overflow-y:auto;flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;align-content:start;"></div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
-    modal.querySelector('#btn-close-comp-lib').addEventListener('click', () => { modal.style.display = 'none'; });
+  const host = typeof getActiveInlineHost === 'function'
+    ? getActiveInlineHost()
+    : document.getElementById(ui.view === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
+  if (!host) return;
+  const oldModal = document.getElementById('comp-lib-modal');
+  if (oldModal) oldModal.style.display = 'none';
+
+  host.setAttribute('data-inline-mode', 'din-accessories');
+  host.classList.remove('hidden');
+  host.closest('.sld-sidebar')?.classList.add('has-inline-dock');
+  if (typeof setRailModeTab === 'function' && (ui.view === 'panel' || ui.view === 'canvas')) {
+    setRailModeTab(ui.view === 'panel' ? 'panel' : 'sld', 'edit');
   }
-  modal.style.display = 'flex';
+  if (typeof openRightRail === 'function') openRightRail();
+
   let activeCat = 'all';
+  host.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+      <strong style="font-size:12px;color:var(--foreground);">⚡ אביזרי לוח (DIN)</strong>
+      <button type="button" id="btn-close-comp-lib-inline" title="סגור" style="width:22px;height:22px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">✕</button>
+    </div>
+    <input id="inp-comp-lib-search" type="search" placeholder="חפש קונטקטור, שעון, SPD, -KM..." style="width:100%;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:11px;margin-bottom:6px;" />
+    <div id="comp-lib-cats" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;"></div>
+    <div id="comp-lib-grid" style="display:flex;flex-direction:column;gap:6px;"></div>
+  `;
+
+  host.querySelector('#btn-close-comp-lib-inline')?.addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    host.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
+    if (typeof setRailModeTab === 'function' && (ui.view === 'panel' || ui.view === 'canvas')) {
+      setRailModeTab(ui.view === 'panel' ? 'panel' : 'sld', 'tools');
+    }
+  });
 
   const renderGrid = () => {
-    const q = (modal.querySelector('#inp-comp-lib-search').value || '').trim().toLowerCase();
-    const catsEl = modal.querySelector('#comp-lib-cats');
+    const q = (host.querySelector('#inp-comp-lib-search')?.value || '').trim().toLowerCase();
+    const catsEl = host.querySelector('#comp-lib-cats');
+    if (!catsEl) return;
     catsEl.innerHTML = COMPONENT_LIBRARY_CATEGORIES.map(c => `
-      <button type="button" data-lib-cat="${c.id}" style="padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid ${activeCat === c.id ? 'var(--primary)' : 'var(--border)'};background:${activeCat === c.id ? 'var(--primary)' : 'var(--background)'};color:${activeCat === c.id ? 'var(--primary-foreground)' : 'var(--foreground)'};">
+      <button type="button" data-lib-cat="${c.id}" style="padding:3px 7px;border-radius:999px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${activeCat === c.id ? 'var(--primary)' : 'var(--border)'};background:${activeCat === c.id ? 'var(--primary)' : 'var(--background)'};color:${activeCat === c.id ? 'var(--primary-foreground)' : 'var(--foreground)'};">
         ${c.icon} ${esc(c.label)}
       </button>
     `).join('');
@@ -4480,24 +4488,23 @@ function openComponentLibraryModal() {
       return (item.name + ' ' + item.desc + ' ' + item.std + ' ' + item.sku + ' ' + item.iec).toLowerCase().includes(q);
     });
 
-    const grid = modal.querySelector('#comp-lib-grid');
+    const grid = host.querySelector('#comp-lib-grid');
+    if (!grid) return;
     if (!filtered.length) {
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--muted-foreground);font-size:12px;">לא נמצאו רכיבים תואמים לחיפוש.</div>`;
+      grid.innerHTML = `<div style="text-align:center;padding:16px 8px;color:var(--muted-foreground);font-size:11px;">לא נמצאו אביזרים תואמים.</div>`;
       return;
     }
     grid.innerHTML = filtered.map(item => `
-      <div style="border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--background);display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
-        <div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-            <span dir="ltr" style="font-family:monospace;font-weight:800;font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--secondary);color:var(--primary);">${esc(item.iec)} • ${esc(item.mods)}</span>
-            <span style="font-size:9.5px;color:var(--muted-foreground);font-family:monospace;">${esc(item.std)}</span>
-          </div>
-          <div style="font-weight:700;font-size:12px;line-height:1.3;">${esc(item.name)}</div>
-          <div style="font-size:10.5px;color:var(--muted-foreground);margin-top:3px;line-height:1.35;">${esc(item.desc)}</div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:7px 8px;background:var(--background);display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+          <span dir="ltr" style="font-family:monospace;font-weight:800;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--secondary);color:var(--primary);">${esc(item.iec)} • ${esc(item.mods)}</span>
+          <span style="font-size:9px;color:var(--muted-foreground);font-family:monospace;">${esc(item.std)}</span>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
-          <span style="font-family:monospace;font-size:10px;color:var(--muted-foreground);">${esc(item.sku)}</span>
-          <button type="button" data-lib-add="${esc(item.id)}" style="padding:4px 10px;border-radius:7px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:11px;cursor:pointer;">+ הוסף ללוח</button>
+        <div style="font-weight:700;font-size:11px;line-height:1.25;">${esc(item.name)}</div>
+        <div style="font-size:10px;color:var(--muted-foreground);line-height:1.3;">${esc(item.desc)}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:4px;border-top:1px solid var(--border);">
+          <span style="font-family:monospace;font-size:9.5px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.sku)}</span>
+          <button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:10.5px;cursor:pointer;flex-shrink:0;">+ הוסף</button>
         </div>
       </div>
     `).join('');
@@ -4506,7 +4513,7 @@ function openComponentLibraryModal() {
     });
   };
 
-  modal.querySelector('#inp-comp-lib-search').oninput = renderGrid;
+  host.querySelector('#inp-comp-lib-search').oninput = renderGrid;
   renderGrid();
 }
 
