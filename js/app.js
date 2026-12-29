@@ -112,6 +112,9 @@ function openInspector() {
       sb.classList.remove('is-collapsed');
     }
     openRightRail();
+    if (typeof setRailModeTab === 'function' && (ui.view === 'panel' || ui.view === 'canvas')) {
+      setRailModeTab(ui.view === 'panel' ? 'panel' : 'sld', 'edit');
+    }
     setTimeout(() => { try { dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (p) {
     if (content && content.parentElement !== p) p.appendChild(content);
@@ -1266,20 +1269,21 @@ document.querySelectorAll('[data-rail-target]').forEach(btn => {
   if (!el || typeof MutationObserver === 'undefined') return;
   let wasHidden = el.classList.contains('hidden');
   let lastMode = el.getAttribute('data-inline-mode') || '';
-  const obs = new MutationObserver(() => {
+  const obs = new MutationObserver((muts) => {
     const isHidden = el.classList.contains('hidden');
     const curMode = el.getAttribute('data-inline-mode') || '';
+    const childChanged = muts.some(m => m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0);
     if (wasHidden && !isHidden) {
       setRailModeTab(target, 'edit');
     } else if (!wasHidden && isHidden) {
       setRailModeTab(target, 'tools');
-    } else if (!isHidden && curMode && curMode !== lastMode) {
+    } else if (!isHidden && ((curMode && curMode !== lastMode) || childChanged)) {
       setRailModeTab(target, 'edit');
     }
     wasHidden = isHidden;
     lastMode = curMode;
   });
-  obs.observe(el, { attributes: true, attributeFilter: ['class', 'data-inline-mode'] });
+  obs.observe(el, { attributes: true, attributeFilter: ['class', 'data-inline-mode'], childList: true });
 });
 document.getElementById('act-save-json').addEventListener('click', () => {
   downloadBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'sld_project.json');

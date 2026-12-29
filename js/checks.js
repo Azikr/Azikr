@@ -4374,125 +4374,46 @@ function renderEplanMultiBoardCascade(analysis) {
 }
 
 // =========================================================================
-// STAGE 3 (v209): UNIFIED STANDARDS-COMPLIANT COMPONENT LIBRARY (8 CATEGORIES)
+// STAGE 3 (v212): FOCUSED DIN PANEL ACCESSORIES LIBRARY (ZERO DUPLICATION WITH ADD CIRCUIT / ADD RCD)
 // =========================================================================
 const COMPONENT_LIBRARY_CATEGORIES = [
   { id: 'all',        label: 'הכל', icon: '⚡' },
-  { id: 'protection', label: 'הגנה ומיתוג', icon: '🛡' },
   { id: 'control',    label: 'פיקוד ובקרה', icon: '⚙' },
-  { id: 'motors',     label: 'מנועים והנעה', icon: '🔄' },
   { id: 'metering',   label: 'מדידה וחלוקה', icon: '📊' },
-  { id: 'energy',     label: 'אנרגיה וטעינה', icon: '🔋' },
-  { id: 'cables',     label: 'כבלים ומוליכים', icon: '〰' },
-  { id: 'field',      label: 'מעגלי שטח (בית)', icon: '🏠' },
-  { id: 'earthing',   label: 'הארקה וברקים', icon: '⏚' }
+  { id: 'panel_prot', label: 'הגנות לוח ואנרגיה', icon: '🛡' }
 ];
 
 const ELECTRICAL_COMPONENT_LIBRARY = [
-  // 1. Protection & Switching
-  { id: 'lib_mcb_1p_10b', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '1M', sku: 'Hager MBN110', name: 'מא"ז 1P 10A אופיין B (תאורה)', desc: 'הגנת מעגל תאורה 1.5mm² נחושת, ניתוק מגנטי 5×In', action: { kind: 'circuit', name: 'מעגל תאורה (10A B)', poles: '1P', amps: 10, curve: 'B', sec: 1.5, kw: 1.0, icon: 'lighting' } },
-  { id: 'lib_mcb_1p_16c', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '1M', sku: 'Hager MCN116', name: 'מא"ז 1P 16A אופיין C (שקעים/כוח)', desc: 'מעגל סופי 2.5mm² נחושת, חובה פחת 30mA Type A', action: { kind: 'circuit', name: 'מעגל שקעים (16A C)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.2, icon: 'socket' } },
-  { id: 'lib_mcb_3p_25c', cat: 'protection', iec: '-Q', std: 'IEC 60898', mods: '3M', sku: 'Hager MCN325', name: 'מא"ז תלת-פאזי 3P 25A C', desc: 'כבל 5×4mm² / 5×6mm² נחושת לצרכן 3P או לוח משנה', action: { kind: 'circuit', name: 'מעגל כוח 3P 25A', poles: '3P', amps: 25, curve: 'C', sec: 6, cores: 5, kw: 9.0, icon: 'general' } },
-  { id: 'lib_rcd_4p_40a', cat: 'protection', iec: '-F', std: 'IEC 61008', mods: '4M', sku: 'Hager CDA440D', name: 'מפסק פחת 4P 40A 30mA Type A', desc: 'תקן ישראלי חובה (Type A), הגנה בפני התחשמלות', action: { kind: 'rcd', name: 'פחת 30mA Type A', poles: '4P', amps: 40, ma: 30, type: 'A' } },
-  { id: 'lib_rcd_4p_63a', cat: 'protection', iec: '-F', std: 'IEC 61008', mods: '4M', sku: 'Hager CDA463D', name: 'מפסק פחת 4P 63A 30mA Type A', desc: 'ללוחות 3×63A או קבוצות מרובות מא"זים', action: { kind: 'rcd', name: 'פחת 63A Type A', poles: '4P', amps: 63, ma: 30, type: 'A' } },
-  { id: 'lib_rcbo_1p_16a', cat: 'protection', iec: '-FC', std: 'IEC 61009', mods: '2M', sku: 'Hager ADA916D', name: 'משולב פחת-מא"ז RCBO 1P+N 16A Type A', desc: 'הגנה עצמאית ללא הפלת שאר המעגלים (מקרר/שרת/אבטחה)', action: { kind: 'circuit', device: 'RCBO', name: 'מעגל חיוני (RCBO)', poles: '1P+N', amps: 16, curve: 'C', sec: 2.5, kw: 2.0, icon: 'comm', rcdMa: 30, rcdType: 'A', rcd: 'none' } },
-  { id: 'lib_mccb_160', cat: 'protection', iec: '-Q', std: 'IEC 60947-2', mods: '4M', sku: 'ABB XT1N 160', name: 'מפסק תיבה יצוקה MCCB 3P 160A 36kA', desc: 'מפסק כוח ראשי ללוחות מסחריים ותעשייתיים', action: { kind: 'ctrl', type: 'mccb_160' } },
+  // 1. Control & Automation (-KM, -KA, -KT, -G, -A)
+  { id: 'lib_km_4p',       cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '3M', sku: 'Hager ESC440',      name: 'קונטקטור 4P 40A (230V)',       desc: 'מגען כוח לפיקוד תאורה/מיזוג/דודים',                  action: { kind: 'ctrl', type: 'contactor_4p' } },
+  { id: 'lib_km_2p',       cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '2M', sku: 'Hager ESC225',      name: 'קונטקטור 2P 25A (230V)',       desc: 'מגען חד-פאזי להדלקות ודודים',                        action: { kind: 'ctrl', type: 'contactor_2p' } },
+  { id: 'lib_ka_relay',    cat: 'control', iec: '-KA', std: 'IEC 61810', mods: '1M', sku: 'Finder 40.52',      name: 'ריליי פיקוד 16A (1CO)',         desc: 'ממסר פיקוד עזר 230V / מגע יבש',                      action: { kind: 'ctrl', type: 'relay' } },
+  { id: 'lib_kt_astro',    cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EGN100',      name: 'שעון שבת דיגיטלי / אסטרונומי',  desc: 'תזמון שבועי ואסטרונומי 16A עם סוללת גיבוי',           action: { kind: 'ctrl', type: 'timeswitch' } },
+  { id: 'lib_kt_mech',     cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EH111',       name: 'שעון שבת מכני (אנלוגי 24h)',    desc: 'חוגה אנלוגית עם זיזים + בורר I / AUTO / 0',          action: { kind: 'ctrl', type: 'timeswitch_mech' } },
+  { id: 'lib_ka_impulse',  cat: 'control', iec: '-KA', std: 'IEC 60669', mods: '1M', sku: 'Hager EPN510',      name: 'ממסר צעד 16A (Impulse Relay)',  desc: 'הדלקת תאורה מלחצנים מרובים',                         action: { kind: 'ctrl', type: 'impulse' } },
+  { id: 'lib_kt_timer',    cat: 'control', iec: '-KT', std: 'IEC 61812', mods: '1M', sku: 'Hager EZN001',      name: 'טיימר השהיה (0.1s–10h)',        desc: 'השהיית הפעלה/כיבוי למאווררים ופיקוד',                action: { kind: 'ctrl', type: 'timer' } },
+  { id: 'lib_g_psu24',     cat: 'control', iec: '-G',  std: 'IEC 61204', mods: '3M', sku: 'MeanWell HDR-60-24',name: 'ספק כח 24V DC (60W)',           desc: 'הזנת מתח נמוך מאוד לבקרי PLC / KNX / מגע יבש',       action: { kind: 'ctrl', type: 'psu_24v' } },
+  { id: 'lib_a_plc',       cat: 'control', iec: '-A',  std: 'IEC 61131', mods: '4M', sku: 'Siemens LOGO! 8',   name: 'בקר בית חכם / PLC (KNX)',       desc: 'בקר אוטומציה 4DI/4DO + תקשורת LAN',                  action: { kind: 'ctrl', type: 'plc_smart' } },
 
-  // 2. Control & Automation
-  { id: 'lib_km_4p', cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '3M', sku: 'Hager ESC440', name: 'קונטקטור 4P 40A (230V)', desc: 'מגען כוח לפיקוד תאורה/מיזוג/דודים', action: { kind: 'ctrl', type: 'contactor_4p' } },
-  { id: 'lib_km_2p', cat: 'control', iec: '-KM', std: 'IEC 61095', mods: '2M', sku: 'Hager ESC225', name: 'קונטקטור 2P 25A (230V)', desc: 'מגען חד-פאזי להדלקות ודודים', action: { kind: 'ctrl', type: 'contactor_2p' } },
-  { id: 'lib_ka_relay', cat: 'control', iec: '-KA', std: 'IEC 61810', mods: '1M', sku: 'Finder 40.52', name: 'ריליי פיקוד 16A (1CO)', desc: 'ממסר פיקוד עזר 230V / מגע יבש', action: { kind: 'ctrl', type: 'relay' } },
-  { id: 'lib_kt_astro', cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EGN100', name: 'שעון שבת דיגיטלי / אסטרונומי', desc: 'תזמון שבועי ואסטרונומי 16A עם סוללת גיבוי', action: { kind: 'ctrl', type: 'timeswitch' } },
-  { id: 'lib_kt_mech', cat: 'control', iec: '-KT', std: 'IEC 60730', mods: '2M', sku: 'Hager EH111', name: 'שעון שבת מכני (אנלוגי 24h)', desc: 'חוגה אנלוגית עם זיזים + בורר I / AUTO / 0', action: { kind: 'ctrl', type: 'timeswitch_mech' } },
-  { id: 'lib_ka_impulse', cat: 'control', iec: '-KA', std: 'IEC 60669', mods: '1M', sku: 'Hager EPN510', name: 'ממסר צעד 16A (Impulse Relay)', desc: 'הדלקת תאורה מלחצנים מרובים', action: { kind: 'ctrl', type: 'impulse' } },
-  { id: 'lib_kt_timer', cat: 'control', iec: '-KT', std: 'IEC 61812', mods: '1M', sku: 'Hager EZN001', name: 'טיימר השהיה (0.1s–10h)', desc: 'השהיית הפעלה/כיבוי למאווררים ופיקוד', action: { kind: 'ctrl', type: 'timer' } },
-  { id: 'lib_g_psu24', cat: 'control', iec: '-G', std: 'IEC 61204', mods: '3M', sku: 'MeanWell HDR-60-24', name: 'ספק כח 24V DC (60W)', desc: 'הזנת מתח נמוך מאוד לבקרי PLC / KNX / מגע יבש', action: { kind: 'ctrl', type: 'psu_24v' } },
-  { id: 'lib_a_plc', cat: 'control', iec: '-A', std: 'IEC 61131', mods: '4M', sku: 'Siemens LOGO! 8', name: 'בקר בית חכם / PLC (KNX)', desc: 'בקר אוטומציה 4DI/4DO + תקשורת LAN', action: { kind: 'ctrl', type: 'plc_smart' } },
+  // 2. Metering & Distribution (-XD, -P, -K)
+  { id: 'lib_xd_4x7',      cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '4M', sku: 'Legrand 004884',    name: 'בלוק חלוקה מבודד 4×7 (125A)',  desc: 'פס חלוקה ראשי ל-L1/L2/L3/N עם 6 יציאות נקיות',       action: { kind: 'distblock', model: '4x7' } },
+  { id: 'lib_xd_4x11',     cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '6M', sku: 'Legrand 004886',    name: 'בלוק חלוקה מבודד 4×11 (125A)', desc: 'פס חלוקה מורחב עד 10 פחתים/יציאות',                  action: { kind: 'distblock', model: '4x11' } },
+  { id: 'lib_p_analyzer',  cat: 'metering', iec: '-P',  std: 'IEC 62053',     mods: '4M', sku: 'Socomec Diris A-20',name: 'אנלייזר רשת + שנאי זרם CT',    desc: 'מדידת הספקים, cosφ, הרמוניות וזרם בכל פאזה',         action: { kind: 'ctrl', type: 'power_analyzer' } },
+  { id: 'lib_meter',       cat: 'metering', iec: '-P',  std: 'MID EN 50470',  mods: '4M', sku: 'ABB B23 112',       name: 'מונה חשמל תלת-פאזי DIN (MID)', desc: 'הפעלת מונה חשמל ראשי בלוח וב-SLD',                   action: { kind: 'metaToggle', key: 'hasMeter', label: 'מונה חשמל DIN' } },
+  { id: 'lib_phase_relay', cat: 'metering', iec: '-K',  std: 'IEC 60255',     mods: '2M', sku: 'ABB CM-PVS',        name: 'ממסר פאזות והגנת מתח (U</U>)', desc: 'הגנה מפני אובדן פאזה, היפוך פאזות ומתח יתר',         action: { kind: 'metaToggle', key: 'hasPhaseRelay', label: 'ממסר פאזות U</U>' } },
 
-  // 3. Motors & Drives
-  { id: 'lib_motor_3p_d', cat: 'motors', iec: '-Q', std: 'IEC 60898 / 60947', mods: '3M', sku: 'Hager MND316', name: 'מעגל מנוע / משאבה 3P 16A אופיין D', desc: 'אופיין D לזרם התנעה גבוה (20×In), כבל 5×2.5mm²', action: { kind: 'circuit', name: 'מנוע / משאבה 3P', poles: '3P', amps: 16, curve: 'D', sec: 2.5, cores: 5, kw: 5.5, icon: 'motor' } },
-  { id: 'lib_ac_vrf_3p', cat: 'motors', iec: '-Q', std: 'חוק החשמל', mods: '3M', sku: 'Hager MCN325', name: 'מעגל מיזוג VRF תלת-פאזי 3P 25A C', desc: 'מעגל ייעודי למיזוג מרכזי, כבל XLPE 5×6mm²', action: { kind: 'circuit', name: 'מיזוג מרכזי VRF (3P)', poles: '3P', amps: 25, curve: 'C', sec: 6, cores: 5, cableType: 'XLPE (N2XY)', kw: 9.0, icon: 'ac' } },
-
-  // 4. Metering & Distribution
-  { id: 'lib_xd_4x7', cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '4M', sku: 'Legrand 004884', name: 'בלוק חלוקה מבודד 4×7 (125A)', desc: 'פס חלוקה ראשי ל-L1/L2/L3/N עם 6 יציאות נקיות', action: { kind: 'distblock', model: '4x7' } },
-  { id: 'lib_xd_4x11', cat: 'metering', iec: '-XD', std: 'IEC 60947-7-1', mods: '6M', sku: 'Legrand 004886', name: 'בלוק חלוקה מבודד 4×11 (125A)', desc: 'פס חלוקה מורחב עד 10 פחתים/יציאות', action: { kind: 'distblock', model: '4x11' } },
-  { id: 'lib_p_analyzer', cat: 'metering', iec: '-P', std: 'IEC 62053', mods: '4M', sku: 'Socomec Diris A-20', name: 'אנלייזר רשת + שנאי זרם CT', desc: 'מדידת הספקים, cosφ, הרמוניות וזרם בכל פאזה', action: { kind: 'ctrl', type: 'power_analyzer' } },
-  { id: 'lib_meter', cat: 'metering', iec: '-P', std: 'MID EN 50470', mods: '4M', sku: 'ABB B23 112', name: 'מונה חשמל תלת-פאזי DIN (MID)', desc: 'הפעלת מונה חשמל ראשי בלוח וב-SLD', action: { kind: 'metaToggle', key: 'hasMeter', label: 'מונה חשמל DIN' } },
-  { id: 'lib_phase_relay', cat: 'metering', iec: '-K', std: 'IEC 60255', mods: '2M', sku: 'ABB CM-PVS', name: 'ממסר פאזות והגנת מתח (U</U>)', desc: 'הגנה מפני אובדן פאזה, היפוך פאזות ומתח יתר', action: { kind: 'metaToggle', key: 'hasPhaseRelay', label: 'ממסר פאזות U</U>' } },
-
-  // 5. Energy, Backup & EV
-  { id: 'lib_ev_11kw', cat: 'energy', iec: '-FC', std: 'חוק החשמל EV / IEC 61851', mods: '4M', sku: 'ABB DS203NC B', name: 'עמדת טעינה EV 11kW (RCBO 3P+N 20A Type B)', desc: 'מעגל ייעודי מופרד עם הגנת זליגת DC Type B וכבל 5×6mm² XLPE', action: { kind: 'circuit', device: 'RCBO', name: 'עמדת טעינה EV 11kW', poles: '3P+N', amps: 20, curve: 'C', sec: 6, cores: 5, cableType: 'XLPE (N2XY)', kw: 11.0, len: 25, icon: 'ev', rcdMa: 30, rcdType: 'B', rcd: 'none' } },
-  { id: 'lib_dlb_ev', cat: 'energy', iec: '-K', std: 'IEC 61851', mods: '2M', sku: 'RazCAD DLB-CT', name: 'בקר איזון עומסים דינמי EV (DLB)', desc: 'מניעת קפיצת ראשי בזמן טעינת רכב חשמלי (RS485 + CT)', action: { kind: 'ctrl', type: 'dlb_ev' } },
-  { id: 'lib_ats', cat: 'energy', iec: '-Q', std: 'IEC 60947-6-1', mods: '4M', sku: 'Hager SFT440', name: 'מחליף רשת-גנרטור (1-0-2 / ATS)', desc: 'הפעלת בורר רשת-גנרטור 4P בראש הלוח', action: { kind: 'metaToggle', key: 'hasTransferSwitch', label: 'מחליף רשת-גנרטור 1-0-2' } },
-
-  // 6. Cables & Conductors (Israeli Electricity Law table)
-  { id: 'lib_cab_15', cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '1M', sku: 'H07V-U 3×1.5mm²', name: 'כבל/מוליך 3×1.5mm² Cu (עד 10A, Iz=17.5A)', desc: 'חתך תקני למאור 10A • PE=1.5mm²', action: { kind: 'circuit', name: 'מעגל 10A (1.5mm²)', poles: '1P', amps: 10, curve: 'C', sec: 1.5, kw: 1.0, icon: 'lighting' } },
-  { id: 'lib_cab_25', cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '1M', sku: 'H07V-U 3×2.5mm²', name: 'כבל/מוליך 3×2.5mm² Cu (עד 16A, Iz=24A)', desc: 'חתך תקני לשקעים וכוח 16A • PE=2.5mm²', action: { kind: 'circuit', name: 'מעגל 16A (2.5mm²)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.4, icon: 'socket' } },
-  { id: 'lib_cab_6',  cat: 'cables', iec: '-W', std: 'חוק החשמל / IEC 60364-5-52', mods: '3M', sku: 'NYY 5×6mm²', name: 'כבל NYY 5×6mm² Cu (עד 32A, Iz=36A)', desc: 'הזנת לוח משנה / צרכן כוח 3P • PE=6mm²', action: { kind: 'circuit', name: 'מעגל כוח 32A (6mm²)', poles: '3P', amps: 32, curve: 'C', sec: 6, cores: 5, cableType: 'NYY', kw: 11.0, icon: 'general' } },
-
-  // 7. Field / Residential Dedicated Circuits (חוק החשמל — מעגלים ייעודיים)
-  { id: 'lib_fld_boiler', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + מפסק דו-קוטבי', name: 'מעגל דוד שמש ייעודי (16A, 2.5mm²)', desc: 'חובה מעגל סופי ייעודי + פחת 30mA + מפסק דו-קוטבי', action: { kind: 'circuit', name: 'דוד שמש (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.5, icon: 'boiler' } },
-  { id: 'lib_fld_induct', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '3M', sku: 'MCB 3P 16A + 5×2.5mm²', name: 'כיריים אינדוקציה 3P 16A (7.2kW)', desc: 'מעגל ייעודי תלת-פאזי עם כבל 5×2.5mm² ושקע שוקו/CEE', action: { kind: 'circuit', name: 'כיריים אינדוקציה (3P)', poles: '3P', amps: 16, curve: 'C', sec: 2.5, cores: 5, kw: 7.2, icon: 'stove' } },
-  { id: 'lib_fld_oven',   cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + 3×2.5mm²', name: 'תנור אפייה ייעודי (16A, 3.2kW)', desc: 'מעגל כוח ייעודי למטבח + פחת 30mA Type A', action: { kind: 'circuit', name: 'תנור אפייה (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 3.2, icon: 'stove' } },
-  { id: 'lib_fld_washer', cat: 'field', iec: '-Q', std: 'חוק החשמל — מעגל ייעודי', mods: '1M', sku: 'MCB 16A + 3×2.5mm²', name: 'מכונת כביסה ייעודי (16A, 2.2kW)', desc: 'מעגל כוח ייעודי לאזור רטוב + פחת 30mA Type A', action: { kind: 'circuit', name: 'מכונת כביסה (ייעודי)', poles: '1P', amps: 16, curve: 'C', sec: 2.5, kw: 2.2, icon: 'socket' } },
-
-  // 8. Earthing & Surge Protection
-  { id: 'lib_spd_t2', cat: 'earthing', iec: '-F', std: 'IEC 61643-11', mods: '4M', sku: 'Hager SPN440D', name: 'מגן ברקים ונחשולי מתח SPD Type 2 (40kA)', desc: 'הגנת לוח וציוד אלקטרוני בפני נחשולי מתח', action: { kind: 'metaToggle', key: 'hasSpd', label: 'מגן ברקים SPD Type 2' } },
-  { id: 'lib_earth_tncs', cat: 'earthing', iec: '-XPE', std: 'חוק החשמל — הארקות', mods: '—', sku: 'פה"פ + איפוס TN-C-S', name: 'הגדרת שיטת הארקה TN-C-S (איפוס)', desc: 'מבנה עם הארקת יסוד + פס השוואת פוטנציאלים (פה"פ)', action: { kind: 'earthing', mode: 'TN-C-S' } },
-  { id: 'lib_earth_tt', cat: 'earthing', iec: '-XPE', std: 'חוק החשמל — הארקות', mods: '—', sku: 'אלקטרודה TT', name: 'הגדרת שיטת הארקה TT (הארקת הגנה)', desc: 'מבנה ללא איפוס — חובת פחת 30mA/300mA ו-Ra תקני', action: { kind: 'earthing', mode: 'TT' } }
+  // 3. Panel Protection & Energy (SPD, ATS, DLB, MCCB)
+  { id: 'lib_spd_t2',      cat: 'panel_prot', iec: '-F', std: 'IEC 61643-11',  mods: '4M', sku: 'Hager SPN440D',  name: 'מגן ברקים ונחשולי מתח SPD Type 2 (40kA)', desc: 'הגנת לוח וציוד אלקטרוני בפני נחשולי מתח',         action: { kind: 'metaToggle', key: 'hasSpd', label: 'מגן ברקים SPD Type 2' } },
+  { id: 'lib_ats',         cat: 'panel_prot', iec: '-Q', std: 'IEC 60947-6-1', mods: '4M', sku: 'Hager SFT440',   name: 'מחליף רשת-גנרטור (1-0-2 / ATS)',           desc: 'הפעלת בורר רשת-גנרטור 4P בראש הלוח',             action: { kind: 'metaToggle', key: 'hasTransferSwitch', label: 'מחליף רשת-גנרטור 1-0-2' } },
+  { id: 'lib_dlb_ev',      cat: 'panel_prot', iec: '-K', std: 'IEC 61851',     mods: '2M', sku: 'RazCAD DLB-CT',  name: 'בקר איזון עומסים דינמי EV (DLB)',          desc: 'מניעת קפיצת ראשי בזמן טעינת רכב (RS485 + CT)',    action: { kind: 'ctrl', type: 'dlb_ev' } },
+  { id: 'lib_mccb_160',    cat: 'panel_prot', iec: '-Q', std: 'IEC 60947-2',   mods: '4M', sku: 'ABB XT1N 160',   name: 'מפסק תיבה יצוקה MCCB 3P 160A 36kA',        desc: 'מפסק כוח תעשייתי / מסחרי על פס DIN',              action: { kind: 'ctrl', type: 'mccb_160' } }
 ];
 
 function addComponentFromLibrary(itemId) {
   const item = ELECTRICAL_COMPONENT_LIBRARY.find(x => x.id === itemId);
   if (!item || !item.action) return;
   const act = item.action;
-  if (act.kind === 'circuit') {
-    commitChange(() => {
-      const is3P = state.meta.systemType === '3P';
-      let rcdId = act.rcd !== undefined ? act.rcd : (state.rcdGroups[0] ? state.rcdGroups[0].id : 'none');
-      if (rcdId === 'none' && act.device !== 'RCBO' && act.rcd !== 'none') {
-        const newRcd = { id: uid('rcd'), name: 'פחת 1', poles: is3P ? '4P' : '2P', amps: nextStdRcdRating(Number(state.meta.mainBreaker.amps) || 40), ma: 30, type: 'A' };
-        state.rcdGroups.push(newRcd);
-        rcdId = newRcd.id;
-      }
-      const cPoles = (!is3P && isThreePhasePoles(act.poles)) ? '1P' : (act.poles || '1P');
-      const phase = isThreePhasePoles(cPoles) ? '3~' : (is3P ? ['L1', 'L2', 'L3'][state.circuits.length % 3] : 'L1');
-      state.circuits.push({
-        id: uid('c'),
-        name: act.name,
-        rcdGroupId: rcdId,
-        device: act.device || 'MCB',
-        poles: cPoles,
-        amps: act.amps || 16,
-        curve: act.curve || 'C',
-        phase,
-        cableType: act.cableType || 'H07V-U (בצינור)',
-        cores: act.cores || (isThreePhasePoles(cPoles) ? 5 : 3),
-        crossSection: act.sec || 2.5,
-        install: 'צינור סמוי',
-        kw: act.kw ?? 2.0,
-        lengthM: act.len || 16,
-        icon: act.icon || 'general',
-        hasSeriesRcd: false,
-        ...(act.rcdMa ? { rcdMa: act.rcdMa } : {}),
-        ...(act.rcdType ? { rcdType: act.rcdType } : {})
-      });
-    });
-    showToast(`✓ נוסף ללוח: ${item.name}`);
-  } else if (act.kind === 'rcd') {
-    commitChange(() => {
-      const is3P = state.meta.systemType === '3P';
-      state.rcdGroups.push({
-        id: uid('rcd'),
-        name: act.name || `פחת ${state.rcdGroups.length + 1}`,
-        poles: is3P ? (act.poles || '4P') : '2P',
-        amps: Math.max(Number(act.amps) || 40, Number(state.meta.mainBreaker.amps) || 40),
-        ma: act.ma || 30,
-        type: act.type || 'A'
-      });
-    });
-    showToast(`✓ נוסף פחת תקני: ${item.name}`);
-  } else if (act.kind === 'ctrl') {
+  if (act.kind === 'ctrl') {
     commitChange(() => {
       if (!Array.isArray(state.meta.controlModules)) state.meta.controlModules = [];
       const spec = getControlModuleSpec(act.type);
@@ -4509,9 +4430,6 @@ function addComponentFromLibrary(itemId) {
   } else if (act.kind === 'metaToggle') {
     commitChange(() => { state.meta[act.key] = true; });
     showToast(`✓ הופעל בלוח: ${act.label}`);
-  } else if (act.kind === 'earthing') {
-    commitChange(() => { state.meta.earthing = act.mode; });
-    showToast(`✓ שיטת הארקה עודכנה ל-${act.mode}`);
   }
 }
 
@@ -4522,19 +4440,19 @@ function openComponentLibraryModal() {
     modal.id = 'comp-lib-modal';
     modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);';
     modal.innerHTML = `
-      <div dir="rtl" style="width:100%;max-width:860px;max-height:86vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 24px 60px rgba(0,0,0,0.32);overflow:hidden;">
+      <div dir="rtl" style="width:100%;max-width:820px;max-height:84vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 24px 60px rgba(0,0,0,0.32);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--secondary);gap:10px;flex-wrap:wrap;">
           <div>
-            <div style="font-weight:800;font-size:14px;">📚 ספריית רכיבי חשמל תקנית (8 קטגוריות — חוק החשמל / IEC)</div>
-            <div style="font-size:11px;color:var(--muted-foreground);">מקור אמת אחיד: סימון IEC 81346 • מודול DIN • מק"ט יצרן • הוספה בלחיצה ללוח ולשרטוט</div>
+            <div style="font-weight:800;font-size:14px;">⚡ אביזרי לוח DIN (פיקוד, בקרה, מדידה והגנות)</div>
+            <div style="font-size:11px;color:var(--muted-foreground);">רכיבי לוח ייעודיים לפי תקן IEC 81346 (ללא כפילות עם הוספת מעגל או פחת) • הוספה בלחיצה ללוח ולשרטוט</div>
           </div>
           <button type="button" id="btn-close-comp-lib" style="padding:5px 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);font-weight:700;font-size:12px;cursor:pointer;">✕ סגור</button>
         </div>
         <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
-          <input id="inp-comp-lib-search" type="search" placeholder="חפש רכיב, תקן, מק&quot;ט או סימון IEC (לדוגמה: פחת, קונטקטור, EV, -KM, Hager)..." style="width:100%;padding:7px 11px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:12px;" />
+          <input id="inp-comp-lib-search" type="search" placeholder="חפש אביזר לוח, מק&quot;ט או סימון IEC (לדוגמה: קונטקטור, שעון שבת, SPD, -KM, Hager)..." style="width:100%;padding:7px 11px;border-radius:8px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:12px;" />
           <div id="comp-lib-cats" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
         </div>
-        <div id="comp-lib-grid" style="padding:12px 16px;overflow-y:auto;flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;align-content:start;"></div>
+        <div id="comp-lib-grid" style="padding:12px 16px;overflow-y:auto;flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;align-content:start;"></div>
       </div>
     `;
     document.body.appendChild(modal);
