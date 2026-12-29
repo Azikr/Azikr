@@ -1997,7 +1997,7 @@ function addSmartCircuitFromSidebar() {
   commitChange(() => {
     state.circuits.push(newCirc);
   });
-  if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+  if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') setTimeout(refreshPanelForViewport, 30);
   else if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
   showToast(`נוסף מעגל Q${state.circuits.length} (${newCirc.name}) — ${newCirc.poles} ${newCirc.amps}A • ${newCirc.cores}×${newCirc.crossSection}mm²!`);
 }

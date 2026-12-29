@@ -90,7 +90,7 @@ function addLibraryCircuit(presetId) {
   };
   commitChange(() => { state.circuits.push(newCirc); });
   if (ui.view === 'canvas') setTimeout(fitToViewport, 30);
-  else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') setTimeout(fitPanelToViewport, 30);
+  else if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') setTimeout(refreshPanelForViewport, 30);
   showToast(`📚 נוסף מהספרייה: Q${state.circuits.length} ${newCirc.name} — ${newCirc.poles} ${newCirc.amps}A ${newCirc.curve} ${ka}kA • ${newCirc.cores}×${newCirc.crossSection}mm²`);
   renderLibraryDrawer();
   return newCirc;

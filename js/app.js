@@ -121,7 +121,7 @@ function openInspector() {
   syncInspectorToggleBtn();
   syncRightSidebarActiveState();
   if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
-  else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+  else if (ui.view === 'panel') setTimeout(refreshPanelForViewport, 30);
   else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
 }
 
@@ -145,7 +145,7 @@ function closeInspector() {
   syncInspectorToggleBtn();
   syncRightSidebarActiveState();
   if (ui.view === 'canvas') setTimeout(refreshSldForViewport, 30);
-  else if (ui.view === 'panel') setTimeout(fitPanelToViewport, 30);
+  else if (ui.view === 'panel') setTimeout(refreshPanelForViewport, 30);
   else if (ui.view === 'floorplan') setTimeout(refreshFpForViewport, 30);
 }
 
@@ -1044,7 +1044,7 @@ let panelDragStart = null;
 let panelPinchStart = null;
 
 window.addEventListener('resize', () => {
-  if (ui.view === 'panel') fitPanelToViewport();
+  if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') refreshPanelForViewport();
 });
 
 if (panelVp) {
@@ -1466,7 +1466,7 @@ function handleViewportResize() {
   syncToolsToggleBtn();
   syncInspectorToggleBtn();
   if (ui.view === 'canvas') refreshSldForViewport();
-  else if (ui.view === 'panel') fitPanelToViewport();
+  else if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') refreshPanelForViewport();
   else if (ui.view === 'floorplan') refreshFpForViewport();
 }
 window.addEventListener('resize', handleViewportResize);
@@ -1964,7 +1964,7 @@ function setCadFullscreen(on) {
   } catch {}
   setTimeout(() => {
     if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
-    else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
+    else if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') refreshPanelForViewport();
     else if (ui.view === 'floorplan' && typeof refreshFpForViewport === 'function') refreshFpForViewport();
   }, 60);
 }
@@ -2003,7 +2003,7 @@ function applyMobileTabMode(mode, silent) {
     showToast(`תצוגת לשוניות (${idx}/5): ${MOBILE_TAB_MODE_LABELS[next]}`);
     setTimeout(() => {
       if (ui.view === 'canvas' && typeof refreshSldForViewport === 'function') refreshSldForViewport();
-      else if (ui.view === 'panel' && typeof fitPanelToViewport === 'function') fitPanelToViewport();
+      else if (ui.view === 'panel' && typeof refreshPanelForViewport === 'function') refreshPanelForViewport();
       else if (ui.view === 'floorplan' && typeof refreshFpForViewport === 'function') refreshFpForViewport();
     }, 35);
   }

@@ -463,6 +463,24 @@ function fitPanelToViewport() {
   applyPanelTransform();
 }
 
+// v206: Preserve user zoom & pan when selecting components or toggling sidebars (only re-fit when already at 100% fit)
+function refreshPanelForViewport() {
+  const vp = document.getElementById('panel-viewport');
+  if (!vp) return;
+  const pad = vp.clientWidth < 640 ? 4 : 8;
+  const prevBase = panelBaseZoom || 1;
+  const isZoomedIn = panelZoom > prevBase * 1.03;
+  const nextBase = computeBaseFitZoom(vp, lastPanelSvgW, lastPanelSvgH, pad);
+  if (!isZoomedIn) {
+    fitPanelToViewport();
+    return;
+  }
+  const relScale = panelZoom / prevBase;
+  if (nextBase > 0) panelBaseZoom = nextBase;
+  panelZoom = Math.max(panelBaseZoom, Math.min(panelBaseZoom * 5, panelBaseZoom * relScale));
+  applyPanelTransform();
+}
+
 function generatePanelDinSVG(layout, analysis, forExport) {
   const m = state.meta;
   const showWires = ui.panelShowWires !== false;
@@ -2836,7 +2854,7 @@ function renderPanelView(analysis) {
   syncVal('chk-panel-wires', ui.panelShowWires !== false, true);
 
   if (ui.view === 'panel' && (prevW !== lastPanelSvgW || prevH !== lastPanelSvgH)) {
-    setTimeout(fitPanelToViewport, 20);
+    setTimeout(refreshPanelForViewport, 20);
   } else {
     applyPanelTransform();
   }
