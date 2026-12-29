@@ -119,8 +119,8 @@ function buildPanelDinLayout(analysis) {
     }, extraProps || {}));
   };
 
-  // v199: MCBs belonging to Main RCD (-F0) sit IMMEDIATELY adjacent right after -F0 for direct Comb Busbar & clear grouping!
-  const mainRcdDirectIds = new Set();
+  // v199/v205: Direct ungrouped MCBs sit IMMEDIATELY adjacent to Main RCD (-F0), or if no -F0 then immediately after -XD1 (or directly after -Q0 if no -XD1)!
+  const mainDirectIds = new Set();
   if (m.hasMainRcd) {
     const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
     const mrType = mr.type || 'S';
@@ -132,7 +132,7 @@ function buildPanelDinLayout(analysis) {
     state.circuits
       .filter(c => c.device !== 'RCBO' && !c.hasSeriesRcd && !validRcdIdsSet.has(c.rcdGroupId))
       .forEach(c => {
-        mainRcdDirectIds.add(c.id);
+        mainDirectIds.add(c.id);
         pushCircuit(c, { belongsToMainRcd: true });
       });
   }
@@ -142,6 +142,15 @@ function buildPanelDinLayout(analysis) {
       pushDistBlock(db, idx + 1);
     }
   });
+  // v205: When NO Main RCD exists, place direct MCBs belonging to -Q0 immediately after -XD1 (or immediately after -Q0 if no -XD1)
+  if (!m.hasMainRcd) {
+    state.circuits
+      .filter(c => c.device !== 'RCBO' && !c.hasSeriesRcd && !validRcdIdsSet.has(c.rcdGroupId))
+      .forEach(c => {
+        mainDirectIds.add(c.id);
+        pushCircuit(c, { belongsToMain: true });
+      });
+  }
   if (m.hasSpd) {
     items.push({
       itemKey: 'spd', kind: 'panel', id: null, role: 'spd', width: m.systemType === '3P' ? 4 : 2,
@@ -186,9 +195,9 @@ function buildPanelDinLayout(analysis) {
     state.circuits.filter(c => c.rcdGroupId === rcd.id && c.device !== 'RCBO').forEach(c => pushCircuit(c));
   });
 
-  // 4. Direct circuits (RCBOs, series-RCD circuits, & non-grouped feeders when no Main RCD exists)
+  // 4. Direct circuits (RCBOs & series-RCD circuits)
   const validRcdIds = validRcdIdsSet;
-  state.circuits.filter(c => !mainRcdDirectIds.has(c.id) && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).forEach(c => pushCircuit(c));
+  state.circuits.filter(c => !mainDirectIds.has(c.id) && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).forEach(c => pushCircuit(c));
 
   // 5. v194: Modular DIN-Rail Control & Automation Modules (Contactor, Relay, Time Switch, Impulse, Timer, 24V PSU)
   const ctrlMods = typeof getControlModules === 'function' ? getControlModules(state) : [];
@@ -217,7 +226,7 @@ function buildPanelDinLayout(analysis) {
   }
 
   // Priority 3: Apply custom manual DIN rail order while STRICTLY preserving:
-  // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> direct -F0 MCBs -> main -XD -> SPD/Relay/Meter) ALWAYS first at bottom-left!
+  // (a) Main incoming SLD series backbone (-Q0 -> -QS1 -> -F0 -> direct MCBs -> main -XD -> direct -Q0 MCBs -> SPD/Relay/Meter) ALWAYS first at bottom-left!
   // (b) Each RCD electrically bound to its own child MCBs!
   if (Array.isArray(state.dinOrder) && state.dinOrder.length > 0) {
     const ordMap = new Map();
@@ -227,7 +236,7 @@ function buildPanelDinLayout(analysis) {
     const units = [];
     const rcdUnitMap = new Map();
     items.forEach((it, orig) => {
-      if ((it.kind === 'panel' && it.role !== 'control') || it.belongsToMainRcd) {
+      if ((it.kind === 'panel' && it.role !== 'control') || it.belongsToMainRcd || it.belongsToMain) {
         if (it.role === 'distblock') {
           const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
           if (dbObj && dbObj.after && validRcdIdsSet.has(dbObj.after)) {
@@ -1592,6 +1601,44 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           }
           // Outgoing from TOP-RIGHT of -XD1 -> feeds ALL downstream RCDs (-F1, -F2, ...)
           drawXdTopToDownstreamRcds(db, dbIdx, outColX, dbPoles, wireCols, dbBx, dbBw);
+
+          // v205: Feed adjacent direct MCBs (belongsToMain) sitting immediately right of -XD1 cleanly from -XD1 BOTTOM!
+          const adjMainMcbs = [];
+          for (let j = dbIdx + 1; j < row.items.length; j++) {
+            if (row.items[j].belongsToMain) adjMainMcbs.push(row.items[j]);
+            else break;
+          }
+          if (adjMainMcbs.length > 0) {
+            const firstPoleByPhase = {};
+            const allPolesByPhase = {};
+            adjMainMcbs.forEach(mc => {
+              handledBotKeys.add(mc.itemKey);
+              const mcVc = layout.rtl ? (layout.cols - mc.startSlot - mc.width) : mc.startSlot;
+              const mcBx = railX0 + mcVc * MOD_W;
+              for (let p = 0; p < mc.width; p++) {
+                const isN = (mc.width === 2 || mc.width === 4) && p === mc.width - 1;
+                if (isN) continue;
+                const phKey = polePhaseKey(mc, p, false, is3PBoard);
+                const px = mcBx + p * MOD_W + MOD_W / 2;
+                if (firstPoleByPhase[phKey] === undefined) firstPoleByPhase[phKey] = px;
+                if (!allPolesByPhase[phKey]) allPolesByPhase[phKey] = [];
+                allPolesByPhase[phKey].push(px);
+              }
+            });
+            const rFeed = 5.5;
+            ['L1', 'L2', 'L3'].forEach((phKey, pi) => {
+              const poles = allPolesByPhase[phKey];
+              if (!poles || poles.length === 0) return;
+              const srcX = dbBx + 24 + pi * Math.min(28, (dbBw - 68) / 2);
+              const bY = botRailY[phKey] !== undefined ? botRailY[phKey] : botRailY.L1;
+              // If Comb Busbar covers adjMainMcbs (2+ MCBs), feed the first pole of each phase; otherwise feed every pole
+              const targets = (combCfgRow.enabled && adjMainMcbs.length >= 2) ? [poles[0]] : poles;
+              targets.forEach(dstX => {
+                const feedPath = `M ${srcX} ${ry + BREAKER_H - 11} L ${srcX} ${bY - rFeed} C ${srcX} ${bY - rFeed * 0.35}, ${srcX + rFeed * 0.35} ${bY}, ${srcX + rFeed} ${bY} L ${dstX - rFeed} ${bY} C ${dstX - rFeed * 0.35} ${bY}, ${dstX} ${bY - rFeed * 0.35}, ${dstX} ${bY - rFeed} L ${dstX} ${ry + BREAKER_H - 4}`;
+                parts.push(renderPhaseWire(feedPath, phKey, 2.5, true));
+              });
+            });
+          }
         } else {
           // RCD (-F0 main RCD or -F1) BOTTOM output -> enters BOTTOM of -XD -> exits TOP of -XD to ALL downstream RCDs!
           const dbColX = {};
