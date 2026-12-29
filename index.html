@@ -1054,6 +1054,44 @@
       border-top: none !important;
     }
 
+    /* v216: Interactive Live Simulation, Animated Current Flow & Smart Wiring Mode */
+    @keyframes simCurrentFlow {
+      from { stroke-dashoffset: 28; }
+      to   { stroke-dashoffset: 0; }
+    }
+    .sim-flow-pulse {
+      stroke-dasharray: 8 6;
+      animation: simCurrentFlow 0.7s linear infinite;
+      pointer-events: none;
+    }
+    .sim-flow-pulse-fast {
+      stroke-dasharray: 8 6;
+      animation: simCurrentFlow 0.42s linear infinite;
+      pointer-events: none;
+    }
+    .sim-trace-dim {
+      opacity: 0.24 !important;
+      transition: opacity 0.18s ease;
+    }
+    .sim-trace-lit {
+      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.85)) !important;
+    }
+    .wire-src-selected {
+      filter: drop-shadow(0 0 8px rgba(124, 58, 237, 0.95)) !important;
+    }
+    #wire-hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 12px;
+      background: linear-gradient(90deg, rgba(124, 58, 237, 0.14), rgba(59, 130, 246, 0.10));
+      border-bottom: 1px solid rgba(124, 58, 237, 0.45);
+      font-size: 11.5px;
+    }
+    #wire-hud-bar.hidden { display: none !important; }
+
     .tab-lbl-short { display: none; }
     :root { --raz-gold: #d97706; }
     @media (prefers-color-scheme: dark) {
@@ -1532,9 +1570,17 @@
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
             <span>איזון פאזות</span>
           </button>
-          <button id="btn-sld-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+          <button id="btn-sld-comp-lib" type="button" title="הוספת אביזרי לוח ייעודיים: פיקוד, בקרה, מדידה, חלוקה והגנות לוח (DIN)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             <span>אביזרי לוח (DIN)</span>
+          </button>
+          <button id="btn-sld-simulate" type="button" title="הרמה/הורדה של מפסקים ומעקב זרימת זרם חיה" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>סימולציה ומעקב זרם</span>
+          </button>
+          <button id="btn-sld-wire-mode" type="button" title="חיבור אינטראקטיבי: בחר מקור ויעד כדי להגדיר מי מתחבר לאן" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/></svg>
+            <span>חבר רכיבים (מי לאן)</span>
           </button>
           <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -1584,9 +1630,17 @@
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
             <span>הוספת פחת חדש</span>
           </button>
-          <button id="btn-panel-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+          <button id="btn-panel-comp-lib" type="button" title="הוספת אביזרי לוח ייעודיים: פיקוד, בקרה, מדידה, חלוקה והגנות לוח (DIN)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
             <span>אביזרי לוח (DIN)</span>
+          </button>
+          <button id="btn-panel-simulate" type="button" title="הרמה/הורדה של מפסקים ומעקב זרימת זרם חיה על הלוח" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>סימולציה ומעקב זרם</span>
+          </button>
+          <button id="btn-panel-wire-mode" type="button" title="חיבור אינטראקטיבי: בחר מקור ויעד כדי להגדיר מי מתחבר לאן" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/></svg>
+            <span>חבר רכיבים (מי לאן)</span>
           </button>
           <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
@@ -1788,11 +1842,24 @@
           <div id="sim-hud-metrics" class="flex items-center gap-2 flex-wrap text-xs"></div>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-sim-trace" type="button" title="לחץ על מא&quot;ז כדי להאיר את נתיב הזרם המלא שלו מ--Q0 ועד הצרכן" class="sim-hud-btn">🔍 מעקב זרם</button>
           <button id="btn-sim-reset" type="button" class="sim-hud-btn">⚡ הפעל הכל</button>
           <button id="btn-sim-main" type="button" class="sim-hud-btn">⛔ כבה ראשי</button>
           <button id="btn-sim-trip-rcd" type="button" class="sim-hud-btn">🧪 הקפץ פחת</button>
           <button id="btn-sim-fullload" type="button" class="sim-hud-btn">ביקוש RDF</button>
           <button id="btn-sim-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ צא</button>
+        </div>
+      </div>
+
+      <!-- v216: Smart Interactive Wiring Mode HUD Bar ("מי מתחבר לאן") -->
+      <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט חכם">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט חכם</span>
+          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על רכיב מקור (-Q0 / -F1 / קונטקטור / שעון שבת)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה מקור</button>
+          <button id="btn-wire-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ סיום חיווט</button>
         </div>
       </div>
 

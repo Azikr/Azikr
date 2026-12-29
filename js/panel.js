@@ -2866,12 +2866,15 @@ function renderPanelView(analysis) {
       }
       const pKind = el.getAttribute('data-kind');
       const pId = el.getAttribute('data-id') || null;
-      if (typeof handleSimulationClick === 'function' && handleSimulationClick(pKind, pId)) return;
-      ui.selectedDinKey = el.getAttribute('data-din-key') || '';
+      const pDinKey = el.getAttribute('data-din-key') || '';
+      if (typeof handleWireModeClick === 'function' && handleWireModeClick(pKind, pId, pDinKey)) return;
+      if (typeof handleSimulationClick === 'function' && handleSimulationClick(pKind, pId, pDinKey)) return;
+      ui.selectedDinKey = pDinKey;
       selectEntity(pKind, pId, true);
     });
   });
   if (typeof applySimToSvgHost === 'function') applySimToSvgHost('#panel-din-svg-host');
+  if (typeof applyWireModeHighlights === 'function') applyWireModeHighlights('#panel-din-svg-host');
   svgHost.querySelectorAll('.panel-spare-slot').forEach(el => {
     el.addEventListener('click', (e) => {
       if (panelDragMoved) return;
