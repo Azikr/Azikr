@@ -976,70 +976,71 @@
     #app-right-rail .sld-sidebar .sld-mobile-header { display: none !important; }
     #app-right-rail .sld-sidebar.hidden { display: none !important; }
 
-    /* v208: Option 2 — Pinned Compact 2-Column Top Menu + Independent Scrollable Submenu (SLD & DIN Panel) */
-    .sld-pinned-menu {
+    /* v210: Option 6 — Top Floating Action Toolbar (Canva style) + 100% Full-Height Right Inspector Dock */
+    .top-action-bar {
       display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 0 0 auto;
-    }
-    .sld-pinned-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .sld-sidebar:not(.hidden):has(#sld-smart-inline:not(.hidden)),
-    .sld-sidebar:not(.hidden):has(#panel-inline-dock:not(.hidden)) {
-      overflow: hidden !important;
-      display: flex !important;
-      flex-direction: column !important;
-    }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-menu,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-menu {
-      flex: 0 0 auto !important;
-      padding-bottom: 6px;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: var(--card);
       border-bottom: 1px solid var(--border);
-    }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-grid,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-grid {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 4px !important;
-    }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-grid .sld-tool-btn,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-grid .sld-tool-btn {
-      height: 27px !important;
-      min-height: 27px !important;
-      padding: 0 6px !important;
-      gap: 4px !important;
-      font-size: 10px !important;
+      overflow-x: auto;
+      overflow-y: hidden;
       white-space: nowrap;
-      overflow: hidden;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch;
     }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-grid .sld-tool-btn span,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-grid .sld-tool-btn span {
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .top-bar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
     }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-grid .tab-icon,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-grid .tab-icon {
-      width: 12px !important;
-      height: 12px !important;
+    .top-bar-btn .tab-icon {
+      width: 14px;
+      height: 14px;
       flex-shrink: 0;
     }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-pinned-menu .sld-sidebar-sep,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-menu .sld-sidebar-sep,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-pinned-menu .sld-compact-hide {
+    .top-bar-btn.is-active {
+      background: var(--primary) !important;
+      color: var(--primary-foreground) !important;
+      border-color: var(--primary) !important;
+    }
+    .top-bar-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+    .sld-dock-empty {
+      padding: 12px 10px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background: var(--background);
+      color: var(--muted-foreground);
+      font-size: 11.5px;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .sld-dock-empty,
+    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .sld-dock-empty {
       display: none !important;
     }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) #sld-smart-inline,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) #panel-inline-dock {
-      flex: 1 1 auto !important;
-      min-height: 0 !important;
-      overflow-y: auto !important;
-      margin-top: 6px !important;
-      padding-top: 4px !important;
-      padding-bottom: 12px !important;
+    #sld-smart-inline:not(.hidden),
+    #panel-inline-dock:not(.hidden) {
+      margin-top: 0 !important;
+      padding-top: 0 !important;
       border-top: none !important;
     }
 
@@ -1494,122 +1495,31 @@
         <button id="rail-alert-chip" type="button" class="is-ok" title="לחץ למעבר לבדיקות ותקן">✓ תקין</button>
       </div>
 
-      <!-- SLD Project Manager Sidebar -->
-      <aside id="sld-tools-sidebar" class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="ניהול פרויקט">
+      <!-- SLD Inspector / Active Submenu Sidebar (100% height; tools moved to #sld-top-toolbar in v210 Option 6) -->
+      <aside id="sld-tools-sidebar" class="sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="עריכת שרטוט SLD">
         <div class="sld-mobile-header">
-          <span class="font-bold text-sm">ניהול פרויקט</span>
+          <span class="font-bold text-sm">עריכה וכלים</span>
           <button type="button" class="btn-close-tools-drawer icon-btn bg-[var(--secondary)] hover:opacity-90 font-semibold" style="height:28px; padding:0 10px;">✓ סיום</button>
         </div>
-        <div class="sld-pinned-menu">
-          <div class="sld-sidebar-title">ניהול פרויקט</div>
-          <div class="sld-pinned-grid">
-            <button id="btn-smart-circuit-canvas" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>הוספת מעגל חדש</span>
-            </button>
-            <button id="btn-add-rcd" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-              <span>הוספת פחת חדש</span>
-            </button>
-            <button id="btn-sel-panel" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-              <span>הגדרות המפסק הראשי</span>
-            </button>
-            <button id="btn-auto-balance" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
-              <span>איזון פאזות</span>
-            </button>
-            <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              <span>תבניות / פרויקטים</span>
-            </button>
-            <button id="btn-sld-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
-              <span class="flex-1 text-right">עץ לוחות</span>
-              <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
-            </button>
-            <button id="btn-sld-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-              <span>ספריית רכיבים</span>
-            </button>
-            <button id="btn-sld-full-dossier" type="button" title="הפקת תיק מתקן מלא להגשה לבודק / חח&quot;י (PDF)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              <span>תיק מתקן PDF</span>
-            </button>
-          </div>
-          <div id="sld-sheet-bar" class="hidden mt-1.5 pt-1.5 border-t border-[var(--border)] space-y-1 text-xs"></div>
-          <div class="sld-sidebar-sep"></div>
-          <div class="fp-tool-grid">
-            <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
-            <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
-          </div>
+        <div id="sld-sheet-bar" class="hidden mb-1.5 pb-1.5 border-b border-[var(--border)] space-y-1 text-xs"></div>
+        <div class="sld-dock-empty">
+          <div class="font-bold text-[var(--foreground)] mb-1">שרטוט חד-קווי (SLD)</div>
+          <div>בחר פעולה מהסרגל העליון או לחץ על רכיב בשרטוט לעריכה ישירה כאן.</div>
         </div>
-        <div id="sld-smart-inline" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] space-y-1.5 text-[11px]"></div>
+        <div id="sld-smart-inline" class="hidden space-y-1.5 text-[11px]"></div>
       </aside>
 
-      <!-- DIN Panel Project Manager Sidebar (shown when view === 'panel') -->
-      <aside id="panel-tools-sidebar" class="hidden sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="ניהול פרויקט">
+      <!-- DIN Panel Inspector / Active Submenu Sidebar (100% height; tools moved to #panel-top-toolbar in v210 Option 6) -->
+      <aside id="panel-tools-sidebar" class="hidden sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="עריכת לוח חשמל">
         <div class="sld-mobile-header">
-          <span class="font-bold text-sm">ניהול פרויקט</span>
+          <span class="font-bold text-sm">עריכת לוח חשמל</span>
           <button type="button" class="btn-close-tools-drawer icon-btn bg-[var(--secondary)] hover:opacity-90 font-semibold" style="height:28px; padding:0 10px;">✓ סיום</button>
         </div>
-        <div class="sld-pinned-menu">
-          <div class="sld-sidebar-title">ניהול פרויקט</div>
-          <div class="sld-pinned-grid">
-            <button id="btn-panel-smart-circuit" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>הוספת מעגל חדש</span>
-            </button>
-            <button id="btn-panel-add-rcd" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-              <span>הוספת פחת חדש</span>
-            </button>
-            <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
-              <span class="flex-1 text-right">עץ לוחות</span>
-              <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
-            </button>
-            <button id="btn-panel-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-              <span>ספריית רכיבים</span>
-            </button>
-            <button type="button" data-sub-panel="panel-config" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
-              <span>תצורת ארון</span>
-            </button>
-            <button type="button" data-sub-panel="panel-export" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              <span>ייצוא והדפסה</span>
-            </button>
-            <button id="btn-panel-print-labels" type="button" title="הדפסת דף מדבקות לוח בקנה מידה מדויק 1:1 (18 מ&quot;מ למודול)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="19"/><line x1="15" y1="10" x2="15" y2="19"/></svg>
-              <span>מדבקות לוח 1:1</span>
-            </button>
-            <button id="btn-panel-wire-list" type="button" title="טבלת חיווט פנימי (From–To) ורשימת פסי מהדקים (-X1) בסגנון EPLAN" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="10" cy="18" r="1.5"/></svg>
-              <span>חיווט ומהדקים (-X1)</span>
-            </button>
-            <button id="btn-panel-full-dossier" type="button" title="הפקת תיק מתקן מלא להגשה לבודק / חח&quot;י (PDF)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-              <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              <span>תיק מתקן PDF</span>
-            </button>
-            <button id="btn-panel-reset-order" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]" style="font-size:11px;">
-              <span>↺ איפוס סדר אוטומטי</span>
-            </button>
-          </div>
-          <div class="sld-sidebar-sep"></div>
-          <div class="sld-sidebar-title sld-compact-hide">סידור מודולים (DIN)</div>
-          <div class="fp-tool-grid" role="group" aria-label="הזזת רכיב נבחר על פס DIN">
-            <button id="btn-panel-move-right" type="button" title="הזז רכיב נבחר ימינה על פס ה-DIN" class="fp-grid-btn" style="white-space:nowrap; font-size:10.5px;">→ ימינה</button>
-            <button id="btn-panel-move-left" type="button" title="הזז רכיב נבחר שמאלה על פס ה-DIN" class="fp-grid-btn" style="white-space:nowrap; font-size:10.5px;">← שמאלה</button>
-          </div>
-          <div class="sld-sidebar-sep"></div>
-          <div class="fp-tool-grid">
-            <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="fp-grid-btn disabled:opacity-35">↩ בטל</button>
-            <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="fp-grid-btn disabled:opacity-35">↪ שוב</button>
-          </div>
+        <div class="sld-dock-empty">
+          <div class="font-bold text-[var(--foreground)] mb-1">לוח חשמל (DIN)</div>
+          <div>בחר פעולה מהסרגל העליון או לחץ על מא"ז / פחת בלוח לעריכה ישירה כאן.</div>
         </div>
-        <div id="panel-inline-dock" class="hidden mt-1.5 pt-2 border-t border-[var(--border)] flex flex-col min-h-0"></div>
+        <div id="panel-inline-dock" class="hidden flex flex-col min-h-0"></div>
       </aside>
 
       <!-- Floor Plan Tools Sidebar (shown when view === 'floorplan') -->
@@ -1773,6 +1683,46 @@
 
       <!-- VIEW 1: INTERACTIVE CAD CANVAS -->
       <section id="view-canvas" class="flex-1 flex flex-col min-h-0">
+        <!-- v210 Option 6: Top Horizontal Action Toolbar (Desktop, Tablet & Touch-Scrollable Mobile) -->
+        <div id="sld-top-toolbar" class="top-action-bar no-scrollbar" role="toolbar" aria-label="ניהול פרויקט SLD">
+          <button id="btn-smart-circuit-canvas" type="button" class="top-bar-btn bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>הוספת מעגל חדש</span>
+          </button>
+          <button id="btn-add-rcd" type="button" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
+            <span>הוספת פחת חדש</span>
+          </button>
+          <button id="btn-sel-panel" type="button" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            <span>מפסק ראשי</span>
+          </button>
+          <button id="btn-auto-balance" type="button" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg>
+            <span>איזון פאזות</span>
+          </button>
+          <button id="btn-sld-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>ספריית רכיבים</span>
+          </button>
+          <button id="btn-sld-projects" type="button" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>תבניות / פרויקטים</span>
+          </button>
+          <button id="btn-sld-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
+            <span>עץ לוחות</span>
+            <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
+          </button>
+          <button id="btn-sld-full-dossier" type="button" title="הפקת תיק מתקן מלא להגשה לבודק / חח&quot;י (PDF)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>תיק מתקן PDF</span>
+          </button>
+          <span class="top-bar-sep"></span>
+          <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] disabled:opacity-35">↩ בטל</button>
+          <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] disabled:opacity-35">↪ שוב</button>
+        </div>
+
         <!-- Main SLD Area: Pan/Zoom Viewport -->
         <div class="sld-workspace flex-1 min-h-0 overflow-hidden">
 
@@ -2396,7 +2346,56 @@
 
       <!-- VIEW 8: ELECTRICAL PANEL (FULL-CANVAS INTERACTIVE DIN-RAIL FRONT VIEW) -->
       <section id="view-panel" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-[var(--background)]">
-        <!-- Main Panel Area: Right-Side Vertical Tool Sidebar (Desktop) + Pan/Zoom Viewport -->
+        <!-- v210 Option 6: Top Horizontal Action Toolbar for DIN Panel (Desktop, Tablet & Touch-Scrollable Mobile) -->
+        <div id="panel-top-toolbar" class="top-action-bar no-scrollbar" role="toolbar" aria-label="ניהול פרויקט לוח חשמל">
+          <button id="btn-panel-smart-circuit" type="button" class="top-bar-btn bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>הוספת מעגל חדש</span>
+          </button>
+          <button id="btn-panel-add-rcd" type="button" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
+            <span>הוספת פחת חדש</span>
+          </button>
+          <button id="btn-panel-comp-lib" type="button" title="ספריית רכיבי חשמל תקנית לפי 8 קטגוריות (חוק החשמל / IEC)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>ספריית רכיבים</span>
+          </button>
+          <button type="button" data-sub-panel="panel-config" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+            <span>תצורת ארון</span>
+          </button>
+          <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
+            <span>עץ לוחות</span>
+            <span data-riser-badge="1" class="hidden px-1 rounded text-[9.5px] font-mono font-bold ltr-num bg-[var(--secondary)] text-[var(--foreground)]"></span>
+          </button>
+          <span class="top-bar-sep"></span>
+          <button id="btn-panel-move-right" type="button" title="הזז רכיב נבחר ימינה על פס ה-DIN" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">→ ימינה</button>
+          <button id="btn-panel-move-left" type="button" title="הזז רכיב נבחר שמאלה על פס ה-DIN" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">← שמאלה</button>
+          <button id="btn-panel-reset-order" type="button" title="איפוס סדר אוטומטי" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">↺ איפוס סדר</button>
+          <span class="top-bar-sep"></span>
+          <button type="button" data-sub-panel="panel-export" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>ייצוא והדפסה</span>
+          </button>
+          <button id="btn-panel-print-labels" type="button" title="הדפסת דף מדבקות לוח בקנה מידה מדויק 1:1 (18 מ&quot;מ למודול)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="19"/><line x1="15" y1="10" x2="15" y2="19"/></svg>
+            <span>מדבקות 1:1</span>
+          </button>
+          <button id="btn-panel-wire-list" type="button" title="טבלת חיווט פנימי (From–To) ורשימת פסי מהדקים (-X1) בסגנון EPLAN" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="1.5"/><circle cx="16" cy="12" r="1.5"/><circle cx="10" cy="18" r="1.5"/></svg>
+            <span>חיווט ומהדקים (-X1)</span>
+          </button>
+          <button id="btn-panel-full-dossier" type="button" title="הפקת תיק מתקן מלא להגשה לבודק / חח&quot;י (PDF)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>תיק מתקן PDF</span>
+          </button>
+          <span class="top-bar-sep"></span>
+          <button type="button" data-undo-btn="1" title="בטל פעולה (Ctrl+Z)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] disabled:opacity-35">↩ בטל</button>
+          <button type="button" data-redo-btn="1" title="בצע שוב (Ctrl+Y)" class="top-bar-btn border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] disabled:opacity-35">↪ שוב</button>
+        </div>
+
+        <!-- Main Panel Area: Pan/Zoom Viewport -->
         <div class="sld-workspace flex-1 min-h-0 overflow-hidden">
 
           <!-- Full-Bleed Interactive CAD Pan/Zoom Panel Viewport -->
