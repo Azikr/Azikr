@@ -2523,58 +2523,74 @@ function toggleInlineSmartCircuit(forceOpen) {
 }
 
 // v122/v153: Inline New RCD Group Form in right sidebar — 1 field per row
-function renderInlineNewRcd() {
+function renderInlineNewRcd(initialRole) {
   const host = getActiveInlineHost();
   if (!host) return;
   const nextIdx = state.rcdGroups.length + 1;
   const is3pPanel = state.meta.systemType === '3P';
   const defPoles = is3pPanel ? '4P' : '2P';
   const defAmps = Math.max(40, Number(state.meta.mainBreaker?.amps) || 40);
-  const ampOpts = [25, 40, 63, 80, 100];
+  const ampOpts = [25, 40, 63, 80, 100, 125];
   const selAmps = ampOpts.includes(defAmps) ? defAmps : (ampOpts.find(a => a >= defAmps) || 63);
+  const role = initialRole === 'main' ? 'main' : 'group';
+  const isMain = role === 'main';
+  const curMr = state.meta.mainRcd || (typeof getMainRcd === 'function' ? getMainRcd() : { poles: defPoles, amps: selAmps, ma: 300, type: 'S' });
+  const initPoles = isMain ? (curMr.poles || defPoles) : defPoles;
+  const initAmps = isMain ? (Number(curMr.amps) || selAmps) : selAmps;
+  const initMa = isMain ? (Number(curMr.ma) || 300) : 30;
+  const initType = isMain ? (curMr.type || 'S') : 'A';
 
   host.innerHTML = `
     <div class="flex items-center justify-between gap-1">
       <strong class="text-[11px] text-[var(--foreground)]">הוספת פחת חדש</strong>
       <button id="btn-nri-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
     </div>
+    <div class="grid grid-cols-2 gap-1">
+      <button id="btn-nri-role-group" type="button" class="py-1 rounded border text-[10.5px] font-bold ${!isMain ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'}">פחת קבוצתי (-F${nextIdx})</button>
+      <button id="btn-nri-role-main" type="button" class="py-1 rounded border text-[10.5px] font-bold ${isMain ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]'}">פחת ראשי (-F0)${state.meta.hasMainRcd ? ' ✓' : ''}</button>
+    </div>
+    ${!isMain ? `
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">שם קבוצת פחת</label>
       <input id="inp-nri-name" type="text" value="פחת ${nextIdx}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
+    ` : `<div class="px-2 py-1 rounded bg-[var(--secondary)] text-[10px] text-[var(--muted-foreground)]">פחת ראשי (-F0) מותקן בטור מיד אחרי המפסק הראשי (-Q0). מומלץ 300mA Type S לסלקטיביות.</div>`}
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
       <select id="inp-nri-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        <option value="4P" ${defPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
-        <option value="2P" ${defPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
+        <option value="4P" ${initPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
+        <option value="2P" ${initPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
       </select>
     </div>
+    ${!isMain ? `
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
-      <select id="inp-nri-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]" ${defPoles === '4P' ? 'disabled' : ''}>
-        ${defPoles === '4P'
+      <select id="inp-nri-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]" ${initPoles === '4P' ? 'disabled' : ''}>
+        ${initPoles === '4P'
           ? '<option value="3~" selected>3~</option>'
           : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>'}
       </select>
     </div>
+    ` : ''}
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">זרם (A)</label>
       <select id="inp-nri-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${ampOpts.map(a => `<option value="${a}" ${selAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        ${ampOpts.map(a => `<option value="${a}" ${initAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
       </select>
     </div>
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות</label>
       <select id="inp-nri-ma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${[10, 30, 100, 300].map(m => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${m}mA</option>`).join('')}
+        ${[10, 30, 100, 300, 500].map(m => `<option value="${m}" ${m === initMa ? 'selected' : ''}>${m}mA</option>`).join('')}
       </select>
     </div>
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
       <select id="inp-nri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${['A', 'AC', 'B', 'F', 'S'].map(t => `<option value="${t}" ${t === 'A' ? 'selected' : ''}>Type ${t}</option>`).join('')}
+        ${['A', 'S', 'B', 'F'].map(t => `<option value="${t}" ${t === initType ? 'selected' : ''}>Type ${t}</option>`).join('')}
       </select>
     </div>
+    ${!isMain ? `
     <div class="space-y-1">
       <div class="flex items-center justify-between">
         <label class="text-[10px] text-[var(--muted-foreground)]">מעגלים ראשוניים</label>
@@ -2590,9 +2606,16 @@ function renderInlineNewRcd() {
       </div>
     </div>
     <button id="btn-nri-add" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">+ הוסף פחת ללוח</button>
+    ` : `
+    <button id="btn-nri-save-main" type="button" class="w-full py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-[11px] hover:opacity-90">${state.meta.hasMainRcd ? '✓ עדכן פחת ראשי (-F0)' : '+ הוסף פחת ראשי (-F0)'}</button>
+    ${state.meta.hasMainRcd ? `<button id="btn-nri-del-main" type="button" class="w-full py-1 rounded border border-red-500/50 text-red-600 font-semibold text-[10.5px] hover:bg-red-500/10">✕ הסר פחת ראשי (-F0)</button>` : ''}
+    `}
   `;
 
   document.getElementById('btn-nri-close')?.addEventListener('click', () => toggleInlineNewRcd(false));
+  document.getElementById('btn-nri-role-group')?.addEventListener('click', () => renderInlineNewRcd('group'));
+  document.getElementById('btn-nri-role-main')?.addEventListener('click', () => renderInlineNewRcd('main'));
+
   const polesEl = document.getElementById('inp-nri-poles');
   const phaseEl = document.getElementById('inp-nri-phase');
   const nriCircInp = document.getElementById('inp-nri-circs');
@@ -2610,12 +2633,14 @@ function renderInlineNewRcd() {
   document.getElementById('btn-nri-circs-plus')?.addEventListener('click', () => setNriCircs((Number(nriCircInp?.value) || 0) + 1));
 
   polesEl?.addEventListener('change', () => {
+    if (!phaseEl) return;
     const is4p = polesEl.value === '4P';
     phaseEl.disabled = is4p;
     phaseEl.innerHTML = is4p
       ? '<option value="3~" selected>3~</option>'
       : '<option value="L1" selected>L1</option><option value="L2">L2</option><option value="L3">L3</option>';
   });
+
   document.getElementById('btn-nri-add')?.addEventListener('click', () => {
     const name = (document.getElementById('inp-nri-name')?.value || '').trim() || `פחת ${state.rcdGroups.length + 1}`;
     const poles = polesEl?.value || defPoles;
@@ -2632,7 +2657,28 @@ function renderInlineNewRcd() {
       addNewCircuit(newG.id, initCircs, true);
     }
     showToast(`נוספה קבוצת ${newG.name} (${poles} ${amps}A ${ma}mA ${type})`);
-    renderInlineNewRcd();
+    renderInlineNewRcd('group');
+  });
+
+  document.getElementById('btn-nri-save-main')?.addEventListener('click', () => {
+    const poles = polesEl?.value || defPoles;
+    const amps = Number(document.getElementById('inp-nri-amps')?.value) || 40;
+    const ma = Number(document.getElementById('inp-nri-ma')?.value) || 300;
+    const type = document.getElementById('inp-nri-type')?.value || 'S';
+    commitChange(() => {
+      state.meta.hasMainRcd = true;
+      state.meta.mainRcd = { poles, amps, ma, type };
+    });
+    showToast(`✓ פחת ראשי (-F0) עודכן: ${poles} ${amps}A ${ma}mA Type ${type}`);
+    renderInlineNewRcd('main');
+  });
+
+  document.getElementById('btn-nri-del-main')?.addEventListener('click', () => {
+    commitChange(() => {
+      state.meta.hasMainRcd = false;
+    });
+    showToast('פחת ראשי (-F0) הוסר מהלוח');
+    renderInlineNewRcd('main');
   });
 }
 
@@ -2873,36 +2919,11 @@ function renderInlinePanelEditor() {
         </select>
       </div>
     </div>
-    <div class="pt-1 border-t border-[var(--border)] space-y-1.5">
-      <label class="flex items-center gap-1.5 cursor-pointer text-[10.5px] font-semibold">
-        <input id="inp-pi-mainrcd" type="checkbox" class="accent-[var(--primary)]" ${m.hasMainRcd ? 'checked' : ''} />
-        <span>פחת ראשי (-F0)</span>
-      </label>
-      ${m.hasMainRcd ? `
-        <div class="space-y-1">
-          <label class="block text-[10px] text-[var(--muted-foreground)]">זרם פחת ראשי</label>
-          <select id="inp-pi-mramps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-            ${[40, 63, 80, 100, 125].map(a => `<option value="${a}" ${Number(mr.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
-          </select>
-        </div>
-        <div class="space-y-1">
-          <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות פחת ראשי</label>
-          <select id="inp-pi-mrma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-            ${[30, 100, 300, 500].map(v => `<option value="${v}" ${Number(mr.ma) === v ? 'selected' : ''}>${v}mA</option>`).join('')}
-          </select>
-        </div>
-        <div class="space-y-1">
-          <label class="block text-[10px] text-[var(--muted-foreground)]">דגם פחת ראשי</label>
-          <select id="inp-pi-mrtype" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-            ${['S', 'A', 'AC', 'B'].map(t => `<option value="${t}" ${mr.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
-          </select>
-        </div>
-      ` : ''}
-      <div class="space-y-1 pt-0.5 text-[10.5px]">
-        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-spd" type="checkbox" class="accent-[var(--primary)]" ${m.hasSpd ? 'checked' : ''} /><span>מגן ברקים (SPD)</span></label>
-        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-meter" type="checkbox" class="accent-[var(--primary)]" ${m.hasMeter ? 'checked' : ''} /><span>מונה אנרגיה (kWh)</span></label>
-        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-pr" type="checkbox" class="accent-[var(--primary)]" ${m.hasPhaseRelay ? 'checked' : ''} /><span>ממסר חוסר פאזה</span></label>
-        <label class="flex items-center gap-1.5 cursor-pointer"><input id="inp-pi-ts" type="checkbox" class="accent-[var(--primary)]" ${m.hasTransferSwitch ? 'checked' : ''} /><span>מחליף רשת-גנרטור (1-0-2)</span></label>
+    <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
+      <div class="text-[10px] font-bold text-[var(--muted-foreground)]">רכיבים נלווים לראשי</div>
+      <div class="grid grid-cols-2 gap-1">
+        <button id="btn-pi-goto-mainrcd" type="button" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10px] font-semibold">🛡 פחת ראשי (-F0)${m.hasMainRcd ? ' ✓' : ''}</button>
+        <button id="btn-pi-goto-dinacc" type="button" class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10px] font-semibold">⚡ אביזרי לוח (DIN)</button>
       </div>
     </div>
     <div class="pt-1.5 border-t border-[var(--border)] space-y-1.5">
@@ -3084,17 +3105,14 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-mbpoles').addEventListener('change', e => updM(x => x.mainBreaker.poles = e.target.value));
   document.getElementById('inp-pi-mbamps').addEventListener('change', e => updM(x => x.mainBreaker.amps = Number(e.target.value)));
   document.getElementById('inp-pi-mbka').addEventListener('change', e => updM(x => x.mainBreaker.ka = Number(e.target.value)));
-  document.getElementById('inp-pi-mainrcd').addEventListener('change', e => updM(x => {
-    x.hasMainRcd = e.target.checked;
-    if (x.hasMainRcd && !x.mainRcd && typeof getMainRcd === 'function') x.mainRcd = getMainRcd();
-  }));
-  document.getElementById('inp-pi-mramps')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), amps: Number(e.target.value) }; }));
-  document.getElementById('inp-pi-mrma')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), ma: Number(e.target.value) }; }));
-  document.getElementById('inp-pi-mrtype')?.addEventListener('change', e => updM(x => { x.mainRcd = { ...getMainRcd(), type: e.target.value }; }));
-  document.getElementById('inp-pi-spd').addEventListener('change', e => updM(x => x.hasSpd = e.target.checked));
-  document.getElementById('inp-pi-meter').addEventListener('change', e => updM(x => x.hasMeter = e.target.checked));
-  document.getElementById('inp-pi-pr').addEventListener('change', e => updM(x => x.hasPhaseRelay = e.target.checked));
-  document.getElementById('inp-pi-ts').addEventListener('change', e => updM(x => x.hasTransferSwitch = e.target.checked));
+  document.getElementById('btn-pi-goto-mainrcd')?.addEventListener('click', () => {
+    const h = getActiveInlineHost();
+    if (h) { h.setAttribute('data-inline-mode', 'new-rcd'); h.classList.remove('hidden'); }
+    renderInlineNewRcd('main');
+  });
+  document.getElementById('btn-pi-goto-dinacc')?.addEventListener('click', () => {
+    if (typeof openComponentLibraryModal === 'function') openComponentLibraryModal();
+  });
   const materializeAutoDb = (x) => {
     if (!Array.isArray(x.distBlocks)) x.distBlocks = [];
     if (x.distBlocks.length === 0 && typeof getEffectiveDistBlocks === 'function') {
@@ -4409,11 +4427,20 @@ const ELECTRICAL_COMPONENT_LIBRARY = [
   { id: 'lib_mccb_160',    cat: 'panel_prot', iec: '-Q', std: 'IEC 60947-2',   mods: '4M', sku: 'ABB XT1N 160',   name: 'מפסק תיבה יצוקה MCCB 3P 160A 36kA',        desc: 'מפסק כוח תעשייתי / מסחרי על פס DIN',              action: { kind: 'ctrl', type: 'mccb_160' } }
 ];
 
-function addComponentFromLibrary(itemId) {
+function addComponentFromLibrary(itemId, removeMode) {
   const item = ELECTRICAL_COMPONENT_LIBRARY.find(x => x.id === itemId);
   if (!item || !item.action) return;
   const act = item.action;
   if (act.kind === 'ctrl') {
+    if (removeMode) {
+      commitChange(() => {
+        const list = Array.isArray(state.meta.controlModules) ? state.meta.controlModules : [];
+        const lastIdx = list.map(x => x.type).lastIndexOf(act.type);
+        if (lastIdx >= 0) list.splice(lastIdx, 1);
+      });
+      showToast(`הוסר מודול DIN: ${item.name}`);
+      return;
+    }
     commitChange(() => {
       if (!Array.isArray(state.meta.controlModules)) state.meta.controlModules = [];
       const spec = getControlModuleSpec(act.type);
@@ -4421,6 +4448,16 @@ function addComponentFromLibrary(itemId) {
     });
     showToast(`✓ נוסף מודול DIN: ${item.name}`);
   } else if (act.kind === 'distblock') {
+    if (removeMode) {
+      commitChange(() => {
+        const list = Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : [];
+        const lastIdx = list.map(x => x.model).lastIndexOf(act.model || '4x7');
+        if (lastIdx >= 0) list.splice(lastIdx, 1);
+        if (list.length === 0) state.meta.distBlockAutoDisabled = true;
+      });
+      showToast(`הוסר בלוק חלוקה: ${item.name}`);
+      return;
+    }
     commitChange(() => {
       if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
       state.meta.distBlockAutoDisabled = false;
@@ -4428,8 +4465,9 @@ function addComponentFromLibrary(itemId) {
     });
     showToast(`✓ נוסף בלוק חלוקה: ${item.name}`);
   } else if (act.kind === 'metaToggle') {
-    commitChange(() => { state.meta[act.key] = true; });
-    showToast(`✓ הופעל בלוח: ${act.label}`);
+    const nextVal = !Boolean(state.meta[act.key]);
+    commitChange(() => { state.meta[act.key] = nextVal; });
+    showToast(nextVal ? `✓ הופעל בלוח: ${act.label}` : `הוסר מהלוח: ${act.label}`);
   }
 }
 
@@ -4494,8 +4532,23 @@ function openComponentLibraryModal() {
       grid.innerHTML = `<div style="text-align:center;padding:16px 8px;color:var(--muted-foreground);font-size:11px;">לא נמצאו אביזרים תואמים.</div>`;
       return;
     }
-    grid.innerHTML = filtered.map(item => `
-      <div style="border:1px solid var(--border);border-radius:8px;padding:7px 8px;background:var(--background);display:flex;flex-direction:column;gap:4px;">
+    const cms = Array.isArray(state.meta.controlModules) ? state.meta.controlModules : [];
+    const dbs = Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : [];
+    grid.innerHTML = filtered.map(item => {
+      const act = item.action || {};
+      const isToggle = act.kind === 'metaToggle';
+      const isOn = isToggle && Boolean(state.meta[act.key]);
+      const cnt = act.kind === 'ctrl'
+        ? cms.filter(x => x.type === act.type).length
+        : (act.kind === 'distblock' ? dbs.filter(x => (x.model || '4x7') === (act.model || '4x7')).length : 0);
+      const btnHtml = isToggle
+        ? `<button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:${isOn ? '1px solid #16a34a' : 'none'};background:${isOn ? 'rgba(22,163,74,0.14)' : 'var(--primary)'};color:${isOn ? '#15803d' : 'var(--primary-foreground)'};font-weight:700;font-size:10.5px;cursor:pointer;flex-shrink:0;">${isOn ? '✓ פעיל (הסר)' : '+ הפעל'}</button>`
+        : `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            ${cnt > 0 ? `<span style="font-family:monospace;font-size:10px;font-weight:700;color:#15803d;">×${cnt}</span><button type="button" data-lib-rem="${esc(item.id)}" title="הסר אחד" style="padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--error);font-weight:800;font-size:11px;cursor:pointer;">−</button>` : ''}
+            <button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:10.5px;cursor:pointer;">+ הוסף</button>
+          </div>`;
+      return `
+      <div style="border:1px solid ${isOn || cnt > 0 ? 'var(--primary)' : 'var(--border)'};border-radius:8px;padding:7px 8px;background:var(--background);display:flex;flex-direction:column;gap:4px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
           <span dir="ltr" style="font-family:monospace;font-weight:800;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--secondary);color:var(--primary);">${esc(item.iec)} • ${esc(item.mods)}</span>
           <span style="font-size:9px;color:var(--muted-foreground);font-family:monospace;">${esc(item.std)}</span>
@@ -4504,12 +4557,15 @@ function openComponentLibraryModal() {
         <div style="font-size:10px;color:var(--muted-foreground);line-height:1.3;">${esc(item.desc)}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:4px;border-top:1px solid var(--border);">
           <span style="font-family:monospace;font-size:9.5px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.sku)}</span>
-          <button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:10.5px;cursor:pointer;flex-shrink:0;">+ הוסף</button>
+          ${btnHtml}
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
     grid.querySelectorAll('[data-lib-add]').forEach(btn => {
-      btn.addEventListener('click', () => addComponentFromLibrary(btn.getAttribute('data-lib-add')));
+      btn.addEventListener('click', () => { addComponentFromLibrary(btn.getAttribute('data-lib-add'), false); renderGrid(); });
+    });
+    grid.querySelectorAll('[data-lib-rem]').forEach(btn => {
+      btn.addEventListener('click', () => { addComponentFromLibrary(btn.getAttribute('data-lib-rem'), true); renderGrid(); });
     });
   };
 
