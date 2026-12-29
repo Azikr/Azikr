@@ -119,13 +119,11 @@ function shouldSuggestDedicatedRcbo(c, validRcdIds) {
   return { suggest: false, reason: '' };
 }
 
-// IEC 81346-2 Reference Designations (-Q, -FC, -KM, -KT)
+// IEC 81346-2 Reference Designations: Protective breaker is ALWAYS -Q# (or -FC# for RCBO); Contactors (-KM) and Timers (-KT) are separate series modules!
 function getIecDeviceTag(c, origIdx) {
   const n = origIdx + 1;
   if (!c) return `-Q${n}`;
   if (c.device === 'RCBO') return `-FC${n}`;
-  if (c.device === 'Contactor') return `-KM${n}`;
-  if (c.device === 'Timer' || c.device === 'TimerContactor') return `-KT${n}`;
   return `-Q${n}`;
 }
 

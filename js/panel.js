@@ -117,6 +117,45 @@ function buildPanelDinLayout(analysis) {
       icuOk: scC ? scC.icuOk : true,
       recommendedKa: scC ? scC.recommendedKa : 6
     }, extraProps || {}));
+
+    // v207 (IEC 81346 / Israeli Electricity Law): Contactor (-KM#) and Time Switch (-KT#) are SEPARATE DIN modules in series with the protective MCB (-Q#), NEVER replacing -Q#!
+    const is3PCirc = c.poles === '3P' || c.poles === '3P+N' || c.poles === '4P';
+    if (c.device === 'Timer' || c.device === 'TimerContactor') {
+      items.push({
+        itemKey: `ckt:${c.id}`,
+        kind: 'circuit',
+        id: c.id,
+        role: 'control',
+        ctrlKind: 'timeswitch',
+        width: 2,
+        code: `-KT${num}`,
+        rating: '16A',
+        sub: '16A ASTRO',
+        label: `שעון ${c.name || 'מעגל ' + num}`,
+        phase: '230V',
+        accent: '#0284c7',
+        rcdGroupId: validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null,
+        targetKey: c.device === 'TimerContactor' ? `ckm:${c.id}` : `c:${c.id}`
+      });
+    }
+    if (c.device === 'Contactor' || c.device === 'TimerContactor') {
+      items.push({
+        itemKey: `ckm:${c.id}`,
+        kind: 'circuit',
+        id: c.id,
+        role: 'control',
+        ctrlKind: 'contactor',
+        width: is3PCirc ? 3 : 2,
+        code: `-KM${num}`,
+        rating: `${Math.max(25, Number(c.amps) || 25)}A`,
+        sub: is3PCirc ? '4NO 230V' : '2NO 230V',
+        label: `מגען ${c.name || 'מעגל ' + num}`,
+        phase: is3PCirc ? '3~' : '230V',
+        accent: '#7c3aed',
+        rcdGroupId: validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null,
+        targetKey: ''
+      });
+    }
   };
 
   // v199/v205: Direct ungrouped MCBs sit IMMEDIATELY adjacent to Main RCD (-F0), or if no -F0 then immediately after -XD1 (or directly after -Q0 if no -XD1)!
