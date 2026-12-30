@@ -1245,50 +1245,92 @@ document.getElementById('btn-footer-quick-save')?.addEventListener('click', () =
   if (typeof saveCurrentProjectToLibrary === 'function') saveCurrentProjectToLibrary(false);
 });
 
-// v211 Option 5: Two-Tab Right Panel Controller (🛠 כלים | ✎ עריכה) with Auto-Switch
-function setRailModeTab(target, tab) {
-  const t = tab === 'edit' ? 'edit' : 'tools';
-  document.querySelectorAll(`[data-rail-target="${target}"]`).forEach(btn => {
-    btn.classList.toggle('is-active', btn.getAttribute('data-rail-tab') === t);
-  });
-  const toolsPane = document.querySelector(`[data-rail-pane="${target}:tools"]`);
-  const editPane = document.querySelector(`[data-rail-pane="${target}:edit"]`);
-  if (toolsPane) toolsPane.classList.toggle('is-hidden', t !== 'tools');
-  if (editPane) {
-    editPane.classList.toggle('is-hidden', t !== 'edit');
-    if (t === 'edit') editPane.scrollTop = 0;
+// v224 Example 2: Expand-Under-Menu Right Panel (all menus stay visible; sub-panel opens directly under clicked menu with colored branch line)
+const RAIL_BRANCH_MAP = {
+  panel: {
+    'smart':           { btn: 'btn-panel-smart-circuit', accent: '#2563eb' },
+    'new-rcd':         { btn: 'btn-panel-add-rcd',       accent: '#059669' },
+    'din-accessories': { btn: 'btn-panel-comp-lib',      accent: '#d97706' },
+    'board-tree':      { btn: 'btn-panel-riser-tree',    accent: '#7c3aed' },
+    'panel-config':    { btn: 'btn-panel-config',        accent: '#64748b' },
+    'panel-export':    { btn: 'btn-panel-export',        accent: '#0284c7' }
+  },
+  sld: {
+    'smart':           { btn: 'btn-smart-circuit-canvas', accent: '#2563eb' },
+    'new-rcd':         { btn: 'btn-add-rcd',              accent: '#059669' },
+    'panel':           { btn: 'btn-sel-panel',            accent: '#0284c7' },
+    'phase-balance':   { btn: 'btn-auto-balance',         accent: '#d97706' },
+    'din-accessories': { btn: 'btn-sld-comp-lib',         accent: '#d97706' },
+    'board-tree':      { btn: 'btn-sld-riser-tree',       accent: '#7c3aed' }
   }
+};
+
+function syncInlineBranchDock(target) {
+  const t = target === 'panel' ? 'panel' : 'sld';
+  const toolsPane = document.querySelector(`[data-rail-pane="${t}:tools"]`);
+  const inlineEl = document.getElementById(t === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
+  if (!toolsPane || !inlineEl) return;
+
+  toolsPane.classList.remove('is-hidden');
+  toolsPane.querySelectorAll('.is-branch-open').forEach(b => b.classList.remove('is-branch-open'));
+
+  if (inlineEl.classList.contains('hidden')) return;
+
+  const rawMode = inlineEl.getAttribute('data-inline-mode') || (typeof ui !== 'undefined' && ui.inspectorSection ? ui.inspectorSection : '');
+  const mapEntry = (RAIL_BRANCH_MAP[t] || {})[rawMode] || null;
+  const anchorBtn = mapEntry ? document.getElementById(mapEntry.btn) : null;
+
+  if (anchorBtn && anchorBtn.parentElement === toolsPane) {
+    inlineEl.style.setProperty('--branch-accent', mapEntry.accent || 'var(--primary)');
+    anchorBtn.classList.add('is-branch-open');
+    if (anchorBtn.nextElementSibling !== inlineEl) {
+      anchorBtn.insertAdjacentElement('afterend', inlineEl);
+    }
+  } else {
+    // Selected breaker/RCD editor -> neatly open at the very top while ALL menu buttons remain visible below!
+    inlineEl.style.setProperty('--branch-accent', '#0284c7');
+    if (toolsPane.firstElementChild !== inlineEl) {
+      toolsPane.prepend(inlineEl);
+    }
+  }
+  setTimeout(() => {
+    try { (anchorBtn || inlineEl).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+  }, 20);
 }
-document.querySelectorAll('[data-rail-back]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const target = btn.getAttribute('data-rail-back');
-    if (typeof closeInspector === 'function') closeInspector();
-    const inlineEl = document.getElementById(target === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
-    if (inlineEl) inlineEl.classList.add('hidden');
-    setRailModeTab(target, 'tools');
+
+// Keep setRailModeTab alias for full backwards compatibility
+function setRailModeTab(target, tab) {
+  syncInlineBranchDock(target);
+}
+
+// Toggle-to-close: clicking an already-expanded menu button folds its sub-panel cleanly
+['panel', 'sld'].forEach(t => {
+  const entries = Object.values(RAIL_BRANCH_MAP[t] || {});
+  entries.forEach(({ btn }) => {
+    const btnEl = document.getElementById(btn);
+    if (!btnEl) return;
+    btnEl.addEventListener('click', (e) => {
+      const inlineEl = document.getElementById(t === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
+      if (btnEl.classList.contains('is-branch-open') && inlineEl && !inlineEl.classList.contains('hidden')) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        if (typeof closeInspector === 'function') closeInspector();
+        inlineEl.classList.add('hidden');
+        inlineEl.removeAttribute('data-inline-mode');
+        syncInlineBranchDock(t);
+      }
+    }, true);
   });
 });
+
 [
   { target: 'sld', id: 'sld-smart-inline' },
   { target: 'panel', id: 'panel-inline-dock' }
 ].forEach(({ target, id }) => {
   const el = document.getElementById(id);
   if (!el || typeof MutationObserver === 'undefined') return;
-  let wasHidden = el.classList.contains('hidden');
-  let lastMode = el.getAttribute('data-inline-mode') || '';
-  const obs = new MutationObserver((muts) => {
-    const isHidden = el.classList.contains('hidden');
-    const curMode = el.getAttribute('data-inline-mode') || '';
-    const childChanged = muts.some(m => m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0);
-    if (wasHidden && !isHidden) {
-      setRailModeTab(target, 'edit');
-    } else if (!wasHidden && isHidden) {
-      setRailModeTab(target, 'tools');
-    } else if (!isHidden && ((curMode && curMode !== lastMode) || childChanged)) {
-      setRailModeTab(target, 'edit');
-    }
-    wasHidden = isHidden;
-    lastMode = curMode;
+  const obs = new MutationObserver(() => {
+    syncInlineBranchDock(target);
   });
   obs.observe(el, { attributes: true, attributeFilter: ['class', 'data-inline-mode'], childList: true });
 });
