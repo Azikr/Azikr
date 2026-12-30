@@ -56,15 +56,20 @@ function isNodeOwnSwitchOn(dinKey) {
 // BFS over user-drawn customWires starting strictly from -Q0 ('main')
 function computeManualGraphState() {
   const wires = getCustomWires();
-  const powerOut = new Map(); // fromKey -> [toKey]
-  const ctrlFor = new Map();  // targetKey -> [cmKey]
+  const powerTargets = new Set();
+  wires.forEach(w => { if (w.kind !== 'control') powerTargets.add(w.toKey); });
+
+  const outEdges = new Map(); // fromKey -> [toKey] (all continuity edges)
+  const ctrlGates = new Map(); // targetKey -> [cmKey] (parallel control gates when target already has its own power feed)
   wires.forEach(w => {
-    if (w.kind === 'control') {
-      if (!ctrlFor.has(w.toKey)) ctrlFor.set(w.toKey, []);
-      ctrlFor.get(w.toKey).push(w.fromKey);
+    if (w.kind === 'control' && powerTargets.has(w.toKey)) {
+      // Target already has a power feed -> this control wire acts as an interlocking gate
+      if (!ctrlGates.has(w.toKey)) ctrlGates.set(w.toKey, []);
+      ctrlGates.get(w.toKey).push(w.fromKey);
     } else {
-      if (!powerOut.has(w.fromKey)) powerOut.set(w.fromKey, []);
-      powerOut.get(w.fromKey).push(w.toKey);
+      // Direct power feed OR series contactor/relay chain (-Q0 -> -KM1 -> -Q1 / -KM1 -> -KA1)
+      if (!outEdges.has(w.fromKey)) outEdges.set(w.fromKey, []);
+      outEdges.get(w.fromKey).push(w.toKey);
     }
   });
 
@@ -74,7 +79,7 @@ function computeManualGraphState() {
   const q1 = ['main'];
   while (q1.length > 0) {
     const cur = q1.shift();
-    (powerOut.get(cur) || []).forEach(nxt => {
+    (outEdges.get(cur) || []).forEach(nxt => {
       if (!wiredNodes.has(nxt)) {
         wiredNodes.add(nxt);
         parentOf.set(nxt, cur);
@@ -82,14 +87,18 @@ function computeManualGraphState() {
       }
     });
   }
+  // Also mark parallel-gate control targets as wired if their source is wired
+  wires.forEach(w => {
+    if (wiredNodes.has(w.fromKey)) wiredNodes.add(w.toKey);
+  });
 
-  // 2. Live voltage propagation (respecting every breaker lever + linked control modules)
+  // 2. Live voltage propagation (respecting every breaker/contactor/relay switch)
   const hasUpstreamVoltage = new Set(['main']);
   const energizedNodes = new Set();
   const canPassThrough = (k) => {
     if (!isNodeOwnSwitchOn(k)) return false;
-    const ctrls = ctrlFor.get(k) || [];
-    for (const cmKey of ctrls) {
+    const gates = ctrlGates.get(k) || [];
+    for (const cmKey of gates) {
       if (!isNodeOwnSwitchOn(cmKey)) return false;
     }
     return true;
@@ -100,7 +109,7 @@ function computeManualGraphState() {
     const q2 = ['main'];
     while (q2.length > 0) {
       const cur = q2.shift();
-      (powerOut.get(cur) || []).forEach(nxt => {
+      (outEdges.get(cur) || []).forEach(nxt => {
         hasUpstreamVoltage.add(nxt);
         if (!energizedNodes.has(nxt) && canPassThrough(nxt)) {
           energizedNodes.add(nxt);
@@ -110,7 +119,7 @@ function computeManualGraphState() {
     }
   }
 
-  return { wiredNodes, parentOf, hasUpstreamVoltage, energizedNodes, ctrlFor };
+  return { wiredNodes, parentOf, hasUpstreamVoltage, energizedNodes, ctrlFor: ctrlGates };
 }
 
 function getManualChainToMain(targetKey, mg) {
@@ -1105,6 +1114,69 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     addNodeDot(p2.cx, p2.botY, energized);
   };
 
+  // Helper: animate directly along the exact rendered SVG paths of a user-drawn custom wire!
+  const animateRealCustomWire = (wireId, energized, fast) => {
+    const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${wireId}"]`);
+    if (!wg) return false;
+    if (wg.classList.contains('custom-comb-group')) {
+      const bar = wg.querySelector('rect[fill="#475569"]');
+      if (!bar) return false;
+      const bx = Number(bar.getAttribute('x') || 0);
+      const by = Number(bar.getAttribute('y') || 0) + Number(bar.getAttribute('height') || 12) / 2;
+      const bw = Number(bar.getAttribute('width') || 0);
+      const line = document.createElementNS(ns, 'path');
+      line.setAttribute('d', `M ${bx + 4} ${by} L ${bx + bw - 4} ${by}`);
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', energized ? '#22d3ee' : '#dc2626');
+      line.setAttribute('stroke-width', fast ? '3.4' : '2.6');
+      line.setAttribute('stroke-linecap', 'round');
+      if (energized) line.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
+      else line.setAttribute('stroke-dasharray', '4 4');
+      overlay.appendChild(line);
+      return true;
+    }
+    const paths = Array.from(wg.querySelectorAll('path')).filter(p => {
+      const st = p.getAttribute('stroke') || '';
+      return st !== 'transparent' && st !== '#ffffff';
+    });
+    if (paths.length === 0) return false;
+    paths.forEach(p => {
+      const d = p.getAttribute('d');
+      if (!d) return;
+      const pulse = document.createElementNS(ns, 'path');
+      pulse.setAttribute('d', d);
+      pulse.setAttribute('fill', 'none');
+      pulse.setAttribute('stroke', energized ? '#06b6d4' : '#dc2626');
+      pulse.setAttribute('stroke-width', fast ? '3.0' : '2.4');
+      pulse.setAttribute('stroke-linecap', 'round');
+      pulse.setAttribute('stroke-linejoin', 'round');
+      if (energized) pulse.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
+      else pulse.setAttribute('stroke-dasharray', '4 4');
+      overlay.appendChild(pulse);
+    });
+    return true;
+  };
+
+  const drawOutgoingLoadArrow = (dinKey, fast) => {
+    const el = keyMap.get(dinKey);
+    if (!el) return;
+    const pEnd = getBoxCenter(el);
+    if (!pEnd) return;
+    const out = document.createElementNS(ns, 'path');
+    out.setAttribute('d', `M ${pEnd.cx} ${pEnd.topY} L ${pEnd.cx} ${pEnd.topY - (fast ? 24 : 18)}`);
+    out.setAttribute('fill', 'none');
+    out.setAttribute('stroke', '#10b981');
+    out.setAttribute('stroke-width', fast ? '3.5' : '2.6');
+    out.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
+    overlay.appendChild(out);
+    const arrow = document.createElementNS(ns, 'polygon');
+    const tipY = pEnd.topY - (fast ? 28 : 21);
+    const baseY = pEnd.topY - (fast ? 19 : 14);
+    arrow.setAttribute('points', `${pEnd.cx},${tipY} ${pEnd.cx - 4.5},${baseY} ${pEnd.cx + 4.5},${baseY}`);
+    arrow.setAttribute('fill', '#10b981');
+    overlay.appendChild(arrow);
+  };
+
   if (simState.tracedKey && keyMap.has(simState.tracedKey)) {
     const chain = buildTraceChainForKey(simState.tracedKey, keyMap, mg);
     const chainSet = new Set(chain);
@@ -1118,12 +1190,30 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
       else el.classList.add('sim-trace-dim');
     });
 
+    const wires = mg ? getCustomWires() : [];
+    if (mg) {
+      svg.querySelectorAll('.custom-wire-group').forEach(wg => { wg.style.opacity = '0.22'; });
+    }
+
     let liveSoFar = !mg || mg.wiredNodes.has(simState.tracedKey);
     for (let idx = 0; idx < chain.length; idx++) {
       const curKey = chain[idx];
       const curOn = isNodeOwnSwitchOn(curKey);
       if (idx > 0) {
-        addSegmentPath(getBoxCenter(keyMap.get(chain[idx - 1])), getBoxCenter(keyMap.get(curKey)), liveSoFar, true);
+        const prevKey = chain[idx - 1];
+        const segLive = liveSoFar && curOn;
+        let drewReal = false;
+        if (mg) {
+          const wMatch = wires.find(w => w.fromKey === prevKey && w.toKey === curKey);
+          if (wMatch) {
+            const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${wMatch.id}"]`);
+            if (wg) wg.style.opacity = '1';
+            drewReal = animateRealCustomWire(wMatch.id, segLive, true);
+          }
+        }
+        if (!drewReal) {
+          addSegmentPath(getBoxCenter(keyMap.get(prevKey)), getBoxCenter(keyMap.get(curKey)), segLive, true);
+        }
       }
       if (!curOn && liveSoFar) {
         const pStop = getBoxCenter(keyMap.get(curKey));
@@ -1151,28 +1241,39 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     }
 
     if (liveSoFar && simState.tracedKey.startsWith('c:')) {
-      const pEnd = getBoxCenter(keyMap.get(simState.tracedKey));
-      if (pEnd) {
-        const out = document.createElementNS(ns, 'path');
-        out.setAttribute('d', `M ${pEnd.cx} ${pEnd.topY} L ${pEnd.cx} ${pEnd.topY - 24}`);
-        out.setAttribute('fill', 'none');
-        out.setAttribute('stroke', '#10b981');
-        out.setAttribute('stroke-width', '3.5');
-        out.setAttribute('class', 'sim-flow-pulse-fast');
-        overlay.appendChild(out);
-        const arrow = document.createElementNS(ns, 'polygon');
-        arrow.setAttribute('points', `${pEnd.cx},${pEnd.topY - 28} ${pEnd.cx - 5},${pEnd.topY - 19} ${pEnd.cx + 5},${pEnd.topY - 19}`);
-        arrow.setAttribute('fill', '#10b981');
-        overlay.appendChild(arrow);
-      }
+      drawOutgoingLoadArrow(simState.tracedKey, true);
     }
-  } else if (mg && simState.mainOn) {
-    // Animate live current along ALL energized custom wires!
-    getCustomWires().forEach(w => {
-      if (w.kind === 'control') return;
-      if (mg.energizedNodes.has(w.fromKey) && keyMap.has(w.fromKey) && keyMap.has(w.toKey)) {
-        addSegmentPath(getBoxCenter(keyMap.get(w.fromKey)), getBoxCenter(keyMap.get(w.toKey)), true, false);
+  } else if (mg) {
+    // Manual Wiring Live Simulation: animate ONLY real custom wires where BOTH ends are energized (current actually flows!)
+    const wires = getCustomWires();
+    const combFlowAnimated = new Set();
+    wires.forEach(w => {
+      const hasFlow = mg.energizedNodes.has(w.fromKey) && mg.energizedNodes.has(w.toKey);
+      const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${w.id}"]`);
+      if (w.style === 'comb') {
+        if (hasFlow && !combFlowAnimated.has(w.fromKey)) {
+          combFlowAnimated.add(w.fromKey);
+          // Find the rendered comb group for this feeder
+          const combWires = wires.filter(x => x.style === 'comb' && x.fromKey === w.fromKey);
+          const lastW = combWires[combWires.length - 1];
+          if (lastW) animateRealCustomWire(lastW.id, true, false);
+        }
+      } else {
+        if (wg) wg.style.opacity = hasFlow ? '1' : '0.32';
+        if (hasFlow) animateRealCustomWire(w.id, true, false);
       }
+    });
+    // Dim comb busbars that have zero live circuits on them
+    svg.querySelectorAll('.custom-comb-group').forEach(cg => {
+      const wid = cg.getAttribute('data-custom-wire-id');
+      const wObj = wires.find(x => x.id === wid);
+      const anyLive = wObj && combFlowAnimated.has(wObj.fromKey);
+      cg.style.opacity = anyLive ? '1' : '0.38';
+    });
+    // Outgoing green load arrows on every actively energized MCB
+    (state.circuits || []).forEach(c => {
+      const ck = `c:${c.id}`;
+      if (mg.energizedNodes.has(ck)) drawOutgoingLoadArrow(ck, false);
     });
   } else if (simState.mainOn) {
     const backbone = [];
@@ -1196,6 +1297,7 @@ function applySimToSvgHost(hostSelector) {
   if (!svg) return;
 
   svg.querySelectorAll('.sim-badge, .sim-flow-overlay').forEach(el => el.remove());
+  svg.querySelectorAll('.custom-wire-group').forEach(el => { el.style.opacity = ''; });
   svg.querySelectorAll('.sim-energized, .sim-off, .sim-trace-dim, .sim-trace-lit').forEach(el => {
     el.classList.remove('sim-energized', 'sim-off', 'sim-trace-dim', 'sim-trace-lit');
   });
