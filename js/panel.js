@@ -2766,54 +2766,104 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         };
 
         parts.push(`<g class="manual-custom-wires-layer" filter="url(#wireShadow)">`);
+
+        // 1. Render photorealistic Insulated Comb Busbars (פס גישור ▼) grouped by same-row feeder
+        const combGroups = new Map();
+        customWires.forEach(w => {
+          if (w.style !== 'comb' || w.kind === 'control') return;
+          const src = posByKey.get(w.fromKey);
+          const dst = posByKey.get(w.toKey);
+          if (!src || !dst || src.rIdx !== dst.rIdx) return;
+          if (!combGroups.has(w.fromKey)) combGroups.set(w.fromKey, { src, wires: [] });
+          combGroups.get(w.fromKey).wires.push({ w, dst });
+        });
+        combGroups.forEach(({ src, wires: cWires }) => {
+          let minX = src.bx + 6;
+          let maxX = src.bx + src.bw - 6;
+          cWires.forEach(({ dst }) => {
+            minX = Math.min(minX, dst.bx + 6);
+            maxX = Math.max(maxX, dst.bx + dst.bw - 6);
+          });
+          const barY = src.ry + BREAKER_H + 3;
+          const barH = 12;
+          const lastWId = cWires[cWires.length - 1].w.id;
+          parts.push(`<g class="custom-wire-group custom-comb-group" data-custom-wire-id="${esc(lastWId)}" style="cursor:pointer;">`);
+          // Copper fork teeth into bottom terminals of feeder & each connected MCB
+          const drawTeeth = (pos, skipLastN) => {
+            const cols = Math.max(1, pos.item.width || 1);
+            for (let c = 0; c < cols; c++) {
+              if (skipLastN && cols >= 4 && c === cols - 1) continue; // skip Neutral pole on 4P RCD
+              const tx = pos.bx + (c + 0.5) * (pos.bw / cols);
+              parts.push(`<rect x="${tx - 3.2}" y="${src.ry + BREAKER_H - 6}" width="6.4" height="11" rx="1" fill="#d97706" stroke="#92400e" stroke-width="0.7"/>`);
+            }
+          };
+          drawTeeth(src, src.item.role === 'rcd');
+          cWires.forEach(({ dst }) => drawTeeth(dst, false));
+          // Insulated grey busbar body + highlight
+          parts.push(`<rect x="${minX - 2}" y="${barY}" width="${(maxX - minX) + 4}" height="${barH}" rx="2.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>`);
+          parts.push(`<line x1="${minX + 1}" y1="${barY + 2.2}" x2="${maxX - 1}" y2="${barY + 2.2}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"/>`);
+          parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.8}" text-anchor="middle" fill="#f8fafc" font-size="6.4" font-weight="800" font-family="monospace">COMB BUSBAR • פס גישור</text>`);
+          parts.push(`</g>`);
+        });
+
+        // 2. Render duct-routed multi-conductor cables respecting exact fromSide (top/bot) & toSide (top/bot)
         customWires.forEach((w, wi) => {
           const src = posByKey.get(w.fromKey);
           const dst = posByKey.get(w.toKey);
           if (!src || !dst) return;
+          if (w.style === 'comb' && w.kind !== 'control' && src.rIdx === dst.rIdx) return; // already rendered as Comb Busbar
           const conductors = getWireConductors(src, dst, w.kind);
           const isCtrl = w.kind === 'control';
           const sameRow = src.rIdx === dst.rIdx;
           const laneStep = (wi % 4) * 5.2;
+          const fSide = w.fromSide === 'bot' ? 'bot' : 'top';
+          const tSide = w.toSide === 'top' ? 'top' : 'bot';
 
           parts.push(`<g class="custom-wire-group" data-custom-wire-id="${esc(w.id)}" style="cursor:pointer;">`);
           conductors.forEach((cond, ci) => {
             const cCount = conductors.length;
             const srcX = src.bx + ((ci + 0.5) * (src.bw / Math.max(1, cCount)));
             const dstX = dst.bx + ((ci + 0.5) * (dst.bw / Math.max(1, cCount)));
-            // Israeli standard: MCB/RCD input at BOTTOM (ry + BREAKER_H - 6), output at TOP (ry + 6) for -Q0/-F0/-XD, or BOTTOM comb for RCD->MCB on same row
-            const isSameRowBus = sameRow && (src.item.role === 'rcd' || src.item.role === 'distblock') && (dst.item.role === 'mcb' || dst.item.role === 'rcbo');
-            const srcY = isCtrl ? (src.ry + 6) : (isSameRowBus ? (src.ry + BREAKER_H - 6) : (src.ry + 6));
-            const dstY = isCtrl ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
+            const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
+            const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
             const offset = ci * 3.0;
             let d = '';
 
             if (isCtrl) {
-              if (sameRow) {
-                const laneY = Math.max(src.rTopY + 5, src.ry - 14 - laneStep);
-                d = `M ${srcX} ${srcY} L ${srcX} ${laneY} L ${dstX} ${laneY} L ${dstX} ${dstY}`;
+              const laneS = fSide === 'top' ? Math.max(src.rTopY + 5, src.ry - 13 - laneStep) : (src.ry + BREAKER_H + 10 + laneStep);
+              const laneD = tSide === 'top' ? Math.max(dst.rTopY + 5, dst.ry - 13 - laneStep) : (dst.ry + BREAKER_H + 10 + laneStep);
+              if (sameRow && fSide === tSide) {
+                d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${dstX} ${laneS} L ${dstX} ${dstY}`;
               } else {
-                const laneS = Math.max(src.rTopY + 5, src.ry - 12 - laneStep);
-                const laneD = Math.max(dst.rTopY + 5, dst.ry - 12 - laneStep);
                 const ductX = railX0 + railW + 9 + (wi % 3) * 4;
                 d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
               }
-            } else if (isSameRowBus) {
-              const busY = src.ry + BREAKER_H + 8 + laneStep + offset;
-              d = `M ${srcX} ${srcY} L ${srcX} ${busY} L ${dstX} ${busY} L ${dstX} ${dstY}`;
+            } else if (sameRow && fSide === tSide) {
+              const laneY = fSide === 'top'
+                ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
+                : (src.ry + BREAKER_H + 8 + laneStep + offset);
+              d = `M ${srcX} ${srcY} L ${srcX} ${laneY} L ${dstX} ${laneY} L ${dstX} ${dstY}`;
             } else if (sameRow) {
-              const topY = Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset);
-              const midX = dstX > srcX ? (dst.bx - 4) : (dst.bx + dst.bw + 4);
-              const botY = dst.ry + BREAKER_H + 8 + laneStep + offset;
-              d = `M ${srcX} ${srcY} L ${srcX} ${topY} L ${midX} ${topY} L ${midX} ${botY} L ${dstX} ${botY} L ${dstX} ${dstY}`;
+              const laneS = fSide === 'top'
+                ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
+                : (src.ry + BREAKER_H + 8 + laneStep + offset);
+              const laneD = tSide === 'top'
+                ? Math.max(dst.rTopY + 4, dst.ry - 10 - laneStep - offset)
+                : (dst.ry + BREAKER_H + 8 + laneStep + offset);
+              const midX = dstX > srcX ? (dst.bx - 4 - offset * 0.5) : (dst.bx + dst.bw + 4 + offset * 0.5);
+              d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${midX} ${laneS} L ${midX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
             } else {
-              const topS = Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset);
-              const botD = dst.ry + BREAKER_H + 8 + laneStep + offset;
+              const laneS = fSide === 'top'
+                ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
+                : (src.ry + BREAKER_H + 8 + laneStep + offset);
+              const laneD = tSide === 'top'
+                ? Math.max(dst.rTopY + 4, dst.ry - 10 - laneStep - offset)
+                : (dst.ry + BREAKER_H + 8 + laneStep + offset);
               const ductX = Math.max(12, railX0 - 16 - (wi % 4) * 5 - offset);
-              d = `M ${srcX} ${srcY} L ${srcX} ${topS} L ${ductX} ${topS} L ${ductX} ${botD} L ${dstX} ${botD} L ${dstX} ${dstY}`;
+              d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
             }
 
             const strokeCol = isCtrl ? '#7c3aed' : (phColor[cond] || '#854d0e');
-            // Wide invisible hit target for easy click-to-delete in Wire Mode
             parts.push(`<path d="${d}" fill="none" stroke="transparent" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`);
             parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>`);
             parts.push(`<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${isCtrl ? 2.1 : 2.3}"${isCtrl ? ' stroke-dasharray="5,2.5"' : ''} stroke-linecap="round" stroke-linejoin="round"/>`);

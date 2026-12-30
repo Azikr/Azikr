@@ -1089,6 +1089,13 @@
       opacity: 0.32 !important;
       transition: opacity 0.15s ease;
     }
+    .wire-port-strip {
+      cursor: pointer;
+      transition: filter 0.12s ease;
+    }
+    .wire-port-strip:hover {
+      filter: brightness(1.16);
+    }
     #wire-hud-bar {
       display: flex;
       align-items: center;
@@ -1862,16 +1869,20 @@
         </div>
       </div>
 
-      <!-- v216-v218: Smart Interactive & Manual Wiring Mode HUD Bar ("חיווט ידני מאפס") -->
+      <!-- v216-v219: Example 7 — Manual Top/Bottom Wiring (▲/▼) + Duct Wires vs Comb Busbar (פס גישור) -->
       <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט ידני">
         <div class="flex items-center gap-2 flex-wrap">
           <span id="wire-hud-badge" class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט ידני</span>
-          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על מפסק ראשי (-Q0) או רכיב מקור ← ואז על הרכיב שתרצה לחבר אליו</span>
+          <div class="flex items-center gap-1">
+            <button id="btn-wire-style-cable" type="button" class="sim-hud-btn is-active" title="חיווט מוליכים צבעוניים בתעלה (עליון/תחתון)">🔌 חוטים בתעלה</button>
+            <button id="btn-wire-style-comb" type="button" class="sim-hud-btn" title="פס גישור תקני למטה (Comb Busbar) בין פחת למא&quot;זים באותה שורה">⚡ פס גישור ▼</button>
+          </div>
+          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">לחץ על ▲ (למעלה) או ▼ (למטה) של -Q0 כדי להתחיל</span>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button id="btn-wire-undo" type="button" class="hidden sim-hud-btn" title="בטל את החיבור האחרון">↩ בטל חוט</button>
           <button id="btn-wire-clear-all" type="button" class="hidden sim-hud-btn" title="נקה את כל החוטים והתחל לוח נקי מאפס">🧹 נקה חוטים</button>
-          <button id="btn-wire-toggle-auto" type="button" class="sim-hud-btn" title="מעבר בין חיווט ידני מאפס לחיווט אוטומטי">⚡ חיווט אוטומטי</button>
+          <button id="btn-wire-toggle-auto" type="button" class="sim-hud-btn" title="מעבר בין חיווט ידני מאפס לחיווט אוטומטי">⚡ חזור לחיווט אוטומטי</button>
           <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה בחירה</button>
           <button id="btn-wire-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ סיום חיווט</button>
         </div>
