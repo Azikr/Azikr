@@ -2726,7 +2726,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`</g>`);
       }
     } else if (manualWiring) {
-      // v218: Manual Wiring Mode — Incoming supply to -Q0 + user-created customWires routed neatly in ducts
+      // v218-v220: Manual Wiring Mode — Incoming supply to -Q0 + user-created customWires routed neatly in ducts
       const mainPos = posByKey.get('main');
       if (mainPos) {
         const is3PMain = m.systemType === '3P';
@@ -2736,11 +2736,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         inPhases.forEach((ph, pi) => {
           const px = mainPos.bx + ((pi + 0.5) * (mainPos.bw / inPhases.length));
           const botY = mainPos.ry + BREAKER_H - 6;
-          parts.push(`<path d="M ${px} ${botY + 24} L ${px} ${botY}" fill="none" stroke="${phColMap[ph]}" stroke-width="3.0" stroke-linecap="round"/>`);
-          parts.push(`<circle cx="${px}" cy="${botY}" r="2.6" fill="${phColMap[ph]}" stroke="#ffffff" stroke-width="0.7"/>`);
+          parts.push(`<path d="M ${px} ${botY + 18} L ${px} ${botY}" fill="none" stroke="${phColMap[ph]}" stroke-width="2.8" stroke-linecap="round"/>`);
+          parts.push(`<circle cx="${px}" cy="${botY}" r="2.4" fill="${phColMap[ph]}" stroke="#ffffff" stroke-width="0.7"/>`);
         });
-        parts.push(`<rect x="${mainPos.bx + mainPos.bw / 2 - 26}" y="${mainPos.ry + BREAKER_H + 17}" width="52" height="11" rx="3" fill="#0f172a" stroke="#ffffff" stroke-width="0.6"/>`);
-        parts.push(`<text x="${mainPos.bx + mainPos.bw / 2}" y="${mainPos.ry + BREAKER_H + 25}" text-anchor="middle" fill="#f8fafc" font-size="6.2" font-weight="800">הזנה נכנסת</text>`);
+        parts.push(`<rect x="${mainPos.bx + mainPos.bw / 2 - 24}" y="${mainPos.ry + BREAKER_H + 11}" width="48" height="9.5" rx="2.5" fill="#0f172a" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<text x="${mainPos.bx + mainPos.bw / 2}" y="${mainPos.ry + BREAKER_H + 18}" text-anchor="middle" fill="#f8fafc" font-size="5.8" font-weight="800">הזנה נכנסת</text>`);
         parts.push(`</g>`);
       }
 
@@ -2763,6 +2763,20 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             return dstIt.width === 2 ? [ph, 'N'] : [ph];
           }
           return is3PSys ? ['L1', 'L2', 'L3'] : ['L1'];
+        };
+
+        // Map L1/L2/L3/N to the exact physical pole screw on multi-pole devices (never collapse all phases to middle pole!)
+        const getPoleTerminalX = (pos, cond, ci, cCount) => {
+          const wMods = Math.max(1, pos.item.width || 1);
+          if (wMods >= 3 && (cond === 'L1' || cond === 'L2' || cond === 'L3' || cond === 'N')) {
+            const pIdx = cond === 'L1' ? 0 : (cond === 'L2' ? 1 : (cond === 'L3' ? 2 : Math.min(3, wMods - 1)));
+            return pos.bx + ((pIdx + 0.5) * (pos.bw / wMods));
+          }
+          if (wMods === 2 && (cond === 'N' || cond === 'L1' || cond === 'L2' || cond === 'L3')) {
+            const pIdx = cond === 'N' ? 1 : 0;
+            return pos.bx + ((pIdx + 0.5) * (pos.bw / 2));
+          }
+          return pos.bx + ((ci + 0.5) * (pos.bw / Math.max(1, cCount)));
         };
 
         parts.push(`<g class="manual-custom-wires-layer" filter="url(#wireShadow)">`);
@@ -2788,18 +2802,16 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const barH = 12;
           const lastWId = cWires[cWires.length - 1].w.id;
           parts.push(`<g class="custom-wire-group custom-comb-group" data-custom-wire-id="${esc(lastWId)}" style="cursor:pointer;">`);
-          // Copper fork teeth into bottom terminals of feeder & each connected MCB
           const drawTeeth = (pos, skipLastN) => {
             const cols = Math.max(1, pos.item.width || 1);
             for (let c = 0; c < cols; c++) {
-              if (skipLastN && cols >= 4 && c === cols - 1) continue; // skip Neutral pole on 4P RCD
+              if (skipLastN && cols >= 4 && c === cols - 1) continue;
               const tx = pos.bx + (c + 0.5) * (pos.bw / cols);
               parts.push(`<rect x="${tx - 3.2}" y="${src.ry + BREAKER_H - 6}" width="6.4" height="11" rx="1" fill="#d97706" stroke="#92400e" stroke-width="0.7"/>`);
             }
           };
           drawTeeth(src, src.item.role === 'rcd');
           cWires.forEach(({ dst }) => drawTeeth(dst, false));
-          // Insulated grey busbar body + highlight
           parts.push(`<rect x="${minX - 2}" y="${barY}" width="${(maxX - minX) + 4}" height="${barH}" rx="2.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>`);
           parts.push(`<line x1="${minX + 1}" y1="${barY + 2.2}" x2="${maxX - 1}" y2="${barY + 2.2}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"/>`);
           parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.8}" text-anchor="middle" fill="#f8fafc" font-size="6.4" font-weight="800" font-family="monospace">COMB BUSBAR • פס גישור</text>`);
@@ -2811,19 +2823,19 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           const src = posByKey.get(w.fromKey);
           const dst = posByKey.get(w.toKey);
           if (!src || !dst) return;
-          if (w.style === 'comb' && w.kind !== 'control' && src.rIdx === dst.rIdx) return; // already rendered as Comb Busbar
+          if (w.style === 'comb' && w.kind !== 'control' && src.rIdx === dst.rIdx) return;
           const conductors = getWireConductors(src, dst, w.kind);
           const isCtrl = w.kind === 'control';
           const sameRow = src.rIdx === dst.rIdx;
-          const laneStep = (wi % 4) * 5.2;
+          const laneStep = (wi % 4) * 4.8;
           const fSide = w.fromSide === 'bot' ? 'bot' : 'top';
           const tSide = w.toSide === 'top' ? 'top' : 'bot';
 
           parts.push(`<g class="custom-wire-group" data-custom-wire-id="${esc(w.id)}" style="cursor:pointer;">`);
           conductors.forEach((cond, ci) => {
             const cCount = conductors.length;
-            const srcX = src.bx + ((ci + 0.5) * (src.bw / Math.max(1, cCount)));
-            const dstX = dst.bx + ((ci + 0.5) * (dst.bw / Math.max(1, cCount)));
+            const srcX = isCtrl ? (src.bx + src.bw - MOD_W * 0.5) : getPoleTerminalX(src, cond, ci, cCount);
+            const dstX = isCtrl ? (dst.bx + MOD_W * 0.5) : getPoleTerminalX(dst, cond, ci, cCount);
             const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
             const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
             const offset = ci * 3.0;
@@ -2843,29 +2855,21 @@ function generatePanelDinSVG(layout, analysis, forExport) {
                 ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
                 : (src.ry + BREAKER_H + 8 + laneStep + offset);
               d = `M ${srcX} ${srcY} L ${srcX} ${laneY} L ${dstX} ${laneY} L ${dstX} ${dstY}`;
-            } else if (sameRow) {
-              const laneS = fSide === 'top'
-                ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
-                : (src.ry + BREAKER_H + 8 + laneStep + offset);
-              const laneD = tSide === 'top'
-                ? Math.max(dst.rTopY + 4, dst.ry - 10 - laneStep - offset)
-                : (dst.ry + BREAKER_H + 8 + laneStep + offset);
-              const midX = dstX > srcX ? (dst.bx - 4 - offset * 0.5) : (dst.bx + dst.bw + 4 + offset * 0.5);
-              d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${midX} ${laneS} L ${midX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
             } else {
+              // Both same-row top<->bot AND cross-row route cleanly via the left vertical trunking duct (NEVER cutting between adjacent breakers!)
               const laneS = fSide === 'top'
                 ? Math.max(src.rTopY + 4, src.ry - 10 - laneStep - offset)
                 : (src.ry + BREAKER_H + 8 + laneStep + offset);
               const laneD = tSide === 'top'
                 ? Math.max(dst.rTopY + 4, dst.ry - 10 - laneStep - offset)
                 : (dst.ry + BREAKER_H + 8 + laneStep + offset);
-              const ductX = Math.max(12, railX0 - 16 - (wi % 4) * 5 - offset);
+              const ductX = Math.max(12, railX0 - 14 - (wi % 4) * 4.5 - offset);
               d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
             }
 
             const strokeCol = isCtrl ? '#7c3aed' : (phColor[cond] || '#854d0e');
             parts.push(`<path d="${d}" fill="none" stroke="transparent" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`);
-            parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>`);
+            parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>`);
             parts.push(`<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${isCtrl ? 2.1 : 2.3}"${isCtrl ? ' stroke-dasharray="5,2.5"' : ''} stroke-linecap="round" stroke-linejoin="round"/>`);
             parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.3" fill="${strokeCol}" stroke="#ffffff" stroke-width="0.6"/>`);
             parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.3" fill="${strokeCol}" stroke="#ffffff" stroke-width="0.6"/>`);
