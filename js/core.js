@@ -1601,12 +1601,10 @@ function renderAll() {
       const kind = el.getAttribute('data-kind');
       const id = el.getAttribute('data-id') || null;
       const dinKey = el.getAttribute('data-din-key') || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : `c:${id}`));
-      if (typeof handleWireModeClick === 'function' && handleWireModeClick(kind, id, dinKey)) return;
       if (typeof handleSimulationClick === 'function' && handleSimulationClick(kind, id, dinKey)) return;
       selectEntity(kind, id, true);
     });
   });
-  if (typeof applyWireModeHighlights === 'function') applyWireModeHighlights('#svg-host');
   svgHost.querySelectorAll('[data-goto-sheet]').forEach(el => {
     el.addEventListener('click', (e) => {
       if (isDraggingMoved) return;

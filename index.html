@@ -1054,35 +1054,6 @@
     .sim-trace-lit {
       filter: drop-shadow(0 0 7px rgba(6, 182, 212, 0.9)) !important;
     }
-    .wire-src-selected {
-      filter: drop-shadow(0 0 9px rgba(124, 58, 237, 1)) !important;
-    }
-    .wire-target-valid {
-      filter: drop-shadow(0 0 7px rgba(16, 185, 129, 0.92)) !important;
-    }
-    .wire-target-dim {
-      opacity: 0.32 !important;
-      transition: opacity 0.15s ease;
-    }
-    .wire-port-strip {
-      cursor: pointer;
-      transition: filter 0.12s ease;
-    }
-    .wire-port-strip:hover {
-      filter: brightness(1.16);
-    }
-    #wire-hud-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px 8px;
-      flex-wrap: wrap;
-      padding: 4px 10px;
-      background: linear-gradient(90deg, rgba(124, 58, 237, 0.14), rgba(59, 130, 246, 0.10));
-      border-bottom: 1px solid rgba(124, 58, 237, 0.45);
-      font-size: 11px;
-    }
-    #wire-hud-bar.hidden { display: none !important; }
 
     .tab-lbl-short { display: none; }
     :root { --raz-gold: #d97706; }
@@ -1566,10 +1537,6 @@
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span>סימולציה ומעקב זרם</span>
           </button>
-          <button id="btn-sld-wire-mode" type="button" title="חיבור אינטראקטיבי: בחר מקור ויעד כדי להגדיר מי מתחבר לאן" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/></svg>
-            <span>חבר רכיבים (מי לאן)</span>
-          </button>
           <button id="btn-sld-projects" type="button" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
             <span>תבניות / פרויקטים</span>
@@ -1615,10 +1582,6 @@
           <button id="btn-panel-simulate" type="button" title="הרמה/הורדה של מפסקים ומעקב זרימת זרם חיה על הלוח" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span>סימולציה ומעקב זרם</span>
-          </button>
-          <button id="btn-panel-wire-mode" type="button" title="חיבור אינטראקטיבי: בחר מקור ויעד כדי להגדיר מי מתחבר לאן" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
-            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9"/></svg>
-            <span>חבר רכיבים (מי לאן)</span>
           </button>
           <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
@@ -1821,25 +1784,6 @@
           <button id="btn-sim-trip-rcd" type="button" class="sim-hud-btn">🧪 הקפץ פחת</button>
           <button id="btn-sim-fullload" type="button" class="sim-hud-btn">ביקוש RDF</button>
           <button id="btn-sim-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ צא</button>
-        </div>
-      </div>
-
-      <!-- v216-v219: Example 7 — Manual Top/Bottom Wiring (▲/▼) + Duct Wires vs Comb Busbar (פס גישור) -->
-      <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט ידני">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="wire-hud-badge" class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט ידני</span>
-          <div class="flex items-center gap-1">
-            <button id="btn-wire-style-cable" type="button" class="sim-hud-btn is-active" title="חיווט מוליכים צבעוניים בתעלה (עליון/תחתון)">🔌 חוטים בתעלה</button>
-            <button id="btn-wire-style-comb" type="button" class="sim-hud-btn" title="פס גישור תקני למטה (Comb Busbar) בין פחת למא&quot;זים באותה שורה">⚡ פס גישור ▼</button>
-          </div>
-          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">לחץ על ▲ (למעלה) או ▼ (למטה) של -Q0 כדי להתחיל</span>
-        </div>
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <button id="btn-wire-undo" type="button" class="hidden sim-hud-btn" title="בטל את החיבור האחרון">↩ בטל חוט</button>
-          <button id="btn-wire-clear-all" type="button" class="hidden sim-hud-btn" title="נקה את כל החוטים והתחל לוח נקי מאפס">🧹 נקה חוטים</button>
-          <button id="btn-wire-toggle-auto" type="button" class="sim-hud-btn" title="מעבר בין חיווט ידני מאפס לחיווט אוטומטי">⚡ חזור לחיווט אוטומטי</button>
-          <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה בחירה</button>
-          <button id="btn-wire-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ סיום חיווט</button>
         </div>
       </div>
 
@@ -2883,6 +2827,7 @@
   <script src="js/boq.js"></script>
   <script src="js/ev.js"></script>
   <script src="js/sld.js"></script>
+  <script src="js/wiring.js"></script>
   <script src="js/panel.js"></script>
   <script src="js/table.js"></script>
   <script src="js/inspector.js"></script>

@@ -1,6 +1,6 @@
 // ===================================================================================
-// v218 — Manual Clean-Board Wiring ("חיווט ידני מאפס"), Live Electrical Panel
-// Simulation, Physical 3D DIN Lever Flip & Animated Current Flow Tracing
+// v225 — Live Electrical Panel Simulation, Physical 3D DIN Lever Flip
+// & Real-Wire Animated Current Flow Tracing (built on top of js/wiring.js)
 // ===================================================================================
 
 const simState = {
@@ -15,28 +15,12 @@ const simState = {
   tracedKey: null
 };
 
-const wireMode = {
-  active: false,
-  first: null, // { kind, id, dinKey, side: 'top'|'bot', label }
-  style: 'wire' // 'wire' | 'comb'
-};
-
 // -----------------------------------------------------------------------------------
-// 1. Helpers & Manual Wiring Graph Engine
+// 1. Helpers & Electrical Continuity Engine
 // -----------------------------------------------------------------------------------
-
-function isManualWiringActive() {
-  return Boolean(state && state.meta && state.meta.manualWiring);
-}
-
-function getCustomWires() {
-  if (!state) return [];
-  if (!Array.isArray(state.customWires)) state.customWires = [];
-  return state.customWires;
-}
 
 function hasMainRcdEnabled() {
-  return Boolean(state && state.meta && state.meta.mainRcd && state.meta.mainRcd.enabled);
+  return Boolean(state && state.meta && (state.meta.hasMainRcd || (state.meta.mainRcd && state.meta.mainRcd.enabled)));
 }
 
 function getAllControlModulesSafe() {
@@ -53,121 +37,23 @@ function isNodeOwnSwitchOn(dinKey) {
   return true;
 }
 
-// BFS over user-drawn customWires starting strictly from -Q0 ('main')
-function computeManualGraphState() {
-  const wires = getCustomWires();
-  const powerTargets = new Set();
-  wires.forEach(w => { if (w.kind !== 'control') powerTargets.add(w.toKey); });
-
-  const outEdges = new Map(); // fromKey -> [toKey] (all continuity edges)
-  const ctrlGates = new Map(); // targetKey -> [cmKey] (parallel control gates when target already has its own power feed)
-  wires.forEach(w => {
-    if (w.kind === 'control' && powerTargets.has(w.toKey)) {
-      // Target already has a power feed -> this control wire acts as an interlocking gate
-      if (!ctrlGates.has(w.toKey)) ctrlGates.set(w.toKey, []);
-      ctrlGates.get(w.toKey).push(w.fromKey);
-    } else {
-      // Direct power feed OR series contactor/relay chain (-Q0 -> -KM1 -> -Q1 / -KM1 -> -KA1)
-      if (!outEdges.has(w.fromKey)) outEdges.set(w.fromKey, []);
-      outEdges.get(w.fromKey).push(w.toKey);
-    }
-  });
-
-  // 1. Structural reachability from 'main' (ignoring breaker ON/OFF)
-  const wiredNodes = new Set(['main']);
-  const parentOf = new Map();
-  const q1 = ['main'];
-  while (q1.length > 0) {
-    const cur = q1.shift();
-    (outEdges.get(cur) || []).forEach(nxt => {
-      if (!wiredNodes.has(nxt)) {
-        wiredNodes.add(nxt);
-        parentOf.set(nxt, cur);
-        q1.push(nxt);
-      }
-    });
-  }
-  // Also mark parallel-gate control targets as wired if their source is wired
-  wires.forEach(w => {
-    if (wiredNodes.has(w.fromKey)) wiredNodes.add(w.toKey);
-  });
-
-  // 2. Live voltage propagation (respecting every breaker/contactor/relay switch)
-  const hasUpstreamVoltage = new Set(['main']);
-  const energizedNodes = new Set();
-  const canPassThrough = (k) => {
-    if (!isNodeOwnSwitchOn(k)) return false;
-    const gates = ctrlGates.get(k) || [];
-    for (const cmKey of gates) {
-      if (!isNodeOwnSwitchOn(cmKey)) return false;
-    }
-    return true;
-  };
-
-  if (canPassThrough('main')) {
-    energizedNodes.add('main');
-    const q2 = ['main'];
-    while (q2.length > 0) {
-      const cur = q2.shift();
-      (outEdges.get(cur) || []).forEach(nxt => {
-        hasUpstreamVoltage.add(nxt);
-        if (!energizedNodes.has(nxt) && canPassThrough(nxt)) {
-          energizedNodes.add(nxt);
-          q2.push(nxt);
-        }
-      });
-    }
-  }
-
-  return { wiredNodes, parentOf, hasUpstreamVoltage, energizedNodes, ctrlFor: ctrlGates };
-}
-
-function getManualChainToMain(targetKey, mg) {
-  const chain = [];
-  const seen = new Set();
-  let cur = targetKey;
-  while (cur && !seen.has(cur)) {
-    seen.add(cur);
-    chain.unshift(cur);
-    if (cur === 'main') break;
-    cur = mg.parentOf.get(cur) || null;
-  }
-  return chain;
-}
-
-// -----------------------------------------------------------------------------------
-// 2. Electrical Continuity & Live Current Engine (Auto + Manual)
-// -----------------------------------------------------------------------------------
-
 function isSimMainEnergized() {
   return Boolean(simState.mainOn);
 }
 
 function isSimMainRcdEnergized() {
-  if (isManualWiringActive()) {
-    const mg = computeManualGraphState();
-    return mg.energizedNodes.has('main-rcd');
-  }
   if (!simState.mainOn) return false;
   if (!hasMainRcdEnabled()) return true;
   return !simState.mainRcdOff;
 }
 
 function isSimRcdEnergized(rcdId) {
-  if (isManualWiringActive()) {
-    const mg = computeManualGraphState();
-    return mg.energizedNodes.has(`rcd:${rcdId}`);
-  }
   if (!isSimMainRcdEnergized()) return false;
   if (!rcdId || rcdId === 'none') return true;
   return !simState.rcdOff[rcdId];
 }
 
 function isSimCtrlEnergized(cmId, visited) {
-  if (isManualWiringActive()) {
-    const mg = computeManualGraphState();
-    return mg.energizedNodes.has(`cm:${cmId}`);
-  }
   if (!isSimMainRcdEnergized()) return false;
   if (!cmId) return true;
   if (simState.ctrlOff[cmId]) return false;
@@ -188,10 +74,6 @@ function getControllingModulesForTarget(targetKey) {
 
 function isSimCircuitEnergized(circ) {
   if (!circ) return false;
-  if (isManualWiringActive()) {
-    const mg = computeManualGraphState();
-    return mg.energizedNodes.has(`c:${circ.id}`);
-  }
   if (!isSimMainRcdEnergized()) return false;
   if (circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none') {
     if (simState.rcdOff[circ.rcdGroupId]) return false;
@@ -203,22 +85,35 @@ function isSimCircuitEnergized(circ) {
   return !simState.circOff[circ.id];
 }
 
+function isSimNodeEnergized(dinKey) {
+  if (!dinKey) return false;
+  if (dinKey === 'main') return isSimMainEnergized();
+  if (dinKey === 'main-rcd') return isSimMainRcdEnergized();
+  if (dinKey.startsWith('db:')) return isSimMainRcdEnergized();
+  if (dinKey.startsWith('rcd:')) return isSimRcdEnergized(dinKey.slice(4));
+  if (dinKey.startsWith('cm:')) return isSimCtrlEnergized(dinKey.slice(3));
+  if (dinKey.startsWith('c:')) {
+    const c = (state.circuits || []).find(x => x.id === dinKey.slice(2));
+    return isSimCircuitEnergized(c);
+  }
+  return isSimMainEnergized();
+}
+
+function hasAnyLiveChildUnderFeeder(feederKey) {
+  if (!feederKey || !isSimNodeEnergized(feederKey)) return false;
+  const circuits = state.circuits || [];
+  if (feederKey.startsWith('rcd:')) {
+    const rcdId = feederKey.slice(4);
+    return circuits.some(c => c.device !== 'RCBO' && c.rcdGroupId === rcdId && isSimCircuitEnergized(c));
+  }
+  if (feederKey === 'main-rcd' || feederKey === 'main' || feederKey.startsWith('db:')) {
+    return circuits.some(c => isSimCircuitEnergized(c));
+  }
+  return false;
+}
+
 function getCircuitDisconnectReason(circ) {
   if (!circ) return '';
-  if (isManualWiringActive()) {
-    const mg = computeManualGraphState();
-    const key = `c:${circ.id}`;
-    if (!mg.wiredNodes.has(key)) return 'לא מחווט ללוח';
-    const chain = getManualChainToMain(key, mg);
-    for (const k of chain) {
-      if (!isNodeOwnSwitchOn(k)) return describeNodeByKey('', '', k);
-      const ctrls = mg.ctrlFor.get(k) || [];
-      for (const cmK of ctrls) {
-        if (!isNodeOwnSwitchOn(cmK)) return describeNodeByKey('', '', cmK);
-      }
-    }
-    return '';
-  }
   if (!simState.mainOn) return '-Q0 (מפסק ראשי)';
   if (hasMainRcdEnabled() && simState.mainRcdOff) return '-F0 (פחת ראשי)';
   if (circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none' && simState.rcdOff[circ.rcdGroupId]) {
@@ -250,17 +145,9 @@ function getRcdLiveAmps(rcdId) {
   if (!isSimRcdEnergized(rcdId)) return 0;
   const is3P = state.meta.systemType === '3P';
   const ph = { L1: 0, L2: 0, L3: 0 };
-  const manual = isManualWiringActive();
-  const mg = manual ? computeManualGraphState() : null;
-  const rcdKey = `rcd:${rcdId}`;
 
   (state.circuits || []).forEach(c => {
-    if (manual) {
-      const chain = getManualChainToMain(`c:${c.id}`, mg);
-      if (!chain.includes(rcdKey)) return;
-    } else {
-      if (c.device === 'RCBO' || c.rcdGroupId !== rcdId) return;
-    }
+    if (c.device === 'RCBO' || c.rcdGroupId !== rcdId) return;
     const a = getCircuitLiveAmps(c);
     if (a <= 0) return;
     if (c.poles === '3P' || c.poles === '4P' || c.phase === '3~') {
@@ -313,10 +200,6 @@ function computeSimulationMetrics() {
   };
 }
 
-// -----------------------------------------------------------------------------------
-// 3. Manual Clean-Board Wiring + Auto Re-Assign Mode ("חיווט ידני מאפס")
-// -----------------------------------------------------------------------------------
-
 function describeNodeByKey(kind, id, dinKey) {
   if (dinKey === 'main' || (kind === 'panel' && !dinKey)) return '-Q0 (מפסק ראשי)';
   if (dinKey === 'main-rcd') return '-F0 (פחת ראשי)';
@@ -344,487 +227,12 @@ function describeNodeByKey(kind, id, dinKey) {
   return dinKey || id || kind;
 }
 
-function isWireSelectableNode(dinKey) {
-  if (!dinKey) return false;
-  if (dinKey === 'main' || dinKey === 'main-rcd') return true;
-  if (dinKey.startsWith('rcd:') || dinKey.startsWith('c:') || dinKey.startsWith('cm:') || dinKey.startsWith('db:')) return true;
-  return false;
-}
-
-function hasCustomWireCycle(fromKey, toKey) {
-  if (fromKey === toKey) return true;
-  const wires = getCustomWires();
-  const visited = new Set([fromKey]);
-  const stack = [toKey];
-  while (stack.length > 0) {
-    const cur = stack.pop();
-    if (cur === fromKey) return true;
-    if (visited.has(cur)) continue;
-    visited.add(cur);
-    wires.forEach(w => {
-      if (w.fromKey === cur) stack.push(w.toKey);
-    });
-  }
-  return false;
-}
-
-function canManualWireFromTo(fromKey, toKey) {
-  if (!fromKey || !toKey || fromKey === toKey) return false;
-  if (toKey === 'main') return false; // Nothing feeds -Q0 from inside the board
-  if (hasCustomWireCycle(fromKey, toKey)) return false;
-
-  // Control module can wire to any circuit or another control module
-  if (fromKey.startsWith('cm:')) {
-    return toKey.startsWith('c:') || toKey.startsWith('cm:');
-  }
-
-  // Circuits (-Q#) are final outgoing loads (they don't feed other breakers)
-  if (fromKey.startsWith('c:')) return false;
-
-  // Power feeders: main (-Q0), main-rcd (-F0), distblock (-XD), group rcd (-F1..)
-  if (fromKey === 'main') {
-    return toKey === 'main-rcd' || toKey.startsWith('db:') || toKey.startsWith('rcd:') || toKey.startsWith('c:') || toKey.startsWith('cm:');
-  }
-  if (fromKey === 'main-rcd') {
-    return toKey.startsWith('db:') || toKey.startsWith('rcd:') || toKey.startsWith('c:') || toKey.startsWith('cm:');
-  }
-  if (fromKey.startsWith('db:')) {
-    return toKey.startsWith('rcd:') || toKey.startsWith('c:') || toKey.startsWith('cm:');
-  }
-  if (fromKey.startsWith('rcd:')) {
-    if (toKey.startsWith('c:')) {
-      const c = (state.circuits || []).find(x => x.id === toKey.slice(2));
-      const rcd = (state.rcdGroups || []).find(x => x.id === fromKey.slice(4));
-      if (!c || !rcd) return false;
-      if (c.device === 'RCBO') return false;
-      const is3PCirc = c.poles === '3P' || c.poles === '4P' || c.phase === '3~';
-      const is2PRcd = rcd.poles === '2P' || rcd.poles === 2;
-      if (is3PCirc && is2PRcd) return false;
-      return true;
-    }
-    return toKey.startsWith('db:') || toKey.startsWith('cm:');
-  }
-  return false;
-}
-
-function setManualWiringMode(enable, clearExisting) {
-  const next = Boolean(enable);
-  if (typeof commitChange === 'function') {
-    commitChange(() => {
-      state.meta.manualWiring = next;
-      if (clearExisting || !Array.isArray(state.customWires)) {
-        state.customWires = [];
-      }
-    });
-  } else {
-    state.meta.manualWiring = next;
-    if (clearExisting || !Array.isArray(state.customWires)) state.customWires = [];
-  }
-  wireMode.first = null;
-  syncWireModeUI();
-  if (simState.active) syncSimulationUI();
-}
-
-function setWireMode(on) {
-  const next = Boolean(on);
-  if (next && simState.active) {
-    simState.active = false;
-    simState.pickingTrace = false;
-    simState.tracedKey = null;
-    document.documentElement.classList.remove('sim-mode');
-    syncSimulationUI();
-  }
-  wireMode.active = next;
-  wireMode.first = null;
-  document.documentElement.classList.toggle('wire-mode', wireMode.active);
-
-  if (wireMode.active) {
-    if (typeof closeInspector === 'function') closeInspector();
-    // Entering Wire Mode activates Clean-Board Manual Wiring automatically!
-    if (!isManualWiringActive()) {
-      setManualWiringMode(true, false);
-      showToast('🔌 מצב חיווט ידני מאפס — הלוח נקי מחוטים! התחל בלחיצה על -Q0 ואז על הרכיב הבא');
-    } else {
-      showToast('🔌 מצב חיווט ידני פעיל — לחץ על מקור (כגון -Q0 / -XD1 / -F1) ואז על רכיב ירוק לחיבור');
-    }
-  } else {
-    showToast('מצב חיווט נסגר — החיווט שלך נשמר ופעיל גם בסימולציה!');
-  }
-  syncWireModeUI();
-}
-
-function toggleWireMode() {
-  setWireMode(!wireMode.active);
-}
-
-function undoLastCustomWire() {
-  const wires = getCustomWires();
-  if (wires.length === 0) return;
-  if (typeof commitChange === 'function') {
-    commitChange(() => { state.customWires.pop(); });
-  } else {
-    state.customWires.pop();
-  }
-  showToast('↩ החיבור האחרון בוטל');
-  syncWireModeUI();
-}
-
-function clearAllCustomWires() {
-  if (typeof commitChange === 'function') {
-    commitChange(() => {
-      state.meta.manualWiring = true;
-      state.customWires = [];
-    });
-  } else {
-    state.meta.manualWiring = true;
-    state.customWires = [];
-  }
-  wireMode.first = null;
-  showToast('🧹 כל החוטים נוקו — הלוח מוכן לחיווט מחדש מ--Q0');
-  syncWireModeUI();
-}
-
-function handleCustomWireClick(wireId) {
-  if (!wireMode.active || !isManualWiringActive()) return;
-  const wires = getCustomWires();
-  const idx = wires.findIndex(w => w.id === wireId);
-  if (idx < 0) return;
-  const w = wires[idx];
-  if (typeof commitChange === 'function') {
-    commitChange(() => { state.customWires.splice(idx, 1); });
-  } else {
-    state.customWires.splice(idx, 1);
-  }
-  showToast(`🗑 החוט ${describeNodeByKey('', '', w.fromKey)} → ${describeNodeByKey('', '', w.toKey)} הוסר`);
-  syncWireModeUI();
-}
-
-function setWireStyle(nextStyle) {
-  wireMode.style = nextStyle === 'comb' ? 'comb' : 'wire';
-  if (wireMode.style === 'comb' && wireMode.first) {
-    wireMode.first.side = 'bot';
-  }
-  showToast(wireMode.style === 'comb'
-    ? '⚡ מצב פס גישור (Comb ▼) — לחץ ▼ של הפחת ואז ▼ של המא״זים באותה שורה'
-    : '🔌 מצב חוטים בתעלה — לחץ ▲ (למעלה) או ▼ (למטה) בכל רכיב');
-  syncWireModeUI();
-}
-
-function renderWireModeHud() {
-  const hud = document.getElementById('wire-hud-bar');
-  if (!hud) return;
-  if (!wireMode.active) {
-    hud.classList.add('hidden');
-    return;
-  }
-  hud.classList.remove('hidden');
-  const manual = isManualWiringActive();
-  const wires = getCustomWires();
-  const badgeEl = document.getElementById('wire-hud-badge');
-  const msgEl = document.getElementById('wire-hud-msg');
-  const undoBtn = document.getElementById('btn-wire-undo');
-  const clearBtn = document.getElementById('btn-wire-clear-all');
-  const toggleAutoBtn = document.getElementById('btn-wire-toggle-auto');
-  const cancelBtn = document.getElementById('btn-wire-cancel-src');
-  const cableBtn = document.getElementById('btn-wire-style-cable');
-  const combBtn = document.getElementById('btn-wire-style-comb');
-
-  if (badgeEl) {
-    badgeEl.textContent = manual ? `🔌 חיווט ידני (${wires.length})` : '⚡ חיווט אוטומטי';
-    badgeEl.style.background = manual ? '#7c3aed' : '#0284c7';
-  }
-  if (cableBtn) {
-    cableBtn.classList.toggle('hidden', !manual);
-    cableBtn.classList.toggle('is-active', wireMode.style === 'wire');
-  }
-  if (combBtn) {
-    combBtn.classList.toggle('hidden', !manual);
-    combBtn.classList.toggle('is-active', wireMode.style === 'comb');
-  }
-  if (undoBtn) undoBtn.classList.toggle('hidden', !manual || wires.length === 0);
-  if (clearBtn) clearBtn.classList.toggle('hidden', !manual || wires.length === 0);
-  if (toggleAutoBtn) {
-    toggleAutoBtn.textContent = manual ? '⚡ חזור לחיווט אוטומטי' : '🧹 חיווט ידני מאפס';
-  }
-  if (cancelBtn) cancelBtn.classList.toggle('hidden', !wireMode.first);
-
-  if (msgEl) {
-    if (!manual) {
-      msgEl.textContent = 'מצב אוטומטי — לחץ "🧹 חיווט ידני מאפס" כדי לנקות חוטים ולחווט בעצמך מ--Q0';
-    } else if (wireMode.first) {
-      const sHeb = wireMode.first.side === 'top' ? '▲ למעלה' : '▼ למטה';
-      const styleHeb = wireMode.style === 'comb' ? ' (פס גישור ▼)' : '';
-      msgEl.innerHTML = `מקור: <strong style="color:#6d28d9;">${wireMode.first.label} [${sHeb}]</strong>${styleHeb} ← לחץ על <strong>▲</strong> או <strong>▼</strong> ברכיב היעד`;
-    } else if (wires.length === 0) {
-      msgEl.innerHTML = 'שלב 1: לחץ על <strong>▲ למעלה</strong> או <strong>▼ למטה</strong> של <strong style="color:#6d28d9;">-Q0 (מפסק ראשי)</strong>';
-    } else {
-      msgEl.textContent = wireMode.style === 'comb'
-        ? 'מצב פס גישור: לחץ ▼ של הפחת ← ואז ▼ של המא״זים באותה שורה (לחיצה על פס מוחקת)'
-        : 'בחר ▲ (למעלה) או ▼ (למטה) ברכיב מקור ← ואז ▲ או ▼ ברכיב יעד (לחיצה על חוט מוחקת)';
-    }
-  }
-}
-
-function addWirePortStrips(groupEl, kind, id, effKey, wires) {
-  try {
-    const bb = groupEl.getBBox();
-    if (!bb || bb.width <= 0 || bb.height <= 0) return;
-    const ns = 'http://www.w3.org/2000/svg';
-    const isSrcMod = Boolean(wireMode.first && wireMode.first.dinKey === effKey);
-    const isValidTgt = Boolean(wireMode.first && !isSrcMod && canManualWireFromTo(wireMode.first.dinKey, effKey));
-    const isStartHint = !wireMode.first && wires.length === 0 && effKey === 'main';
-    const isCombMode = wireMode.style === 'comb';
-
-    ['top', 'bot'].forEach(side => {
-      const isPickedPort = isSrcMod && wireMode.first.side === side;
-      const stripH = 14;
-      const stripW = Math.max(24, bb.width - 6);
-      const sx = bb.x + (bb.width - stripW) / 2;
-      const sy = side === 'top' ? (bb.y + 1.5) : (bb.y + bb.height - stripH - 1.5);
-
-      let fill = '#0284c7';
-      if (isPickedPort) fill = '#7c3aed';
-      else if (isStartHint && side === 'top') fill = '#7c3aed';
-      else if (isCombMode && side === 'bot') fill = '#d97706';
-      else if (isValidTgt) fill = '#059669';
-      else if (wireMode.first && !isSrcMod && !isValidTgt) fill = '#64748b';
-
-      const pg = document.createElementNS(ns, 'g');
-      pg.setAttribute('class', 'wire-port-strip');
-      pg.setAttribute('data-port-key', effKey);
-      pg.setAttribute('data-port-side', side);
-
-      const rect = document.createElementNS(ns, 'rect');
-      rect.setAttribute('x', sx);
-      rect.setAttribute('y', sy);
-      rect.setAttribute('width', stripW);
-      rect.setAttribute('height', stripH);
-      rect.setAttribute('rx', '3');
-      rect.setAttribute('fill', fill);
-      rect.setAttribute('fill-opacity', isPickedPort || isValidTgt || (isCombMode && side === 'bot') ? '0.96' : '0.84');
-      rect.setAttribute('stroke', '#ffffff');
-      rect.setAttribute('stroke-width', isPickedPort ? '1.6' : '0.9');
-
-      const txt = document.createElementNS(ns, 'text');
-      txt.setAttribute('x', sx + stripW / 2);
-      txt.setAttribute('y', sy + 10.2);
-      txt.setAttribute('text-anchor', 'middle');
-      txt.setAttribute('font-size', stripW >= 54 ? '8.2' : '8.5');
-      txt.setAttribute('font-weight', '800');
-      txt.setAttribute('fill', '#ffffff');
-      if (stripW >= 58) {
-        txt.textContent = side === 'top'
-          ? (isPickedPort ? '▲ מקור' : '▲ למעלה')
-          : (isPickedPort ? '▼ מקור' : (isCombMode ? '▼ גישור' : '▼ למטה'));
-      } else {
-        txt.textContent = side === 'top' ? '▲' : '▼';
-      }
-
-      pg.appendChild(rect);
-      pg.appendChild(txt);
-      pg.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleWirePortClick(kind, id, effKey, side);
-      });
-      groupEl.appendChild(pg);
-    });
-  } catch (e) { /* ignore hidden SVG */ }
-}
-
-function applyWireModeHighlights(hostSelector) {
-  const svg = document.querySelector(`${hostSelector} svg`);
-  if (!svg) return;
-  svg.querySelectorAll('.wire-badge, .wire-port-strip').forEach(el => el.remove());
-  svg.querySelectorAll('.wire-src-selected, .wire-target-valid, .wire-target-dim').forEach(el => {
-    el.classList.remove('wire-src-selected', 'wire-target-valid', 'wire-target-dim');
-  });
-  if (!wireMode.active || !isManualWiringActive()) return;
-
-  const wires = getCustomWires();
-  const seenKeys = new Set();
-  const srcKey = wireMode.first ? wireMode.first.dinKey : null;
-
-  svg.querySelectorAll('.svg-clickable').forEach(el => {
-    const dk = el.getAttribute('data-din-key') || '';
-    const k = el.getAttribute('data-kind') || '';
-    const i = el.getAttribute('data-id') || '';
-    const effKey = dk || (k === 'panel' ? 'main' : (k === 'rcd' ? `rcd:${i}` : `c:${i}`));
-    const isFirstEl = !seenKeys.has(effKey);
-    seenKeys.add(effKey);
-
-    if (!isWireSelectableNode(effKey)) return;
-
-    if (srcKey) {
-      if (effKey === srcKey) el.classList.add('wire-src-selected');
-      else if (canManualWireFromTo(srcKey, effKey)) el.classList.add('wire-target-valid');
-      else el.classList.add('wire-target-dim');
-    } else if (wires.length === 0 && effKey === 'main') {
-      el.classList.add('wire-target-valid');
-    }
-
-    // Add interactive ▲ (top) and ▼ (bottom) terminal strips on the DIN breaker body (first element per key)
-    if (isFirstEl && hostSelector === '#panel-din-svg-host') {
-      addWirePortStrips(el, k, i, effKey, wires);
-    }
-  });
-}
-
-function syncWireModeUI() {
-  ['btn-sld-wire-mode', 'btn-panel-wire-mode'].forEach(id => {
-    const b = document.getElementById(id);
-    if (b) b.classList.toggle('is-active', wireMode.active);
-  });
-  renderWireModeHud();
-  applyWireModeHighlights('#svg-host');
-  applyWireModeHighlights('#panel-din-svg-host');
-}
-
-function handleWirePortClick(kind, id, dinKey, side) {
-  if (!wireMode.active) return false;
-  if (!isManualWiringActive()) setManualWiringMode(true, false);
-  const effKey = dinKey || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : `c:${id}`));
-  const label = describeNodeByKey(kind, id, effKey);
-  const chosenSide = (side === 'bot') ? 'bot' : 'top';
-  const sideHeb = chosenSide === 'top' ? '▲ למעלה' : '▼ למטה';
-
-  // Step 1: Select Source + Side (▲ or ▼)
-  if (!wireMode.first) {
-    if (!isWireSelectableNode(effKey)) {
-      showToast('⚠ בחר רכיב מקור לחיווט: מפסק ראשי (-Q0), פחת (-F0 / -F1..), בלוק חלוקה (-XD1) או פיקוד');
-      return true;
-    }
-    if (effKey.startsWith('c:')) {
-      showToast('ℹ מא״ז הוא צרכן קצה — בחר קודם את צד היציאה (▲/▼) של המזין (-Q0 / -F0 / -XD1 / -F1..) ואז את המא״ז');
-      return true;
-    }
-    wireMode.first = { kind, id, dinKey: effKey, side: chosenSide, label };
-    showToast(`🔌 מקור: ${label} [${sideHeb}] — כעת לחץ ▲ או ▼ ברכיב היעד`);
-    syncWireModeUI();
-    return true;
-  }
-
-  // Clicking same module: if same side -> clear; if opposite side -> switch side!
-  if (wireMode.first.dinKey === effKey) {
-    if (wireMode.first.side === chosenSide) {
-      wireMode.first = null;
-      showToast('בחירת המקור נוקתה');
-    } else {
-      wireMode.first.side = chosenSide;
-      showToast(`🔌 צד היציאה ב-${label} הוחלף ל-[${sideHeb}]`);
-    }
-    syncWireModeUI();
-    return true;
-  }
-
-  const fromKey = wireMode.first.dinKey;
-  const fromSide = wireMode.first.side;
-  const toKey = effKey;
-  const toSide = chosenSide;
-  const wires = getCustomWires();
-
-  // If exact wire already exists, toggle/remove it!
-  const existingIdx = wires.findIndex(w => w.fromKey === fromKey && w.toKey === toKey);
-  if (existingIdx >= 0) {
-    if (typeof commitChange === 'function') {
-      commitChange(() => { state.customWires.splice(existingIdx, 1); });
-    } else {
-      state.customWires.splice(existingIdx, 1);
-    }
-    showToast(`🗑 חיבור הוסר: ${wireMode.first.label} → ${label}`);
-    syncWireModeUI();
-    return true;
-  }
-
-  if (!canManualWireFromTo(fromKey, toKey)) {
-    if (fromKey.startsWith('rcd:') && toKey.startsWith('c:')) {
-      const c = (state.circuits || []).find(x => x.id === toKey.slice(2));
-      const rcd = (state.rcdGroups || []).find(x => x.id === fromKey.slice(4));
-      if (c && c.device === 'RCBO') {
-        showToast('⛔ RCBO כולל פחת פנימי — חבר אותו ישירות ל--Q0 / -XD1 ולא אחרי פחת קבוצה');
-        return true;
-      }
-      if (c && rcd && (c.poles === '3P' || c.poles === '4P') && (rcd.poles === '2P' || rcd.poles === 2)) {
-        showToast(`⛔ חסימת חוק החשמל: מעגל תלת-פאזי (${c.name}) לא יכול להתחבר לפחת 2P (${rcd.name})`);
-        return true;
-      }
-    }
-    if (isWireSelectableNode(toKey) && !toKey.startsWith('c:')) {
-      wireMode.first = { kind, id, dinKey: toKey, side: chosenSide, label };
-      showToast(`🔌 מקור הוחלף ל-${label} [${sideHeb}] — לחץ ▲ או ▼ ברכיב היעד`);
-      syncWireModeUI();
-      return true;
-    }
-    showToast(`⚠ לא ניתן לחבר ${wireMode.first.label} אל ${label}`);
-    return true;
-  }
-
-  const wireKind = fromKey.startsWith('cm:') ? 'control' : 'power';
-  if (wireKind === 'power') {
-    const existingFeed = wires.find(w => w.kind !== 'control' && w.toKey === toKey);
-    if (existingFeed) {
-      showToast(`⛔ הזנה כפולה! ${label} כבר מוזן מ-${describeNodeByKey('', '', existingFeed.fromKey)} — לחץ על החוט הקיים למחיקה קודם`);
-      return true;
-    }
-  }
-
-  const isComb = wireMode.style === 'comb' && wireKind === 'power' && fromSide === 'bot' && toSide === 'bot';
-  const newWire = {
-    id: 'cw_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-    fromKey,
-    fromSide,
-    toKey,
-    toSide,
-    kind: wireKind,
-    style: isComb ? 'comb' : 'wire'
-  };
-
-  if (typeof commitChange === 'function') {
-    commitChange(() => {
-      if (!Array.isArray(state.customWires)) state.customWires = [];
-      state.customWires.push(newWire);
-    });
-  } else {
-    state.customWires.push(newWire);
-  }
-
-  const fIcon = fromSide === 'top' ? '▲' : '▼';
-  const tIcon = toSide === 'top' ? '▲' : '▼';
-  const isSeriesAdvance = (fromKey === 'main' && (toKey === 'main-rcd' || toKey.startsWith('db:'))) ||
-                          (fromKey === 'main-rcd' && toKey.startsWith('db:'));
-  if (isSeriesAdvance) {
-    // Advance to opposite side of the newly connected series component (entered top -> ready to exit bottom!)
-    const nextSide = toSide === 'top' ? 'bot' : 'top';
-    wireMode.first = { kind, id, dinKey: toKey, side: nextSide, label };
-    showToast(`✅ חובר: ${describeNodeByKey('', '', fromKey)} (${fIcon}) → ${label} (${tIcon})`);
-  } else {
-    showToast(isComb
-      ? `⚡ פס גישור חובר: ${wireMode.first.label} (▼) → ${label} (▼)`
-      : `✅ חובר: ${wireMode.first.label} (${fIcon}) → ${label} (${tIcon})`);
-  }
-  syncWireModeUI();
-  return true;
-}
-
-// Fallback when clicking the middle of a breaker instead of ▲ / ▼ strip
-function handleWireModeClick(kind, id, dinKey) {
-  if (!wireMode.active) return false;
-  const effKey = dinKey || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : `c:${id}`));
-  const defaultSide = (wireMode.style === 'comb' || effKey.startsWith('c:')) ? 'bot' : (wireMode.first ? 'bot' : 'top');
-  return handleWirePortClick(kind, id, effKey, defaultSide);
-}
-
 // -----------------------------------------------------------------------------------
-// 4. Simulation Mode & Trace Mode Controls
+// 2. Simulation Mode & Locked Trace Controls
 // -----------------------------------------------------------------------------------
 
 function setSimulationMode(on) {
   const next = Boolean(on);
-  if (next && wireMode.active) {
-    wireMode.active = false;
-    wireMode.first = null;
-    document.documentElement.classList.remove('wire-mode');
-    syncWireModeUI();
-  }
   simState.active = next;
   if (!next) {
     simState.pickingTrace = false;
@@ -833,8 +241,7 @@ function setSimulationMode(on) {
   document.documentElement.classList.toggle('sim-mode', simState.active);
   if (simState.active) {
     if (typeof closeInspector === 'function') closeInspector();
-    const extra = isManualWiringActive() ? ' (לפי החיווט הידני שלך!)' : '';
-    showToast(`⚡ סימולציה חיה פעילה${extra} — לחץ על מפסקים להרמה/הורדה או הפעל "🔍 מעקב זרם"`);
+    showToast('⚡ סימולציה חיה פעילה — לחץ על מפסקים להרמה/הורדה או הפעל "🔍 מעקב זרם"');
   } else {
     showToast('מצב סימולציה כובה — חזרת לעריכה רגילה');
   }
@@ -931,7 +338,7 @@ function handleSimulationClick(kind, id, dinKey) {
 }
 
 // -----------------------------------------------------------------------------------
-// 5. Physical 3D DIN Lever Flip, Live Badges & Animated Current Flow Overlay
+// 3. Physical 3D DIN Lever Flip, Live Badges & Real-Wire Animated Flow Overlay
 // -----------------------------------------------------------------------------------
 
 function setPhysicalLeverVisual(groupEl, isOn, isTripped) {
@@ -1021,10 +428,7 @@ function addSvgSimBadge(groupEl, energized, label, bgOverride) {
   } catch (e) { /* ignore hidden SVG getBBox */ }
 }
 
-function buildTraceChainForKey(targetKey, keyMap, mg) {
-  if (mg) {
-    return getManualChainToMain(targetKey, mg).filter(k => keyMap.has(k));
-  }
+function buildTraceChainForKey(targetKey, keyMap) {
   const chain = [];
   if (keyMap.has('main')) chain.push('main');
   if (hasMainRcdEnabled() && keyMap.has('main-rcd')) chain.push('main-rcd');
@@ -1053,7 +457,7 @@ function buildTraceChainForKey(targetKey, keyMap, mg) {
   return chain;
 }
 
-function drawSimFlowOverlay(svg, keyMap, mg) {
+function drawSimFlowOverlay(svg, keyMap) {
   const ns = 'http://www.w3.org/2000/svg';
   const overlay = document.createElementNS(ns, 'g');
   overlay.setAttribute('class', 'sim-flow-overlay');
@@ -1094,8 +498,8 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     const under = document.createElementNS(ns, 'path');
     under.setAttribute('d', d);
     under.setAttribute('fill', 'none');
-    under.setAttribute('stroke', energized ? 'rgba(6, 182, 212, 0.32)' : 'rgba(220, 38, 38, 0.25)');
-    under.setAttribute('stroke-width', fast ? '6' : '3.8');
+    under.setAttribute('stroke', energized ? 'rgba(6, 182, 212, 0.30)' : 'rgba(220, 38, 38, 0.24)');
+    under.setAttribute('stroke-width', fast ? '5.5' : '3.6');
     under.setAttribute('stroke-linecap', 'round');
     under.setAttribute('stroke-linejoin', 'round');
     overlay.appendChild(under);
@@ -1104,7 +508,7 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     path.setAttribute('d', d);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', energized ? '#06b6d4' : '#dc2626');
-    path.setAttribute('stroke-width', fast ? '2.8' : '2');
+    path.setAttribute('stroke-width', fast ? '2.6' : '2.0');
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('stroke-linejoin', 'round');
     if (energized) path.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
@@ -1114,27 +518,9 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     addNodeDot(p2.cx, p2.botY, energized);
   };
 
-  // Helper: animate directly along the exact rendered SVG paths of a user-drawn custom wire!
-  const animateRealCustomWire = (wireId, energized, fast) => {
-    const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${wireId}"]`);
+  // Animate glowing current pulse directly along a real js/wiring.js wire group
+  const animateRealAutoWire = (wg, energized, fast) => {
     if (!wg) return false;
-    if (wg.classList.contains('custom-comb-group')) {
-      const bar = wg.querySelector('rect[fill="#475569"]');
-      if (!bar) return false;
-      const bx = Number(bar.getAttribute('x') || 0);
-      const by = Number(bar.getAttribute('y') || 0) + Number(bar.getAttribute('height') || 12) / 2;
-      const bw = Number(bar.getAttribute('width') || 0);
-      const line = document.createElementNS(ns, 'path');
-      line.setAttribute('d', `M ${bx + 4} ${by} L ${bx + bw - 4} ${by}`);
-      line.setAttribute('fill', 'none');
-      line.setAttribute('stroke', energized ? '#22d3ee' : '#dc2626');
-      line.setAttribute('stroke-width', fast ? '3.4' : '2.6');
-      line.setAttribute('stroke-linecap', 'round');
-      if (energized) line.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
-      else line.setAttribute('stroke-dasharray', '4 4');
-      overlay.appendChild(line);
-      return true;
-    }
     const paths = Array.from(wg.querySelectorAll('path')).filter(p => {
       const st = p.getAttribute('stroke') || '';
       return st !== 'transparent' && st !== '#ffffff';
@@ -1146,8 +532,8 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
       const pulse = document.createElementNS(ns, 'path');
       pulse.setAttribute('d', d);
       pulse.setAttribute('fill', 'none');
-      pulse.setAttribute('stroke', energized ? '#06b6d4' : '#dc2626');
-      pulse.setAttribute('stroke-width', fast ? '3.0' : '2.4');
+      pulse.setAttribute('stroke', energized ? '#22d3ee' : '#dc2626');
+      pulse.setAttribute('stroke-width', fast ? '2.8' : '2.1');
       pulse.setAttribute('stroke-linecap', 'round');
       pulse.setAttribute('stroke-linejoin', 'round');
       if (energized) pulse.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
@@ -1157,28 +543,61 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     return true;
   };
 
+  // Animate glowing current pulse directly along a real js/wiring.js Comb Busbar
+  const animateRealCombBusbar = (cg, energized, fast, targetEl) => {
+    if (!cg) return false;
+    const bar = cg.querySelector('rect[fill="#475569"]');
+    if (!bar) return false;
+    const bx = Number(bar.getAttribute('x') || 0);
+    const by = Number(bar.getAttribute('y') || 0) + Number(bar.getAttribute('height') || 11.5) / 2;
+    const bw = Number(bar.getAttribute('width') || 0);
+    let x1 = bx + 4;
+    let x2 = bx + bw - 4;
+    if (targetEl) {
+      const tp = getBoxCenter(targetEl);
+      if (tp) {
+        x2 = Math.min(x2, Math.max(x1 + 8, tp.cx));
+      }
+    }
+    const line = document.createElementNS(ns, 'path');
+    line.setAttribute('d', `M ${x1} ${by} L ${x2} ${by}`);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', energized ? '#22d3ee' : '#dc2626');
+    line.setAttribute('stroke-width', fast ? '3.4' : '2.5');
+    line.setAttribute('stroke-linecap', 'round');
+    if (energized) line.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
+    else line.setAttribute('stroke-dasharray', '4 4');
+    overlay.appendChild(line);
+    return true;
+  };
+
   const drawOutgoingLoadArrow = (dinKey, fast) => {
     const el = keyMap.get(dinKey);
     if (!el) return;
     const pEnd = getBoxCenter(el);
     if (!pEnd) return;
     const out = document.createElementNS(ns, 'path');
-    out.setAttribute('d', `M ${pEnd.cx} ${pEnd.topY} L ${pEnd.cx} ${pEnd.topY - (fast ? 24 : 18)}`);
+    out.setAttribute('d', `M ${pEnd.cx} ${pEnd.topY} L ${pEnd.cx} ${pEnd.topY - (fast ? 24 : 16)}`);
     out.setAttribute('fill', 'none');
     out.setAttribute('stroke', '#10b981');
-    out.setAttribute('stroke-width', fast ? '3.5' : '2.6');
+    out.setAttribute('stroke-width', fast ? '3.4' : '2.5');
     out.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');
     overlay.appendChild(out);
     const arrow = document.createElementNS(ns, 'polygon');
-    const tipY = pEnd.topY - (fast ? 28 : 21);
-    const baseY = pEnd.topY - (fast ? 19 : 14);
-    arrow.setAttribute('points', `${pEnd.cx},${tipY} ${pEnd.cx - 4.5},${baseY} ${pEnd.cx + 4.5},${baseY}`);
+    const tipY = pEnd.topY - (fast ? 28 : 20);
+    const baseY = pEnd.topY - (fast ? 19 : 13);
+    arrow.setAttribute('points', `${pEnd.cx},${tipY} ${pEnd.cx - 4.2},${baseY} ${pEnd.cx + 4.2},${baseY}`);
     arrow.setAttribute('fill', '#10b981');
     overlay.appendChild(arrow);
   };
 
+  const autoWires = Array.from(svg.querySelectorAll('.auto-wire-group'));
+  const autoCombs = Array.from(svg.querySelectorAll('.auto-comb-group'));
+  const autoNeutrals = Array.from(svg.querySelectorAll('.auto-neutral-wire'));
+  const hasRealAutoWiring = autoWires.length > 0 || autoCombs.length > 0;
+
   if (simState.tracedKey && keyMap.has(simState.tracedKey)) {
-    const chain = buildTraceChainForKey(simState.tracedKey, keyMap, mg);
+    const chain = buildTraceChainForKey(simState.tracedKey, keyMap);
     const chainSet = new Set(chain);
 
     svg.querySelectorAll('.svg-clickable').forEach(el => {
@@ -1190,12 +609,13 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
       else el.classList.add('sim-trace-dim');
     });
 
-    const wires = mg ? getCustomWires() : [];
-    if (mg) {
-      svg.querySelectorAll('.custom-wire-group').forEach(wg => { wg.style.opacity = '0.22'; });
+    if (hasRealAutoWiring) {
+      autoWires.forEach(el => { el.style.opacity = '0.16'; });
+      autoCombs.forEach(el => { el.style.opacity = '0.20'; });
+      autoNeutrals.forEach(el => { el.style.opacity = '0.16'; });
     }
 
-    let liveSoFar = !mg || mg.wiredNodes.has(simState.tracedKey);
+    let liveSoFar = true;
     for (let idx = 0; idx < chain.length; idx++) {
       const curKey = chain[idx];
       const curOn = isNodeOwnSwitchOn(curKey);
@@ -1203,12 +623,20 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
         const prevKey = chain[idx - 1];
         const segLive = liveSoFar && curOn;
         let drewReal = false;
-        if (mg) {
-          const wMatch = wires.find(w => w.fromKey === prevKey && w.toKey === curKey);
-          if (wMatch) {
-            const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${wMatch.id}"]`);
-            if (wg) wg.style.opacity = '1';
-            drewReal = animateRealCustomWire(wMatch.id, segLive, true);
+        if (hasRealAutoWiring) {
+          const wg = autoWires.find(w =>
+            w.getAttribute('data-wire-from') === prevKey &&
+            w.getAttribute('data-wire-to') === curKey
+          );
+          if (wg) {
+            wg.style.opacity = '1';
+            drewReal = animateRealAutoWire(wg, segLive, true);
+          } else {
+            const cg = autoCombs.find(c => c.getAttribute('data-comb-from') === prevKey);
+            if (cg) {
+              cg.style.opacity = '1';
+              drewReal = animateRealCombBusbar(cg, segLive, true, keyMap.get(curKey));
+            }
           }
         }
         if (!drewReal) {
@@ -1243,39 +671,41 @@ function drawSimFlowOverlay(svg, keyMap, mg) {
     if (liveSoFar && simState.tracedKey.startsWith('c:')) {
       drawOutgoingLoadArrow(simState.tracedKey, true);
     }
-  } else if (mg) {
-    // Manual Wiring Live Simulation: animate ONLY real custom wires where BOTH ends are energized (current actually flows!)
-    const wires = getCustomWires();
-    const combFlowAnimated = new Set();
-    wires.forEach(w => {
-      const hasFlow = mg.energizedNodes.has(w.fromKey) && mg.energizedNodes.has(w.toKey);
-      const wg = svg.querySelector(`.custom-wire-group[data-custom-wire-id="${w.id}"]`);
-      if (w.style === 'comb') {
-        if (hasFlow && !combFlowAnimated.has(w.fromKey)) {
-          combFlowAnimated.add(w.fromKey);
-          // Find the rendered comb group for this feeder
-          const combWires = wires.filter(x => x.style === 'comb' && x.fromKey === w.fromKey);
-          const lastW = combWires[combWires.length - 1];
-          if (lastW) animateRealCustomWire(lastW.id, true, false);
-        }
+  } else if (hasRealAutoWiring) {
+    // Live Simulation directly on top of js/wiring.js real wires & Comb Busbars!
+    autoWires.forEach(wg => {
+      const fromKey = wg.getAttribute('data-wire-from') || '';
+      const toKey = wg.getAttribute('data-wire-to') || '';
+      const hasFlow = isSimNodeEnergized(fromKey) && isSimNodeEnergized(toKey);
+      wg.style.opacity = hasFlow ? '1' : '0.28';
+      if (hasFlow) animateRealAutoWire(wg, true, false);
+    });
+
+    autoCombs.forEach(cg => {
+      const fromKey = cg.getAttribute('data-comb-from') || '';
+      const feederLive = isSimNodeEnergized(fromKey);
+      const anyChildLive = hasAnyLiveChildUnderFeeder(fromKey);
+      if (feederLive && anyChildLive) {
+        cg.style.opacity = '1';
+        animateRealCombBusbar(cg, true, false, null);
+      } else if (feederLive) {
+        cg.style.opacity = '0.82';
       } else {
-        if (wg) wg.style.opacity = hasFlow ? '1' : '0.32';
-        if (hasFlow) animateRealCustomWire(w.id, true, false);
+        cg.style.opacity = '0.28';
       }
     });
-    // Dim comb busbars that have zero live circuits on them
-    svg.querySelectorAll('.custom-comb-group').forEach(cg => {
-      const wid = cg.getAttribute('data-custom-wire-id');
-      const wObj = wires.find(x => x.id === wid);
-      const anyLive = wObj && combFlowAnimated.has(wObj.fromKey);
-      cg.style.opacity = anyLive ? '1' : '0.38';
+
+    autoNeutrals.forEach(nw => {
+      const fromKey = nw.getAttribute('data-wire-from') || '';
+      nw.style.opacity = isSimNodeEnergized(fromKey) ? '1' : '0.28';
     });
-    // Outgoing green load arrows on every actively energized MCB
+
+    // Green outgoing load arrows on every actively energized MCB
     (state.circuits || []).forEach(c => {
-      const ck = `c:${c.id}`;
-      if (mg.energizedNodes.has(ck)) drawOutgoingLoadArrow(ck, false);
+      if (isSimCircuitEnergized(c)) drawOutgoingLoadArrow(`c:${c.id}`, false);
     });
   } else if (simState.mainOn) {
+    // SLD view fallback backbone animation
     const backbone = [];
     if (keyMap.has('main')) backbone.push('main');
     if (hasMainRcdEnabled() && keyMap.has('main-rcd')) backbone.push('main-rcd');
@@ -1297,7 +727,7 @@ function applySimToSvgHost(hostSelector) {
   if (!svg) return;
 
   svg.querySelectorAll('.sim-badge, .sim-flow-overlay').forEach(el => el.remove());
-  svg.querySelectorAll('.custom-wire-group').forEach(el => { el.style.opacity = ''; });
+  svg.querySelectorAll('.auto-wire-group, .auto-comb-group, .auto-neutral-wire').forEach(el => { el.style.opacity = ''; });
   svg.querySelectorAll('.sim-energized, .sim-off, .sim-trace-dim, .sim-trace-lit').forEach(el => {
     el.classList.remove('sim-energized', 'sim-off', 'sim-trace-dim', 'sim-trace-lit');
   });
@@ -1305,8 +735,6 @@ function applySimToSvgHost(hostSelector) {
 
   if (!simState.active) return;
 
-  const manual = isManualWiringActive();
-  const mg = manual ? computeManualGraphState() : null;
   const keyMap = new Map();
   const seenBadgeKeys = new Set();
 
@@ -1323,22 +751,17 @@ function applySimToSvgHost(hostSelector) {
     let ownSwitchOn = true;
     let isTripped = false;
     let badgeText = 'ON';
-    let badgeBg = null;
-
-    const isUnwired = manual && effKey !== 'main' && !mg.wiredNodes.has(effKey);
 
     if (effKey === 'main-rcd') {
       ownSwitchOn = !simState.mainRcdOff;
       isTripped = Boolean(simState.mainRcdOff);
       energized = isSimMainRcdEnergized();
-      badgeText = isUnwired ? 'לא מחווט' : (energized ? 'ON' : (isTripped ? 'TRIP' : 'NO V'));
-      if (isUnwired) badgeBg = '#64748b';
+      badgeText = energized ? 'ON' : (isTripped ? 'TRIP' : 'NO V');
     } else if (effKey.startsWith('db:')) {
-      energized = manual ? mg.energizedNodes.has(effKey) : isSimMainRcdEnergized();
-      badgeText = isUnwired ? 'לא מחווט' : (energized ? 'LIVE' : 'NO V');
-      if (isUnwired) badgeBg = '#64748b';
+      energized = isSimMainRcdEnergized();
+      badgeText = energized ? 'LIVE' : 'NO V';
       el.classList.add(energized ? 'sim-energized' : 'sim-off');
-      if (isFirstForKey) addSvgSimBadge(el, energized, badgeText, badgeBg);
+      if (isFirstForKey) addSvgSimBadge(el, energized, badgeText);
       return;
     } else if (effKey === 'spd' || effKey === 'meter' || effKey === 'phase-relay' || effKey === 'transfer' || effKey.startsWith('acc:')) {
       energized = isSimMainEnergized();
@@ -1348,8 +771,7 @@ function applySimToSvgHost(hostSelector) {
       const cmId = effKey.slice(3);
       ownSwitchOn = !simState.ctrlOff[cmId];
       energized = isSimCtrlEnergized(cmId);
-      badgeText = isUnwired ? 'לא מחווט' : (energized ? 'ON' : (ownSwitchOn ? 'NO V' : 'OFF'));
-      if (isUnwired) badgeBg = '#64748b';
+      badgeText = energized ? 'ON' : (ownSwitchOn ? 'NO V' : 'OFF');
     } else if (kind === 'panel') {
       ownSwitchOn = isSimMainEnergized();
       energized = ownSwitchOn;
@@ -1364,29 +786,27 @@ function applySimToSvgHost(hostSelector) {
       isTripped = Boolean(simState.rcdOff[id]);
       energized = isSimRcdEnergized(id);
       const rAmps = getRcdLiveAmps(id);
-      badgeText = isUnwired ? 'לא מחווט' : (energized ? `${rAmps.toFixed(1)}A` : (isTripped ? 'TRIP' : 'NO V'));
-      if (isUnwired) badgeBg = '#64748b';
+      badgeText = energized ? `${rAmps.toFixed(1)}A` : (isTripped ? 'TRIP' : 'NO V');
     } else if (kind === 'circuit') {
       const c = (state.circuits || []).find(x => x.id === id);
       ownSwitchOn = !simState.circOff[id];
       energized = isSimCircuitEnergized(c);
       const amps = getCircuitLiveAmps(c);
-      badgeText = isUnwired ? 'לא מחווט' : (energized ? `${amps.toFixed(1)}A` : (ownSwitchOn ? 'NO V' : 'OFF'));
-      if (isUnwired) badgeBg = '#64748b';
+      badgeText = energized ? `${amps.toFixed(1)}A` : (ownSwitchOn ? 'NO V' : 'OFF');
     } else {
       return;
     }
 
     el.classList.add(energized ? 'sim-energized' : 'sim-off');
     setPhysicalLeverVisual(el, ownSwitchOn, isTripped);
-    if (isFirstForKey) addSvgSimBadge(el, energized, badgeText, badgeBg);
+    if (isFirstForKey) addSvgSimBadge(el, energized, badgeText);
   });
 
-  drawSimFlowOverlay(svg, keyMap, mg);
+  drawSimFlowOverlay(svg, keyMap);
 }
 
 // -----------------------------------------------------------------------------------
-// 6. Simulation HUD & Controls Binding
+// 4. Simulation HUD & Controls Binding
 // -----------------------------------------------------------------------------------
 
 function renderSimulationHud() {
@@ -1423,7 +843,7 @@ function renderSimulationHud() {
       statusEl.style.cssText = 'background:#0284c7;color:#ffffff;';
       statusEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold';
     } else {
-      statusEl.textContent = isManualWiringActive() ? '⚡ סימולציה (חיווט ידני)' : '⚡ סימולציה חיה';
+      statusEl.textContent = '⚡ סימולציה חיה';
       statusEl.style.cssText = 'background:#16a34a;color:#ffffff;';
       statusEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold';
     }
@@ -1482,10 +902,6 @@ function initSimulationControls() {
     const b = document.getElementById(id);
     if (b) b.addEventListener('click', toggleSimulationMode);
   });
-  ['btn-sld-wire-mode', 'btn-panel-wire-mode'].forEach(id => {
-    const b = document.getElementById(id);
-    if (b) b.addEventListener('click', toggleWireMode);
-  });
   const traceBtn = document.getElementById('btn-sim-trace');
   if (traceBtn) traceBtn.addEventListener('click', toggleTracePicker);
   const clearTraceBtn = document.getElementById('btn-sim-clear-trace');
@@ -1503,28 +919,6 @@ function initSimulationControls() {
   });
   const exitBtn = document.getElementById('btn-sim-exit');
   if (exitBtn) exitBtn.addEventListener('click', () => setSimulationMode(false));
-
-  const wireCableBtn = document.getElementById('btn-wire-style-cable');
-  if (wireCableBtn) wireCableBtn.addEventListener('click', () => setWireStyle('wire'));
-  const wireCombBtn = document.getElementById('btn-wire-style-comb');
-  if (wireCombBtn) wireCombBtn.addEventListener('click', () => setWireStyle('comb'));
-  const wireUndoBtn = document.getElementById('btn-wire-undo');
-  if (wireUndoBtn) wireUndoBtn.addEventListener('click', undoLastCustomWire);
-  const wireClearBtn = document.getElementById('btn-wire-clear-all');
-  if (wireClearBtn) wireClearBtn.addEventListener('click', clearAllCustomWires);
-  const wireToggleAutoBtn = document.getElementById('btn-wire-toggle-auto');
-  if (wireToggleAutoBtn) wireToggleAutoBtn.addEventListener('click', () => {
-    const nextManual = !isManualWiringActive();
-    setManualWiringMode(nextManual, false);
-    showToast(nextManual ? '🧹 מצב חיווט ידני מאפס פעיל' : '⚡ חזרת לחיווט אוטומטי מלא');
-  });
-  const wireCancelBtn = document.getElementById('btn-wire-cancel-src');
-  if (wireCancelBtn) wireCancelBtn.addEventListener('click', () => {
-    wireMode.first = null;
-    syncWireModeUI();
-  });
-  const wireExitBtn = document.getElementById('btn-wire-exit');
-  if (wireExitBtn) wireExitBtn.addEventListener('click', () => setWireMode(false));
 }
 
 (function bootSimulation() {
