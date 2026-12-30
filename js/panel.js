@@ -2812,9 +2812,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
           };
           drawTeeth(src, src.item.role === 'rcd');
           cWires.forEach(({ dst }) => drawTeeth(dst, false));
-          parts.push(`<rect x="${minX - 2}" y="${barY}" width="${(maxX - minX) + 4}" height="${barH}" rx="2.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>`);
+          const barW = (maxX - minX) + 4;
+          const combLbl = barW >= 170 ? 'COMB BUSBAR • פס גישור' : (barW >= 84 ? 'פס גישור' : 'COMB');
+          parts.push(`<rect x="${minX - 2}" y="${barY}" width="${barW}" height="${barH}" rx="2.6" fill="#475569" stroke="#1e293b" stroke-width="1"/>`);
           parts.push(`<line x1="${minX + 1}" y1="${barY + 2.2}" x2="${maxX - 1}" y2="${barY + 2.2}" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"/>`);
-          parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.8}" text-anchor="middle" fill="#f8fafc" font-size="6.4" font-weight="800" font-family="monospace">COMB BUSBAR • פס גישור</text>`);
+          parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.8}" text-anchor="middle" fill="#f8fafc" font-size="6.4" font-weight="800" font-family="monospace">${combLbl}</text>`);
           parts.push(`</g>`);
         });
 
@@ -2846,6 +2848,11 @@ function generatePanelDinSVG(layout, analysis, forExport) {
               const laneD = tSide === 'top' ? Math.max(dst.rTopY + 5, dst.ry - 13 - laneStep) : (dst.ry + BREAKER_H + 10 + laneStep);
               if (sameRow && fSide === tSide) {
                 d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${dstX} ${laneS} L ${dstX} ${dstY}`;
+              } else if (sameRow) {
+                // Route cleanly right beside the rightmost of the two modules (not all the way across empty DIN rail!)
+                const localRightX = Math.max(src.bx + src.bw, dst.bx + dst.bw) + 12 + (wi % 3) * 4;
+                const ductX = Math.min(railX0 + railW + 9, localRightX);
+                d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
               } else {
                 const ductX = railX0 + railW + 9 + (wi % 3) * 4;
                 d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
