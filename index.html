@@ -984,43 +984,7 @@
       overflow: hidden !important;
       padding: 0 !important;
     }
-    .rail-mode-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      flex: 0 0 auto;
-      background: var(--secondary);
-      border-bottom: 1px solid var(--border);
-    }
-    .rail-mode-tab {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      height: 32px;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--muted-foreground);
-      border-bottom: 2px solid transparent;
-      background: transparent;
-      cursor: pointer;
-      transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-    }
-    .rail-mode-tab.is-active {
-      color: var(--primary);
-      background: var(--card);
-      border-bottom-color: var(--primary);
-    }
-    .rail-tab-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--primary);
-      display: none;
-    }
-    .sld-sidebar:has(#sld-smart-inline:not(.hidden)) .rail-tab-dot,
-    .sld-sidebar:has(#panel-inline-dock:not(.hidden)) .rail-tab-dot {
-      display: inline-block;
-    }
+    /* v223: Unified Single-Tab Right Panel with Clean Back-to-Tools Bar */
     .rail-pane {
       flex: 1 1 auto;
       min-height: 0;
@@ -1033,19 +997,26 @@
     .rail-pane.is-hidden {
       display: none !important;
     }
-    .sld-dock-empty {
-      padding: 14px 10px;
-      border-radius: 10px;
-      border: 1px dashed var(--border);
-      background: var(--background);
-      color: var(--muted-foreground);
+    .rail-back-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
       font-size: 11.5px;
-      line-height: 1.5;
-      text-align: center;
+      font-weight: 700;
+      color: var(--foreground);
+      cursor: pointer;
+      margin-bottom: 4px;
+      flex-shrink: 0;
+      transition: background 0.14s ease;
     }
-    .rail-pane-edit:has(#sld-smart-inline:not(.hidden)) .sld-dock-empty,
-    .rail-pane-edit:has(#panel-inline-dock:not(.hidden)) .sld-dock-empty {
-      display: none !important;
+    .rail-back-btn:hover {
+      background: var(--accent);
     }
     #sld-smart-inline:not(.hidden),
     #panel-inline-dock:not(.hidden) {
@@ -1566,10 +1537,6 @@
           <span class="font-bold text-sm">ניהול פרויקט</span>
           <button type="button" class="btn-close-tools-drawer icon-btn bg-[var(--secondary)] hover:opacity-90 font-semibold" style="height:28px; padding:0 10px;">✓ סיום</button>
         </div>
-        <div class="rail-mode-tabs" role="tablist" aria-label="מצב פאנל SLD">
-          <button type="button" role="tab" data-rail-target="sld" data-rail-tab="tools" class="rail-mode-tab is-active">🛠 כלים</button>
-          <button type="button" role="tab" data-rail-target="sld" data-rail-tab="edit" class="rail-mode-tab"><span>✎ עריכה</span><span class="rail-tab-dot"></span></button>
-        </div>
         <div class="rail-pane rail-pane-tools no-scrollbar" data-rail-pane="sld:tools">
           <button id="btn-smart-circuit-canvas" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -1620,23 +1587,16 @@
           </div>
         </div>
         <div class="rail-pane rail-pane-edit is-hidden no-scrollbar" data-rail-pane="sld:edit">
-          <div class="sld-dock-empty">
-            <div class="font-bold text-[var(--foreground)] mb-1">אין עריכה פעילה</div>
-            <div>בחר כלי מלשונית <strong>🛠 כלים</strong> או לחץ על רכיב בשרטוט.</div>
-          </div>
+          <button type="button" data-rail-back="sld" class="rail-back-btn">→ חזרה לכלים</button>
           <div id="sld-smart-inline" class="hidden space-y-1.5 text-[11px]"></div>
         </div>
       </aside>
 
-      <!-- DIN Panel Two-Tab Right Sidebar (v211 Option 5: 🛠 כלים | ✎ עריכה) -->
+      <!-- DIN Panel Unified Single-Tab Right Sidebar (v223) -->
       <aside id="panel-tools-sidebar" class="hidden sld-sidebar no-scrollbar bg-[var(--card)] text-xs shrink-0" aria-label="ניהול פרויקט">
         <div class="sld-mobile-header">
           <span class="font-bold text-sm">ניהול פרויקט</span>
           <button type="button" class="btn-close-tools-drawer icon-btn bg-[var(--secondary)] hover:opacity-90 font-semibold" style="height:28px; padding:0 10px;">✓ סיום</button>
-        </div>
-        <div class="rail-mode-tabs" role="tablist" aria-label="מצב פאנל לוח חשמל">
-          <button type="button" role="tab" data-rail-target="panel" data-rail-tab="tools" class="rail-mode-tab is-active">🛠 כלים</button>
-          <button type="button" role="tab" data-rail-target="panel" data-rail-tab="edit" class="rail-mode-tab"><span>✎ עריכה</span><span class="rail-tab-dot"></span></button>
         </div>
         <div class="rail-pane rail-pane-tools no-scrollbar" data-rail-pane="panel:tools">
           <button id="btn-panel-smart-circuit" type="button" class="icon-btn sld-tool-btn bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
@@ -1702,10 +1662,7 @@
           </div>
         </div>
         <div class="rail-pane rail-pane-edit is-hidden no-scrollbar" data-rail-pane="panel:edit">
-          <div class="sld-dock-empty">
-            <div class="font-bold text-[var(--foreground)] mb-1">אין עריכה פעילה</div>
-            <div>בחר כלי מלשונית <strong>🛠 כלים</strong> או לחץ על רכיב בלוח ה-DIN.</div>
-          </div>
+          <button type="button" data-rail-back="panel" class="rail-back-btn">→ חזרה לכלים</button>
           <div id="panel-inline-dock" class="hidden flex flex-col min-h-0"></div>
         </div>
       </aside>

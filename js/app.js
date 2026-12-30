@@ -1259,9 +1259,13 @@ function setRailModeTab(target, tab) {
     if (t === 'edit') editPane.scrollTop = 0;
   }
 }
-document.querySelectorAll('[data-rail-target]').forEach(btn => {
+document.querySelectorAll('[data-rail-back]').forEach(btn => {
   btn.addEventListener('click', () => {
-    setRailModeTab(btn.getAttribute('data-rail-target'), btn.getAttribute('data-rail-tab'));
+    const target = btn.getAttribute('data-rail-back');
+    if (typeof closeInspector === 'function') closeInspector();
+    const inlineEl = document.getElementById(target === 'panel' ? 'panel-inline-dock' : 'sld-smart-inline');
+    if (inlineEl) inlineEl.classList.add('hidden');
+    setRailModeTab(target, 'tools');
   });
 });
 [
