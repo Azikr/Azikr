@@ -1862,13 +1862,16 @@
         </div>
       </div>
 
-      <!-- v216-v217: Smart Interactive Wiring Mode HUD Bar ("מי מתחבר לאן") -->
-      <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט חכם">
+      <!-- v216-v218: Smart Interactive & Manual Wiring Mode HUD Bar ("חיווט ידני מאפס") -->
+      <div id="wire-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="מצב חיווט ידני">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט חכם</span>
-          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על כל רכיב (מא״ז, פחת, ראשי או קונטקטור) כדי לחבר אותו לרכיב אחר</span>
+          <span id="wire-hud-badge" class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:#7c3aed;color:#ffffff;">🔌 חיווט ידני</span>
+          <span id="wire-hud-msg" class="font-semibold text-[var(--foreground)]">שלב 1: לחץ על מפסק ראשי (-Q0) או רכיב מקור ← ואז על הרכיב שתרצה לחבר אליו</span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-wire-undo" type="button" class="hidden sim-hud-btn" title="בטל את החיבור האחרון">↩ בטל חוט</button>
+          <button id="btn-wire-clear-all" type="button" class="hidden sim-hud-btn" title="נקה את כל החוטים והתחל לוח נקי מאפס">🧹 נקה חוטים</button>
+          <button id="btn-wire-toggle-auto" type="button" class="sim-hud-btn" title="מעבר בין חיווט ידני מאפס לחיווט אוטומטי">⚡ חיווט אוטומטי</button>
           <button id="btn-wire-cancel-src" type="button" class="hidden sim-hud-btn">↺ נקה בחירה</button>
           <button id="btn-wire-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ סיום חיווט</button>
         </div>
