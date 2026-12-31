@@ -583,16 +583,29 @@
     svg .sim-energized { filter: drop-shadow(0 0 2px rgba(22, 163, 74, 0.35)); transition: opacity .15s, filter .15s; }
     html.sim-mode .svg-clickable { cursor: pointer !important; }
     #sim-hud-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      padding: 6px 12px; font-size: 11.5px;
-      background: var(--card); border-bottom: 2px solid #16a34a;
-      box-shadow: 0 4px 12px rgba(15,23,42,0.08); z-index: 20;
+      display: flex; flex-direction: column; gap: 7px;
+      flex: 0 0 auto; width: auto;
+      margin: 2px 8px 6px 0; padding: 8px 10px 8px 6px;
+      font-size: 11px;
+      background: var(--background);
+      border-right: 2.5px solid #16a34a;
+      border-radius: 6px 0 0 6px;
+      animation: railBranchOpen 0.14s ease-out;
     }
     #sim-hud-bar.hidden { display: none; }
-    .sim-hud-btn {
-      height: 26px; padding: 0 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--background); color: var(--foreground); cursor: pointer;
+    #sim-hud-bar .sim-hud-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
+    #sim-hud-bar .sim-hud-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+    }
+    .sim-hud-btn {
+      height: 28px; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    }
+    .sim-hud-btn.hidden { display: none !important; }
     .sim-hud-btn:hover { background: var(--secondary); }
     .sim-hud-btn.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 
@@ -1770,20 +1783,20 @@
         </div>
       </div>
 
-      <!-- v72: Live Simulation Mode HUD Bar -->
+      <!-- v226: Live Simulation Sub-Menu (dynamically docked inside Right Panel under Simulation button) -->
       <div id="sim-hud-bar" class="hidden no-print shrink-0" role="region" aria-label="בקרת מצב סימולציה">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="sim-hud-status" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white">⚡ סימולציה חיה</span>
-          <div id="sim-hud-metrics" class="flex items-center gap-2 flex-wrap text-xs"></div>
+        <div class="sim-hud-head">
+          <span id="sim-hud-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">⚡ סימולציה חיה</span>
+          <button id="btn-sim-exit" type="button" class="sim-hud-btn" style="height:22px;padding:0 7px;color:var(--error);">✕ צא</button>
         </div>
-        <div class="flex items-center gap-1.5 flex-wrap">
+        <div id="sim-hud-metrics" class="flex items-center gap-1.5 flex-wrap text-[10.5px]"></div>
+        <div class="sim-hud-grid">
           <button id="btn-sim-trace" type="button" title="בחר מא&quot;ז כדי לעקוב אחרי נתיב הזרם שלו גם תוך כדי הרמה והורדה של מפסקים" class="sim-hud-btn">🔍 מעקב זרם</button>
           <button id="btn-sim-clear-trace" type="button" class="hidden sim-hud-btn">✕ נקה מעקב</button>
           <button id="btn-sim-reset" type="button" class="sim-hud-btn">⚡ הפעל הכל</button>
           <button id="btn-sim-main" type="button" class="sim-hud-btn">⛔ כבה ראשי</button>
           <button id="btn-sim-trip-rcd" type="button" class="sim-hud-btn">🧪 הקפץ פחת</button>
           <button id="btn-sim-fullload" type="button" class="sim-hud-btn">ביקוש RDF</button>
-          <button id="btn-sim-exit" type="button" class="sim-hud-btn" style="color:var(--error);">✕ צא</button>
         </div>
       </div>
 

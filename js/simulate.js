@@ -812,9 +812,21 @@ function applySimToSvgHost(hostSelector) {
 function renderSimulationHud() {
   const hud = document.getElementById('sim-hud-bar');
   if (!hud) return;
+  ['btn-panel-simulate', 'btn-sld-simulate'].forEach(id => {
+    document.getElementById(id)?.classList.remove('is-branch-open');
+  });
   if (!simState.active) {
     hud.classList.add('hidden');
     return;
+  }
+  const activeView = (typeof ui !== 'undefined' && ui.view) ? ui.view : 'panel';
+  const anchorId = activeView === 'panel' ? 'btn-panel-simulate' : 'btn-sld-simulate';
+  const anchorBtn = document.getElementById(anchorId);
+  if (anchorBtn && anchorBtn.parentElement) {
+    anchorBtn.classList.add('is-branch-open');
+    if (anchorBtn.nextElementSibling !== hud) {
+      anchorBtn.insertAdjacentElement('afterend', hud);
+    }
   }
   hud.classList.remove('hidden');
   const m = computeSimulationMetrics();
