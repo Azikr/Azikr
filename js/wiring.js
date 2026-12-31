@@ -256,10 +256,45 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     parts.push(`</g>`);
   });
 
-  // Track cable harness envelopes for realistic black nylon zip-ties (אזיקונים)
+  // Helper: convert an orthogonal polyline [[x,y],...] into an EPLAN/ABB 45° chamfered SVG path
+  const buildChamferedPath = (pts, chamfer = 5) => {
+    if (!pts || pts.length < 2) return '';
+    // Remove duplicate consecutive points
+    const clean = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = clean[clean.length - 1];
+      if (Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]) > 0.5) clean.push(pts[i]);
+    }
+    if (clean.length === 2) {
+      return `M ${clean[0][0]} ${clean[0][1]} L ${clean[1][0]} ${clean[1][1]}`;
+    }
+    let d = `M ${clean[0][0]} ${clean[0][1]}`;
+    for (let i = 1; i < clean.length - 1; i++) {
+      const p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
+      const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      const c = Math.min(chamfer, l1 * 0.42, l2 * 0.42);
+      if (c < 1) {
+        d += ` L ${p1[0]} ${p1[1]}`;
+      } else {
+        const ax = p1[0] - (v1x / l1) * c;
+        const ay = p1[1] - (v1y / l1) * c;
+        const bx = p1[0] + (v2x / l2) * c;
+        const by = p1[1] + (v2y / l2) * c;
+        d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+      }
+    }
+    const last = clean[clean.length - 1];
+    d += ` L ${last[0]} ${last[1]}`;
+    return d;
+  };
+
+  // Track cable harness envelopes for sleek EPLAN bundle bands (אזיקונים)
   const leftHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   const rightHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   const horizBundles = []; // { x1, x2, minY, maxY }
+  const wireMarkers = []; // { x, y, label } — Yellow EPLAN wire marker sleeves (L1/L2/L3/N)
 
   const trackBox = (box, x, y1, y2) => {
     box.minX = Math.min(box.minX, x);
@@ -279,26 +314,28 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       if (typeof targetBarX !== 'number') return;
       const nX = getPoleX(pos, 'N', 3, 4);
       const nBotY = pos.ry + BREAKER_H - 6;
-      const rightDuctX = railX0 + railW + 6 + (nLane % 4) * 3.5;
-      const outY = pos.ry + BREAKER_H + 17 + (nLane % 3) * 3.2;
-      const d = `M ${nX} ${nBotY} L ${nX} ${outY} L ${rightDuctX} ${outY} L ${rightDuctX} ${nBarY} L ${targetBarX} ${nBarY}`;
+      const rightDuctX = railX0 + railW + 6 + (nLane % 4) * 3.0;
+      const outY = pos.ry + BREAKER_H + 17 + (nLane % 3) * 3.0;
+      const d = buildChamferedPath([
+        [nX, nBotY], [nX, outY], [rightDuctX, outY], [rightDuctX, nBarY], [targetBarX, nBarY]
+      ], 5);
       trackBox(rightHarness, rightDuctX, nBarY, outY);
       parts.push(`<g class="auto-neutral-wire" data-wire-from="${esc(key)}" data-wire-to="nbar:${esc(nKey)}">`);
-      parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`);
+      parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>`);
       parts.push(`<path d="${d}" fill="none" stroke="${WIRING_PHASE_COLORS.N}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`);
-      parts.push(`<circle cx="${nX}" cy="${nBotY}" r="2.0" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+      parts.push(`<circle cx="${nX}" cy="${nBotY}" r="1.9" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
       parts.push(`</g>`);
       nLane++;
     });
   }
 
-  // 4. Duct-Routed Power & Control Wires (uniform 2.2px conductors, bundled into harnesses!)
+  // 4. EPLAN / ABB 45° Chamfered Parallel Ribbon Power & Control Wires
   let crossRowIdx = 0;
   let sameRowIdx = 0;
   let ctrlIdx = 0;
 
   graph.edges.forEach(edge => {
-    if (edge.kind === 'comb') return; // already rendered as Comb Busbar
+    if (edge.kind === 'comb') return; // already rendered as White Comb Busbar
     const src = posByKey.get(edge.fromKey);
     const dst = posByKey.get(edge.toKey);
     if (!src || !dst) return;
@@ -314,28 +351,22 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       const dstX = dst.bx + MOD_W * 0.5;
       const srcY = src.ry + 6;
       const dstY = dst.ry + 6;
-      const laneS = Math.max(src.rTopY + 5, src.ry - 13 - (ctrlIdx % 3) * 5);
-      const laneD = Math.max(dst.rTopY + 5, dst.ry - 13 - (ctrlIdx % 3) * 5);
-      let d = '';
-      if (sameRow) {
-        d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${dstX} ${laneS} L ${dstX} ${dstY}`;
-      } else {
-        const ductX = railX0 + railW + 10 + (ctrlIdx % 3) * 4;
-        d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
-      }
-      parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>`);
-      parts.push(`<path d="${d}" fill="none" stroke="${WIRING_PHASE_COLORS.CTRL}" stroke-width="2.0" stroke-dasharray="5,2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
-      parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.2" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.6"/>`);
-      parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.2" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.6"/>`);
+      const laneS = Math.max(src.rTopY + 5, src.ry - 13 - (ctrlIdx % 3) * 4.5);
+      const laneD = Math.max(dst.rTopY + 5, dst.ry - 13 - (ctrlIdx % 3) * 4.5);
+      const pts = sameRow
+        ? [[srcX, srcY], [srcX, laneS], [dstX, laneS], [dstX, dstY]]
+        : [[srcX, srcY], [srcX, laneS], [railX0 + railW + 10 + (ctrlIdx % 3) * 3.5, laneS], [railX0 + railW + 10 + (ctrlIdx % 3) * 3.5, laneD], [dstX, laneD], [dstX, dstY]];
+      const d = buildChamferedPath(pts, 4.5);
+      parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>`);
+      parts.push(`<path d="${d}" fill="none" stroke="${WIRING_PHASE_COLORS.CTRL}" stroke-width="1.9" stroke-dasharray="5,2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+      parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.0" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.5"/>`);
+      parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.5"/>`);
       ctrlIdx++;
     } else if (sameRow) {
-      // Same-row power connection:
-      // - Series backbone (-Q0 -> -F0 -> -XD1, or -Q0 -> SPD): TOP-to-TOP neatly in top duct!
-      // - Feeder -> MCB/RCBO on same row (non-comb): BOTTOM-to-BOTTOM neatly in bottom duct!
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
       const fSide = isLoadMcb ? 'bot' : 'top';
       const tSide = isLoadMcb ? 'bot' : 'top';
-      const baseLane = (sameRowIdx % 3) * 4.5;
+      const baseLane = (sameRowIdx % 3) * 4.0;
       let runMinX = Infinity, runMaxX = -Infinity, runMinY = Infinity, runMaxY = -Infinity;
 
       conds.forEach((cond, ci) => {
@@ -343,11 +374,13 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const dstX = getPoleX(dst, cond, ci, conds.length);
         const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
-        const off = ci * 3.0;
+        const off = ci * 2.7;
         const laneY = fSide === 'top'
-          ? Math.max(src.rTopY + 4, src.ry - 9 - baseLane - off)
-          : (src.ry + BREAKER_H + 8 + baseLane + off);
-        const d = `M ${srcX} ${srcY} L ${srcX} ${laneY} L ${dstX} ${laneY} L ${dstX} ${dstY}`;
+          ? Math.max(src.rTopY + 4, src.ry - 11 - baseLane - off)
+          : (src.ry + BREAKER_H + 9 + baseLane + off);
+        const d = buildChamferedPath([
+          [srcX, srcY], [srcX, laneY], [dstX, laneY], [dstX, dstY]
+        ], 5);
         const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
         runMinX = Math.min(runMinX, srcX, dstX);
@@ -355,18 +388,17 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         runMinY = Math.min(runMinY, laneY);
         runMaxY = Math.max(runMaxY, laneY);
 
-        parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.62"/>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
-        parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
-        parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`);
+        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(`<circle cx="${srcX}" cy="${srcY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<circle cx="${dstX}" cy="${dstY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
       });
-      if (conds.length >= 2 && (runMaxX - runMinX) >= 34) {
+      if (conds.length >= 2 && (runMaxX - runMinX) >= 44) {
         horizBundles.push({ x1: runMinX, x2: runMaxX, minY: runMinY, maxY: runMaxY });
       }
       sameRowIdx++;
     } else {
-      // Cross-row power feeder (e.g. -XD1 on Row 0 -> -F1/-F2/-F3 on upper rows):
-      // Exits TOP of feeder -> Left vertical trunking harness -> enters TOP of upper RCD (or BOTTOM of upper MCB)!
+      // Cross-row EPLAN feeder ribbon (-XD1 on Row 0 -> -F1/-F2/-F3 / -FC11 on upper rows)
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
       const tSide = isLoadMcb ? 'bot' : 'top';
       const riserSlot = crossRowIdx % 5;
@@ -378,13 +410,15 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const dstX = getPoleX(dst, cond, ci, conds.length);
         const srcY = src.ry + 6;
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
-        const off = ci * 2.8;
-        const laneS = Math.max(src.rTopY + 4, src.ry - 9 - riserSlot * 3.5 - off);
+        const off = ci * 2.6;
+        const laneS = Math.max(src.rTopY + 4, src.ry - 10 - riserSlot * 3.2 - off);
         const laneD = tSide === 'top'
-          ? Math.max(dst.rTopY + 4, dst.ry - 9 - off)
-          : (dst.ry + BREAKER_H + 8 + off);
-        const ductX = Math.max(10, railX0 - 12 - riserSlot * 3.6 - off);
-        const d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
+          ? Math.max(dst.rTopY + 4, dst.ry - 14 - off)
+          : (dst.ry + BREAKER_H + 10 + off);
+        const ductX = Math.max(10, railX0 - 12 - riserSlot * 3.2 - off);
+        const d = buildChamferedPath([
+          [srcX, srcY], [srcX, laneS], [ductX, laneS], [ductX, laneD], [dstX, laneD], [dstX, dstY]
+        ], 5.5);
         const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
         trackBox(leftHarness, ductX, laneS, laneD);
@@ -393,14 +427,19 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         dMinX = Math.min(dMinX, ductX, dstX); dMaxX = Math.max(dMaxX, ductX, dstX);
         dMinY = Math.min(dMinY, laneD); dMaxY = Math.max(dMaxY, laneD);
 
-        parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`);
-        parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
-        parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.54"/>`);
+        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(`<circle cx="${srcX}" cy="${srcY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<circle cx="${dstX}" cy="${dstY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+
+        // Yellow EPLAN wire marker sleeve (L1/L2/L3/N) neatly above top-fed RCD terminals
+        if (tSide === 'top' && dst.item.role === 'rcd') {
+          wireMarkers.push({ x: dstX, y: dst.ry - 4.8, label: cond });
+        }
       });
       if (conds.length >= 2) {
-        if (sMaxX - sMinX >= 45) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
-        if (dMaxX - dMinX >= 36) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
+        if (sMaxX - sMinX >= 56) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
+        if (dMaxX - dMinX >= 48) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
       }
       crossRowIdx++;
     }
@@ -408,52 +447,52 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     parts.push(`</g>`);
   });
 
-  // 5. Realistic Black Nylon Zip-Ties (אזיקונים) wrapping the bundled harnesses!
+  // 5. Sleek EPLAN Bundle Bands (אזיקוני צמה עדינים) — spaced cleanly ONLY on straight segments
   parts.push(`<g class="auto-wire-zipties" pointer-events="none">`);
 
-  // Left vertical feeder harness zip-ties
-  if (isFinite(leftHarness.minX) && (leftHarness.maxY - leftHarness.minY) >= 28) {
-    const tx = leftHarness.minX - 2.6;
-    const tw = Math.max(7, (leftHarness.maxX - leftHarness.minX) + 5.2);
-    for (let zy = leftHarness.minY + 18; zy <= leftHarness.maxY - 14; zy += 34) {
-      parts.push(`<rect x="${tx}" y="${zy - 1.6}" width="${tw}" height="3.2" rx="1.1" fill="#0f172a" stroke="#475569" stroke-width="0.45"/>`);
-      parts.push(`<rect x="${tx - 1.6}" y="${zy - 2.1}" width="2.4" height="4.2" rx="0.7" fill="#1e293b" stroke="#64748b" stroke-width="0.35"/>`);
+  // Left vertical feeder harness bands
+  if (isFinite(leftHarness.minX) && (leftHarness.maxY - leftHarness.minY) >= 40) {
+    const tx = leftHarness.minX - 2.2;
+    const tw = Math.max(6.5, (leftHarness.maxX - leftHarness.minX) + 4.4);
+    for (let zy = leftHarness.minY + 26; zy <= leftHarness.maxY - 22; zy += 52) {
+      parts.push(`<rect x="${tx}" y="${zy - 1.4}" width="${tw}" height="2.8" rx="0.8" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
     }
   }
 
-  // Right vertical neutral harness zip-ties
-  if (isFinite(rightHarness.minX) && (rightHarness.maxY - rightHarness.minY) >= 28) {
-    const tx = rightHarness.minX - 2.4;
-    const tw = Math.max(6.5, (rightHarness.maxX - rightHarness.minX) + 4.8);
-    for (let zy = rightHarness.minY + 20; zy <= rightHarness.maxY - 14; zy += 36) {
-      parts.push(`<rect x="${tx}" y="${zy - 1.5}" width="${tw}" height="3.0" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
-      parts.push(`<rect x="${tx + tw - 0.8}" y="${zy - 2.0}" width="2.3" height="4.0" rx="0.7" fill="#1e293b" stroke="#64748b" stroke-width="0.35"/>`);
+  // Right vertical neutral harness bands
+  if (isFinite(rightHarness.minX) && (rightHarness.maxY - rightHarness.minY) >= 40) {
+    const tx = rightHarness.minX - 2.0;
+    const tw = Math.max(6.0, (rightHarness.maxX - rightHarness.minX) + 4.0);
+    for (let zy = rightHarness.minY + 26; zy <= rightHarness.maxY - 22; zy += 54) {
+      parts.push(`<rect x="${tx}" y="${zy - 1.3}" width="${tw}" height="2.6" rx="0.8" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
     }
   }
 
-  // Horizontal feeder bundle zip-ties
+  // Horizontal feeder ribbon bands
   const placedHorizTieKey = new Set();
   horizBundles.forEach(hb => {
-    const ty = hb.minY - 2.3;
-    const th = Math.max(6.5, (hb.maxY - hb.minY) + 4.6);
-    const startX = hb.x1 + 18;
-    const endX = hb.x2 - 16;
-    if (endX <= startX) {
-      const mx = (hb.x1 + hb.x2) / 2;
-      const k = `${Math.round(mx / 14)}_${Math.round(ty / 14)}`;
-      if (!placedHorizTieKey.has(k)) {
-        placedHorizTieKey.add(k);
-        parts.push(`<rect x="${mx - 1.5}" y="${ty}" width="3.0" height="${th}" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
-      }
-      return;
-    }
-    for (let zx = startX; zx <= endX; zx += 42) {
-      const k = `${Math.round(zx / 14)}_${Math.round(ty / 14)}`;
+    const ty = hb.minY - 2.0;
+    const th = Math.max(6.0, (hb.maxY - hb.minY) + 4.0);
+    const startX = hb.x1 + 24;
+    const endX = hb.x2 - 22;
+    if (endX <= startX) return;
+    for (let zx = startX; zx <= endX; zx += 58) {
+      const k = `${Math.round(zx / 20)}_${Math.round(ty / 16)}`;
       if (placedHorizTieKey.has(k)) continue;
       placedHorizTieKey.add(k);
-      parts.push(`<rect x="${zx - 1.5}" y="${ty}" width="3.0" height="${th}" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+      parts.push(`<rect x="${zx - 1.3}" y="${ty}" width="2.6" height="${th}" rx="0.8" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
     }
   });
+
+  // 6. Yellow EPLAN / ABB Wire Marker Sleeves (L1 / L2 / L3 / N)
+  if (wireMarkers.length > 0) {
+    parts.push(`<g class="auto-wire-markers">`);
+    wireMarkers.forEach(mk => {
+      parts.push(`<rect x="${mk.x - 6.8}" y="${mk.y - 4.4}" width="13.6" height="8.6" rx="1.8" fill="#fef08a" stroke="#ca8a04" stroke-width="0.65"/>`);
+      parts.push(`<text x="${mk.x}" y="${mk.y + 2.3}" text-anchor="middle" fill="#0f172a" font-size="6.2" font-weight="800" font-family="monospace">${esc(mk.label)}</text>`);
+    });
+    parts.push(`</g>`);
+  }
 
   parts.push(`</g>`);
   parts.push(`</g>`);
