@@ -108,16 +108,20 @@ function buildPanelWiringGraph(layout, appState) {
 
   // 1. Main Incoming Series Backbone: -Q0 -> (-QS1) -> (-F0) -> (-XD1)
   let backboneTail = mainItem ? mainItem.itemKey : null;
+  const mainHasN = mainItem && (mainItem.width === 4 || mainItem.width === 2);
   if (backboneTail && transferItem && transferItem.itemKey !== backboneTail) {
     pushEdge(backboneTail, transferItem.itemKey, 'power', fullPhases);
     backboneTail = transferItem.itemKey;
   }
   if (backboneTail && mainRcdItem && mainRcdItem.itemKey !== backboneTail) {
-    pushEdge(backboneTail, mainRcdItem.itemKey, 'power', fullWithN);
+    // A 3P main breaker (-Q0) has only L1/L2/L3 (no N pole); only pass N if upstream device actually has an N pole
+    const condsToF0 = (backboneTail === 'main' && !mainHasN) ? fullPhases : fullWithN;
+    pushEdge(backboneTail, mainRcdItem.itemKey, 'power', condsToF0);
     backboneTail = mainRcdItem.itemKey;
   }
   if (backboneTail && mainXdItem && mainXdItem.itemKey !== backboneTail) {
-    pushEdge(backboneTail, mainXdItem.itemKey, 'power', fullWithN);
+    const condsToXd = (backboneTail === 'main' && !mainHasN) ? fullPhases : fullWithN;
+    pushEdge(backboneTail, mainXdItem.itemKey, 'power', condsToXd);
     backboneTail = mainXdItem.itemKey;
   }
 
@@ -423,28 +427,35 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.5"/>`);
       ctrlIdx++;
     } else if (sameRow) {
+      // Real Israeli panel standard:
+      // - RCD (-F0 / -F#) receives LINE at TOP and outputs protected LOAD from BOTTOM!
+      // - MCB/RCBO loads receive feed at BOTTOM.
+      // - Main (-Q0) / Distblock (-XD1) exit from TOP to feed next top-fed device (-F0 / -F1 / SPD).
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
-      const fSide = isLoadMcb ? 'bot' : 'top';
-      const tSide = isLoadMcb ? 'bot' : 'top';
-      const baseLane = (sameRowIdx % 3) * 4.0;
-      let runMinX = Infinity, runMaxX = -Infinity, runMinY = Infinity, runMaxY = -Infinity;
+      const srcIsRcd = src.item.role === 'rcd';
+      const fSide = (isLoadMcb || srcIsRcd) ? 'bot' : 'top';
+      const tSide = (isLoadMcb || srcIsRcd) ? 'bot' : 'top';
+      let runMinY = Infinity, runMaxY = -Infinity;
+
+      // Compute clean straight gap between the two modules for centered zip-tie placement
+      const leftMod = src.bx < dst.bx ? src : dst;
+      const rightMod = src.bx < dst.bx ? dst : src;
+      const gapX = (leftMod.bx + leftMod.bw + rightMod.bx) / 2;
 
       conds.forEach((cond, ci) => {
         const srcX = getPoleX(src, cond, ci, conds.length);
         const dstX = getPoleX(dst, cond, ci, conds.length);
         const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
-        const off = ci * 2.7;
+        const off = ci * 2.8;
         const laneY = fSide === 'top'
-          ? Math.max(src.rTopY + 4, src.ry - 11 - baseLane - off)
-          : (src.ry + BREAKER_H + 9 + baseLane + off);
+          ? Math.max(src.rTopY + 4, src.ry - 14 - off)
+          : (src.ry + BREAKER_H + 8 + off);
         const d = buildChamferedPath([
           [srcX, srcY], [srcX, laneY], [dstX, laneY], [dstX, dstY]
         ], 5);
         const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
-        runMinX = Math.min(runMinX, srcX, dstX);
-        runMaxX = Math.max(runMaxX, srcX, dstX);
         runMinY = Math.min(runMinY, laneY);
         runMaxY = Math.max(runMaxY, laneY);
 
@@ -452,9 +463,14 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`);
         parts.push(`<circle cx="${srcX}" cy="${srcY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
         parts.push(`<circle cx="${dstX}" cy="${dstY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
+
+        // Yellow EPLAN wire marker sleeve (L1/L2/L3/N) neatly above top-fed RCD terminals
+        if (tSide === 'top' && dst.item.role === 'rcd') {
+          wireMarkers.push({ x: dstX, y: dst.ry - 4.8, label: cond });
+        }
       });
-      if (conds.length >= 2 && (runMaxX - runMinX) >= 44) {
-        horizBundles.push({ x1: runMinX, x2: runMaxX, minY: runMinY, maxY: runMaxY });
+      if (conds.length >= 2) {
+        horizBundles.push({ singleX: gapX, minY: runMinY, maxY: runMaxY });
       }
       sameRowIdx++;
     } else {
@@ -498,8 +514,8 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         }
       });
       if (conds.length >= 2) {
-        if (sMaxX - sMinX >= 56) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
-        if (dMaxX - dMinX >= 48) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
+        if (sMaxX - sMinX >= 70) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
+        if (dMaxX - dMinX >= 60) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
       }
       crossRowIdx++;
     }
@@ -533,10 +549,18 @@ function renderPanelAutoWiringSVG(layout, ctx) {
   horizBundles.forEach(hb => {
     const ty = hb.minY - 2.0;
     const th = Math.max(6.0, (hb.maxY - hb.minY) + 4.0);
-    const startX = hb.x1 + 24;
-    const endX = hb.x2 - 22;
+    if (typeof hb.singleX === 'number') {
+      const k = `${Math.round(hb.singleX / 16)}_${Math.round(ty / 16)}`;
+      if (!placedHorizTieKey.has(k)) {
+        placedHorizTieKey.add(k);
+        parts.push(`<rect x="${hb.singleX - 1.3}" y="${ty}" width="2.6" height="${th}" rx="0.8" fill="#0f172a" stroke="#475569" stroke-width="0.35"/>`);
+      }
+      return;
+    }
+    const startX = hb.x1 + 28;
+    const endX = hb.x2 - 28;
     if (endX <= startX) return;
-    for (let zx = startX; zx <= endX; zx += 58) {
+    for (let zx = startX; zx <= endX; zx += 62) {
       const k = `${Math.round(zx / 20)}_${Math.round(ty / 16)}`;
       if (placedHorizTieKey.has(k)) continue;
       placedHorizTieKey.add(k);
