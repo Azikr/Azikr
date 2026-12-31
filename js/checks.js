@@ -4198,90 +4198,200 @@ function openComponentLibraryModal() {
   }
   if (typeof openRightRail === 'function') openRightRail();
 
-  let activeCat = 'all';
-  host.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
-      <strong style="font-size:12px;color:var(--foreground);">⚡ אביזרי לוח (DIN)</strong>
-      <button type="button" id="btn-close-comp-lib-inline" title="סגור" style="width:22px;height:22px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">✕</button>
-    </div>
-    <input id="inp-comp-lib-search" type="search" placeholder="חפש קונטקטור, שעון, SPD, -KM..." style="width:100%;padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--background);color:var(--foreground);font-size:11px;margin-bottom:6px;" />
-    <div id="comp-lib-cats" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;"></div>
-    <div id="comp-lib-grid" style="display:flex;flex-direction:column;gap:6px;"></div>
-  `;
+  let activeCat = 'control'; // 'control' | 'metering' | 'panel_prot'
+  let selectedId = 'lib_km_4p';
 
-  host.querySelector('#btn-close-comp-lib-inline')?.addEventListener('click', () => {
-    host.classList.add('hidden');
-    host.removeAttribute('data-inline-mode');
-    host.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
-    if (typeof setRailModeTab === 'function' && (ui.view === 'panel' || ui.view === 'canvas')) {
-      setRailModeTab(ui.view === 'panel' ? 'panel' : 'sld', 'tools');
+  const CATS = [
+    { id: 'control', label: 'פיקוד' },
+    { id: 'metering', label: 'חלוקה' },
+    { id: 'panel_prot', label: 'הגנות' }
+  ];
+
+  const renderForm = () => {
+    const catItems = ELECTRICAL_COMPONENT_LIBRARY.filter(it => it.cat === activeCat);
+    if (!catItems.some(it => it.id === selectedId) && catItems.length > 0) {
+      selectedId = catItems[0].id;
     }
-  });
+    const item = catItems.find(it => it.id === selectedId) || catItems[0];
+    const act = (item && item.action) || {};
+    const m = state.meta || {};
+    const isToggle = act.kind === 'metaToggle';
+    const isOn = isToggle && Boolean(m[act.key]);
 
-  const renderGrid = () => {
-    const q = (host.querySelector('#inp-comp-lib-search')?.value || '').trim().toLowerCase();
-    const catsEl = host.querySelector('#comp-lib-cats');
-    if (!catsEl) return;
-    catsEl.innerHTML = COMPONENT_LIBRARY_CATEGORIES.map(c => `
-      <button type="button" data-lib-cat="${c.id}" style="padding:3px 7px;border-radius:999px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${activeCat === c.id ? 'var(--primary)' : 'var(--border)'};background:${activeCat === c.id ? 'var(--primary)' : 'var(--background)'};color:${activeCat === c.id ? 'var(--primary-foreground)' : 'var(--foreground)'};">
-        ${c.icon} ${esc(c.label)}
-      </button>
-    `).join('');
-    catsEl.querySelectorAll('[data-lib-cat]').forEach(btn => {
-      btn.addEventListener('click', () => { activeCat = btn.getAttribute('data-lib-cat'); renderGrid(); });
-    });
-
-    const filtered = ELECTRICAL_COMPONENT_LIBRARY.filter(item => {
-      if (activeCat !== 'all' && item.cat !== activeCat) return false;
-      if (!q) return true;
-      return (item.name + ' ' + item.desc + ' ' + item.std + ' ' + item.sku + ' ' + item.iec).toLowerCase().includes(q);
-    });
-
-    const grid = host.querySelector('#comp-lib-grid');
-    if (!grid) return;
-    if (!filtered.length) {
-      grid.innerHTML = `<div style="text-align:center;padding:16px 8px;color:var(--muted-foreground);font-size:11px;">לא נמצאו אביזרים תואמים.</div>`;
-      return;
+    // Build contextual value fields (matching renderInlineNewRcd 1:1!)
+    let extraFields = '';
+    if (act.kind === 'ctrl') {
+      const cms = Array.isArray(m.controlModules) ? m.controlModules : [];
+      const circOpts = (state.circuits || [])
+        .filter(c => c.device !== 'Reserve')
+        .map((c, ci) => `<option value="c:${esc(c.id)}">-Q${ci + 1} — ${esc(c.name || 'מעגל ' + (ci + 1))}</option>`)
+        .join('');
+      const cmOpts = cms.map((cm, ci) => `<option value="cm:${esc(cm.id)}">${esc(cm.label || 'מודול ' + (ci + 1))}</option>`).join('');
+      extraFields = `
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור במדבקה</label>
+          <input id="inp-da-label" type="text" value="${esc(item.name)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">שולט על (אופציונלי)</label>
+          <select id="inp-da-target" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+            <option value="">ללא קישור פיקוד</option>
+            ${cmOpts}
+            ${circOpts}
+          </select>
+        </div>`;
+    } else if (act.kind === 'distblock') {
+      extraFields = `
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">מיקום בלוח</label>
+          <select id="inp-da-after" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+            <option value="main">${m.hasMainRcd ? 'אחרי פחת ראשי (-F0)' : 'אחרי מפסק ראשי (-Q0)'}</option>
+            ${(state.rcdGroups || []).map((r, rIdx) => `<option value="${esc(r.id)}">אחרי פחת -F${rIdx + 1} (${esc(r.name || 'פחת')})</option>`).join('')}
+          </select>
+        </div>`;
+    } else if (isToggle) {
+      extraFields = `
+        <div class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] text-[10.5px] flex items-center justify-between">
+          <span class="text-[var(--muted-foreground)]">${esc(item.std)} • ${esc(item.mods)}</span>
+          <strong style="color:${isOn ? '#16a34a' : 'var(--muted-foreground)'};">${isOn ? '✓ מותקן בלוח' : 'לא מותקן'}</strong>
+        </div>`;
     }
-    const cms = Array.isArray(state.meta.controlModules) ? state.meta.controlModules : [];
-    const dbs = Array.isArray(state.meta.distBlocks) ? state.meta.distBlocks : [];
-    grid.innerHTML = filtered.map(item => {
-      const act = item.action || {};
-      const isToggle = act.kind === 'metaToggle';
-      const isOn = isToggle && Boolean(state.meta[act.key]);
-      const cnt = act.kind === 'ctrl'
-        ? cms.filter(x => x.type === act.type).length
-        : (act.kind === 'distblock' ? dbs.filter(x => (x.model || '4x7') === (act.model || '4x7')).length : 0);
-      const btnHtml = isToggle
-        ? `<button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:${isOn ? '1px solid #16a34a' : 'none'};background:${isOn ? 'rgba(22,163,74,0.14)' : 'var(--primary)'};color:${isOn ? '#15803d' : 'var(--primary-foreground)'};font-weight:700;font-size:10.5px;cursor:pointer;flex-shrink:0;">${isOn ? '✓ פעיל (הסר)' : '+ הפעל'}</button>`
-        : `<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-            ${cnt > 0 ? `<span style="font-family:monospace;font-size:10px;font-weight:700;color:#15803d;">×${cnt}</span><button type="button" data-lib-rem="${esc(item.id)}" title="הסר אחד" style="padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--error);font-weight:800;font-size:11px;cursor:pointer;">−</button>` : ''}
-            <button type="button" data-lib-add="${esc(item.id)}" style="padding:3px 8px;border-radius:6px;border:none;background:var(--primary);color:var(--primary-foreground);font-weight:700;font-size:10.5px;cursor:pointer;">+ הוסף</button>
-          </div>`;
-      return `
-      <div style="border:1px solid ${isOn || cnt > 0 ? 'var(--primary)' : 'var(--border)'};border-radius:8px;padding:7px 8px;background:var(--background);display:flex;flex-direction:column;gap:4px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-          <span dir="ltr" style="font-family:monospace;font-weight:800;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--secondary);color:var(--primary);">${esc(item.iec)} • ${esc(item.mods)}</span>
-          <span style="font-size:9px;color:var(--muted-foreground);font-family:monospace;">${esc(item.std)}</span>
-        </div>
-        <div style="font-weight:700;font-size:11px;line-height:1.25;">${esc(item.name)}</div>
-        <div style="font-size:10px;color:var(--muted-foreground);line-height:1.3;">${esc(item.desc)}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding-top:4px;border-top:1px solid var(--border);">
-          <span style="font-family:monospace;font-size:9.5px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.sku)}</span>
-          ${btnHtml}
-        </div>
-      </div>`;
-    }).join('');
-    grid.querySelectorAll('[data-lib-add]').forEach(btn => {
-      btn.addEventListener('click', () => { addComponentFromLibrary(btn.getAttribute('data-lib-add'), false); renderGrid(); });
+
+    // Build compact installed accessories list
+    const installedRows = [];
+    ELECTRICAL_COMPONENT_LIBRARY.forEach(it => {
+      if (it.action && it.action.kind === 'metaToggle' && m[it.action.key]) {
+        installedRows.push({ kind: 'toggle', id: it.id, tag: it.iec, label: it.action.label || it.name });
+      }
     });
-    grid.querySelectorAll('[data-lib-rem]').forEach(btn => {
-      btn.addEventListener('click', () => { addComponentFromLibrary(btn.getAttribute('data-lib-rem'), true); renderGrid(); });
+    const effDbs = typeof getEffectiveDistBlocks === 'function' ? getEffectiveDistBlocks(state) : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+    effDbs.forEach((db, i) => {
+      installedRows.push({ kind: 'db', id: db.id, tag: `-XD${i + 1}`, label: `פס צבירה ${(db.model || '4x7').replace('x', '×')}` });
+    });
+    const cmsAll = Array.isArray(m.controlModules) ? m.controlModules : [];
+    const pCnt = {};
+    cmsAll.forEach(cm => {
+      const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : { prefix: '-KM', name: 'פיקוד' };
+      pCnt[spec.prefix] = (pCnt[spec.prefix] || 0) + 1;
+      installedRows.push({ kind: 'cm', id: cm.id, tag: `${spec.prefix}${pCnt[spec.prefix]}`, label: cm.label || spec.name });
+    });
+
+    const installedHtml = installedRows.length > 0 ? `
+      <div class="pt-1.5 border-t border-[var(--border)] space-y-1">
+        <div class="text-[10px] text-[var(--muted-foreground)] font-semibold">מותקנים בלוח (${installedRows.length})</div>
+        <div class="space-y-1">
+          ${installedRows.map(r => `
+            <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[10.5px]">
+              <span class="truncate"><strong class="font-mono text-[var(--primary)]" dir="ltr">${esc(r.tag)}</strong> ${esc(r.label)}</span>
+              <button type="button" data-da-del-kind="${r.kind}" data-da-del-id="${esc(r.id)}" title="הסר מהלוח" class="px-1 text-[var(--error)] font-bold shrink-0 cursor-pointer">✕</button>
+            </div>`).join('')}
+        </div>
+      </div>` : '';
+
+    host.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <strong class="text-[11px]">אביזרי לוח (DIN)</strong>
+          <button id="btn-close-comp-lib-inline" type="button" title="סגור" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1">
+          ${CATS.map(c => `
+            <button type="button" data-da-cat="${c.id}" class="py-1 rounded font-semibold text-[11px] border ${
+              activeCat === c.id
+                ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+            }">${c.label}</button>`).join('')}
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] text-[var(--muted-foreground)]">סוג אביזר</label>
+          <select id="inp-da-item" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+            ${catItems.map(it => `<option value="${esc(it.id)}" ${it.id === selectedId ? 'selected' : ''}>${esc(it.name)} (${esc(it.iec)} • ${esc(it.mods)})</option>`).join('')}
+          </select>
+        </div>
+        ${extraFields}
+        <button id="btn-da-submit" type="button" class="w-full py-1.5 font-semibold text-[11px] hover:opacity-90 ${
+          isOn
+            ? 'border border-[var(--error)] text-[var(--error)] bg-[var(--background)]'
+            : 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+        }">${isOn ? '✕ הסר אביזר מהלוח' : '+ הוסף אביזר ללוח'}</button>
+        ${installedHtml}
+      </div>
+    `;
+
+    host.querySelector('#btn-close-comp-lib-inline')?.addEventListener('click', () => {
+      host.classList.add('hidden');
+      host.removeAttribute('data-inline-mode');
+      host.closest('.sld-sidebar')?.classList.remove('has-inline-dock');
+      if (typeof setRailModeTab === 'function' && (ui.view === 'panel' || ui.view === 'canvas')) {
+        setRailModeTab(ui.view === 'panel' ? 'panel' : 'sld', 'tools');
+      }
+    });
+
+    host.querySelectorAll('[data-da-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-da-cat');
+        renderForm();
+      });
+    });
+
+    host.querySelector('#inp-da-item')?.addEventListener('change', e => {
+      selectedId = e.target.value;
+      renderForm();
+    });
+
+    host.querySelector('#btn-da-submit')?.addEventListener('click', () => {
+      if (!item || !item.action) return;
+      if (act.kind === 'ctrl') {
+        const lbl = (host.querySelector('#inp-da-label')?.value || '').trim() || item.name;
+        const tgt = host.querySelector('#inp-da-target')?.value || '';
+        commitChange(() => {
+          if (!Array.isArray(state.meta.controlModules)) state.meta.controlModules = [];
+          state.meta.controlModules.push({ id: uid('cm'), type: act.type, label: lbl, targetKey: tgt });
+        });
+        showToast(`✓ נוסף ללוח: ${lbl}`);
+      } else if (act.kind === 'distblock') {
+        const after = host.querySelector('#inp-da-after')?.value || 'main';
+        commitChange(() => {
+          if (!Array.isArray(state.meta.distBlocks)) state.meta.distBlocks = [];
+          state.meta.distBlockAutoDisabled = false;
+          state.meta.distBlocks.push({ id: uid('db'), model: act.model || '4x7', after });
+        });
+        showToast(`✓ נוסף בלוק חלוקה: ${item.name}`);
+      } else if (act.kind === 'metaToggle') {
+        addComponentFromLibrary(item.id, false);
+      }
+      renderForm();
+    });
+
+    host.querySelectorAll('[data-da-del-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-da-del-kind');
+        const id = btn.getAttribute('data-da-del-id');
+        if (k === 'toggle') {
+          addComponentFromLibrary(id, false);
+        } else if (k === 'cm') {
+          commitChange(() => {
+            state.meta.controlModules = (state.meta.controlModules || []).filter(x => x.id !== id);
+          });
+          showToast('המודול הוסר מהלוח');
+        } else if (k === 'db') {
+          commitChange(() => {
+            if (id === 'auto-xd1') {
+              state.meta.distBlocks = [];
+              state.meta.distBlockAutoDisabled = true;
+            } else {
+              state.meta.distBlocks = (state.meta.distBlocks || []).filter(x => x.id !== id);
+              if (state.meta.distBlocks.length === 0) state.meta.distBlockAutoDisabled = true;
+            }
+          });
+          showToast('פס הצבירה הוסר מהלוח');
+        }
+        renderForm();
+      });
     });
   };
 
-  host.querySelector('#inp-comp-lib-search').oninput = renderGrid;
-  renderGrid();
+  renderForm();
 }
 
 // =========================================================================

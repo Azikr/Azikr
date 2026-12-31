@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v232';
+const CACHE_NAME = 'sld-cad-pwa-v233';
 const ASSETS = [
   './',
   './index.html',
