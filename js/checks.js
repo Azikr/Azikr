@@ -2772,6 +2772,20 @@ function renderInlineRcdEditor(rcdId) {
         ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
       </select>
     </div>
+    ${(() => {
+      const feedOpts = typeof getRcdFeederOptions === 'function' ? getRcdFeederOptions(state, g.id) : [{ key: 'auto', label: '⚡ אוטומטי (תקני)' }];
+      const curFeed = (g.fedFrom && feedOpts.some(o => o.key === g.fedFrom)) ? g.fedFrom : 'auto';
+      const upstreamRcd = curFeed.startsWith('rcd:') ? (state.rcdGroups || []).find(x => x.id === curFeed.slice(4)) : null;
+      const nonSelective = upstreamRcd && Number(upstreamRcd.ma || 30) <= Number(g.ma || 30);
+      return `
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">מוזן מ־ (מקור הזנה)</label>
+        <select id="inp-ri-fedfrom" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+          ${feedOpts.map(o => `<option value="${esc(o.key)}" ${curFeed === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+        ${nonSelective ? `<div class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">⚠ אין סלקטיביות: פחת מזין (${upstreamRcd.ma}mA) אינו סלקטיבי מול ${g.ma}mA</div>` : ''}
+      </div>`;
+    })()}
     <div class="pt-1 border-t border-[var(--border)] space-y-1.5">
       <div class="flex items-center justify-between">
         <span class="text-[10px] text-[var(--muted-foreground)]">הוספת מעגלים לקבוצה</span>
@@ -2820,6 +2834,7 @@ function renderInlineRcdEditor(rcdId) {
   document.getElementById('inp-ri-amps').addEventListener('change', e => updR(x => x.amps = Number(e.target.value)));
   document.getElementById('inp-ri-ma').addEventListener('change', e => updR(x => x.ma = Number(e.target.value)));
   document.getElementById('inp-ri-type').addEventListener('change', e => updR(x => x.type = e.target.value));
+  document.getElementById('inp-ri-fedfrom')?.addEventListener('change', e => updR(x => { x.fedFrom = e.target.value || 'auto'; }));
   const riCntInp = document.getElementById('inp-ri-add-count');
   const riCntSld = document.getElementById('sld-ri-add-count');
   const riCntLbl = document.getElementById('lbl-ri-add-count');

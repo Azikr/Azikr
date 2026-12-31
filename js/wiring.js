@@ -26,6 +26,58 @@ const WIRING_PHASE_COLORS = {
  *  - Non-adjacent / cross-row MCBs receive clean duct jumpers
  *  - Control modules (-KM/-KT/-KA) receive clean EPLAN purple control links
  */
+/**
+ * Returns the list of valid upstream feeders currently installed in the board
+ * for a Group RCD's "מוזן מ־" selector (always starting with 'auto').
+ */
+function getRcdFeederOptions(appState, excludeRcdId) {
+  const st = appState || (typeof state !== 'undefined' ? state : {});
+  const m = st.meta || {};
+  const opts = [
+    { key: 'auto', label: '⚡ אוטומטי (תקני)' },
+    { key: 'main', label: '-Q0 (מפסק ראשי)' }
+  ];
+  if (m.hasMainRcd || (m.mainRcd && m.mainRcd.enabled)) {
+    opts.push({ key: 'main-rcd', label: '-F0 (פחת ראשי)' });
+  }
+  if (m.hasTransferSwitch) {
+    opts.push({ key: 'transfer', label: '-QS1 (בורר רשת/גנרטור)' });
+  }
+  const distBlocks = typeof getEffectiveDistBlocks === 'function'
+    ? getEffectiveDistBlocks(st)
+    : (Array.isArray(m.distBlocks) ? m.distBlocks : []);
+  distBlocks.forEach((db, idx) => {
+    const spec = typeof getDistBlockSpec === 'function' ? getDistBlockSpec(db.model) : null;
+    const sub = spec ? `${spec.poles}×${spec.ways} ${spec.amps}A` : 'בלוק חלוקה';
+    opts.push({ key: `db:${db.id}`, label: `-XD${idx + 1} (${sub})` });
+  });
+  const ctrlMods = typeof getControlModules === 'function'
+    ? (getControlModules(st) || [])
+    : (Array.isArray(m.controlModules) ? m.controlModules : []);
+  ctrlMods.forEach(cm => {
+    opts.push({ key: `cm:${cm.id}`, label: `${cm.label || cm.code || 'פיקוד'} (פיקוד/קונטקטור)` });
+  });
+  const rcdGroups = st.rcdGroups || [];
+  const createsCycle = (candId) => {
+    const seen = new Set([excludeRcdId]);
+    let cur = candId;
+    while (cur) {
+      if (seen.has(cur)) return true;
+      seen.add(cur);
+      const obj = rcdGroups.find(x => x.id === cur);
+      if (!obj || !obj.fedFrom || !obj.fedFrom.startsWith('rcd:')) break;
+      cur = obj.fedFrom.slice(4);
+    }
+    return false;
+  };
+  rcdGroups.forEach((rg, idx) => {
+    if (rg.id === excludeRcdId) return;
+    if (createsCycle(rg.id)) return;
+    opts.push({ key: `rcd:${rg.id}`, label: `-F${idx + 1} (${rg.name})` });
+  });
+  return opts;
+}
+
 function buildPanelWiringGraph(layout, appState) {
   const m = (appState && appState.meta) || {};
   const is3P = m.systemType === '3P';
@@ -83,10 +135,15 @@ function buildPanelWiringGraph(layout, appState) {
     }
   });
 
-  // 3. Group RCDs (-F1, -F2...) & Series RCDs (-FR...) fed from primaryDistKey (-XD1 / -F0 / -Q0)
+  // 3. Group RCDs (-F1, -F2...) & Series RCDs (-FR...) fed from their chosen fedFrom (or auto primaryDistKey)
   const groupRcds = allItems.filter(it => it.role === 'rcd' && it.itemKey !== 'main-rcd');
+  const rcdGroupById = new Map(((appState && appState.rcdGroups) || []).map(g => [g.id, g]));
   groupRcds.forEach(rcd => {
-    const feed = primaryDistKey;
+    const rcdObj = rcd.kind === 'rcd' && rcd.id ? rcdGroupById.get(rcd.id) : null;
+    const customFeed = (rcdObj && rcdObj.fedFrom && rcdObj.fedFrom !== 'auto' && byKey.has(rcdObj.fedFrom) && rcdObj.fedFrom !== rcd.itemKey)
+      ? rcdObj.fedFrom
+      : null;
+    const feed = customFeed || primaryDistKey;
     if (feed && feed !== rcd.itemKey) {
       const conds = (is3P && rcd.width >= 3) ? fullWithN : ['L1', 'N'];
       pushEdge(feed, rcd.itemKey, 'power', conds);

@@ -47,10 +47,21 @@ function isSimMainRcdEnergized() {
   return !simState.mainRcdOff;
 }
 
-function isSimRcdEnergized(rcdId) {
-  if (!isSimMainRcdEnergized()) return false;
-  if (!rcdId || rcdId === 'none') return true;
-  return !simState.rcdOff[rcdId];
+function isSimRcdEnergized(rcdId, visited) {
+  if (!rcdId || rcdId === 'none') return isSimMainRcdEnergized();
+  if (simState.rcdOff[rcdId]) return false;
+  const seen = visited || new Set();
+  if (seen.has(rcdId)) return false;
+  seen.add(rcdId);
+
+  const g = (state.rcdGroups || []).find(x => x.id === rcdId);
+  const feed = (g && g.fedFrom && g.fedFrom !== 'auto') ? g.fedFrom : null;
+  if (!feed) return isSimMainRcdEnergized();
+  if (feed === 'main' || feed === 'transfer') return isSimMainEnergized();
+  if (feed === 'main-rcd' || feed.startsWith('db:')) return isSimMainRcdEnergized();
+  if (feed.startsWith('cm:')) return isSimCtrlEnergized(feed.slice(3));
+  if (feed.startsWith('rcd:')) return isSimRcdEnergized(feed.slice(4), seen);
+  return isSimMainRcdEnergized();
 }
 
 function isSimCtrlEnergized(cmId, visited) {
@@ -74,9 +85,10 @@ function getControllingModulesForTarget(targetKey) {
 
 function isSimCircuitEnergized(circ) {
   if (!circ) return false;
-  if (!isSimMainRcdEnergized()) return false;
   if (circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none') {
-    if (simState.rcdOff[circ.rcdGroupId]) return false;
+    if (!isSimRcdEnergized(circ.rcdGroupId)) return false;
+  } else {
+    if (!isSimMainRcdEnergized()) return false;
   }
   const ctrls = getControllingModulesForTarget(`c:${circ.id}`);
   for (const cm of ctrls) {
@@ -115,11 +127,16 @@ function hasAnyLiveChildUnderFeeder(feederKey) {
 function getCircuitDisconnectReason(circ) {
   if (!circ) return '';
   if (!simState.mainOn) return '-Q0 (מפסק ראשי)';
-  if (hasMainRcdEnabled() && simState.mainRcdOff) return '-F0 (פחת ראשי)';
-  if (circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none' && simState.rcdOff[circ.rcdGroupId]) {
-    const idx = (state.rcdGroups || []).findIndex(x => x.id === circ.rcdGroupId);
-    const g = (state.rcdGroups || [])[idx];
-    return g ? `-F${idx + 1} (${g.name})` : 'פחת קבוצה';
+  if (circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none') {
+    if (!isSimRcdEnergized(circ.rcdGroupId)) {
+      const idx = (state.rcdGroups || []).findIndex(x => x.id === circ.rcdGroupId);
+      const g = (state.rcdGroups || [])[idx];
+      if (simState.rcdOff[circ.rcdGroupId]) return g ? `-F${idx + 1} (${g.name})` : 'פחת קבוצה';
+      if (g && g.fedFrom && g.fedFrom !== 'auto') return describeNodeByKey('', '', g.fedFrom);
+      if (hasMainRcdEnabled() && simState.mainRcdOff) return '-F0 (פחת ראשי)';
+    }
+  } else if (hasMainRcdEnabled() && simState.mainRcdOff) {
+    return '-F0 (פחת ראשי)';
   }
   const ctrls = getControllingModulesForTarget(`c:${circ.id}`);
   for (const cm of ctrls) {
@@ -429,31 +446,59 @@ function addSvgSimBadge(groupEl, energized, label, bgOverride) {
 }
 
 function buildTraceChainForKey(targetKey, keyMap) {
-  const chain = [];
-  if (keyMap.has('main')) chain.push('main');
-  if (hasMainRcdEnabled() && keyMap.has('main-rcd')) chain.push('main-rcd');
-
   let firstDbKey = null;
   for (const k of keyMap.keys()) {
     if (k.startsWith('db:')) { firstDbKey = k; break; }
   }
 
+  const pushUnique = (arr, k) => { if (k && keyMap.has(k) && !arr.includes(k)) arr.push(k); };
+  const buildMainBackbone = (stopAt) => {
+    const bb = [];
+    pushUnique(bb, 'main');
+    if (stopAt === 'main') return bb;
+    if (keyMap.has('transfer')) { pushUnique(bb, 'transfer'); if (stopAt === 'transfer') return bb; }
+    if (hasMainRcdEnabled() && keyMap.has('main-rcd')) { pushUnique(bb, 'main-rcd'); if (stopAt === 'main-rcd') return bb; }
+    if (firstDbKey) { pushUnique(bb, firstDbKey); if (stopAt === firstDbKey) return bb; }
+    return bb;
+  };
+
+  const buildRcdChain = (rcdId, visited) => {
+    const seen = visited || new Set();
+    if (seen.has(rcdId)) return buildMainBackbone();
+    seen.add(rcdId);
+    const g = (state.rcdGroups || []).find(x => x.id === rcdId);
+    const feed = (g && g.fedFrom && g.fedFrom !== 'auto' && keyMap.has(g.fedFrom)) ? g.fedFrom : null;
+    let base;
+    if (!feed) {
+      base = buildMainBackbone();
+    } else if (feed === 'main' || feed === 'transfer' || feed === 'main-rcd' || feed.startsWith('db:')) {
+      base = buildMainBackbone(feed);
+    } else if (feed.startsWith('rcd:')) {
+      base = buildRcdChain(feed.slice(4), seen);
+    } else if (feed.startsWith('cm:')) {
+      base = buildMainBackbone();
+      pushUnique(base, feed);
+    } else {
+      base = buildMainBackbone();
+    }
+    pushUnique(base, `rcd:${rcdId}`);
+    return base;
+  };
+
+  if (targetKey.startsWith('rcd:')) {
+    return buildRcdChain(targetKey.slice(4));
+  }
   if (targetKey.startsWith('c:')) {
     const circ = (state.circuits || []).find(x => x.id === targetKey.slice(2));
-    if (firstDbKey) chain.push(firstDbKey);
-    if (circ && circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none') {
-      const rKey = `rcd:${circ.rcdGroupId}`;
-      if (keyMap.has(rKey)) chain.push(rKey);
-    }
-    getControllingModulesForTarget(targetKey).forEach(cm => {
-      const cmKey = `cm:${cm.id}`;
-      if (keyMap.has(cmKey)) chain.push(cmKey);
-    });
-    if (keyMap.has(targetKey)) chain.push(targetKey);
-  } else if (targetKey.startsWith('rcd:') || targetKey.startsWith('cm:')) {
-    if (firstDbKey) chain.push(firstDbKey);
-    if (keyMap.has(targetKey)) chain.push(targetKey);
+    const chain = (circ && circ.device !== 'RCBO' && circ.rcdGroupId && circ.rcdGroupId !== 'none' && keyMap.has(`rcd:${circ.rcdGroupId}`))
+      ? buildRcdChain(circ.rcdGroupId)
+      : buildMainBackbone();
+    getControllingModulesForTarget(targetKey).forEach(cm => pushUnique(chain, `cm:${cm.id}`));
+    pushUnique(chain, targetKey);
+    return chain;
   }
+  const chain = buildMainBackbone();
+  pushUnique(chain, targetKey);
   return chain;
 }
 

@@ -1997,6 +1997,17 @@ function renderInspector(analysis) {
               ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
             </select>
           </div>
+          ${(() => {
+            const feedOpts = typeof getRcdFeederOptions === 'function' ? getRcdFeederOptions(state, g.id) : [{ key: 'auto', label: '⚡ אוטומטי (תקני)' }];
+            const curFeed = (g.fedFrom && feedOpts.some(o => o.key === g.fedFrom)) ? g.fedFrom : 'auto';
+            return `
+            <div>
+              <label class="block text-[var(--muted-foreground)] mb-1">מוזן מ־ (מקור הזנה)</label>
+              <select id="inp-r-fedfrom" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                ${feedOpts.map(o => `<option value="${esc(o.key)}" ${curFeed === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+              </select>
+            </div>`;
+          })()}
         </div>
         <div class="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
           <div class="text-[var(--muted-foreground)] font-medium">הוספת מעגלים לקבוצה זו</div>
@@ -2033,6 +2044,7 @@ function renderInspector(analysis) {
     document.getElementById('inp-r-amps').addEventListener('change', e => updR(x => x.amps = Number(e.target.value)));
     document.getElementById('inp-r-ma').addEventListener('change', e => updR(x => x.ma = Number(e.target.value)));
     document.getElementById('inp-r-type').addEventListener('change', e => updR(x => x.type = e.target.value));
+    document.getElementById('inp-r-fedfrom')?.addEventListener('change', e => updR(x => { x.fedFrom = e.target.value || 'auto'; }));
     document.getElementById('btn-r-add-circuit').addEventListener('click', () => {
       const cnt = Math.max(1, Math.min(24, parseInt(document.getElementById('inp-r-add-count').value, 10) || 1));
       addNewCircuit(g.id, cnt, true);
