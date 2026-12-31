@@ -546,7 +546,7 @@ function drawSimFlowOverlay(svg, keyMap) {
   // Animate glowing current pulse directly along a real js/wiring.js Comb Busbar
   const animateRealCombBusbar = (cg, energized, fast, targetEl) => {
     if (!cg) return false;
-    const bar = cg.querySelector('rect[fill="#475569"]');
+    const bar = cg.querySelector('rect.comb-body') || cg.querySelector('rect[fill="#f8fafc"], rect[fill="#475569"]');
     if (!bar) return false;
     const bx = Number(bar.getAttribute('x') || 0);
     const by = Number(bar.getAttribute('y') || 0) + Number(bar.getAttribute('height') || 11.5) / 2;
@@ -562,7 +562,7 @@ function drawSimFlowOverlay(svg, keyMap) {
     const line = document.createElementNS(ns, 'path');
     line.setAttribute('d', `M ${x1} ${by} L ${x2} ${by}`);
     line.setAttribute('fill', 'none');
-    line.setAttribute('stroke', energized ? '#22d3ee' : '#dc2626');
+    line.setAttribute('stroke', energized ? '#06b6d4' : '#dc2626');
     line.setAttribute('stroke-width', fast ? '3.4' : '2.5');
     line.setAttribute('stroke-linecap', 'round');
     if (energized) line.setAttribute('class', fast ? 'sim-flow-pulse-fast' : 'sim-flow-pulse');

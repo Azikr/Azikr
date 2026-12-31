@@ -249,11 +249,24 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     drawTeeth(src, src.item.role === 'rcd');
     dstPositions.forEach(dp => drawTeeth(dp, false));
 
-    parts.push(`<rect x="${minX - 2}" y="${barY}" width="${barW}" height="${barH}" rx="2.5" fill="#475569" stroke="#1e293b" stroke-width="0.9"/>`);
-    parts.push(`<line x1="${minX + 1}" y1="${barY + 2}" x2="${maxX - 1}" y2="${barY + 2}" stroke="#cbd5e1" stroke-opacity="0.55" stroke-width="0.9"/>`);
-    parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.5}" text-anchor="middle" fill="#f8fafc" font-size="6.2" font-weight="800" font-family="monospace">${combLbl}</text>`);
+    parts.push(`<rect class="comb-body" x="${minX - 2}" y="${barY}" width="${barW}" height="${barH}" rx="2.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.95"/>`);
+    parts.push(`<line x1="${minX}" y1="${barY + 1.5}" x2="${maxX}" y2="${barY + 1.5}" stroke="#ffffff" stroke-width="1.0"/>`);
+    parts.push(`<line x1="${minX}" y1="${barY + barH - 1.2}" x2="${maxX}" y2="${barY + barH - 1.2}" stroke="#cbd5e1" stroke-width="0.9"/>`);
+    parts.push(`<text x="${(minX + maxX) / 2}" y="${barY + 8.3}" text-anchor="middle" fill="#334155" font-size="6.2" font-weight="800" font-family="monospace">${combLbl}</text>`);
     parts.push(`</g>`);
   });
+
+  // Track cable harness envelopes for realistic black nylon zip-ties (אזיקונים)
+  const leftHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  const rightHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  const horizBundles = []; // { x1, x2, minY, maxY }
+
+  const trackBox = (box, x, y1, y2) => {
+    box.minX = Math.min(box.minX, x);
+    box.maxX = Math.max(box.maxX, x);
+    box.minY = Math.min(box.minY, Math.min(y1, y2));
+    box.maxY = Math.max(box.maxY, Math.max(y1, y2));
+  };
 
   // 3. Dedicated Neutral Wires (N) from each RCD's Neutral pole up to its top Neutral Bar (-XN#)
   if (nBarCenterByKey && TOP_N_H > 0) {
@@ -269,6 +282,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       const rightDuctX = railX0 + railW + 6 + (nLane % 4) * 3.5;
       const outY = pos.ry + BREAKER_H + 17 + (nLane % 3) * 3.2;
       const d = `M ${nX} ${nBotY} L ${nX} ${outY} L ${rightDuctX} ${outY} L ${rightDuctX} ${nBarY} L ${targetBarX} ${nBarY}`;
+      trackBox(rightHarness, rightDuctX, nBarY, outY);
       parts.push(`<g class="auto-neutral-wire" data-wire-from="${esc(key)}" data-wire-to="nbar:${esc(nKey)}">`);
       parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`);
       parts.push(`<path d="${d}" fill="none" stroke="${WIRING_PHASE_COLORS.N}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -278,7 +292,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     });
   }
 
-  // 4. Duct-Routed Power & Control Wires (uniform 2.2px conductors, zero overlapping!)
+  // 4. Duct-Routed Power & Control Wires (uniform 2.2px conductors, bundled into harnesses!)
   let crossRowIdx = 0;
   let sameRowIdx = 0;
   let ctrlIdx = 0;
@@ -322,6 +336,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       const fSide = isLoadMcb ? 'bot' : 'top';
       const tSide = isLoadMcb ? 'bot' : 'top';
       const baseLane = (sameRowIdx % 3) * 4.5;
+      let runMinX = Infinity, runMaxX = -Infinity, runMinY = Infinity, runMaxY = -Infinity;
 
       conds.forEach((cond, ci) => {
         const srcX = getPoleX(src, cond, ci, conds.length);
@@ -335,18 +350,28 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const d = `M ${srcX} ${srcY} L ${srcX} ${laneY} L ${dstX} ${laneY} L ${dstX} ${dstY}`;
         const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
+        runMinX = Math.min(runMinX, srcX, dstX);
+        runMaxX = Math.max(runMaxX, srcX, dstX);
+        runMinY = Math.min(runMinY, laneY);
+        runMaxY = Math.max(runMaxY, laneY);
+
         parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.62"/>`);
         parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
         parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
         parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
       });
+      if (conds.length >= 2 && (runMaxX - runMinX) >= 34) {
+        horizBundles.push({ x1: runMinX, x2: runMaxX, minY: runMinY, maxY: runMaxY });
+      }
       sameRowIdx++;
     } else {
       // Cross-row power feeder (e.g. -XD1 on Row 0 -> -F1/-F2/-F3 on upper rows):
-      // Exits TOP of feeder -> Left vertical trunking duct -> enters TOP of upper RCD (or BOTTOM of upper MCB)!
+      // Exits TOP of feeder -> Left vertical trunking harness -> enters TOP of upper RCD (or BOTTOM of upper MCB)!
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
       const tSide = isLoadMcb ? 'bot' : 'top';
       const riserSlot = crossRowIdx % 5;
+      let sMinY = Infinity, sMaxY = -Infinity, sMinX = Infinity, sMaxX = -Infinity;
+      let dMinY = Infinity, dMaxY = -Infinity, dMinX = Infinity, dMaxX = -Infinity;
 
       conds.forEach((cond, ci) => {
         const srcX = getPoleX(src, cond, ci, conds.length);
@@ -362,17 +387,75 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const d = `M ${srcX} ${srcY} L ${srcX} ${laneS} L ${ductX} ${laneS} L ${ductX} ${laneD} L ${dstX} ${laneD} L ${dstX} ${dstY}`;
         const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
+        trackBox(leftHarness, ductX, laneS, laneD);
+        sMinX = Math.min(sMinX, ductX, srcX); sMaxX = Math.max(sMaxX, ductX, srcX);
+        sMinY = Math.min(sMinY, laneS); sMaxY = Math.max(sMaxY, laneS);
+        dMinX = Math.min(dMinX, ductX, dstX); dMaxX = Math.max(dMaxX, ductX, dstX);
+        dMinY = Math.min(dMinY, laneD); dMaxY = Math.max(dMaxY, laneD);
+
         parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`);
         parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`);
         parts.push(`<circle cx="${srcX}" cy="${srcY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
         parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
       });
+      if (conds.length >= 2) {
+        if (sMaxX - sMinX >= 45) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
+        if (dMaxX - dMinX >= 36) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
+      }
       crossRowIdx++;
     }
 
     parts.push(`</g>`);
   });
 
+  // 5. Realistic Black Nylon Zip-Ties (אזיקונים) wrapping the bundled harnesses!
+  parts.push(`<g class="auto-wire-zipties" pointer-events="none">`);
+
+  // Left vertical feeder harness zip-ties
+  if (isFinite(leftHarness.minX) && (leftHarness.maxY - leftHarness.minY) >= 28) {
+    const tx = leftHarness.minX - 2.6;
+    const tw = Math.max(7, (leftHarness.maxX - leftHarness.minX) + 5.2);
+    for (let zy = leftHarness.minY + 18; zy <= leftHarness.maxY - 14; zy += 34) {
+      parts.push(`<rect x="${tx}" y="${zy - 1.6}" width="${tw}" height="3.2" rx="1.1" fill="#0f172a" stroke="#475569" stroke-width="0.45"/>`);
+      parts.push(`<rect x="${tx - 1.6}" y="${zy - 2.1}" width="2.4" height="4.2" rx="0.7" fill="#1e293b" stroke="#64748b" stroke-width="0.35"/>`);
+    }
+  }
+
+  // Right vertical neutral harness zip-ties
+  if (isFinite(rightHarness.minX) && (rightHarness.maxY - rightHarness.minY) >= 28) {
+    const tx = rightHarness.minX - 2.4;
+    const tw = Math.max(6.5, (rightHarness.maxX - rightHarness.minX) + 4.8);
+    for (let zy = rightHarness.minY + 20; zy <= rightHarness.maxY - 14; zy += 36) {
+      parts.push(`<rect x="${tx}" y="${zy - 1.5}" width="${tw}" height="3.0" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+      parts.push(`<rect x="${tx + tw - 0.8}" y="${zy - 2.0}" width="2.3" height="4.0" rx="0.7" fill="#1e293b" stroke="#64748b" stroke-width="0.35"/>`);
+    }
+  }
+
+  // Horizontal feeder bundle zip-ties
+  const placedHorizTieKey = new Set();
+  horizBundles.forEach(hb => {
+    const ty = hb.minY - 2.3;
+    const th = Math.max(6.5, (hb.maxY - hb.minY) + 4.6);
+    const startX = hb.x1 + 18;
+    const endX = hb.x2 - 16;
+    if (endX <= startX) {
+      const mx = (hb.x1 + hb.x2) / 2;
+      const k = `${Math.round(mx / 14)}_${Math.round(ty / 14)}`;
+      if (!placedHorizTieKey.has(k)) {
+        placedHorizTieKey.add(k);
+        parts.push(`<rect x="${mx - 1.5}" y="${ty}" width="3.0" height="${th}" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+      }
+      return;
+    }
+    for (let zx = startX; zx <= endX; zx += 42) {
+      const k = `${Math.round(zx / 14)}_${Math.round(ty / 14)}`;
+      if (placedHorizTieKey.has(k)) continue;
+      placedHorizTieKey.add(k);
+      parts.push(`<rect x="${zx - 1.5}" y="${ty}" width="3.0" height="${th}" rx="1.0" fill="#0f172a" stroke="#475569" stroke-width="0.4"/>`);
+    }
+  });
+
+  parts.push(`</g>`);
   parts.push(`</g>`);
   return parts.join('');
 }
