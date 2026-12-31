@@ -2479,7 +2479,7 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     // Spans directly from RCD bottom L1/L2/L3 (skipping RCD N and any 2P MCB N pole cleanly), matching exact MCB phase colors!
     const combCfg = typeof getEffectiveCombBusbar === 'function' ? getEffectiveCombBusbar(m) : { enabled: false };
     let lastCombEndCol = -1;
-    if (combCfg.enabled && row.items.length > 0) {
+    if (drawAutoWires && combCfg.enabled && row.items.length > 0) {
       // Build visual-column -> actual pole phase & neutral map for exact phase indicator alignment
       const colPoleMap = new Map();
       const phaseColorHex = { L1: '#854d0e', L2: '#ea580c', L3: '#1c1917', N: '#2563eb' };
