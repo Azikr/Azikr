@@ -1596,6 +1596,33 @@
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span>סימולציה ומעקב זרם</span>
           </button>
+          <button id="btn-panel-3d" type="button" title="תצוגת לוח תלת-ממד 360° עם חיווט אחורי מאחורי פסי DIN ופירוק שכבות Z" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span>תצוגת 3D (חיווט אחורי)</span>
+          </button>
+          <div id="panel-3d-controls" class="hidden flex flex-col gap-2" style="flex:0 0 auto; margin:2px 8px 6px 0; padding:8px 10px 8px 6px; background:var(--background); border-right:2.5px solid #0284c7; border-radius:6px 0 0 6px;">
+            <div class="flex items-center justify-between gap-1">
+              <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold text-white" style="background:#0284c7;">🧊 3D PRO</span>
+              <button id="btn-panel-3d-exit" type="button" class="sim-hud-btn" style="height:22px;padding:0 7px;color:var(--error);">✕ חזור ל-2D</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1">
+              <button type="button" data-p3d-preset="front" class="sim-hud-btn">חזית</button>
+              <button type="button" data-p3d-preset="iso" class="sim-hud-btn">3D זווית</button>
+              <button type="button" data-p3d-preset="exp" class="sim-hud-btn">פירוק Z</button>
+              <button type="button" data-p3d-preset="side" class="sim-hud-btn">מבט צד</button>
+              <button type="button" data-p3d-preset="rear" class="sim-hud-btn" style="grid-column:span 2;">מאחורי פסי DIN</button>
+            </div>
+            <div class="space-y-1 pt-0.5">
+              <div class="flex items-center justify-between text-[10px] text-[var(--muted-foreground)]">
+                <span>פירוק שכבות עומק (Z)</span>
+              </div>
+              <input id="panel-3d-explode" type="range" min="0" max="100" value="0" class="w-full accent-[var(--primary)] cursor-pointer" />
+            </div>
+            <div class="grid grid-cols-2 gap-1">
+              <button id="btn-panel-3d-xray" type="button" class="sim-hud-btn">שקיפות X-Ray</button>
+              <button id="btn-panel-3d-sim" type="button" class="sim-hud-btn is-active">⚡ זרם חי</button>
+            </div>
+          </div>
           <button id="btn-panel-riser-tree" type="button" title="עץ לוחות והזנות (MDB ← SDB ← SSDB)" class="icon-btn sld-tool-btn border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]">
             <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5"/><path d="M6 17v-5h12v5"/></svg>
             <span class="flex-1 text-right">עץ לוחות</span>
@@ -2434,6 +2461,13 @@
               <div id="panel-din-svg-host" class="shadow-lg rounded-xl overflow-hidden"></div>
             </div>
           </div>
+
+          <!-- v232: Real-Time 360° Interactive 3D Electrical Panel Viewport -->
+          <div id="panel-3d-host" class="hidden flex-1 relative overflow-hidden bg-[var(--background)] select-none" style="touch-action:none;">
+            <canvas id="panel-3d-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+            <div id="panel-3d-hud" class="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[var(--card)]/90 border border-[var(--border)] font-mono text-xs text-[var(--foreground)] shadow-sm" dir="ltr">3D PRO • 32°</div>
+            <div class="pointer-events-none absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-[var(--card)]/90 border border-[var(--border)] text-xs text-[var(--muted-foreground)] shadow-sm">גרור לסיבוב 360° • גלגלת לזום • פירוק שכבות Z בתפריט</div>
+          </div>
         </div>
 
         <!-- Compact Single-Row Panel Status Footer (34px) with ISO 3098 mm Font Height Controls -->
@@ -2847,5 +2881,6 @@
   <script src="js/app.js"></script>
   <script src="js/cadpro.js"></script>
   <script src="js/simulate.js"></script>
+  <script src="js/panel3d.js"></script>
 </body>
 </html>

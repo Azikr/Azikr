@@ -2684,13 +2684,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       });
     });
 
-    // Map RCD id / 'main' -> top Neutral Bar center X
+    // Map RCD id / 'main' -> top Neutral Bar terminal position { x, midX, portY }
     const nBarCenterByKey = new Map();
     (termSpec.neutralBars || []).forEach(nb => {
       const np = neutralBarPos.get(nb.code);
       if (!np) return;
-      if (nb.role === 'main-n') nBarCenterByKey.set('main', np.midX);
-      else if (nb.rcdId) nBarCenterByKey.set(nb.rcdId, np.midX);
+      const info = { x: np.x, midX: np.midX, portY: np.portY };
+      if (nb.role === 'main-n') nBarCenterByKey.set('main', info);
+      else if (nb.rcdId) nBarCenterByKey.set(nb.rcdId, info);
     });
 
     parts.push(renderPanelAutoWiringSVG(layout, {
@@ -2770,11 +2771,17 @@ function generatePanelDinSVG(layout, analysis, forExport) {
     parts.push(`</g>`);
   }
 
-  // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal)
+  // Bottom Cabinet Engineering Footer Strip (ISO 7200 + SI 61439 Thermal — responsive to 12M narrow cabinets)
   const thP = (analysis && analysis.thermal) || calculatePanelThermal(analysis ? analysis.maxPhaseDemand : 0, analysis ? analysis.totalKw : 0);
   const fy = svgH - 11;
-  parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="start" direction="rtl" unicode-bidi="isolate" fill="#475569" font-size="9.5">מתכנן: ${esc(m.designer || '—')} • מהדורה &#x2066;${esc(m.rev)}&#x2069; • &#x2066;${esc(m.date)}&#x2069; • פיזור חום &#x2066;ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W&#x2069; • פסי אפס: &#x2066;${termSpec.neutralBars.length}&#x2069; • מומלץ: &#x2066;${layout.recSize}M&#x2069;</text>`);
-  parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="9.5" font-family="monospace">RazCAD • IEC 81346 / SI 61439 • Sheet 1/1</text>`);
+  const isNarrowCab = railW < 560;
+  const fSize = isNarrowCab ? 8.2 : 9.5;
+  const rightFooterTxt = isNarrowCab
+    ? `&#x2066;ΔP=${thP.totalWatts.toFixed(0)}W/${thP.maxWatts}W&#x2069; • פסי אפס: &#x2066;${termSpec.neutralBars.length}&#x2069; • מומלץ: &#x2066;${layout.recSize}M&#x2069;`
+    : `מתכנן: ${esc(m.designer || '—')} • מהדורה &#x2066;${esc(m.rev)}&#x2069; • &#x2066;${esc(m.date)}&#x2069; • פיזור חום &#x2066;ΔP=${thP.totalWatts.toFixed(1)}W/${thP.maxWatts}W&#x2069; • פסי אפס: &#x2066;${termSpec.neutralBars.length}&#x2069; • מומלץ: &#x2066;${layout.recSize}M&#x2069;`;
+  const leftFooterTxt = isNarrowCab ? 'RazCAD • SI 61439' : 'RazCAD • IEC 81346 / SI 61439 • Sheet 1/1';
+  parts.push(`<text x="${railX0 + railW}" y="${fy}" text-anchor="start" direction="rtl" unicode-bidi="isolate" fill="#475569" font-size="${fSize}">${rightFooterTxt}</text>`);
+  parts.push(`<text x="${railX0}" y="${fy}" text-anchor="start" fill="#475569" font-size="${fSize}" font-family="monospace">${leftFooterTxt}</text>`);
   parts.push(`</svg>`);
   return parts.join('');
 }
@@ -2782,6 +2789,9 @@ function generatePanelDinSVG(layout, analysis, forExport) {
 function renderPanelView(analysis) {
   const an = analysis || analyzePanel();
   const layout = buildPanelDinLayout(an);
+  if (typeof renderPanel3D === 'function' && typeof panel3dState !== 'undefined' && panel3dState.active) {
+    renderPanel3D(true);
+  }
 
   // Update nav tab badge
   const navPanelBadge = document.getElementById('nav-panel-badge');

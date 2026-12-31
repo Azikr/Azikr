@@ -360,27 +360,30 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     box.maxY = Math.max(box.maxY, Math.max(y1, y2));
   };
 
-  // 3. Dedicated Neutral Wires (N) from each RCD's Neutral pole up to its top Neutral Bar (-XN#)
+  // 3. Dedicated Neutral Wires (N) from each RCD's Neutral pole up into its top Neutral Bar (-XN#) terminal
   if (nBarCenterByKey && TOP_N_H > 0) {
-    const nBarY = HEADER_H + TOP_N_H - 6;
     let nLane = 0;
     posByKey.forEach((pos, key) => {
       if (pos.item.role !== 'rcd') return;
       const nKey = key === 'main-rcd' ? 'main' : (pos.item.id || 'main');
-      const targetBarX = nBarCenterByKey.get(nKey);
-      if (typeof targetBarX !== 'number') return;
+      const barInfo = nBarCenterByKey.get(nKey);
+      if (!barInfo) return;
+      const targetBarX = typeof barInfo === 'number' ? barInfo : barInfo.x;
+      const targetPortY = typeof barInfo === 'number' ? (HEADER_H + 26) : barInfo.portY;
+      const busY = HEADER_H + TOP_N_H - 5 - (nLane % 4) * 2.6;
       const nX = getPoleX(pos, 'N', 3, 4);
       const nBotY = pos.ry + BREAKER_H - 6;
       const rightDuctX = railX0 + railW + 6 + (nLane % 4) * 3.0;
       const outY = pos.ry + BREAKER_H + 17 + (nLane % 3) * 3.0;
       const d = buildChamferedPath([
-        [nX, nBotY], [nX, outY], [rightDuctX, outY], [rightDuctX, nBarY], [targetBarX, nBarY]
-      ], 5);
-      trackBox(rightHarness, rightDuctX, nBarY, outY);
+        [nX, nBotY], [nX, outY], [rightDuctX, outY], [rightDuctX, busY], [targetBarX, busY], [targetBarX, targetPortY]
+      ], 4.5);
+      trackBox(rightHarness, rightDuctX, busY, outY);
       parts.push(`<g class="auto-neutral-wire" data-wire-from="${esc(key)}" data-wire-to="nbar:${esc(nKey)}">`);
       parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>`);
       parts.push(`<path d="${d}" fill="none" stroke="${WIRING_PHASE_COLORS.N}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`);
       parts.push(`<circle cx="${nX}" cy="${nBotY}" r="1.9" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+      parts.push(`<circle cx="${targetBarX}" cy="${targetPortY}" r="2.1" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
       parts.push(`</g>`);
       nLane++;
     });
