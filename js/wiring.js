@@ -471,7 +471,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       const busY = HEADER_H + TOP_N_H - 5 - (nLane % 4) * 2.6;
       const nX = getPoleX(pos, 'N', 3, 4);
       const nBotY = pos.ry + BREAKER_H - 6;
-      const rightDuctX = railX0 + railW + 6 + (nLane % 4) * 3.0;
+      const rightDuctX = railX0 + railW + 5.0 + (nLane % 4) * 2.1;
       const outY = pos.ry + BREAKER_H + 17 + (nLane % 3) * 3.0;
       const d = buildChamferedPath([
         [nX, nBotY], [nX, outY], [rightDuctX, outY], [rightDuctX, busY], [targetBarX, busY], [targetBarX, targetPortY]
@@ -610,9 +610,10 @@ function renderPanelAutoWiringSVG(layout, ctx) {
             ? Math.max(dst.rTopY + 4, dst.ry - 13 - rightPowerCursor - off)
             : Math.max(dst.rTopY + 4, dst.ry - 14 - dstSlot - off))
           : (dst.ry + BREAKER_H + 10 + dstSlot + off);
+        const ductOff = ci * 1.4;
         const ductX = useRightDuct
-          ? (railX0 + railW + 22 + rightPowerCursor + off)
-          : Math.max(8, railX0 - 11 - leftDuctCursor - off);
+          ? Math.min(railX0 + railW + 17.5, railX0 + railW + 16.0 + rightPowerCursor + ductOff)
+          : Math.max(railX0 - 17.5, railX0 - 7.5 - leftDuctCursor - ductOff);
         const d = buildChamferedPath([
           [srcX, srcY], [srcX, laneS], [ductX, laneS], [ductX, laneD], [dstX, laneD], [dstX, dstY]
         ], 5.5);
@@ -635,11 +636,11 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         }
       });
       if (useRightDuct) {
-        rightPowerCursor += conds.length * 2.3 + 3.0;
+        rightPowerCursor += conds.length * 1.4 + 1.6;
       } else {
         if (fSide === 'top') srcTopSlotByRow.set(src.rIdx, srcSlot + ribbonSpan);
         if (tSide === 'top') dstTopSlotByRow.set(dst.rIdx, dstSlot + ribbonSpan);
-        leftDuctCursor += conds.length * 2.3 + 3.2;
+        leftDuctCursor += conds.length * 1.4 + 1.8;
       }
       if (conds.length >= 2) {
         if (sMaxX - sMinX >= 70) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
@@ -679,7 +680,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const a2X = pos.bx + 7;
         const a2Y = pos.ry + BREAKER_H - 6;
         const outY = pos.ry + BREAKER_H + 14 + (coilLane % 3) * 3.0;
-        const rightDuctX = railX0 + railW + 14 + (coilLane % 3) * 2.8;
+        const rightDuctX = railX0 + railW + 13.2 + (coilLane % 2) * 1.8;
         const busY = HEADER_H + TOP_N_H - 12 - (coilLane % 3) * 2.6;
         const dA2 = buildChamferedPath([
           [a2X, a2Y], [a2X, outY], [rightDuctX, outY], [rightDuctX, busY], [targetBarX, busY], [targetBarX, targetPortY]
