@@ -139,6 +139,9 @@ function buildPanelDinLayout(analysis) {
       });
     }
     if (c.device === 'Contactor' || c.device === 'TimerContactor') {
+      const kmAmps = Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25);
+      const kmContacts = c.kmContacts || (is3PCirc ? '4NO' : '2NO');
+      const kmCoilShort = (c.kmCoilV || '230V').replace(/\s*AC(\/DC)?/i, '');
       items.push({
         itemKey: `ckm:${c.id}`,
         kind: 'circuit',
@@ -147,8 +150,8 @@ function buildPanelDinLayout(analysis) {
         ctrlKind: 'contactor',
         width: is3PCirc ? 3 : 2,
         code: `-KM${num}`,
-        rating: `${Math.max(25, Number(c.amps) || 25)}A`,
-        sub: is3PCirc ? '4NO 230V' : '2NO 230V',
+        rating: `${kmAmps}A`,
+        sub: `${kmContacts} ${kmCoilShort}`,
         label: `מגען ${c.name || 'מעגל ' + num}`,
         phase: is3PCirc ? '3~' : '230V',
         accent: '#7c3aed',
@@ -246,16 +249,23 @@ function buildPanelDinLayout(analysis) {
       const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
       if (!spec) return;
       prefixCounts[spec.prefix] = (prefixCounts[spec.prefix] || 0) + 1;
+      const effRating = cm.amps ? `${cm.amps}A` : spec.rating;
+      const coilShort = (cm.coilV || '230V').replace(/\s*AC(\/DC)?/i, '');
+      const effSub = (spec.kind === 'contactor' && (cm.contacts || cm.coilV))
+        ? `${cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO')} ${coilShort}`
+        : ((spec.kind === 'relay' || spec.kind === 'impulse') && cm.coilV
+          ? `${(spec.sub || '').split(' ')[0]} ${coilShort}`
+          : spec.sub);
       items.push({
         itemKey: `cm:${cm.id}`,
-        kind: 'panel',
+        kind: 'control',
         id: cm.id,
         role: 'control',
         ctrlKind: spec.kind,
         width: spec.mods,
         code: `${spec.prefix}${prefixCounts[spec.prefix]}`,
-        rating: spec.rating,
-        sub: spec.sub,
+        rating: effRating,
+        sub: effSub,
         label: cm.label || spec.name,
         phase: spec.kind === 'contactor' && spec.mods >= 3 ? '3~' : '230V',
         accent: spec.accent,
@@ -2901,6 +2911,7 @@ function resolveSelectedDinKey(layout) {
   if (!ui.selection) return '';
   if (ui.selection.kind === 'circuit' && ui.selection.id) return `c:${ui.selection.id}`;
   if (ui.selection.kind === 'rcd' && ui.selection.id) return `rcd:${ui.selection.id}`;
+  if (ui.selection.kind === 'control' && ui.selection.id) return `cm:${ui.selection.id}`;
   if (ui.selection.kind === 'panel') return 'main';
   return '';
 }

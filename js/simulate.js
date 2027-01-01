@@ -316,7 +316,7 @@ function simTripFirstRcd() {
 
 function handleSimulationClick(kind, id, dinKey) {
   if (!simState.active) return false;
-  const effKey = dinKey || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : `c:${id}`));
+  const effKey = dinKey || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : (kind === 'control' ? `cm:${id}` : `c:${id}`)));
 
   if (simState.pickingTrace && (effKey.startsWith('c:') || effKey.startsWith('rcd:') || effKey.startsWith('cm:'))) {
     simState.tracedKey = effKey;

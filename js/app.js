@@ -166,6 +166,11 @@ function selectEntity(kind, id, shouldOpenInspector) {
     openRightRail();
     renderInlineCircuitEditor(id);
     setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else if (kind === 'control' && isInlineBoardView && typeof renderInlineControlModuleEditor === 'function') {
+    closeInspector();
+    openRightRail();
+    renderInlineControlModuleEditor(id);
+    setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'panel' && isInlineBoardView && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
     openRightRail();
@@ -2200,6 +2205,23 @@ window.addEventListener('keydown', (e) => {
           ui.selection = { kind: 'none', id: null };
         });
         showToast('קבוצת הפחת נמחקה (Ctrl+Z לביטול)');
+      }
+    } else if (ui.selection.kind === 'control') {
+      const list = (state.meta && Array.isArray(state.meta.controlModules)) ? state.meta.controlModules : [];
+      const delId = ui.selection.id;
+      if (list.some(x => x.id === delId)) {
+        e.preventDefault();
+        const inlineHost = typeof getActiveInlineHost === 'function' ? getActiveInlineHost() : document.getElementById('panel-inline-dock');
+        if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'control') {
+          inlineHost.classList.add('hidden');
+          inlineHost.removeAttribute('data-inline-mode');
+        }
+        commitChange(() => {
+          state.meta.controlModules = (state.meta.controlModules || []).filter(x => x.id !== delId);
+          ui.selection = { kind: 'none', id: null };
+          ui.selectedDinKey = '';
+        });
+        showToast('המודול הוסר מהלוח (Ctrl+Z לביטול)');
       }
     }
   }

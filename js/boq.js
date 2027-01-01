@@ -686,7 +686,10 @@ function buildBOM() {
   ctrlModsBoq.forEach(cm => {
     const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
     if (!spec) return;
-    addItem('מודול פיקוד ובקרה', `${spec.name} (${spec.sub}) — ${spec.mods} מודולים`, spec.mods);
+    const effSub = (spec.kind === 'contactor' && (cm.amps || cm.contacts || cm.coilV))
+      ? `${cm.amps ? `${cm.amps}A ` : ''}${cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO')} ${cm.coilV || '230V AC'}`
+      : (cm.amps || cm.coilV ? `${cm.amps ? `${cm.amps}A ` : ''}${cm.coilV || spec.sub}` : spec.sub);
+    addItem('מודול פיקוד ובקרה', `${spec.name} (${effSub}) — ${spec.mods} מודולים`, spec.mods);
   });
 
   // v165: Comb Busbar (פס גישור פינים / מזלג) strips (12M) + End Caps & Feed Terminals
@@ -749,14 +752,20 @@ function buildBOM() {
       addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, pCount + 1));
     } else if (c.device === 'Contactor') {
       addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${Math.max(20, c.amps)}A 230V AC`, Math.max(1, pCount));
+      const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
+      const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
+      const kmV = c.kmCoilV || '230V AC';
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, pCount));
     } else if (c.device === 'Timer') {
       addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
     } else if (c.device === 'TimerContactor') {
       addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${Math.max(20, c.amps)}A 230V AC`, Math.max(1, pCount));
+      const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
+      const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
+      const kmV = c.kmCoilV || '230V AC';
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, pCount));
     } else if (c.device === 'Reserve') {
       addItem('עתודה (ספייר)', `מקום / מא"ז עתודה ${c.poles} ${c.amps}A`, pCount);
     }

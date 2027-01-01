@@ -3035,9 +3035,44 @@ function renderInlineCircuitEditor(circuitId) {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">רכיב הגנה</label>
       <select id="inp-ci-dev" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${['MCB', 'RCBO', 'Contactor', 'Timer', 'Reserve'].map(d => `<option value="${d}" ${c.device === d ? 'selected' : ''}>${d}</option>`).join('')}
+        ${['MCB', 'RCBO', 'Contactor', 'Timer', 'TimerContactor', 'Reserve'].map(d => `<option value="${d}" ${c.device === d ? 'selected' : ''}>${d}</option>`).join('')}
       </select>
     </div>
+    ${(c.device === 'Contactor' || c.device === 'TimerContactor') ? (() => {
+      const kmAmps = Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25);
+      const kmContacts = c.kmContacts || (is3pCirc ? '4NO' : '2NO');
+      const kmCoilV = c.kmCoilV || '230V AC';
+      const kmMods = is3pCirc ? 3 : 2;
+      return `
+    <div class="p-1.5 rounded border border-[var(--border)] bg-[var(--secondary)]/50 space-y-1.5">
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-[10px] font-bold" style="color:#7c3aed;">נתוני קונטקטור (-KM${cIdx + 1})</span>
+        <span class="text-[9.5px] font-mono text-[var(--muted-foreground)]" dir="ltr">${kmMods}M • IEC 61095</span>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב מגען (In)</label>
+        <select id="inp-ci-km-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${[16, 20, 25, 32, 40, 63].map(a => `<option value="${a}" ${kmAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">תצורת מגעים</label>
+        <select id="inp-ci-km-contacts" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${['2NO', '4NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'].map(ct => `<option value="${ct}" ${kmContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2)</label>
+        <select id="inp-ci-km-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+          ${['230V AC', '24V AC/DC', '12V DC'].map(v => `<option value="${v}" ${kmCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">דגם / מק"ט מגען</label>
+        <input id="inp-ci-km-model" type="text" value="${esc(c.kmModel || '')}" placeholder="${is3pCirc ? 'Hager ESC440 / ABB ESB40' : 'Hager ESC225 / ABB ESB25'}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+      </div>
+    </div>`;
+    })() : ''}
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
       <select id="inp-ci-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
@@ -3137,6 +3172,10 @@ function renderInlineCircuitEditor(circuitId) {
     x.device = e.target.value;
     if (x.device === 'RCBO') x.rcdGroupId = 'none';
   }));
+  document.getElementById('inp-ci-km-amps')?.addEventListener('change', e => updC(x => { x.kmAmps = Number(e.target.value) || 25; }));
+  document.getElementById('inp-ci-km-contacts')?.addEventListener('change', e => updC(x => { x.kmContacts = e.target.value; }));
+  document.getElementById('inp-ci-km-coilv')?.addEventListener('change', e => updC(x => { x.kmCoilV = e.target.value; }));
+  document.getElementById('inp-ci-km-model')?.addEventListener('change', e => updC(x => { x.kmModel = e.target.value.trim(); }));
   document.getElementById('inp-ci-poles').addEventListener('change', e => updC(x => {
     x.poles = e.target.value;
     if (x.poles === '3P' || x.poles === '4P') { x.phase = '3~'; x.cores = 5; }
@@ -3180,6 +3219,184 @@ function renderInlineCircuitEditor(circuitId) {
       ui.selection = { kind: 'none', id: null };
     });
     showToast('המעגל נמחק');
+  });
+}
+
+// Inline Control Module Editor in right sidebar (Contactor, Relay, Time Switch, Timer, PSU, etc.)
+function renderInlineControlModuleEditor(cmId) {
+  const host = getActiveInlineHost();
+  if (!host) return;
+  const list = (state.meta && Array.isArray(state.meta.controlModules)) ? state.meta.controlModules : [];
+  const cmIdx = list.findIndex(x => x.id === cmId);
+  if (cmIdx === -1) {
+    if (host.getAttribute('data-inline-mode') === 'control') {
+      host.classList.add('hidden');
+      host.removeAttribute('data-inline-mode');
+    }
+    return;
+  }
+  const cm = list[cmIdx];
+  const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : CONTROL_MODULE_CATALOG.contactor_4p;
+
+  // Compute IEC designation tag (matching buildPanelDinLayout)
+  let prefixIdx = 0;
+  for (let i = 0; i <= cmIdx; i++) {
+    const s = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(list[i].type) : null;
+    if (s && s.prefix === spec.prefix) prefixIdx++;
+  }
+  const iecTag = `${spec.prefix}${prefixIdx || 1}`;
+  const stdMap = {
+    contactor: 'IEC 61095',
+    relay: 'IEC 61810',
+    impulse: 'IEC 61810',
+    timeswitch: 'IEC 60730',
+    timeswitch_mech: 'IEC 60730',
+    timer: 'IEC 61812',
+    psu: 'IEC 62368',
+    mccb: 'IEC 60947-2',
+    analyzer: 'IEC 62053',
+    plc: 'IEC 61131',
+    dlb: 'IEC 61851'
+  };
+  const stdStr = stdMap[spec.kind] || 'IEC 61439';
+  const defaultAmps = parseInt(spec.rating, 10) || (spec.mods >= 3 ? 40 : 25);
+  const effAmps = Number(cm.amps) || defaultAmps;
+  const defaultContacts = spec.mods >= 3 ? '4NO' : '2NO';
+  const effContacts = cm.contacts || defaultContacts;
+  const effCoilV = cm.coilV || '230V AC';
+  const phaseStr = spec.kind === 'contactor' && spec.mods >= 3 ? '3~ (400V)' : '230V AC';
+
+  const circOpts = (state.circuits || [])
+    .filter(c => c.device !== 'Reserve')
+    .map((c, ci) => `<option value="c:${esc(c.id)}" ${cm.targetKey === `c:${c.id}` ? 'selected' : ''}>-Q${ci + 1} — ${esc(c.name || 'מעגל ' + (ci + 1))}</option>`)
+    .join('');
+  const otherCmOpts = list
+    .filter(other => other.id !== cm.id)
+    .map((other, oi) => {
+      const os = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(other.type) : { name: 'מודול' };
+      return `<option value="cm:${esc(other.id)}" ${cm.targetKey === `cm:${other.id}` ? 'selected' : ''}>${esc(other.label || os.name || 'מודול ' + (oi + 1))}</option>`;
+    })
+    .join('');
+
+  const catalogOpts = Object.values(CONTROL_MODULE_CATALOG)
+    .map(it => `<option value="${esc(it.id)}" ${cm.type === it.id ? 'selected' : ''}>${esc(it.name)} (${it.mods}M)</option>`)
+    .join('');
+
+  const isContactor = spec.kind === 'contactor';
+  const hasCoil = isContactor || spec.kind === 'relay' || spec.kind === 'impulse';
+
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'control');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 font-mono text-[10px] font-bold text-white" style="background:${esc(spec.accent || '#7c3aed')};" dir="ltr">${esc(iecTag)}</span>
+        <strong class="text-[11px] truncate">${esc(cm.label || spec.name)}</strong>
+      </div>
+      <button id="btn-cm-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] text-[10px] flex items-center justify-between gap-1">
+      <span class="font-mono font-bold" dir="ltr">${spec.mods}M • ${esc(stdStr)}</span>
+      <span class="text-[var(--muted-foreground)] font-mono" dir="ltr">${esc(phaseStr)}</span>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">תיאור במדבקה</label>
+      <input id="inp-cm-label" type="text" value="${esc(cm.label || spec.name)}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג מודול</label>
+      <select id="inp-cm-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        ${catalogOpts}
+      </select>
+    </div>
+    ${isContactor ? `
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
+      <select id="inp-cm-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[16, 20, 25, 32, 40, 63].map(a => `<option value="${a}" ${effAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">תצורת מגעים</label>
+      <select id="inp-cm-contacts" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['4NO', '2NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'].map(ct => `<option value="${ct}" ${effContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
+      </select>
+    </div>` : (hasCoil ? `
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
+      <select id="inp-cm-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[8, 10, 16, 20, 25].map(a => `<option value="${a}" ${effAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>` : `
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מפרט טכני</label>
+      <div class="px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]" dir="ltr">${esc(spec.rating)} • ${esc(spec.sub)}</div>
+    </div>`)}
+    ${hasCoil ? `
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2)</label>
+      <select id="inp-cm-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['230V AC', '24V AC/DC', '12V DC'].map(v => `<option value="${v}" ${effCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
+      </select>
+    </div>` : ''}
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">שולט על (קישור פיקוד)</label>
+      <select id="inp-cm-target" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
+        <option value="" ${!cm.targetKey ? 'selected' : ''}>ללא קישור פיקוד</option>
+        ${otherCmOpts}
+        ${circOpts}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">יצרן / דגם (אופציונלי)</label>
+      <input id="inp-cm-model" type="text" value="${esc(cm.model || '')}" placeholder="${isContactor ? (spec.mods >= 3 ? 'Hager ESC440 / ABB ESB40' : 'Hager ESC225 / ABB ESB25') : 'דגם / מק"ט'}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+    </div>
+    <div class="pt-1 border-t border-[var(--border)]">
+      <button id="btn-cm-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מודול מהלוח</button>
+    </div>
+  `;
+
+  const updCm = (fn) => commitChange(() => {
+    const arr = (state.meta && Array.isArray(state.meta.controlModules)) ? state.meta.controlModules : [];
+    const target = arr.find(x => x.id === cmId);
+    if (target) fn(target);
+  });
+
+  document.getElementById('btn-cm-close').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    ui.selection = { kind: 'none', id: null };
+    ui.selectedDinKey = '';
+    renderAll();
+  });
+  document.getElementById('inp-cm-label').addEventListener('change', e => updCm(x => { x.label = e.target.value.trim() || spec.name; }));
+  document.getElementById('inp-cm-type').addEventListener('change', e => updCm(x => {
+    const oldSpec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(x.type) : null;
+    const newType = e.target.value;
+    const newSpec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(newType) : null;
+    x.type = newType;
+    if (newSpec) {
+      if (!x.label || (oldSpec && x.label === oldSpec.name)) x.label = newSpec.name;
+      delete x.amps;
+      delete x.contacts;
+    }
+  }));
+  document.getElementById('inp-cm-amps')?.addEventListener('change', e => updCm(x => { x.amps = Number(e.target.value) || defaultAmps; }));
+  document.getElementById('inp-cm-contacts')?.addEventListener('change', e => updCm(x => { x.contacts = e.target.value; }));
+  document.getElementById('inp-cm-coilv')?.addEventListener('change', e => updCm(x => { x.coilV = e.target.value; }));
+  document.getElementById('inp-cm-target').addEventListener('change', e => updCm(x => { x.targetKey = e.target.value || ''; }));
+  document.getElementById('inp-cm-model').addEventListener('change', e => updCm(x => { x.model = e.target.value.trim(); }));
+  document.getElementById('btn-cm-del').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    commitChange(() => {
+      if (state.meta && Array.isArray(state.meta.controlModules)) {
+        state.meta.controlModules = state.meta.controlModules.filter(x => x.id !== cmId);
+      }
+      ui.selection = { kind: 'none', id: null };
+      ui.selectedDinKey = '';
+    });
+    showToast('המודול הוסר מהלוח');
   });
 }
 
