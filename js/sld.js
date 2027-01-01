@@ -561,12 +561,13 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
   //    (Rendered on Sheet 1; continuation sheets receive busbar from prev sheet)
   // =====================================================================
   const panelSel = !forExport && ui.selection.kind === 'panel';
+  const mainRcdSel = !forExport && ui.selection.kind === 'main-rcd';
   const mb = state.meta.mainBreaker;
   const sysVoltage = state.meta.systemType === '3P' ? '3×400/230V 50Hz' : '1×230V 50Hz';
 
   if (isFirstSheet) {
     svg += `<g class="svg-clickable ${panelSel ? 'is-selected' : ''}" data-kind="panel">`;
-    const selTopH = 146 + topOff + mainRcdOff;
+    const selTopH = 146 + topOff;
     svg += `<rect class="selected-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="6" fill="var(--cad-sel)" fill-opacity="0.06" stroke="var(--cad-sel)" stroke-width="1.5" opacity="0"/>`;
     svg += `<rect class="hover-ring" x="${centerX - 30}" y="${30 + vShift}" width="224" height="${selTopH}" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
 
@@ -640,6 +641,7 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
         svg += svgTextHe(centerX + 18, yMainBrkTop + 63, 'right-of', 'font-size="10.8" font-weight="700" fill="#dc2626"', `⚠ נדרש ${sc.requiredMainKa}kA`);
       }
     }
+    svg += `</g>`;
 
     // Trunk from main breaker bottom down to optional Main Selective RCD, optional Distribution Block (-XD1), and main distribution bus
     const mainDbs = _effDbsSld.filter((db) => {
@@ -650,12 +652,16 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
     if (state.meta.hasMainRcd) {
       const mr = getMainRcd();
       svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${yMainRcdTop}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
+      svg += `<g class="svg-clickable ${mainRcdSel ? 'is-selected' : ''}" data-kind="main-rcd" data-din-key="main-rcd" style="cursor:pointer;">`;
+      svg += `<rect class="selected-ring" x="${centerX - 30}" y="${yMainRcdTop - 6}" width="224" height="66" rx="6" fill="var(--cad-sel)" fill-opacity="0.06" stroke="var(--cad-sel)" stroke-width="1.5" opacity="0"/>`;
+      svg += `<rect class="hover-ring" x="${centerX - 30}" y="${yMainRcdTop - 6}" width="224" height="66" rx="6" fill="var(--cad-sel)" opacity="0"/>`;
       svg += renderRcdSymbol(centerX, yMainRcdTop);
-      svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${mainDbs.length ? xdTopY : yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
       const f0Title = mr.type === 'S' ? '-F0 — פחת ראשי סלקטיבי' : '-F0 — פחת ראשי';
       svg += svgTextHe(centerX + 18, yMainRcdTop + 17, 'right-of', 'font-size="12" font-weight="700" fill="var(--cad-rcd-stroke)"', f0Title);
       svg += svgTextLtr(centerX + 18, yMainRcdTop + 34, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-ink)"', `${esc(mr.poles)} ${mr.amps}A / ${mr.ma}mA`);
       if (!isCompact) svg += svgTextLtr(centerX + 18, yMainRcdTop + 49, 'right-of', 'font-size="12" font-family="monospace" fill="var(--cad-muted)"', `Type ${esc(mr.type)}`);
+      svg += `</g>`;
+      svg += `<line x1="${centerX}" y1="${yMainRcdTop + 54}" x2="${centerX}" y2="${mainDbs.length ? xdTopY : yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
     } else {
       svg += `<line x1="${centerX}" y1="${yMainBrkTop + 58}" x2="${centerX}" y2="${mainDbs.length ? xdTopY : yMainBus}" stroke="var(--cad-ink)" stroke-width="2.4"/>`;
     }
@@ -681,7 +687,6 @@ function generateSLDSVG(analysis, forExport, sheetIdxOverride) {
       const capTxt = firstCap ? `${spec.poles}×${spec.ways} ${spec.amps}A (${firstCap.usedOut}/${firstCap.maxOut})` : `${spec.poles}×${spec.ways} ${spec.amps}A`;
       svg += svgTextLtr(centerX + 26, xdTopY + 19, 'right-of', `font-size="10.8" font-family="monospace" fill="${anyOver ? '#dc2626' : 'var(--cad-muted)'}"`, anyOver ? `⚠ ${capTxt}` : capTxt);
     }
-    svg += `</g>`;
 
     // =====================================================================
     // 2. OPTIONAL AUXILIARY BRANCHES OFF MAIN TRUNK (SPD, METER, PHASE RELAY)

@@ -3098,11 +3098,120 @@ function renderInlinePanelEditor() {
     }
   }));
   document.getElementById('btn-pi-goto-mainrcd')?.addEventListener('click', () => {
+    if (state.meta.hasMainRcd && typeof selectEntity === 'function') {
+      selectEntity('main-rcd', null, true);
+      return;
+    }
     const h = getActiveInlineHost();
     if (h) { h.setAttribute('data-inline-mode', 'new-rcd'); h.classList.remove('hidden'); }
     renderInlineNewRcd('main');
   });
   document.getElementById('inp-pi-designer').addEventListener('change', e => updM(x => x.designer = e.target.value));
+}
+
+// Inline Main RCD (-F0) Editor in right sidebar — matches other device editors 1:1
+function renderInlineMainRcdEditor() {
+  const host = getActiveInlineHost();
+  if (!host) return;
+  if (!state.meta || !state.meta.hasMainRcd) {
+    if (host.getAttribute('data-inline-mode') === 'main-rcd') {
+      host.classList.add('hidden');
+      host.removeAttribute('data-inline-mode');
+    }
+    return;
+  }
+  const m = state.meta;
+  const is3pPanel = m.systemType === '3P';
+  const defPoles = is3pPanel ? '4P' : '2P';
+  const mr = m.mainRcd || (typeof getMainRcd === 'function' ? getMainRcd() : { poles: defPoles, amps: Math.max(40, Number(m.mainBreaker?.amps) || 40), ma: 300, type: 'S' });
+  const mrPoles = mr.poles || defPoles;
+  const mrAmps = Number(mr.amps) || 40;
+  const mrMa = Number(mr.ma) || 300;
+  const mrType = mr.type || 'S';
+  const mrMods = mrPoles === '2P' ? 2 : 4;
+  const hasChildRcds = Array.isArray(state.rcdGroups) && state.rcdGroups.length > 0;
+  const selOk = !hasChildRcds || (mrType === 'S' && mrMa >= 100);
+  const mainIn = Number(m.mainBreaker?.amps) || 40;
+  const ampOk = mrAmps >= mainIn;
+
+  host.classList.remove('hidden');
+  host.setAttribute('data-inline-mode', 'main-rcd');
+  host.innerHTML = `
+    <div class="flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 min-w-0">
+        <span class="px-1 py-0.2 font-mono text-[10px] font-bold text-white" style="background:#0369a1;" dir="ltr">-F0</span>
+        <strong class="text-[11px] truncate">${mrType === 'S' ? 'פחת ראשי סלקטיבי' : 'פחת ראשי'}</strong>
+      </div>
+      <button id="btn-mri-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
+    </div>
+    <div class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] text-[10px] flex items-center justify-between gap-1">
+      <span class="font-mono font-bold" dir="ltr">${mrMods}M • IEC 61008</span>
+      <span class="text-[var(--muted-foreground)] font-mono" dir="ltr">${mrPoles === '2P' ? '1×230V' : '3×400V'}</span>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">קטבים</label>
+      <select id="inp-mri-poles" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        <option value="4P" ${mrPoles === '4P' ? 'selected' : ''}>4P (תלת-פאזי)</option>
+        <option value="2P" ${mrPoles === '2P' ? 'selected' : ''}>2P (חד-פאזי)</option>
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
+      <select id="inp-mri-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[25, 40, 63, 80, 100, 125].map(a => `<option value="${a}" ${mrAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">רגישות (IΔn)</label>
+      <select id="inp-mri-ma" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[30, 100, 300, 500].map(v => `<option value="${v}" ${mrMa === v ? 'selected' : ''}>${v}mA</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
+      <select id="inp-mri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
+        <option value="S" ${mrType === 'S' ? 'selected' : ''}>Type S (סלקטיבי)</option>
+        <option value="A" ${mrType === 'A' ? 'selected' : ''}>Type A</option>
+        <option value="B" ${mrType === 'B' ? 'selected' : ''}>Type B</option>
+        <option value="F" ${mrType === 'F' ? 'selected' : ''}>Type F</option>
+        <option value="AC" ${mrType === 'AC' ? 'selected' : ''}>Type AC</option>
+      </select>
+    </div>
+    ${!ampOk ? `<div class="px-1.5 py-1 rounded border border-red-500/40 bg-red-500/10 text-[10px] text-red-600 font-medium">⚠ זרם הפחת (${mrAmps}A) קטן מהמפסק הראשי (${mainIn}A)</div>` : ''}
+    ${!selOk ? `<div class="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-600 font-medium">⚠ לסלקטיביות מול פחתי המשנה מומלץ ≥100mA Type S</div>` : `<div class="px-1.5 py-1 rounded border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 font-medium">✓ ${hasChildRcds ? 'סלקטיבי ותקני מול פחתי המשנה' : 'מותקן בטור אחרי -Q0'}</div>`}
+    <div class="pt-1 border-t border-[var(--border)]">
+      <button id="btn-mri-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">הסר פחת ראשי (-F0)</button>
+    </div>
+  `;
+
+  const updMr = (fn) => commitChange(() => {
+    const cur = state.meta.mainRcd || (typeof getMainRcd === 'function' ? getMainRcd() : { poles: defPoles, amps: mrAmps, ma: mrMa, type: mrType });
+    const next = { ...cur };
+    fn(next);
+    state.meta.mainRcd = next;
+  });
+
+  document.getElementById('btn-mri-close').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    ui.selection = { kind: 'none', id: null };
+    ui.selectedDinKey = '';
+    renderAll();
+  });
+  document.getElementById('inp-mri-poles').addEventListener('change', e => updMr(x => { x.poles = e.target.value; }));
+  document.getElementById('inp-mri-amps').addEventListener('change', e => updMr(x => { x.amps = Number(e.target.value) || 40; }));
+  document.getElementById('inp-mri-ma').addEventListener('change', e => updMr(x => { x.ma = Number(e.target.value) || 300; }));
+  document.getElementById('inp-mri-type').addEventListener('change', e => updMr(x => { x.type = e.target.value || 'S'; }));
+  document.getElementById('btn-mri-del').addEventListener('click', () => {
+    host.classList.add('hidden');
+    host.removeAttribute('data-inline-mode');
+    commitChange(() => {
+      state.meta.hasMainRcd = false;
+      ui.selection = { kind: 'none', id: null };
+      ui.selectedDinKey = '';
+    });
+    showToast('הפחת הראשי (-F0) הוסר מהלוח');
+  });
 }
 
 // v106/v153: Inline Circuit Editor in SLD right sidebar — 1 field per row

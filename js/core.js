@@ -1600,7 +1600,7 @@ function renderAll() {
       e.stopPropagation();
       const kind = el.getAttribute('data-kind');
       const id = el.getAttribute('data-id') || null;
-      const dinKey = el.getAttribute('data-din-key') || (kind === 'panel' ? 'main' : (kind === 'rcd' ? `rcd:${id}` : (kind === 'control' ? `cm:${id}` : `c:${id}`)));
+      const dinKey = el.getAttribute('data-din-key') || (kind === 'panel' ? 'main' : (kind === 'main-rcd' ? 'main-rcd' : (kind === 'rcd' ? `rcd:${id}` : (kind === 'control' ? `cm:${id}` : `c:${id}`))));
       if (typeof handleSimulationClick === 'function' && handleSimulationClick(kind, id, dinKey)) return;
       selectEntity(kind, id, true);
     });
@@ -1631,6 +1631,8 @@ function renderAll() {
       renderInlineCircuitEditor(ui.selection.id);
     } else if (ui.selection && ui.selection.kind === 'control' && typeof renderInlineControlModuleEditor === 'function') {
       renderInlineControlModuleEditor(ui.selection.id);
+    } else if (ui.selection && ui.selection.kind === 'main-rcd' && typeof renderInlineMainRcdEditor === 'function') {
+      renderInlineMainRcdEditor();
     } else if (ui.selection && ui.selection.kind === 'panel' && inlineMode === 'panel' && typeof renderInlinePanelEditor === 'function') {
       renderInlinePanelEditor();
     }

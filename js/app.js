@@ -171,6 +171,11 @@ function selectEntity(kind, id, shouldOpenInspector) {
     openRightRail();
     renderInlineControlModuleEditor(id);
     setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+  } else if (kind === 'main-rcd' && isInlineBoardView && typeof renderInlineMainRcdEditor === 'function') {
+    closeInspector();
+    openRightRail();
+    renderInlineMainRcdEditor();
+    setTimeout(() => { try { document.getElementById(activeHostId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
   } else if (kind === 'panel' && isInlineBoardView && typeof renderInlinePanelEditor === 'function') {
     closeInspector();
     openRightRail();
@@ -2172,7 +2177,23 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (!isTyping && (e.key === 'Delete' || e.key === 'Backspace') && (ui.view === 'canvas' || ui.view === 'panel')) {
-    if (!ui.selection || !ui.selection.id) return;
+    if (!ui.selection) return;
+    if (ui.selection.kind === 'main-rcd' && state.meta && state.meta.hasMainRcd) {
+      e.preventDefault();
+      const inlineHost = typeof getActiveInlineHost === 'function' ? getActiveInlineHost() : document.getElementById('panel-inline-dock');
+      if (inlineHost && inlineHost.getAttribute('data-inline-mode') === 'main-rcd') {
+        inlineHost.classList.add('hidden');
+        inlineHost.removeAttribute('data-inline-mode');
+      }
+      commitChange(() => {
+        state.meta.hasMainRcd = false;
+        ui.selection = { kind: 'none', id: null };
+        ui.selectedDinKey = '';
+      });
+      showToast('הפחת הראשי (-F0) הוסר מהלוח (Ctrl+Z לביטול)');
+      return;
+    }
+    if (!ui.selection.id) return;
     if (ui.selection.kind === 'circuit') {
       const idx = state.circuits.findIndex(c => c.id === ui.selection.id);
       if (idx !== -1) {

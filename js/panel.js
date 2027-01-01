@@ -186,7 +186,7 @@ function buildPanelDinLayout(analysis) {
     const mr = m.mainRcd || { poles: '4P', amps: 40, ma: 300, type: 'S' };
     const mrType = mr.type || 'S';
     items.push({
-      itemKey: 'main-rcd', kind: 'panel', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
+      itemKey: 'main-rcd', kind: 'main-rcd', id: null, role: 'rcd', width: mr.poles === '2P' ? 2 : 4,
       code: '-F0', rating: `${mr.amps}A`, sub: `${mr.ma}mA ${mrType}`,
       label: mrType === 'S' ? 'פחת ראשי S' : 'פחת ראשי', phase: mr.poles === '2P' ? 'L1' : '3~', accent: '#0369a1'
     });
@@ -304,7 +304,7 @@ function buildPanelDinLayout(analysis) {
     const units = [];
     const rcdUnitMap = new Map();
     items.forEach((it, orig) => {
-      if ((it.kind === 'panel' && it.role !== 'control') || it.belongsToMainRcd || it.belongsToMain) {
+      if (((it.kind === 'panel' || it.kind === 'main-rcd') && it.role !== 'control') || it.belongsToMainRcd || it.belongsToMain) {
         if (it.role === 'distblock') {
           const dbObj = allDistBlocks.find(d => `db:${d.id}` === it.itemKey);
           if (dbObj && dbObj.after && validRcdIdsSet.has(dbObj.after)) {
@@ -2951,6 +2951,7 @@ function resolveSelectedDinKey(layout) {
   if (ui.selection.kind === 'circuit' && ui.selection.id) return `c:${ui.selection.id}`;
   if (ui.selection.kind === 'rcd' && ui.selection.id) return `rcd:${ui.selection.id}`;
   if (ui.selection.kind === 'control' && ui.selection.id) return `cm:${ui.selection.id}`;
+  if (ui.selection.kind === 'main-rcd') return 'main-rcd';
   if (ui.selection.kind === 'panel') return 'main';
   return '';
 }
