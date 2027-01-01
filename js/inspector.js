@@ -1596,13 +1596,13 @@ function renderInspector(analysis) {
             <div>
               <label class="block text-[var(--muted-foreground)] mb-1">אופיין ניתוק</label>
               <select id="inp-c-curve" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                ${['B', 'C', 'D', 'TM'].map(cv => `<option value="${cv}" ${c.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+                ${['B', 'C', 'D', 'K', 'Z', 'TM'].map(cv => `<option value="${cv}" ${c.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block text-[var(--muted-foreground)] mb-1">כושר ניתוק (Icu kA)</label>
               <select id="inp-c-ka" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] ltr-num">
-                ${[4.5, 6, 10, 15, 25].map(k => `<option value="${k}" ${(Number(c.ka) || 6) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+                ${[4.5, 6, 10, 15, 25, 36, 50].map(k => `<option value="${k}" ${(Number(c.ka) || 6) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
               </select>
             </div>
             ${(() => {

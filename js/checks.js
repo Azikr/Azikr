@@ -139,7 +139,7 @@ function calculateZsLimit(c, meta, shortCircuit) {
   const m = meta || (typeof state !== 'undefined' && state && state.meta) || {};
   const amps = Math.max(1, Number(c && c.amps) || 16);
   const curve = String((c && c.curve) || 'C').toUpperCase();
-  const mult = curve === 'B' ? 5 : (curve === 'D' ? 20 : 10); // C & TM = 10xIn
+  const mult = curve === 'Z' ? 3 : (curve === 'B' ? 5 : (curve === 'E' ? 6.25 : (curve === 'K' ? 12 : (curve === 'D' ? 20 : 10)))); // IEC/ABB magnetic trip multiplier
   const ia = amps * mult;
   const cMin = 0.95; // IEC 60364-4-41 voltage factor
   const zsMaxTn = (cMin * 230) / ia; // 0.4s trip limit (cMin * U0 / Ia)
@@ -749,17 +749,18 @@ function analyzePanel() {
       });
     }
 
-    // Mission 3: Per-circuit Short-Circuit Icu, Far-End Magnetic Trip (Ia) & Selectivity vs Q0
+    // Mission 3: Per-circuit Short-Circuit Icu, Far-End Magnetic Trip (Ia) & Selectivity vs Q0 + ABB Catalog Checks
     const scC = shortCircuit && shortCircuit.circuitMap ? shortCircuit.circuitMap.get(c.id) : null;
     if (scC) {
       if (!scC.icuOk) {
-        const msg = `מעגל ${cNum} (${c.name}): כושר ניתוק מבטח (${scC.breakerKa}kA) נמוך מזרם הקצר בלוח (${scC.ikBreakerKa.toFixed(2)}kA) — חובה לשדרג ל-${scC.recommendedKa}kA!`;
+        const recSer = typeof recommendAbbSeries === 'function' ? recommendAbbSeries(scC.recommendedKa, c.amps) : 'S200M';
+        const msg = `מעגל ${cNum} (${c.name}): כושר ניתוק מבטח (${scC.breakerKa}kA) נמוך מזרם הקצר בלוח (${scC.ikBreakerKa.toFixed(2)}kA) — חובה לשדרג ל-${scC.recommendedKa}kA (ABB ${recSer})!`;
         cList.push({ severity: 'error', msg });
         issues.push({
           severity: 'error',
           target: { kind: 'circuit', id: c.id },
           msg,
-          fix: { kind: 'upgrade_circuit_ka', circuitId: c.id, ka: scC.recommendedKa, label: `שדרג ל-${scC.recommendedKa}kA` }
+          fix: { kind: 'upgrade_circuit_ka', circuitId: c.id, ka: scC.recommendedKa, series: recSer, label: `שדרג ל-${recSer} (${scC.recommendedKa}kA)` }
         });
       }
       if (!scC.magTripOk) {
@@ -775,6 +776,30 @@ function analyzePanel() {
       }
       if (scC.selectivity && scC.selectivity.status === 'none') {
         const msg = `מעגל ${cNum} (${c.name}): סלקטיביות: ${scC.selectivity.detail}`;
+        cList.push({ severity: 'warning', msg });
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'circuit', id: c.id },
+          msg
+        });
+      }
+    }
+
+    // v235: ABB Catalog Terminal Conductor Cross-Section Check (S200: ≤35mm² solid / 25mm² flex, SN201: ≤16mm², S800: ≤70mm²)
+    if (c.device !== 'Reserve' && c.device !== 'MCCB' && typeof resolveAbbMcbSpec === 'function' && typeof checkAbbTerminalCapacity === 'function') {
+      const cAbb = resolveAbbMcbSpec({ poles: c.poles, amps: c.amps, curve: c.curve || 'C', ka: c.ka || 6, abbSeries: c.abbSeries || 'auto' });
+      const termChk = checkAbbTerminalCapacity(c.crossSection, cAbb);
+      if (!termChk.ok) {
+        const msg = `מעגל ${cNum} (${c.name}): חתך המוליך (${c.crossSection}mm²) גדול מקיבולת המהדק של ABB ${cAbb.shortModel} (מקס׳ ${termChk.maxSolid}mm² קשיח / ${termChk.maxFlex}mm² גמיש)!`;
+        cList.push({ severity: 'error', msg });
+        issues.push({
+          severity: 'error',
+          target: { kind: 'circuit', id: c.id },
+          msg,
+          ...(termChk.suggestedSeries ? { fix: { kind: 'upgrade_circuit_series', circuitId: c.id, series: termChk.suggestedSeries, label: `עבור לסדרת ${termChk.suggestedSeries}` } } : {})
+        });
+      } else if (termChk.warn) {
+        const msg = `מעגל ${cNum} (${c.name}): חתך ${c.crossSection}mm² במהדק ABB ${cAbb.shortModel} מותר רק במוליך קשיח (≤${termChk.maxSolid}mm²) — מוליך גמיש מוגבל ל-${termChk.maxFlex}mm².`;
         cList.push({ severity: 'warning', msg });
         issues.push({
           severity: 'warning',
@@ -876,6 +901,24 @@ function analyzePanel() {
         }
       }
     });
+  }
+
+  // v239: Main Breaker (-Q0) Incoming Cable Terminal Capacity Check
+  if (state.meta.mainBreaker && state.meta.mainBreaker.type === 'MCB' && typeof resolveAbbMcbSpec === 'function' && typeof parseCableCrossSectionMm2 === 'function') {
+    const incMm2 = parseCableCrossSectionMm2(state.meta.incomingCable);
+    if (incMm2 > 0) {
+      const mb = state.meta.mainBreaker;
+      const mbAbb = resolveAbbMcbSpec({ poles: mb.poles, amps: mb.amps, curve: mb.curve || 'C', ka: mb.ka || 10, abbSeries: mb.abbSeries || 'auto', isMain: true });
+      const mbTerm = checkAbbTerminalCapacity(incMm2, mbAbb);
+      if (!mbTerm.ok) {
+        issues.push({
+          severity: 'error',
+          target: { kind: 'panel', id: null },
+          msg: `מפסק ראשי -Q0 (${mbAbb.typeCode}): כבל ההזנה (${incMm2}mm²) גדול מקיבולת המהדק (${mbTerm.maxSolid}mm²) — נדרש מעבר לסדרת ${mbTerm.suggestedSeries || 'S800'} או פס צבירה!`,
+          ...(mbTerm.suggestedSeries ? { fix: { kind: 'upgrade_main_series', series: mbTerm.suggestedSeries, label: `שדרג -Q0 ל-${mbTerm.suggestedSeries}` } } : {})
+        });
+      }
+    }
   }
 
   if (maxPhaseDemand > mainIn) {
@@ -1078,12 +1121,33 @@ function mutateIssueFix(fix) {
   if (fix.kind === 'upgrade_main_ka') {
     if (!state.meta.mainBreaker) state.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
     state.meta.mainBreaker.ka = Number(fix.ka) || 10;
+    if (fix.series) state.meta.mainBreaker.abbSeries = fix.series;
+    else if (state.meta.mainBreaker.abbSeries && state.meta.mainBreaker.abbSeries !== 'auto') state.meta.mainBreaker.abbSeries = 'auto';
+    return true;
+  }
+  if (fix.kind === 'upgrade_main_series') {
+    if (!state.meta.mainBreaker) state.meta.mainBreaker = { type: 'MCB', poles: '3P', amps: 40, curve: 'C', ka: 10 };
+    state.meta.mainBreaker.abbSeries = fix.series || 'S800C';
+    if (typeof ABB_MCB_SERIES !== 'undefined' && ABB_MCB_SERIES[state.meta.mainBreaker.abbSeries]) {
+      state.meta.mainBreaker.ka = ABB_MCB_SERIES[state.meta.mainBreaker.abbSeries].breakingKa;
+    }
     return true;
   }
   if (fix.kind === 'upgrade_circuit_ka') {
     const c = state.circuits.find(x => x.id === fix.circuitId);
     if (!c) return false;
     c.ka = Number(fix.ka) || 10;
+    if (fix.series) c.abbSeries = fix.series;
+    else if (c.abbSeries && c.abbSeries !== 'auto') c.abbSeries = 'auto';
+    return true;
+  }
+  if (fix.kind === 'upgrade_circuit_series') {
+    const c = state.circuits.find(x => x.id === fix.circuitId);
+    if (!c) return false;
+    c.abbSeries = fix.series || 'S200';
+    if (typeof ABB_MCB_SERIES !== 'undefined' && ABB_MCB_SERIES[c.abbSeries]) {
+      c.ka = ABB_MCB_SERIES[c.abbSeries].breakingKa;
+    }
     return true;
   }
   if (fix.kind === 'auto_balance') {
@@ -1470,11 +1534,15 @@ function printInspectionProtocol() {
               const iz = an.izMap.get(c.id);
               const ok = (!vd || vd.ok) && (!zs || zs.status !== 'error') && (!iz || iz.okInIz);
               const zsTxt = zs ? (zs.measured !== null ? `${zs.measured.toFixed(2)} / ≤${zs.zsMax.toFixed(2)}Ω` : `— / ≤${zs.zsMax.toFixed(2)}Ω`) : '—';
+              const cAbb = (c.device !== 'Reserve' && c.device !== 'MCCB' && typeof resolveAbbMcbSpec === 'function')
+                ? resolveAbbMcbSpec({ poles: c.poles, amps: c.amps, curve: c.curve || 'C', ka: c.ka || 6, abbSeries: c.abbSeries || 'auto' })
+                : null;
+              const abbTxt = cAbb ? `<div style="font-size:6.8pt;color:#475569;">ABB ${esc(cAbb.typeCode)} • ${esc(cAbb.orderCode)} (${cAbb.torqueNm}Nm)</div>` : '';
               return `
                 <tr>
                   <td style="font-family:monospace;font-weight:700;direction:ltr;">${esc(tag)}</td>
                   <td>${esc(c.name)}</td>
-                  <td style="font-family:monospace;">${esc(c.device)} ${c.amps}A ${esc(c.curve || 'C')}</td>
+                  <td style="font-family:monospace;">${esc(c.device)} ${c.amps}A ${esc(c.curve || 'C')}${abbTxt}</td>
                   <td style="font-family:monospace;">${c.cores}×${c.crossSection}mm²</td>
                   <td style="font-family:monospace;">${iz ? iz.iz.toFixed(0) + 'A' : '—'}</td>
                   <td style="font-family:monospace;">${vd ? vd.duPct.toFixed(1) + '%' : '—'}</td>
@@ -2319,7 +2387,7 @@ function renderInlineSmartPreview() {
           ${[6, 10, 13, 16, 20, 25, 32, 40, 50, 63].map(a => `<option value="${a}" ${Number(spec.amps) === a ? 'selected' : ''}>${a}A</option>`).join('')}
         </select>
         <select id="sci-ov-curve" title="אופיין" class="${selCls}">
-          ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${spec.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+          ${['B', 'C', 'D', 'K', 'Z'].map(cv => `<option value="${cv}" ${spec.curve === cv ? 'selected' : ''}>${cv}</option>`).join('')}
         </select>
       </div>
     </div>
@@ -2961,9 +3029,34 @@ function renderInlinePanelEditor() {
       <div class="space-y-1">
         <label class="block text-[10px] text-[var(--muted-foreground)]">כושר ניתוק Icu (kA)</label>
         <select id="inp-pi-mbka" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${[6, 10, 16, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka || 10) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+          ${[6, 10, 15, 25, 36, 50].map(k => `<option value="${k}" ${Number(mb.ka || 10) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
         </select>
       </div>
+      ${mb.type === 'MCB' ? (() => {
+        const mbAbb = typeof resolveAbbMcbSpec === 'function'
+          ? resolveAbbMcbSpec({ poles: mb.poles, amps: mb.amps, curve: mb.curve || 'C', ka: mb.ka || 10, abbSeries: mb.abbSeries || 'auto', isMain: true })
+          : null;
+        const curSer = mb.abbSeries || 'auto';
+        return `
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">סדרת ABB (-Q0)</label>
+        <select id="inp-pi-mbseries" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          <option value="auto" ${curSer === 'auto' ? 'selected' : ''}>אוטומטי לפי Icu / In</option>
+          <option value="S200" ${curSer === 'S200' ? 'selected' : ''}>S200 (6kA • 1M)</option>
+          <option value="S200M" ${curSer === 'S200M' ? 'selected' : ''}>S200M (10kA • 1M)</option>
+          <option value="S200P" ${curSer === 'S200P' ? 'selected' : ''}>S200P (15–25kA • 1M)</option>
+          <option value="S750DR" ${curSer === 'S750DR' ? 'selected' : ''}>S750 DR (ראשי סלקטיבי 25kA • 1.5M)</option>
+          <option value="S800C" ${curSer === 'S800C' ? 'selected' : ''}>S800C (25kA עד 125A • 1.5M)</option>
+          <option value="S800N" ${curSer === 'S800N' ? 'selected' : ''}>S800N (36kA עד 125A • 1.5M)</option>
+          <option value="S800S" ${curSer === 'S800S' ? 'selected' : ''}>S800S (50kA עד 125A • 1.5M)</option>
+        </select>
+      </div>
+      ${mbAbb ? `<div class="p-1.5 rounded bg-[var(--secondary)]/60 border border-[var(--border)] text-[9.5px] font-mono ltr-num space-y-0.5">
+        <div class="font-bold text-[var(--foreground)]">ABB ${esc(mbAbb.typeCode)}</div>
+        <div class="text-[var(--muted-foreground)]">${esc(mbAbb.orderCode)} • ${mbAbb.torqueNm} Nm</div>
+        <div class="text-[var(--muted-foreground)]">${mbAbb.weightKg} kg • ≤${mbAbb.maxWireSolidMm2}mm² • ${mbAbb.dinModules}M</div>
+      </div>` : ''}`;
+      })() : ''}
     </div>
     <div class="pt-1.5 border-t border-[var(--border)]">
       <button id="btn-pi-goto-mainrcd" type="button" class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[10.5px] font-semibold">🛡 הגדרות פחת ראשי (-F0)${m.hasMainRcd ? ' ✓' : ''}</button>
@@ -2993,7 +3086,17 @@ function renderInlinePanelEditor() {
   document.getElementById('inp-pi-mbtype').addEventListener('change', e => updM(x => x.mainBreaker.type = e.target.value));
   document.getElementById('inp-pi-mbpoles').addEventListener('change', e => updM(x => x.mainBreaker.poles = e.target.value));
   document.getElementById('inp-pi-mbamps').addEventListener('change', e => updM(x => x.mainBreaker.amps = Number(e.target.value)));
-  document.getElementById('inp-pi-mbka').addEventListener('change', e => updM(x => x.mainBreaker.ka = Number(e.target.value)));
+  document.getElementById('inp-pi-mbka').addEventListener('change', e => updM(x => {
+    x.mainBreaker.ka = Number(e.target.value);
+    if (x.mainBreaker.abbSeries && x.mainBreaker.abbSeries !== 'auto') x.mainBreaker.abbSeries = 'auto';
+  }));
+  document.getElementById('inp-pi-mbseries')?.addEventListener('change', e => updM(x => {
+    x.mainBreaker.abbSeries = e.target.value;
+    if (e.target.value !== 'auto' && typeof ABB_MCB_SERIES !== 'undefined' && ABB_MCB_SERIES[e.target.value]) {
+      x.mainBreaker.ka = ABB_MCB_SERIES[e.target.value].breakingKa;
+      if (e.target.value === 'S750DR') x.mainBreaker.curve = 'E';
+    }
+  }));
   document.getElementById('btn-pi-goto-mainrcd')?.addEventListener('click', () => {
     const h = getActiveInlineHost();
     if (h) { h.setAttribute('data-inline-mode', 'new-rcd'); h.classList.remove('hidden'); }
@@ -3088,9 +3191,42 @@ function renderInlineCircuitEditor(circuitId) {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">אופיין</label>
       <select id="inp-ci-curve" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${['B', 'C', 'D'].map(cv => `<option value="${cv}" ${(c.curve || 'C') === cv ? 'selected' : ''}>${cv}</option>`).join('')}
+        ${['B', 'C', 'D', 'K', 'Z'].map(cv => `<option value="${cv}" ${(c.curve || 'C') === cv ? 'selected' : ''}>${cv}${cv === 'K' ? ' (מנועים/שנאים)' : (cv === 'Z' ? ' (אלקטרוניקה)' : '')}</option>`).join('')}
       </select>
     </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">כושר ניתוק (kA)</label>
+      <select id="inp-ci-ka" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${[6, 10, 15, 25, 36, 50].map(k => `<option value="${k}" ${Number(c.ka || 6) === k ? 'selected' : ''}>${k}kA</option>`).join('')}
+      </select>
+    </div>
+    ${c.device !== 'Reserve' && c.device !== 'MCCB' ? (() => {
+      const cAbb = typeof resolveAbbMcbSpec === 'function'
+        ? resolveAbbMcbSpec({ poles: c.poles, amps: c.amps, curve: c.curve || 'C', ka: c.ka || 6, abbSeries: c.abbSeries || 'auto' })
+        : null;
+      const curSer = c.abbSeries || 'auto';
+      const termChk = (cAbb && typeof checkAbbTerminalCapacity === 'function') ? checkAbbTerminalCapacity(c.crossSection, cAbb) : { ok: true };
+      return `
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סדרת ABB</label>
+      <select id="inp-ci-abbseries" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+        <option value="auto" ${curSer === 'auto' ? 'selected' : ''}>אוטומטי לפי kA / In</option>
+        <option value="S200" ${curSer === 'S200' ? 'selected' : ''}>S200 (6kA • 1M)</option>
+        <option value="S200M" ${curSer === 'S200M' ? 'selected' : ''}>S200M (10kA • 1M)</option>
+        <option value="S200P" ${curSer === 'S200P' ? 'selected' : ''}>S200P (15–25kA • 1M)</option>
+        <option value="SN201" ${curSer === 'SN201' ? 'selected' : ''}>SN201 (1P+N ב-1M • 6kA)</option>
+        <option value="SN201M" ${curSer === 'SN201M' ? 'selected' : ''}>SN201M (1P+N ב-1M • 10kA)</option>
+        <option value="S800C" ${curSer === 'S800C' ? 'selected' : ''}>S800C (25kA • 1.5M)</option>
+        <option value="S800N" ${curSer === 'S800N' ? 'selected' : ''}>S800N (36kA • 1.5M)</option>
+        <option value="S800S" ${curSer === 'S800S' ? 'selected' : ''}>S800S (50kA • 1.5M)</option>
+      </select>
+    </div>
+    ${cAbb ? `<div class="p-1.5 rounded bg-[var(--secondary)]/60 border ${termChk.ok ? 'border-[var(--border)]' : 'border-[var(--error)]'} text-[9.5px] font-mono ltr-num space-y-0.5">
+      <div class="font-bold text-[var(--foreground)]">ABB ${esc(cAbb.typeCode)}</div>
+      <div class="text-[var(--muted-foreground)]">${esc(cAbb.orderCode)} • ${cAbb.torqueNm} Nm</div>
+      <div class="${termChk.ok ? 'text-[var(--muted-foreground)]' : 'text-[var(--error)] font-bold'}">${cAbb.weightKg} kg • מהדק ≤${cAbb.maxWireSolidMm2}mm² • ${cAbb.dinModules}M</div>
+    </div>` : ''}`;
+    })() : ''}
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">פאזה</label>
       <select id="inp-ci-phase" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]" ${is3pCirc || !is3pPanel ? 'disabled' : ''}>
@@ -3183,6 +3319,22 @@ function renderInlineCircuitEditor(circuitId) {
   }));
   document.getElementById('inp-ci-amps').addEventListener('change', e => updC(x => x.amps = Number(e.target.value)));
   document.getElementById('inp-ci-curve').addEventListener('change', e => updC(x => x.curve = e.target.value));
+  document.getElementById('inp-ci-ka')?.addEventListener('change', e => updC(x => {
+    x.ka = Number(e.target.value);
+    if (x.abbSeries && x.abbSeries !== 'auto') x.abbSeries = 'auto';
+  }));
+  document.getElementById('inp-ci-abbseries')?.addEventListener('change', e => updC(x => {
+    x.abbSeries = e.target.value;
+    if (e.target.value !== 'auto' && typeof ABB_MCB_SERIES !== 'undefined' && ABB_MCB_SERIES[e.target.value]) {
+      const serMeta = ABB_MCB_SERIES[e.target.value];
+      x.ka = serMeta.breakingKa;
+      if (serMeta.compact1P1N) {
+        x.poles = '1P+N';
+        if (x.phase === '3~') x.phase = 'L1';
+        if (Number(x.amps) > 40) x.amps = 40;
+      }
+    }
+  }));
   document.getElementById('inp-ci-phase').addEventListener('change', e => updC(x => x.phase = e.target.value));
   document.getElementById('inp-ci-rcd').addEventListener('change', e => {
     if (e.target.value === '__new__') {

@@ -22,20 +22,29 @@ function buildPanelDinLayout(analysis) {
 
   // 1. Main Breaker -Q0 (IEC 81346-2)
   const mbBaseW = getDinPolesWidth(mb.poles);
-  const mbW = mb.type === 'MCCB' ? Math.max(4, mbBaseW) : mbBaseW;
+  const mbAbb = (mb.type === 'MCB' && typeof resolveAbbMcbSpec === 'function')
+    ? resolveAbbMcbSpec({ poles: mb.poles, amps: mb.amps, curve: mb.curve || 'C', ka: mb.ka || 10, abbSeries: mb.abbSeries || 'auto', isMain: true })
+    : null;
+  const mbW = mb.type === 'MCCB' ? Math.max(4, mbBaseW) : (mbAbb ? mbAbb.dinModules : mbBaseW);
+  const mbKaEff = mbAbb ? mbAbb.breakingKa : (Number(mb.ka) || 10);
   items.push({
     itemKey: 'main',
     kind: 'panel',
     id: null,
     role: 'main',
     width: mbW,
+    poleCount: mbAbb ? mbAbb.poleCount : mbBaseW,
     code: '-Q0',
     rating: `${mb.poles} ${mb.amps}A`,
-    sub: mb.type === 'Isolator' ? 'מנתק ראשי' : `${mb.type} ${mb.ka}kA`,
-    label: 'מפסק ראשי',
+    sub: mb.type === 'Isolator' ? 'מנתק ראשי' : (mbAbb ? `${mbAbb.shortModel} • ${mbKaEff}kA` : `${mb.type} ${mbKaEff}kA`),
+    label: mbAbb && mbAbb.selective ? 'ראשי סלקטיבי' : 'מפסק ראשי',
     phase: m.systemType === '3P' ? '3~' : 'L1',
     accent: '#1e3a8a',
-    ka: Number(mb.ka) || 10,
+    ka: mbKaEff,
+    breakingStamp: mbAbb ? mbAbb.breakingStamp : String(Math.round(mbKaEff * 1000)),
+    abbModel: mbAbb ? mbAbb.shortModel : '',
+    abbSeries: mbAbb ? mbAbb.seriesId : '',
+    abbOrderCode: mbAbb ? mbAbb.orderCode : '',
     icuOk: sc ? sc.mainIcuOk : true,
     recommendedKa: sc ? sc.requiredMainKa : 10
   });
@@ -97,7 +106,11 @@ function buildPanelDinLayout(analysis) {
     }
     const cw = getDinPolesWidth(c.poles);
     const isRcbo = c.device === 'RCBO';
-    const effectiveW = isRcbo ? Math.max(2, cw) : cw;
+    const cAbb = (!isRcbo && c.device !== 'Reserve' && c.device !== 'MCCB' && typeof resolveAbbMcbSpec === 'function')
+      ? resolveAbbMcbSpec({ poles: c.poles, amps: c.amps, curve: c.curve || 'C', ka: c.ka || 6, abbSeries: c.abbSeries || 'auto' })
+      : null;
+    const effectiveW = isRcbo ? Math.max(2, cw) : (cAbb ? cAbb.dinModules : cw);
+    const cKaEff = cAbb ? cAbb.breakingKa : (Number(c.ka) || 6);
     const scC = (sc && sc.circuitMap) ? sc.circuitMap.get(c.id) : null;
     items.push(Object.assign({
       itemKey: `c:${c.id}`,
@@ -105,15 +118,21 @@ function buildPanelDinLayout(analysis) {
       id: c.id,
       role: isRcbo ? 'rcbo' : 'mcb',
       width: effectiveW,
+      poleCount: isRcbo ? effectiveW : (cAbb ? cAbb.poleCount : cw),
       code: (ui.showIecTags === false) ? `C${num}` : getIecDeviceTag(c, origIdx),
-      rating: `${c.curve || 'C'}${c.amps}`,
-      sub: `${c.poles} • ${c.crossSection || 2.5}mm²`,
+      rating: `${(cAbb ? cAbb.curve : (c.curve || 'C'))}${c.amps}`,
+      sub: cAbb ? `${cAbb.shortModel} • ${c.crossSection || 2.5}mm²` : `${c.poles} • ${c.crossSection || 2.5}mm²`,
       label: c.name || `מעגל ${num}`,
       phase: c.phase || 'L1',
       accent: isRcbo ? '#2563eb' : phaseAccent(c.phase),
       fieldDone: Boolean(c.fieldDone),
       rcdGroupId: isRcbo ? null : (validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null),
-      ka: Number(c.ka) || 6,
+      ka: cKaEff,
+      breakingStamp: cAbb ? cAbb.breakingStamp : String(Math.round(cKaEff * 1000)),
+      abbModel: cAbb ? cAbb.shortModel : '',
+      abbSeries: cAbb ? cAbb.seriesId : '',
+      abbOrderCode: cAbb ? cAbb.orderCode : '',
+      compact1P1N: Boolean(cAbb && cAbb.compact1P1N),
       icuOk: scC ? scC.icuOk : true,
       recommendedKa: scC ? scC.recommendedKa : 6
     }, extraProps || {}));
@@ -2051,23 +2070,36 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       parts.push(`<line x1="${bx + 2}" y1="${ry + 29}" x2="${bx + bw - 2}" y2="${ry + 29}" stroke="#ffffff" stroke-width="1.3"/>`);
       parts.push(`<line x1="${bx + 2}" y1="${ry + 125}" x2="${bx + bw - 2}" y2="${ry + 125}" stroke="#6b7280" stroke-opacity="0.48" stroke-width="1.2"/>`);
 
-      // Per-Pole Deep Recessed Phillips Screws + Engraved Terminal Numbers + Module Seams
-      for (let p = 0; p < item.width; p++) {
-        const pcx = bx + p * MOD_W + MOD_W / 2;
-        parts.push(renderTerminalScrew(pcx, ry + 15.5));
-        parts.push(renderTerminalScrew(pcx, ry + 139));
-        const isN = isNeutralLast && p === item.width - 1;
-        if (isN) {
-          parts.push(`<text x="${bx + (p + 1) * MOD_W - 4.5}" y="${ry + 26.5}" text-anchor="end" fill="#2563eb" font-size="6.8" font-weight="800" font-family="monospace">N</text>`);
-          parts.push(`<text x="${bx + (p + 1) * MOD_W - 4.5}" y="${ry + 133}" text-anchor="end" fill="#2563eb" font-size="6.8" font-weight="800" font-family="monospace">N</text>`);
-        }
-        // Hairline vertical molding seam between 18mm poles (hidden on smooth RCD faceplate)
-        if (p > 0) {
-          if (item.role === 'rcd' || item.role === 'control') {
-            parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 4}" x2="${bx + p * MOD_W}" y2="${ry + 28}" stroke="#c2c7be" stroke-width="0.8"/>`);
-            parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 125}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.8"/>`);
-          } else {
-            parts.push(`<line x1="${bx + p * MOD_W}" y1="${ry + 4}" x2="${bx + p * MOD_W}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.85"/>`);
+      // Per-Pole Deep Recessed Phillips Screws + Engraved Terminal Numbers + Module Seams (supports 1M & 1.5M/pole + SN201 1P+N)
+      const poleCnt = Math.max(1, Number(item.poleCount) || Math.round(item.width) || 1);
+      const polePitch = bw / poleCnt;
+      if (item.compact1P1N) {
+        // SN201 / SN201M: 1P+N in 1M (17.6mm) — dual compact L + N terminals!
+        parts.push(renderTerminalScrew(bx + bw * 0.30, ry + 15.5));
+        parts.push(renderTerminalScrew(bx + bw * 0.72, ry + 15.5));
+        parts.push(renderTerminalScrew(bx + bw * 0.30, ry + 139));
+        parts.push(renderTerminalScrew(bx + bw * 0.72, ry + 139));
+        parts.push(`<text x="${bx + bw - 4}" y="${ry + 26.5}" text-anchor="end" fill="#2563eb" font-size="6.4" font-weight="800" font-family="monospace">N</text>`);
+        parts.push(`<text x="${bx + bw - 4}" y="${ry + 133}" text-anchor="end" fill="#2563eb" font-size="6.4" font-weight="800" font-family="monospace">N</text>`);
+      } else {
+        for (let p = 0; p < poleCnt; p++) {
+          const pcx = bx + p * polePitch + polePitch / 2;
+          parts.push(renderTerminalScrew(pcx, ry + 15.5));
+          parts.push(renderTerminalScrew(pcx, ry + 139));
+          const isN = isNeutralLast && p === poleCnt - 1;
+          if (isN) {
+            parts.push(`<text x="${bx + (p + 1) * polePitch - 4.5}" y="${ry + 26.5}" text-anchor="end" fill="#2563eb" font-size="6.8" font-weight="800" font-family="monospace">N</text>`);
+            parts.push(`<text x="${bx + (p + 1) * polePitch - 4.5}" y="${ry + 133}" text-anchor="end" fill="#2563eb" font-size="6.8" font-weight="800" font-family="monospace">N</text>`);
+          }
+          // Hairline vertical molding seam between poles (hidden on smooth RCD faceplate)
+          if (p > 0) {
+            const seamX = bx + p * polePitch;
+            if (item.role === 'rcd' || item.role === 'control') {
+              parts.push(`<line x1="${seamX}" y1="${ry + 4}" x2="${seamX}" y2="${ry + 28}" stroke="#c2c7be" stroke-width="0.8"/>`);
+              parts.push(`<line x1="${seamX}" y1="${ry + 125}" x2="${seamX}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.8"/>`);
+            } else {
+              parts.push(`<line x1="${seamX}" y1="${ry + 4}" x2="${seamX}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.85"/>`);
+            }
           }
         }
       }
@@ -2366,55 +2398,62 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         const togX = bx + bw - togW - (isWide ? 4 : 0);
         parts.push(renderAbbToggle(togX, ry + 75, togW, 1, true));
       } else {
-        // Authentic Hager-Style 1P / 2P / 3P / 4P MCB & Main Breaker
+        // Authentic ABB System pro M compact® 1P / 1P+N (1M) / 2P / 3P / 4P MCB & Main Breaker
         const isMain = item.role === 'main';
-        const isMulti = item.width >= 2;
+        const isMulti = item.width >= 2 || poleCnt >= 2;
         const hasBlueStripe = isMain || isMulti;
         const defaultKa = isMain ? (Number(m.mainBreaker.ka) || 10) : 6;
-        const kaNum = Math.round((Number(item.ka) || defaultKa) * 1000);
+        const kaNum = item.breakingStamp ? String(item.breakingStamp) : String(Math.round((Number(item.ka) || defaultKa) * 1000));
+        const abbLbl = item.abbModel || '';
         const icuFail = item.icuOk === false;
         const kaBoxFill = icuFail ? '#fee2e2' : '#ffffff';
         const kaBoxStroke = icuFail ? '#dc2626' : '#64748b';
         const kaBoxSw = icuFail ? '1.1' : '0.65';
         const kaTxtFill = icuFail ? '#b91c1c' : '#1f2937';
+        const kaBoxW = kaNum.length >= 5 ? 27 : 23;
 
         if (hasBlueStripe) {
-          // Crisp Hager horizontal blue accent stripe on Main & Multi-pole breakers
-          parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="4.5" fill="#2563eb"/>`);
-          if (item.width === 1) {
+          // Crisp horizontal blue accent stripe on Main & Multi-pole breakers
+          parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="4.5" fill="${item.abbSeries === 'S750DR' ? '#0f766e' : '#2563eb'}"/>`);
+          if (item.width <= 1.5) {
             const shortMainRating = String(item.rating || '').replace(/^1P\s*/i, '');
             parts.push(`<text x="${midX}" y="${ry + 39}" text-anchor="middle" fill="#1e293b" font-size="6.4" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(shortMainRating)}</text>`);
-            parts.push(`<rect x="${midX - 13}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
-            parts.push(`<text x="${midX}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.3" font-weight="700" font-family="monospace">${kaNum}</text>`);
+            parts.push(`<rect x="${midX - kaBoxW / 2}" y="${ry + 53}" width="${kaBoxW}" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+            parts.push(`<text x="${midX}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.1" font-weight="700" font-family="monospace">${esc(kaNum)}</text>`);
           } else {
-            const shortSub = item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub;
-            parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1e293b" font-size="7.6" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
-            parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${esc(shortSub)}</text>`);
-            // Crisp subtle IEC [10000] / [6000] rating below blue stripe
-            parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="26" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
-            parts.push(`<text x="${bx + 19}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.5" font-weight="700" font-family="monospace">${kaNum}</text>`);
-            parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#64748b" font-size="6.4" font-family="monospace">${item.width >= 3 ? '400V~' : '230V~'}</text>`);
+            const shortSub = abbLbl || (item.width <= 2 ? String(item.sub || '').split('•')[0].trim() : item.sub);
+            parts.push(`<text x="${bx + 6}" y="${ry + 39}" fill="#1e293b" font-size="7.5" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
+            parts.push(`<text x="${bx + bw - 6}" y="${ry + 39}" text-anchor="end" fill="#475569" font-size="6.4" font-weight="700" font-family="monospace">${esc(shortSub)}</text>`);
+            // Crisp IEC [6000] / [10000] / [25000] / [50000] breaking capacity box
+            parts.push(`<rect x="${bx + 6}" y="${ry + 53}" width="${kaBoxW}" height="9.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+            parts.push(`<text x="${bx + 6 + kaBoxW / 2}" y="${ry + 60.2}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.3" font-weight="700" font-family="monospace">${esc(kaNum)}</text>`);
+            parts.push(`<text x="${bx + bw - 6}" y="${ry + 60.2}" text-anchor="end" fill="#64748b" font-size="6.3" font-family="monospace">${poleCnt >= 3 ? '400V~' : '230V~'}</text>`);
           }
         } else {
-          // Clean Crisp White Hager 1P MCB
-          parts.push(`<circle cx="${bx + bw - 6.5}" cy="${ry + 35}" r="2.3" fill="${item.accent}"/>`);
-          parts.push(`<text x="${bx + 4.5}" y="${ry + 38}" fill="#64748b" font-size="6.5" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
-          parts.push(`<text x="${bx + 4.5}" y="${ry + 50}" fill="#0f172a" font-size="10.2" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
-          // Authentic micro IEC [6000] + Class [3] print with clean spacing
-          parts.push(`<rect x="${bx + 4}" y="${ry + 53.5}" width="22" height="8.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
-          parts.push(`<text x="${bx + 15}" y="${ry + 60}" text-anchor="middle" fill="${kaTxtFill}" font-size="6.0" font-weight="700" font-family="monospace">${kaNum}</text>`);
-          parts.push(`<rect x="${bx + 28}" y="${ry + 53.5}" width="8.5" height="8.5" fill="#ffffff" stroke="#64748b" stroke-width="0.65"/>`);
-          parts.push(`<text x="${bx + 32.25}" y="${ry + 60}" text-anchor="middle" fill="#1f2937" font-size="6.1" font-weight="700" font-family="monospace">3</text>`);
+          // Clean Crisp White ABB 1P / SN201 (1P+N in 1M) MCB
+          parts.push(`<circle cx="${bx + bw - 6.5}" cy="${ry + 34.5}" r="2.2" fill="${item.accent}"/>`);
+          parts.push(`<text x="${bx + 4}" y="${ry + 36.5}" fill="#64748b" font-size="6.1" font-weight="700" font-family="monospace">${esc(item.code)}</text>`);
+          if (abbLbl) {
+            parts.push(`<text x="${bx + 4}" y="${ry + 43.2}" fill="#0369a1" font-size="5.3" font-weight="800" font-family="monospace">${esc(abbLbl)}</text>`);
+          }
+          parts.push(`<text x="${bx + 4}" y="${ry + 52.5}" fill="#0f172a" font-size="9.6" font-weight="800" font-family="monospace">${esc(item.rating)}</text>`);
+          // Authentic micro IEC [6000]/[10000]/[25000] + Class [3] print with clean spacing
+          const smallKaW = kaNum.length >= 5 ? 24 : 21.5;
+          parts.push(`<rect x="${bx + 3.5}" y="${ry + 55.5}" width="${smallKaW}" height="8.5" fill="${kaBoxFill}" stroke="${kaBoxStroke}" stroke-width="${kaBoxSw}"/>`);
+          parts.push(`<text x="${bx + 3.5 + smallKaW / 2}" y="${ry + 62}" text-anchor="middle" fill="${kaTxtFill}" font-size="5.7" font-weight="700" font-family="monospace">${esc(kaNum)}</text>`);
+          const clsX = bx + 3.5 + smallKaW + 2;
+          parts.push(`<rect x="${clsX}" y="${ry + 55.5}" width="8" height="8.5" fill="#ffffff" stroke="#64748b" stroke-width="0.65"/>`);
+          parts.push(`<text x="${clsX + 4}" y="${ry + 62}" text-anchor="middle" fill="#1f2937" font-size="5.9" font-weight="700" font-family="monospace">3</text>`);
         }
 
         // Molded horizontal ridge line right above toggle pocket
         parts.push(`<line x1="${bx + 2}" y1="${ry + 69}" x2="${bx + bw - 2}" y2="${ry + 69}" stroke="#cbd5e1" stroke-width="0.8"/>`);
 
         // Photorealistic Charcoal-Black Toggle Lever (+ linked tie-bar for multi-pole!) + Red I-ON window
-        parts.push(renderAbbToggle(bx, ry + 75, bw, item.width, true));
+        parts.push(renderAbbToggle(bx, ry + 75, bw, poleCnt, true));
 
         // Micro phase code on bottom edge of faceplate
-        parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#64748b" font-size="6.6" font-weight="700" font-family="monospace">${esc(item.phase)}</text>`);
+        parts.push(`<text x="${midX}" y="${ry + 120}" text-anchor="middle" fill="#64748b" font-size="6.4" font-weight="700" font-family="monospace">${esc(item.compact1P1N ? '1P+N' : item.phase)}</text>`);
       }
       }
 

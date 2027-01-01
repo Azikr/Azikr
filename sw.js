@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v238';
+const CACHE_NAME = 'sld-cad-pwa-v239';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png',
   './js/core.js',
+  './js/abb_catalog.js',
   './js/floorplan.js',
   './js/checks.js',
   './js/boq.js',

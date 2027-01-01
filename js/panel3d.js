@@ -176,6 +176,8 @@ function buildPanel3DSceneData(expFrac, xrayOn) {
       boxes.push({
         kind: 'breaker',
         label: it.code || '',
+        abbModel: it.abbModel || '',
+        breakingStamp: it.breakingStamp || '',
         isRcd,
         x0, y0, z0: zBrk,
         x1: x0 + w, y1: y0 + BRK_H, z1: zBrk + 36,
@@ -231,7 +233,7 @@ function buildPanel3DSceneData(expFrac, xrayOn) {
 
     const barY = src.y0 + BRK_H + 3;
     const drawPins = (pos, skipN) => {
-      const poles = Math.max(1, pos.item.width || 1);
+      const poles = Math.max(1, Number(pos.item.poleCount) || Math.round(pos.item.width) || 1);
       for (let p = 0; p < poles; p++) {
         if (skipN && ((poles >= 4 && p === poles - 1) || (poles === 2 && p === 1))) continue;
         const px = pos.x0 + (p + 0.5) * (pos.w / poles);
@@ -482,12 +484,26 @@ function renderPanel3D(forceRebuild) {
 
           if (f.isFront && b.label && cross > 0) {
             const cx = (proj[4].x + proj[6].x) / 2;
-            const cy2 = (proj[4].y + proj[6].y) / 2 + (b.kind === 'breaker' ? -13 * proj[4].scale : 3 * proj[4].scale);
+            const sc = proj[4].scale;
+            const midY = (proj[4].y + proj[6].y) / 2;
+            const cy2 = midY + (b.kind === 'breaker' ? -22 * sc : 3 * sc);
             ctx.direction = 'ltr';
             ctx.fillStyle = (b.kind === 'nbar' || b.kind === 'pebar') ? '#ffffff' : (b.isRcd ? '#1d4ed8' : '#0f172a');
-            ctx.font = `800 ${Math.max(7, Math.round((b.kind === 'breaker' ? 8.5 : 7.5) * proj[4].scale))}px monospace`;
+            ctx.font = `800 ${Math.max(7, Math.round((b.kind === 'breaker' ? 8.0 : 7.5) * sc))}px monospace`;
             ctx.textAlign = 'center';
             ctx.fillText(b.label, cx, cy2);
+            if (b.kind === 'breaker' && (b.abbModel || b.breakingStamp) && sc > 0.55) {
+              if (b.abbModel) {
+                ctx.fillStyle = '#0369a1';
+                ctx.font = `700 ${Math.max(5.2, Math.round(5.6 * sc))}px monospace`;
+                ctx.fillText(b.abbModel, cx, midY - 14.5 * sc);
+              }
+              if (b.breakingStamp) {
+                ctx.fillStyle = '#475569';
+                ctx.font = `700 ${Math.max(5.0, Math.round(5.2 * sc))}px monospace`;
+                ctx.fillText(`[${b.breakingStamp}]`, cx, midY + 24 * sc);
+              }
+            }
           }
           ctx.restore();
         }

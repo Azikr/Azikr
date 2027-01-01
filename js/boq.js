@@ -294,20 +294,32 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
       return `Chint NL1-63 ${is4P ? '4P' : '2P'} ${amps}A`;
     }
     if (s.includes('מא"ז') || s.includes('MCB') || s.includes('מפסק ראשי')) {
-      const cMatch = s.match(/([BCD])(\d+)/);
+      const cMatch = s.match(/([BCDEKZ])(\d+)/) || s.match(/אופיין\s+([BCDEKZ])/);
       const curve = cMatch ? cMatch[1] : 'C';
-      const amps = cMatch ? cMatch[2] : ((s.match(/(\d+)A/) || [])[1] || '16');
-      const pMatch = s.match(/([1234])P/);
+      const amps = (cMatch && cMatch[2]) ? cMatch[2] : ((s.match(/(\d+)A/) || [])[1] || '16');
+      const pMatch = s.match(/([1234])P(?:\+N)?/);
       const pNum = pMatch ? pMatch[1] : '1';
       if (t === 'hager') return `Hager M${curve}N${pNum}${amps.padStart(2, '0')}`;
-      if (t === 'abb')   return `ABB S20${pNum}-${curve}${amps}`;
+      if (t === 'abb') {
+        if (typeof resolveAbbMcbSpec === 'function') {
+          const kaMatch = s.match(/(\d+(?:\.\d+)?)kA/i);
+          const abb = resolveAbbMcbSpec({
+            poles: pMatch ? pMatch[0] : '1P',
+            amps: Number(amps) || 16,
+            curve,
+            ka: kaMatch ? Number(kaMatch[1]) : 6
+          });
+          return `ABB ${abb.typeCode} • ${abb.orderCode}`;
+        }
+        return `ABB S20${pNum}-${curve}${amps}`;
+      }
       return `Chint NB1-63 ${pNum}P ${curve}${amps}`;
     }
     return '';
   };
 
   const items = [];
-  const addRow = (key, group, groupLabel, name, unit, qty, customId) => {
+  const addRow = (key, group, groupLabel, name, unit, qty, customId, abbMeta) => {
     if (!qty || qty <= 0) return;
     const defP = getDefaultUnitPrices(key, group, name);
     const ov = overrides[key];
@@ -318,7 +330,14 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
     const labUnit = hasLabOverride ? ov.lab : defP.lab;
     const matTotal = qty * matUnit;
     const labTotal = qty * labUnit;
-    const sku = (group === 'panel' && !customId) ? getManufacturerPartSku(brandTier, key, name) : '';
+    let sku = '';
+    if (group === 'panel' && !customId) {
+      if (brandTier === 'abb' && abbMeta && abbMeta.orderCode) {
+        sku = `ABB ${abbMeta.typeCode} • ${abbMeta.orderCode}`;
+      } else {
+        sku = getManufacturerPartSku(brandTier, key, name);
+      }
+    }
     const displayName = sku ? `${name} [${sku}]` : name;
     items.push({
       key,
@@ -326,6 +345,7 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
       groupLabel,
       name: displayName,
       sku,
+      abbMeta: abbMeta || null,
       unit,
       qty,
       matUnit,
@@ -355,7 +375,7 @@ function buildPricedBOQ(targetBoard, overrideBrandTier) {
   }
   bom.rows.forEach(r => {
     const key = `panel||${r.category}||${r.spec}`;
-    addRow(key, 'panel', 'ציוד לוח', `${r.category} — ${r.spec}`, 'יח׳', r.qty);
+    addRow(key, 'panel', 'ציוד לוח', `${r.category} — ${r.spec}`, 'יח׳', r.qty, null, r.abbMeta || null);
   });
 
   // 2. Cables (from Floor Plan BOQ if placed, else fallback to circuit lengthM!)
@@ -634,9 +654,9 @@ function generateQuotePrintHTML(targetBoard) {
 // =========================================================================
 function buildBOM() {
   const map = new Map();
-  function addItem(category, spec, dinPerUnit) {
+  function addItem(category, spec, dinPerUnit, abbMeta) {
     const key = category + '||' + spec;
-    if (!map.has(key)) map.set(key, { category, spec, qty: 0, dinPerUnit });
+    if (!map.has(key)) map.set(key, { category, spec, qty: 0, dinPerUnit, abbMeta: abbMeta || null });
     map.get(key).qty += 1;
   }
 
@@ -644,8 +664,14 @@ function buildBOM() {
   if (mb.type === 'Isolator') {
     addItem('מפסק מנתק ראשי', `Switch-Disconnector ${mb.poles} ${mb.amps}A`, polesToCount(mb.poles));
   } else {
-    const mainCat = mb.type === 'MCCB' ? 'מאמ"ת ראשי (MCCB)' : 'מא"ז ראשי (MCB)';
-    addItem(mainCat, `${mb.type} ${mb.poles} ${mb.amps}A ${mb.curve} (${mb.ka}kA)`, polesToCount(mb.poles));
+    const mbAbb = (mb.type === 'MCB' && typeof resolveAbbMcbSpec === 'function')
+      ? resolveAbbMcbSpec({ poles: mb.poles, amps: mb.amps, curve: mb.curve || 'C', ka: mb.ka || 10, abbSeries: mb.abbSeries || 'auto', isMain: true })
+      : null;
+    const mainCat = mb.type === 'MCCB' ? 'מאמ"ת ראשי (MCCB)' : (mbAbb && mbAbb.selective ? 'מפסק ראשי סלקטיבי (S750 DR)' : 'מא"ז ראשי (MCB)');
+    const mbDin = mbAbb ? mbAbb.dinModules : polesToCount(mb.poles);
+    const mbKa = mbAbb ? mbAbb.breakingKa : mb.ka;
+    const mbCurve = mbAbb ? mbAbb.curve : (mb.curve || 'C');
+    addItem(mainCat, `${mb.type} ${mb.poles} ${mb.amps}A ${mbCurve} (${mbKa}kA)`, mbDin, mbAbb);
   }
 
   if (state.meta.hasTransferSwitch) {
@@ -743,31 +769,37 @@ function buildBOM() {
 
   state.circuits.forEach(c => {
     if (!validRcdIds.has(c.rcdGroupId)) hasDirectCircuits = true;
-    const pCount = polesToCount(c.poles);
+    const cAbb = typeof resolveAbbMcbSpec === 'function'
+      ? resolveAbbMcbSpec({ poles: c.poles, amps: c.amps, curve: c.curve || 'C', ka: c.ka || 6, abbSeries: c.abbSeries || 'auto' })
+      : null;
+    const pCount = cAbb ? cAbb.dinModules : polesToCount(c.poles);
+    const mcbSpecTxt = cAbb
+      ? `MCB ${cAbb.poles} ${c.amps}A אופיין ${cAbb.curve} (${cAbb.breakingKa}kA)`
+      : `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`;
     if (c.device === 'MCB') {
-      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
     } else if (c.device === 'RCBO') {
-      addItem('מא"ז משולב פחת (RCBO)', `RCBO ${c.poles} ${c.amps}A ${c.curve} / 30mA Type A`, Math.max(2, pCount));
+      addItem('מא"ז משולב פחת (RCBO)', `RCBO ${c.poles} ${c.amps}A ${c.curve} / 30mA Type A`, Math.max(2, polesToCount(c.poles)));
     } else if (c.device === 'MCCB') {
-      addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, pCount + 1));
+      addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, polesToCount(c.poles) + 1));
     } else if (c.device === 'Contactor') {
-      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
       const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
       const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
       const kmV = c.kmCoilV || '230V AC';
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, pCount));
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, polesToCount(c.poles)));
     } else if (c.device === 'Timer') {
-      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
     } else if (c.device === 'TimerContactor') {
-      addItem('מא"ז (MCB)', `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`, pCount);
+      addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
       const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
       const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
       const kmV = c.kmCoilV || '230V AC';
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, pCount));
+      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, polesToCount(c.poles)));
     } else if (c.device === 'Reserve') {
-      addItem('עתודה (ספייר)', `מקום / מא"ז עתודה ${c.poles} ${c.amps}A`, pCount);
+      addItem('עתודה (ספייר)', `מקום / מא"ז עתודה ${c.poles} ${c.amps}A`, polesToCount(c.poles));
     }
     if (c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd) {
       const sr = getSeriesRcd(c);
@@ -778,7 +810,8 @@ function buildBOM() {
 
   const rows = Array.from(map.values());
   const totalDin = rows.reduce((acc, r) => acc + r.qty * r.dinPerUnit, 0);
-  return { rows, totalDin };
+  const totalWeightKg = rows.reduce((acc, r) => acc + r.qty * ((r.abbMeta && r.abbMeta.weightKg) || 0), 0);
+  return { rows, totalDin, totalWeightKg };
 }
 
 
@@ -1138,6 +1171,8 @@ function renderPricedBOQ() {
     });
   }
 
+  const totalSwWeightKg = boq.items.reduce((acc, it) => acc + ((it.abbMeta && it.abbMeta.weightKg) ? (it.abbMeta.weightKg * it.qty) : 0), 0);
+
   summaryEl.innerHTML = `
     <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
       <div class="text-[10px] text-[var(--muted-foreground)]">סה"כ חומרים</div>
@@ -1156,6 +1191,12 @@ function renderPricedBOQ() {
       <div class="text-[10px] text-[var(--muted-foreground)]">לפני מע"מ${boq.discountPct > 0 ? ` (אחרי ${boq.discountPct}% הנחה)` : ''}</div>
       <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.netBeforeVat)}</div>
     </div>
+    ${totalSwWeightKg > 0 ? `
+    <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">משקל ציוד ABB + מומנט</div>
+      <div class="font-bold font-mono ltr-num" style="font-size:15px;">${totalSwWeightKg.toFixed(2)} kg</div>
+      <div class="text-[9.5px] text-[var(--muted-foreground)] font-mono ltr-num">S200: 2.8Nm • SN: 1.2Nm</div>
+    </div>` : ''}
     <div class="p-3 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">
       <div class="text-[10px]" style="opacity:0.9;">סה"כ לתשלום כולל מע"מ (${boq.vatPct}%)</div>
       <div class="font-bold font-mono ltr-num" style="font-size:16px;">${formatILS(boq.grandTotal)}</div>
@@ -1167,13 +1208,18 @@ function renderPricedBOQ() {
     return;
   }
 
-  tbodyEl.innerHTML = boq.items.map(it => `
+  tbodyEl.innerHTML = boq.items.map(it => {
+    const am = it.abbMeta;
+    const abbSubLine = am
+      ? `<div class="text-[10px] text-[var(--muted-foreground)] font-mono ltr-num mt-0.5">ABB ${esc(am.typeCode)} • מק״ט ${esc(am.orderCode)} • ${am.torqueNm} Nm • ${(am.weightKg * it.qty).toFixed(2)} kg • מהדק ≤${am.maxWireSolidMm2}mm²</div>`
+      : '';
+    return `
     <tr class="hover:bg-[var(--secondary)]/40">
       <td class="py-2 px-2.5 text-[var(--muted-foreground)] whitespace-nowrap">${esc(it.groupLabel)}</td>
       <td class="py-2 px-2.5 font-medium">
         ${it.isCustom
           ? `<input type="text" data-qcustom-name="${esc(it.customId)}" value="${esc(it.name)}" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-xs" />`
-          : esc(it.name)}
+          : `<div>${esc(it.name)}</div>${abbSubLine}`}
       </td>
       <td class="py-2 px-2 font-mono ltr-num whitespace-nowrap">
         ${it.isCustom
@@ -1193,7 +1239,8 @@ function renderPricedBOQ() {
           : ''}
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
   tbodyEl.querySelectorAll('input[data-price-key]').forEach(inp => {
     inp.addEventListener('change', (e) => {
