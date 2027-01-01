@@ -307,10 +307,9 @@ function renderPanelAutoWiringSVG(layout, ctx) {
   const getPoleX = (pos, cond, ci, cCount) => {
     const wMods = Math.max(1, pos.item.width || 1);
     if (pos.item.role === 'control') {
-      // Modular contactor: 4 contact poles on 3M (4P) or 2 poles on 2M — conductors land on consecutive poles 1/3/5/7
-      const poles = wMods >= 3 ? 4 : Math.max(1, wMods);
-      const inner = pos.bw - 10;
-      return pos.bx + 5 + ((Math.min(ci, poles - 1) + 0.5) * (inner / poles));
+      // Align conductors directly onto the rendered module screw centers (p = 0..wMods-1)
+      const pIdx = Math.min(ci, wMods - 1);
+      return pos.bx + ((pIdx + 0.5) * (pos.bw / wMods));
     }
     if (wMods >= 3 && (cond === 'L1' || cond === 'L2' || cond === 'L3' || cond === 'N')) {
       const pIdx = cond === 'L1' ? 0 : (cond === 'L2' ? 1 : (cond === 'L3' ? 2 : Math.min(3, wMods - 1)));
@@ -381,7 +380,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     const nTargets = (graph.incomingNTargets || []).map(k => posByKey.get(k)).filter(Boolean);
     if (nTargets.length > 0) {
       const sideLeft = (mainPos.bx + mainPos.bw / 2) <= (railX0 + railW / 2);
-      const nDuctX = sideLeft ? railX0 - 6 : railX0 + railW + 6;
+      const nDuctX = sideLeft ? railX0 - 4.5 : railX0 + railW + 4.5;
       const entryY = mainPos.ry + BREAKER_H + 20;
       nTargets.forEach((dst, ti) => {
         const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
@@ -389,8 +388,8 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const dstX = getPoleX(dst, 'N', Math.max(0, (dst.item.width || 2) - 1), Math.max(2, dst.item.width || 2));
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
         const laneY = tSide === 'top'
-          ? Math.max(dst.rTopY + 3, dst.ry - 24 - ti * 2.6)
-          : (dst.ry + BREAKER_H + 24 + ti * 2.6);
+          ? Math.max(dst.rTopY + 4, dst.ry - 23.5 - ti * 2.6)
+          : (dst.ry + BREAKER_H + 23.5 + ti * 2.6);
         const xOff = sideLeft ? -ti * 2.6 : ti * 2.6;
         const d = buildChamferedPath([
           [nDuctX + xOff, entryY], [nDuctX + xOff, laneY], [dstX, laneY], [dstX, dstY]
@@ -492,6 +491,10 @@ function renderPanelAutoWiringSVG(layout, ctx) {
   let crossRowIdx = 0;
   let sameRowIdx = 0;
   let ctrlIdx = 0;
+  const srcTopSlotByRow = new Map();
+  const dstTopSlotByRow = new Map();
+  let leftDuctCursor = 0;
+  let rightPowerCursor = 0;
 
   graph.edges.forEach(edge => {
     if (edge.kind === 'comb') return; // already rendered as White Comb Busbar
@@ -571,12 +574,23 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       }
       sameRowIdx++;
     } else {
-      // Cross-row EPLAN feeder ribbon (-XD1 on Row 0 -> -F1/-F2/-F3 / -FC11 on upper rows)
+      // Cross-row EPLAN feeder ribbon (-XD1 on Row 0 -> -F1/-F2/-F3, or -Q# -> -KM#)
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
       const srcIsRcd = src.item.role === 'rcd';
       const fSide = srcIsRcd ? 'bot' : 'top';
       const tSide = isLoadMcb ? 'bot' : 'top';
-      const riserSlot = crossRowIdx % 5;
+
+      // Choose right duct when routing to a control module and right duct is shorter (e.g. -Q1 right -> -KM1 right)
+      const srcMidX = src.bx + src.bw / 2;
+      const dstMidX = dst.bx + dst.bw / 2;
+      const leftDist = (srcMidX - railX0) + (dstMidX - railX0);
+      const rightDist = (railX0 + railW - srcMidX) + (railX0 + railW - dstMidX);
+      const useRightDuct = (dst.item.role === 'control' && rightDist < leftDist);
+
+      const srcSlot = srcTopSlotByRow.get(src.rIdx) || 0;
+      const dstSlot = dstTopSlotByRow.get(dst.rIdx) || 0;
+      const ribbonSpan = Math.max(1, conds.length) * 2.3 + 4.2;
+
       let sMinY = Infinity, sMaxY = -Infinity, sMinX = Infinity, sMaxX = -Infinity;
       let dMinY = Infinity, dMaxY = -Infinity, dMinX = Infinity, dMaxX = -Infinity;
 
@@ -585,20 +599,26 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const dstX = getPoleX(dst, cond, ci, conds.length);
         const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
-        const off = ci * 2.6;
+        const off = ci * 2.3;
         const laneS = fSide === 'top'
-          ? Math.max(src.rTopY + 4, src.ry - 10 - riserSlot * 3.2 - off)
-          : (src.ry + BREAKER_H + 10 + riserSlot * 3.2 + off);
+          ? (useRightDuct
+            ? Math.max(src.rTopY + 4, src.ry - 13 - rightPowerCursor - off)
+            : Math.max(src.rTopY + 4, src.ry - 29 - srcSlot - off))
+          : (src.ry + BREAKER_H + 10 + srcSlot + off);
         const laneD = tSide === 'top'
-          ? Math.max(dst.rTopY + 4, dst.ry - 14 - off)
-          : (dst.ry + BREAKER_H + 10 + off);
-        const ductX = Math.max(10, railX0 - 12 - riserSlot * 3.2 - off);
+          ? (useRightDuct
+            ? Math.max(dst.rTopY + 4, dst.ry - 13 - rightPowerCursor - off)
+            : Math.max(dst.rTopY + 4, dst.ry - 14 - dstSlot - off))
+          : (dst.ry + BREAKER_H + 10 + dstSlot + off);
+        const ductX = useRightDuct
+          ? (railX0 + railW + 22 + rightPowerCursor + off)
+          : Math.max(8, railX0 - 11 - leftDuctCursor - off);
         const d = buildChamferedPath([
           [srcX, srcY], [srcX, laneS], [ductX, laneS], [ductX, laneD], [dstX, laneD], [dstX, dstY]
         ], 5.5);
         const col = WIRING_STRIPE_COLORS[cond] || WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
-        trackBox(leftHarness, ductX, laneS, laneD);
+        trackBox(useRightDuct ? rightHarness : leftHarness, ductX, laneS, laneD);
         sMinX = Math.min(sMinX, ductX, srcX); sMaxX = Math.max(sMaxX, ductX, srcX);
         sMinY = Math.min(sMinY, laneS); sMaxY = Math.max(sMaxY, laneS);
         dMinX = Math.min(dMinX, ductX, dstX); dMaxX = Math.max(dMaxX, ductX, dstX);
@@ -614,6 +634,13 @@ function renderPanelAutoWiringSVG(layout, ctx) {
           wireMarkers.push({ x: dstX, y: dst.ry - 4.8, label: cond });
         }
       });
+      if (useRightDuct) {
+        rightPowerCursor += conds.length * 2.3 + 3.0;
+      } else {
+        if (fSide === 'top') srcTopSlotByRow.set(src.rIdx, srcSlot + ribbonSpan);
+        if (tSide === 'top') dstTopSlotByRow.set(dst.rIdx, dstSlot + ribbonSpan);
+        leftDuctCursor += conds.length * 2.3 + 3.2;
+      }
       if (conds.length >= 2) {
         if (sMaxX - sMinX >= 70) horizBundles.push({ x1: sMinX, x2: sMaxX, minY: sMinY, maxY: sMaxY });
         if (dMaxX - dMinX >= 60) horizBundles.push({ x1: dMinX, x2: dMaxX, minY: dMinY, maxY: dMaxY });
