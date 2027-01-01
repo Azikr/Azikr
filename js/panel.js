@@ -2098,7 +2098,27 @@ function generatePanelDinSVG(layout, analysis, forExport) {
       parts.push(`<line x1="${bx + 2}" y1="${ry + 29}" x2="${bx + bw - 2}" y2="${ry + 29}" stroke="#ffffff" stroke-width="1.3"/>`);
       parts.push(`<line x1="${bx + 2}" y1="${ry + 125}" x2="${bx + bw - 2}" y2="${ry + 125}" stroke="#6b7280" stroke-opacity="0.48" stroke-width="1.2"/>`);
 
-      // Per-Pole Deep Recessed Phillips Screws + Engraved Terminal Numbers + Module Seams (supports 1M & 1.5M/pole + SN201 1P+N)
+      // Helper for Modular Installation Contactor (-KM): parse exact NO/NC contact list from item.sub (e.g. '4NC 230V', '2NO+2NC', '4NO', '2NO')
+      const isContactorMod = item.role === 'control' && item.ctrlKind === 'contactor';
+      let contactorContacts = [];
+      if (isContactorMod) {
+        const subUp = String(item.sub || '').toUpperCase();
+        const tokens = subUp.match(/(\d+)\s*(NO|NC)/g);
+        if (tokens && tokens.length) {
+          tokens.forEach(tok => {
+            const mTok = tok.match(/(\d+)\s*(NO|NC)/);
+            if (!mTok) return;
+            const cnt = Math.min(4, Math.max(1, Number(mTok[1]) || 1));
+            for (let k = 0; k < cnt && contactorContacts.length < 4; k++) contactorContacts.push(mTok[2]);
+          });
+        }
+        if (contactorContacts.length === 0) {
+          const defCnt = item.width >= 3 ? 4 : 2;
+          for (let k = 0; k < defCnt; k++) contactorContacts.push('NO');
+        }
+      }
+
+      // Per-Pole Deep Recessed Phillips Screws + Engraved Terminal Numbers + Module Seams (supports 1M, 1.5M/pole, SN201 1P+N & Contactor A1/A2+Power)
       const poleCnt = Math.max(1, Number(item.poleCount) || Math.round(item.width) || 1);
       const polePitch = bw / poleCnt;
       if (item.compact1P1N) {
@@ -2109,6 +2129,33 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(renderTerminalScrew(bx + bw * 0.72, ry + 139));
         parts.push(`<text x="${bx + bw - 4}" y="${ry + 26.5}" text-anchor="end" fill="#2563eb" font-size="6.4" font-weight="800" font-family="monospace">N</text>`);
         parts.push(`<text x="${bx + bw - 4}" y="${ry + 133}" text-anchor="end" fill="#2563eb" font-size="6.4" font-weight="800" font-family="monospace">N</text>`);
+      } else if (isContactorMod) {
+        // Authentic Modular Contactor (-KM): Power poles 1-3-5-7 / 2-4-6-8 on left + dedicated recessed A1/A2 coil screws on right
+        const nPow = bw < 60 ? Math.min(2, contactorContacts.length) : contactorContacts.length;
+        const coilW = bw < 60 ? 14 : 22;
+        const powAreaW = bw - coilW - 2;
+        const powPitch = powAreaW / nPow;
+        for (let p = 0; p < nPow; p++) {
+          const pcx = bx + 2 + (p + 0.5) * powPitch;
+          parts.push(renderTerminalScrew(pcx, ry + 15.5));
+          parts.push(renderTerminalScrew(pcx, ry + 139));
+          parts.push(`<text x="${pcx}" y="${ry + 26.8}" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="800" font-family="monospace">${p * 2 + 1}</text>`);
+          parts.push(`<text x="${pcx}" y="${ry + 132.8}" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="800" font-family="monospace">${p * 2 + 2}</text>`);
+          if (p > 0) {
+            const sx = bx + 2 + p * powPitch;
+            parts.push(`<line x1="${sx}" y1="${ry + 4}" x2="${sx}" y2="${ry + 28}" stroke="#c2c7be" stroke-width="0.7"/>`);
+            parts.push(`<line x1="${sx}" y1="${ry + 125}" x2="${sx}" y2="${ry + BREAKER_H - 4}" stroke="#c2c7be" stroke-width="0.7"/>`);
+          }
+        }
+        // Dedicated Coil Terminal Bay (A1 top-right, A2 bottom-right)
+        const coilSepX = bx + bw - coilW;
+        const coilCx = bx + bw - coilW / 2;
+        parts.push(`<line x1="${coilSepX}" y1="${ry + 4}" x2="${coilSepX}" y2="${ry + 28}" stroke="#a78bfa" stroke-width="0.9"/>`);
+        parts.push(`<line x1="${coilSepX}" y1="${ry + 125}" x2="${coilSepX}" y2="${ry + BREAKER_H - 4}" stroke="#a78bfa" stroke-width="0.9"/>`);
+        parts.push(renderTerminalScrew(coilCx, ry + 15.5));
+        parts.push(renderTerminalScrew(coilCx, ry + 139));
+        parts.push(`<text x="${coilCx}" y="${ry + 26.8}" text-anchor="middle" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
+        parts.push(`<text x="${coilCx}" y="${ry + 132.8}" text-anchor="middle" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A2</text>`);
       } else {
         for (let p = 0; p < poleCnt; p++) {
           const pcx = bx + p * polePitch + polePitch / 2;
@@ -2147,22 +2194,18 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
 
         if (ck === 'contactor') {
-          // Official ABB ESB..N (Automatic) & EN..N (Manual/Auto 0-AUTO-I) Installation Contactor faceplate
+          // Official ABB ESB..N (Automatic) & EN..N (Manual/Auto 0-AUTO-I) Installation Contactor faceplate + IEC 60617 NO/NC diagram
           const abbLbl = item.abbModel || (item.width >= 3 ? 'ESB40-40N' : (item.width === 2 ? 'ESB25-40N' : 'ESB20-20N'));
           const isEn = Boolean(item.hasManualOverride);
-          parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
-          parts.push(`<text x="${bx + 5}" y="${ry + 133}" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A2</text>`);
           if (bw < 60) {
             // 1M Compact ABB ESB16..N / ESB20..N / EN20..N
             parts.push(`<rect x="${bx + 4}" y="${ry + 47}" width="16" height="7" rx="1" fill="#dc2626"/>`);
             parts.push(`<text x="${bx + 12}" y="${ry + 52.5}" text-anchor="middle" fill="#ffffff" font-size="4.8" font-weight="900" font-family="sans-serif">ABB</text>`);
             parts.push(`<text x="${cxMid}" y="${ry + 62}" text-anchor="middle" fill="#0f172a" font-size="5.1" font-weight="800" font-family="monospace">${esc(abbLbl.slice(0, 9))}</text>`);
-            // Status window (Red I-ON)
             parts.push(`<rect x="${bx + 6}" y="${ry + 67}" width="${bw - 12}" height="12" rx="1.8" fill="#0f172a"/>`);
             parts.push(`<rect x="${bx + 9}" y="${ry + 69.5}" width="${bw - 18}" height="7" rx="1" fill="#dc2626"/>`);
             parts.push(`<text x="${cxMid}" y="${ry + 75}" text-anchor="middle" fill="#ffffff" font-size="5.2" font-weight="800" font-family="monospace">ON</text>`);
             if (isEn) {
-              // EN20..N 0-AUTO-I toggle
               parts.push(`<rect x="${bx + 6}" y="${ry + 83}" width="${bw - 12}" height="20" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.7"/>`);
               parts.push(`<text x="${cxMid}" y="${ry + 90}" text-anchor="middle" fill="#475569" font-size="4.6" font-weight="700" font-family="monospace">0 A I</text>`);
               parts.push(`<rect x="${cxMid - 4}" y="${ry + 92}" width="8" height="8" rx="1.2" fill="#1e293b"/>`);
@@ -2175,17 +2218,27 @@ function generatePanelDinSVG(layout, analysis, forExport) {
             parts.push(`<rect x="${bx + 6}" y="${ry + 47}" width="18" height="7.5" rx="1" fill="#dc2626"/>`);
             parts.push(`<text x="${bx + 15}" y="${ry + 52.8}" text-anchor="middle" fill="#ffffff" font-size="5.2" font-weight="900" font-family="sans-serif">ABB</text>`);
             parts.push(`<text x="${bx + 27}" y="${ry + 53}" fill="#0f172a" font-size="6.0" font-weight="800" font-family="monospace">${esc(abbLbl)}</text>`);
-            const diagW = bw >= 110 ? 52 : 34;
-            parts.push(`<rect x="${bx + 6}" y="${ry + 58}" width="${diagW}" height="28" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>`);
-            // Coil symbol inside diagram box
-            parts.push(`<rect x="${bx + 10}" y="${ry + 66}" width="8" height="12" fill="none" stroke="#6d28d9" stroke-width="0.9"/>`);
-            const nContacts = Math.min(4, Math.max(2, Number(item.kmPoles) || (item.width >= 3 ? 4 : 2)));
+            const diagW = bw >= 110 ? 54 : 36;
+            parts.push(`<rect x="${bx + 6}" y="${ry + 58}" width="${diagW}" height="30" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>`);
+            // Coil symbol inside diagram box (A1/A2)
+            parts.push(`<rect x="${bx + 9.5}" y="${ry + 67}" width="7.5" height="12" fill="none" stroke="#6d28d9" stroke-width="0.9"/>`);
+            const nContacts = contactorContacts.length || Math.min(4, Math.max(2, Number(item.kmPoles) || (item.width >= 3 ? 4 : 2)));
+            const stepX = nContacts >= 4 ? (bw >= 110 ? 8.8 : 6.2) : (nContacts === 3 ? 10.5 : 8.5);
             for (let c = 0; c < nContacts; c++) {
-              const lx = bx + 23 + c * (bw >= 110 ? 8.5 : 6.2);
-              if (lx < bx + 6 + diagW - 2) {
+              const lx = bx + 22.5 + c * stepX;
+              if (lx >= bx + 6 + diagW - 2) continue;
+              const isNc = contactorContacts[c] === 'NC';
+              if (isNc) {
+                // IEC 60617 Normally Closed (NC) contact: upper terminal with horizontal hook + closed touching blade
+                parts.push(`<line x1="${lx}" y1="${ry + 62}" x2="${lx}" y2="${ry + 70}" stroke="#334155" stroke-width="0.9"/>`);
+                parts.push(`<line x1="${lx - 3.2}" y1="${ry + 70}" x2="${lx}" y2="${ry + 70}" stroke="#334155" stroke-width="0.95"/>`);
+                parts.push(`<line x1="${lx - 2.3}" y1="${ry + 68.5}" x2="${lx}" y2="${ry + 76}" stroke="#334155" stroke-width="0.95"/>`);
+                parts.push(`<line x1="${lx}" y1="${ry + 76}" x2="${lx}" y2="${ry + 84}" stroke="#334155" stroke-width="0.9"/>`);
+              } else {
+                // IEC 60617 Normally Open (NO) contact: open gap between upper terminal and angled blade
                 parts.push(`<line x1="${lx}" y1="${ry + 62}" x2="${lx}" y2="${ry + 69}" stroke="#334155" stroke-width="0.9"/>`);
-                parts.push(`<line x1="${lx - 2}" y1="${ry + 70}" x2="${lx}" y2="${ry + 75}" stroke="#334155" stroke-width="0.9"/>`);
-                parts.push(`<line x1="${lx}" y1="${ry + 75}" x2="${lx}" y2="${ry + 82}" stroke="#334155" stroke-width="0.9"/>`);
+                parts.push(`<line x1="${lx - 2.5}" y1="${ry + 70.5}" x2="${lx}" y2="${ry + 76}" stroke="#334155" stroke-width="0.95"/>`);
+                parts.push(`<line x1="${lx}" y1="${ry + 76}" x2="${lx}" y2="${ry + 84}" stroke="#334155" stroke-width="0.9"/>`);
               }
             }
             // Right side: Red I-ON mechanical status window (+ 0-AUTO-I selector on EN..N)

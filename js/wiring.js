@@ -307,6 +307,17 @@ function renderPanelAutoWiringSVG(layout, ctx) {
   const getPoleX = (pos, cond, ci, cCount) => {
     const wMods = Math.max(1, pos.item.width || 1);
     if (pos.item.role === 'control') {
+      if (pos.item.ctrlKind === 'contactor') {
+        // Dedicated power terminal bay on left (1-3-5-7) + A1/A2 coil screw bay (22px) on right
+        const subUp = String(pos.item.sub || '').toUpperCase();
+        const toks = subUp.match(/(\d+)\s*(NO|NC)/g);
+        let nPow = 0;
+        if (toks) toks.forEach(t => { const m2 = t.match(/(\d+)/); if (m2) nPow += Number(m2[1]) || 0; });
+        nPow = Math.min(4, Math.max(1, nPow || (wMods >= 3 ? 4 : 2)));
+        const powAreaW = pos.bw - 24;
+        const pIdx = Math.min(ci, nPow - 1);
+        return pos.bx + 2 + ((pIdx + 0.5) * (powAreaW / nPow));
+      }
       // Align conductors directly onto the rendered module screw centers (p = 0..wMods-1)
       const pIdx = Math.min(ci, wMods - 1);
       return pos.bx + ((pIdx + 0.5) * (pos.bw / wMods));
@@ -512,9 +523,10 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       const srcX = src.bx + src.bw - MOD_W * 0.5;
       // Control output lands on the coil terminal A1 of the controlled module (top-left, IEC 60947-5-1 marking)
       const dstIsCoil = dst.item.role === 'control';
-      const dstX = dstIsCoil ? (dst.bx + 7) : (dst.bx + MOD_W * 0.5);
+      const dstIsContactor = dstIsCoil && dst.item.ctrlKind === 'contactor';
+      const dstX = dstIsContactor ? (dst.bx + dst.bw - 11) : (dstIsCoil ? (dst.bx + 7) : (dst.bx + MOD_W * 0.5));
       const srcY = src.ry + 6;
-      const dstY = dstIsCoil ? (dst.ry + 4) : (dst.ry + 6);
+      const dstY = dstIsContactor ? (dst.ry + 6) : (dstIsCoil ? (dst.ry + 4) : (dst.ry + 6));
       const laneS = Math.max(src.rTopY + 5, src.ry - 13 - (ctrlIdx % 3) * 4.5);
       const laneD = Math.max(dst.rTopY + 5, dst.ry - 13 - (ctrlIdx % 3) * 4.5);
       const pts = sameRow
@@ -677,7 +689,8 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       if (barInfo) {
         const targetBarX = typeof barInfo === 'number' ? barInfo : barInfo.x;
         const targetPortY = typeof barInfo === 'number' ? (HEADER_H + 26) : barInfo.portY;
-        const a2X = pos.bx + 7;
+        const isKm = pos.item.ctrlKind === 'contactor';
+        const a2X = isKm ? (pos.bx + pos.bw - 11) : (pos.bx + 7);
         const a2Y = pos.ry + BREAKER_H - 6;
         const outY = pos.ry + BREAKER_H + 14 + (coilLane % 3) * 3.0;
         const rightDuctX = railX0 + railW + 13.2 + (coilLane % 2) * 1.8;
@@ -697,8 +710,9 @@ function renderPanelAutoWiringSVG(layout, ctx) {
 
     // External A1 control command lead when no internal timer/relay drives this coil
     if (extCoilSet.has(key)) {
-      const a1X = pos.bx + 7;
-      const a1Y = pos.ry + 4;
+      const isKm = pos.item.ctrlKind === 'contactor';
+      const a1X = isKm ? (pos.bx + pos.bw - 11) : (pos.bx + 7);
+      const a1Y = isKm ? (pos.ry + 6) : (pos.ry + 4);
       const stubY = Math.max(pos.rTopY + 4, pos.ry - 16);
       const dA1 = `M ${a1X} ${stubY} L ${a1X} ${a1Y}`;
       parts.push(`<g class="auto-wire-group auto-coil-a1" data-wire-from="ctrl-ext" data-wire-to="${esc(key)}" data-wire-kind="control">`);
