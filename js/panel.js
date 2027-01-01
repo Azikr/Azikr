@@ -3133,10 +3133,37 @@ function generateEplanWireAndTerminalData() {
     });
   });
 
+  const switchKinds = new Set(['contactor', 'relay', 'impulse', 'timeswitch', 'timeswitch_mech', 'timer']);
+  const coilKinds = new Set(['contactor', 'relay', 'impulse']);
+  const controlledCoils = new Set();
   allItems.filter(it => it.role === 'control' && it.targetKey).forEach(cm => {
     const dst = itemByKey.get(cm.targetKey);
-    if (!dst) return;
-    addW('CTRL', '1.5mm²', `${cm.code}:14`, `${dst.code}:${dst.role === 'control' ? 'A1' : '1'}`, `פיקוד: ${cm.label} ← ${dst.label}`);
+    if (dst && dst.role === 'control') controlledCoils.add(dst.itemKey);
+  });
+  allItems.filter(it => it.role === 'control').forEach(cm => {
+    const isSwitch = switchKinds.has(cm.ctrlKind);
+    const dst = cm.targetKey ? itemByKey.get(cm.targetKey) : null;
+    const circuitProt = String(cm.itemKey || '').startsWith('ckm:') ? itemByKey.get(`c:${cm.id}`) : null;
+    const prot = (isSwitch && circuitProt) ? circuitProt : ((isSwitch && dst && (dst.role === 'mcb' || dst.role === 'rcbo')) ? dst : null);
+    if (prot) {
+      const pPhases = prot.width >= 4 ? ['L1', 'L2', 'L3', 'N'] : (prot.width === 3 ? ['L1', 'L2', 'L3'] : [prot.phase || 'L1']);
+      const sec = (parseInt(prot.rating, 10) || 16) >= 25 ? '4mm²' : '2.5mm²';
+      pPhases.forEach((ph, pi) => {
+        const tOut = ph === 'N' ? 'N' : String(pi * 2 + 2);
+        const tIn = ph === 'N' ? '7' : String(pi * 2 + 1);
+        addW(ph, sec, `${prot.code}:${tOut}`, `${cm.code}:${tIn}`, `כוח בטור אחרי מא"ז (${prot.code} → ${cm.code})`);
+      });
+      if (coilKinds.has(cm.ctrlKind)) {
+        const parentRcd = prot.rcdGroupId ? rcdGroupsItems.find(r => r.id === prot.rcdGroupId) : null;
+        const xnCode = parentRcd ? String(parentRcd.code || '-F1').replace(/^-?F/, '-XN') : '-XN0';
+        if (!controlledCoils.has(cm.itemKey)) {
+          addW('CTRL', '1.5mm²', 'פיקוד חיצוני', `${cm.code}:A1`, `הזנת סליל פיקוד 230V (${cm.label})`);
+        }
+        addW('N', '1.5mm²', `${cm.code}:A2`, `${xnCode}:N`, `חזרת אפס סליל A2 לפס האפסים של הפחת`);
+      }
+    } else if (dst) {
+      addW('CTRL', '1.5mm²', `${cm.code}:14`, `${dst.code}:${dst.role === 'control' ? 'A1' : '1'}`, `פיקוד: ${cm.label} ← ${dst.label}`);
+    }
   });
 
   // 4. Terminal Strip Schedule (-X1:1..N) for every outgoing field circuit

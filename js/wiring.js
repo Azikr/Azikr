@@ -15,6 +15,28 @@ const WIRING_PHASE_COLORS = {
   CTRL: '#7c3aed' // EPLAN Control Purple (סגול פיקוד)
 };
 
+// תקנות החשמל (התקנת מוליכים) תקנה 11: כל מוליכי המופע בצבע חום; במעגל תלת-מופעי מוסף סימון זיהוי
+// לכל האורך — L2 = חום עם פס כתום, L3 = חום עם פס שחור. PE = ירוק-צהוב (IEC 60445).
+const WIRING_BASE_COLORS = { L1: '#854d0e', L2: '#854d0e', L3: '#854d0e', N: '#2563eb', PE: '#16a34a', CTRL: '#7c3aed' };
+const WIRING_STRIPE_COLORS = { L2: '#f97316', L3: '#0a0a0a', PE: '#facc15' };
+
+/** Renders one insulated conductor path with its standard base colour + continuous identification stripe. */
+function wiringConductorPath(d, cond, width) {
+  const w = Number(width) || 2;
+  const base = WIRING_BASE_COLORS[cond] || WIRING_BASE_COLORS.L1;
+  let s = `<path d="${d}" fill="none" stroke="${base}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const stripe = WIRING_STRIPE_COLORS[cond];
+  if (stripe) {
+    s += `<path d="${d}" fill="none" stroke="${stripe}" stroke-width="${(w * 0.42).toFixed(2)}" stroke-linecap="butt" stroke-linejoin="round"${cond === 'PE' ? ' stroke-dasharray="5,3"' : ''}/>`;
+  }
+  return s;
+}
+
+// Control/switching modules that are wired IN SERIES after their protective MCB (IEC 60947-4-1 / IEC 60364-5-53)
+const WIRING_SWITCHING_KINDS = new Set(['contactor', 'relay', 'impulse', 'timeswitch', 'timeswitch_mech', 'timer']);
+// Modules with an electromagnetic coil (A1/A2) that needs a control signal
+const WIRING_COIL_KINDS = new Set(['contactor', 'relay', 'impulse']);
+
 /**
  * Stage 1: Compute the exact electrical wiring graph for a DIN panel layout.
  * Guarantees:
@@ -91,14 +113,26 @@ function buildPanelWiringGraph(layout, appState) {
 
   const edges = []; // { id, fromKey, toKey, kind: 'power'|'comb'|'neutral'|'control', conductors: ['L1',...] }
   const combGroups = []; // { fromKey, rIdx, items: [childItem,...] }
+  const incomingNTargets = []; // itemKeys whose LINE-side N comes directly from the incoming supply cable (3P/1P -Q0 has no N pole)
+  const coilExternal = []; // itemKeys of coil modules (-KM/-KA) whose A1/A2 are driven by an external control (switch/KNX)
   let edgeSeq = 0;
+
+  const mainItem = allItems.find(it => it.role === 'main') || null;
+  const mainHasN = Boolean(mainItem && (mainItem.width === 4 || mainItem.width === 2));
+
   const pushEdge = (fromKey, toKey, kind, conductors) => {
     if (!fromKey || !toKey || fromKey === toKey) return;
     if (!byKey.has(fromKey) || !byKey.has(toKey)) return;
-    edges.push({ id: `aw_${++edgeSeq}`, fromKey, toKey, kind, conductors });
+    let conds = conductors;
+    // IEC 60364-4-46 / חוק החשמל: אין לקחת אפס ממפסק ללא קוטב N — האפס מגיע ישירות מכבל ההזנה (לאחר פיצול PEN)
+    if (kind === 'power' && mainItem && fromKey === mainItem.itemKey && !mainHasN && Array.isArray(conds) && conds.includes('N')) {
+      conds = conds.filter(c => c !== 'N');
+      if (!incomingNTargets.includes(toKey)) incomingNTargets.push(toKey);
+      if (conds.length === 0) return;
+    }
+    edges.push({ id: `aw_${++edgeSeq}`, fromKey, toKey, kind, conductors: conds });
   };
 
-  const mainItem = allItems.find(it => it.role === 'main') || null;
   const transferItem = allItems.find(it => it.role === 'transfer') || null;
   const mainRcdItem = byKey.get('main-rcd') || null;
   const mainXdItem = allItems.find(it => it.role === 'distblock' && it.rIdx === 0) || allItems.find(it => it.role === 'distblock') || null;
@@ -108,20 +142,17 @@ function buildPanelWiringGraph(layout, appState) {
 
   // 1. Main Incoming Series Backbone: -Q0 -> (-QS1) -> (-F0) -> (-XD1)
   let backboneTail = mainItem ? mainItem.itemKey : null;
-  const mainHasN = mainItem && (mainItem.width === 4 || mainItem.width === 2);
   if (backboneTail && transferItem && transferItem.itemKey !== backboneTail) {
     pushEdge(backboneTail, transferItem.itemKey, 'power', fullPhases);
     backboneTail = transferItem.itemKey;
   }
   if (backboneTail && mainRcdItem && mainRcdItem.itemKey !== backboneTail) {
-    // A 3P main breaker (-Q0) has only L1/L2/L3 (no N pole); only pass N if upstream device actually has an N pole
-    const condsToF0 = (backboneTail === 'main' && !mainHasN) ? fullPhases : fullWithN;
-    pushEdge(backboneTail, mainRcdItem.itemKey, 'power', condsToF0);
+    // pushEdge() automatically re-routes N to the incoming cable when -Q0 has no N pole
+    pushEdge(backboneTail, mainRcdItem.itemKey, 'power', fullWithN);
     backboneTail = mainRcdItem.itemKey;
   }
   if (backboneTail && mainXdItem && mainXdItem.itemKey !== backboneTail) {
-    const condsToXd = (backboneTail === 'main' && !mainHasN) ? fullPhases : fullWithN;
-    pushEdge(backboneTail, mainXdItem.itemKey, 'power', condsToXd);
+    pushEdge(backboneTail, mainXdItem.itemKey, 'power', fullWithN);
     backboneTail = mainXdItem.itemKey;
   }
 
@@ -222,14 +253,39 @@ function buildPanelWiringGraph(layout, appState) {
     }
   });
 
-  // 6. Control Modules (-KM / -KT / -KA) -> EPLAN Purple Control Links
+  // 6. Control Modules (-KM / -KT / -KA)
+  //    IEC 60947-4-1 / IEC 60364-5-53 + חוק החשמל: מגען/ממסר/שעון המפעיל מעגל מחובר בטור *אחרי* המא"ז המגן עליו
+  //    (יציאת המא"ז ← מגעי הכוח של המודול ← הצרכן). המא"ז לעולם אינו מוחלף ואינו מוזן מהמגען.
+  //    Module -> Module links (e.g. -KT -> -KM coil A1) stay as purple EPLAN control wires.
+  const controlledCoils = new Set();
   allItems.forEach(it => {
-    if (it.role === 'control' && it.targetKey && byKey.has(it.targetKey)) {
+    if (it.role === 'control' && it.targetKey && byKey.has(it.targetKey) && byKey.get(it.targetKey).role === 'control') {
+      controlledCoils.add(it.targetKey);
+    }
+  });
+  allItems.forEach(it => {
+    if (it.role !== 'control') return;
+    const kindOk = WIRING_SWITCHING_KINDS.has(it.ctrlKind);
+    let protKey = null;
+    if (kindOk) {
+      if (String(it.itemKey || '').startsWith('ckm:') && byKey.has(`c:${it.id}`)) {
+        protKey = `c:${it.id}`; // circuit-level contactor always follows its own MCB
+      } else if (it.targetKey && byKey.has(it.targetKey)) {
+        const t = byKey.get(it.targetKey);
+        if (t.role === 'mcb' || t.role === 'rcbo') protKey = it.targetKey;
+      }
+    }
+    if (protKey) {
+      const prot = byKey.get(protKey);
+      const conds = getCircuitConductors(prot);
+      pushEdge(protKey, it.itemKey, 'power', conds);
+      if (WIRING_COIL_KINDS.has(it.ctrlKind) && !controlledCoils.has(it.itemKey)) coilExternal.push(it.itemKey);
+    } else if (it.targetKey && byKey.has(it.targetKey)) {
       pushEdge(it.itemKey, it.targetKey, 'control', ['CTRL']);
     }
   });
 
-  return { edges, combGroups, mainItem, mainRcdItem, mainXdItem };
+  return { edges, combGroups, mainItem, mainRcdItem, mainXdItem, incomingNTargets, coilExternal, mainHasN };
 }
 
 /**
@@ -250,6 +306,12 @@ function renderPanelAutoWiringSVG(layout, ctx) {
   // Map L1/L2/L3/N to the exact physical pole screw X on multi-pole devices
   const getPoleX = (pos, cond, ci, cCount) => {
     const wMods = Math.max(1, pos.item.width || 1);
+    if (pos.item.role === 'control') {
+      // Modular contactor: 4 contact poles on 3M (4P) or 2 poles on 2M — conductors land on consecutive poles 1/3/5/7
+      const poles = wMods >= 3 ? 4 : Math.max(1, wMods);
+      const inner = pos.bw - 10;
+      return pos.bx + 5 + ((Math.min(ci, poles - 1) + 0.5) * (inner / poles));
+    }
     if (wMods >= 3 && (cond === 'L1' || cond === 'L2' || cond === 'L3' || cond === 'N')) {
       const pIdx = cond === 'L1' ? 0 : (cond === 'L2' ? 1 : (cond === 'L3' ? 2 : Math.min(3, wMods - 1)));
       return pos.bx + ((pIdx + 0.5) * (pos.bw / wMods));
@@ -261,20 +323,87 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     return pos.bx + ((ci + 0.5) * (pos.bw / Math.max(1, cCount)));
   };
 
+  // Helper: convert an orthogonal polyline [[x,y],...] into an EPLAN/ABB 45° chamfered SVG path
+  const buildChamferedPath = (pts, chamfer = 5) => {
+    if (!pts || pts.length < 2) return '';
+    // Remove duplicate consecutive points
+    const clean = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = clean[clean.length - 1];
+      if (Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]) > 0.5) clean.push(pts[i]);
+    }
+    if (clean.length === 2) {
+      return `M ${clean[0][0]} ${clean[0][1]} L ${clean[1][0]} ${clean[1][1]}`;
+    }
+    let d = `M ${clean[0][0]} ${clean[0][1]}`;
+    for (let i = 1; i < clean.length - 1; i++) {
+      const p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
+      const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      const c = Math.min(chamfer, l1 * 0.42, l2 * 0.42);
+      if (c < 1) {
+        d += ` L ${p1[0]} ${p1[1]}`;
+      } else {
+        const ax = p1[0] - (v1x / l1) * c;
+        const ay = p1[1] - (v1y / l1) * c;
+        const bx = p1[0] + (v2x / l2) * c;
+        const by = p1[1] + (v2y / l2) * c;
+        d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
+      }
+    }
+    const last = clean[clean.length - 1];
+    d += ` L ${last[0]} ${last[1]}`;
+    return d;
+  };
+
   parts.push(`<g class="auto-wiring-layer" filter="url(#wireShadow)">`);
 
   // 1. Incoming Main Supply entering BOTTOM of -Q0 (Israeli standard)
   const mainPos = posByKey.get('main');
+  const incomingNMarkers = [];
   if (mainPos) {
     const inPhases = is3P ? ['L1', 'L2', 'L3'] : ['L1'];
+    if (graph.mainHasN) inPhases.push('N');
     inPhases.forEach((ph, pi) => {
       const px = getPoleX(mainPos, ph, pi, inPhases.length);
       const botY = mainPos.ry + BREAKER_H - 6;
-      const col = WIRING_PHASE_COLORS[ph];
-      parts.push(`<path d="M ${px} ${botY + 20} L ${px} ${botY}" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.6"/>`);
-      parts.push(`<path d="M ${px} ${botY + 20} L ${px} ${botY}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>`);
+      const col = WIRING_STRIPE_COLORS[ph] || WIRING_PHASE_COLORS[ph];
+      const d = `M ${px} ${botY + 20} L ${px} ${botY}`;
+      parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.6"/>`);
+      parts.push(wiringConductorPath(d, ph, 2.4));
       parts.push(`<circle cx="${px}" cy="${botY}" r="2.2" fill="${col}" stroke="#ffffff" stroke-width="0.6"/>`);
     });
+
+    // 1b. Incoming Neutral (N) when -Q0 has NO N pole (3P / 1P main):
+    //     N conductor of the supply cable rises in the side duct and lands directly on the LINE-side N terminal
+    //     of -F0 / -XD1 / direct RCDs (TN-C-S: PEN already split upstream — N is never switched by a 3P -Q0).
+    const nTargets = (graph.incomingNTargets || []).map(k => posByKey.get(k)).filter(Boolean);
+    if (nTargets.length > 0) {
+      const sideLeft = (mainPos.bx + mainPos.bw / 2) <= (railX0 + railW / 2);
+      const nDuctX = sideLeft ? railX0 - 6 : railX0 + railW + 6;
+      const entryY = mainPos.ry + BREAKER_H + 20;
+      nTargets.forEach((dst, ti) => {
+        const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
+        const tSide = isLoadMcb ? 'bot' : 'top';
+        const dstX = getPoleX(dst, 'N', Math.max(0, (dst.item.width || 2) - 1), Math.max(2, dst.item.width || 2));
+        const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
+        const laneY = tSide === 'top'
+          ? Math.max(dst.rTopY + 3, dst.ry - 24 - ti * 2.6)
+          : (dst.ry + BREAKER_H + 24 + ti * 2.6);
+        const xOff = sideLeft ? -ti * 2.6 : ti * 2.6;
+        const d = buildChamferedPath([
+          [nDuctX + xOff, entryY], [nDuctX + xOff, laneY], [dstX, laneY], [dstX, dstY]
+        ], 4.5);
+        parts.push(`<g class="auto-neutral-wire auto-incoming-n" data-wire-from="incoming" data-wire-to="${esc(dst.item.itemKey)}">`);
+        parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`);
+        parts.push(wiringConductorPath(d, 'N', 2.3));
+        parts.push(`<circle cx="${dstX}" cy="${dstY}" r="2.0" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<circle cx="${nDuctX + xOff}" cy="${entryY}" r="2.0" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`</g>`);
+        if (tSide === 'top' && dst.item.role === 'rcd') incomingNMarkers.push({ x: dstX, y: dst.ry - 4.8, label: 'N' });
+      });
+    }
   }
 
   // 2. Photorealistic Insulated Comb Busbars (פס גישור) for RCD -> adjacent same-row MCBs
@@ -317,45 +446,11 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     parts.push(`</g>`);
   });
 
-  // Helper: convert an orthogonal polyline [[x,y],...] into an EPLAN/ABB 45° chamfered SVG path
-  const buildChamferedPath = (pts, chamfer = 5) => {
-    if (!pts || pts.length < 2) return '';
-    // Remove duplicate consecutive points
-    const clean = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const prev = clean[clean.length - 1];
-      if (Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]) > 0.5) clean.push(pts[i]);
-    }
-    if (clean.length === 2) {
-      return `M ${clean[0][0]} ${clean[0][1]} L ${clean[1][0]} ${clean[1][1]}`;
-    }
-    let d = `M ${clean[0][0]} ${clean[0][1]}`;
-    for (let i = 1; i < clean.length - 1; i++) {
-      const p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
-      const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1];
-      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
-      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
-      const c = Math.min(chamfer, l1 * 0.42, l2 * 0.42);
-      if (c < 1) {
-        d += ` L ${p1[0]} ${p1[1]}`;
-      } else {
-        const ax = p1[0] - (v1x / l1) * c;
-        const ay = p1[1] - (v1y / l1) * c;
-        const bx = p1[0] + (v2x / l2) * c;
-        const by = p1[1] + (v2y / l2) * c;
-        d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} L ${bx.toFixed(1)} ${by.toFixed(1)}`;
-      }
-    }
-    const last = clean[clean.length - 1];
-    d += ` L ${last[0]} ${last[1]}`;
-    return d;
-  };
-
   // Track cable harness envelopes for sleek EPLAN bundle bands (אזיקונים)
   const leftHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   const rightHarness = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   const horizBundles = []; // { x1, x2, minY, maxY }
-  const wireMarkers = []; // { x, y, label } — Yellow EPLAN wire marker sleeves (L1/L2/L3/N)
+  const wireMarkers = incomingNMarkers.slice(); // { x, y, label } — Yellow EPLAN wire marker sleeves (L1/L2/L3/N)
 
   const trackBox = (box, x, y1, y2) => {
     box.minX = Math.min(box.minX, x);
@@ -412,9 +507,11 @@ function renderPanelAutoWiringSVG(layout, ctx) {
 
     if (isCtrl) {
       const srcX = src.bx + src.bw - MOD_W * 0.5;
-      const dstX = dst.bx + MOD_W * 0.5;
+      // Control output lands on the coil terminal A1 of the controlled module (top-left, IEC 60947-5-1 marking)
+      const dstIsCoil = dst.item.role === 'control';
+      const dstX = dstIsCoil ? (dst.bx + 7) : (dst.bx + MOD_W * 0.5);
       const srcY = src.ry + 6;
-      const dstY = dst.ry + 6;
+      const dstY = dstIsCoil ? (dst.ry + 4) : (dst.ry + 6);
       const laneS = Math.max(src.rTopY + 5, src.ry - 13 - (ctrlIdx % 3) * 4.5);
       const laneD = Math.max(dst.rTopY + 5, dst.ry - 13 - (ctrlIdx % 3) * 4.5);
       const pts = sameRow
@@ -454,13 +551,13 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const d = buildChamferedPath([
           [srcX, srcY], [srcX, laneY], [dstX, laneY], [dstX, dstY]
         ], 5);
-        const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
+        const col = WIRING_STRIPE_COLORS[cond] || WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
         runMinY = Math.min(runMinY, laneY);
         runMaxY = Math.max(runMaxY, laneY);
 
         parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(wiringConductorPath(d, cond, 2.1));
         parts.push(`<circle cx="${srcX}" cy="${srcY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
         parts.push(`<circle cx="${dstX}" cy="${dstY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
 
@@ -476,6 +573,8 @@ function renderPanelAutoWiringSVG(layout, ctx) {
     } else {
       // Cross-row EPLAN feeder ribbon (-XD1 on Row 0 -> -F1/-F2/-F3 / -FC11 on upper rows)
       const isLoadMcb = dst.item.role === 'mcb' || dst.item.role === 'rcbo';
+      const srcIsRcd = src.item.role === 'rcd';
+      const fSide = srcIsRcd ? 'bot' : 'top';
       const tSide = isLoadMcb ? 'bot' : 'top';
       const riserSlot = crossRowIdx % 5;
       let sMinY = Infinity, sMaxY = -Infinity, sMinX = Infinity, sMaxX = -Infinity;
@@ -484,10 +583,12 @@ function renderPanelAutoWiringSVG(layout, ctx) {
       conds.forEach((cond, ci) => {
         const srcX = getPoleX(src, cond, ci, conds.length);
         const dstX = getPoleX(dst, cond, ci, conds.length);
-        const srcY = src.ry + 6;
+        const srcY = fSide === 'top' ? (src.ry + 6) : (src.ry + BREAKER_H - 6);
         const dstY = tSide === 'top' ? (dst.ry + 6) : (dst.ry + BREAKER_H - 6);
         const off = ci * 2.6;
-        const laneS = Math.max(src.rTopY + 4, src.ry - 10 - riserSlot * 3.2 - off);
+        const laneS = fSide === 'top'
+          ? Math.max(src.rTopY + 4, src.ry - 10 - riserSlot * 3.2 - off)
+          : (src.ry + BREAKER_H + 10 + riserSlot * 3.2 + off);
         const laneD = tSide === 'top'
           ? Math.max(dst.rTopY + 4, dst.ry - 14 - off)
           : (dst.ry + BREAKER_H + 10 + off);
@@ -495,7 +596,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         const d = buildChamferedPath([
           [srcX, srcY], [srcX, laneS], [ductX, laneS], [ductX, laneD], [dstX, laneD], [dstX, dstY]
         ], 5.5);
-        const col = WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
+        const col = WIRING_STRIPE_COLORS[cond] || WIRING_PHASE_COLORS[cond] || WIRING_PHASE_COLORS.L1;
 
         trackBox(leftHarness, ductX, laneS, laneD);
         sMinX = Math.min(sMinX, ductX, srcX); sMaxX = Math.max(sMaxX, ductX, srcX);
@@ -504,7 +605,7 @@ function renderPanelAutoWiringSVG(layout, ctx) {
         dMinY = Math.min(dMinY, laneD); dMaxY = Math.max(dMaxY, laneD);
 
         parts.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.54"/>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>`);
+        parts.push(wiringConductorPath(d, cond, 2.0));
         parts.push(`<circle cx="${srcX}" cy="${srcY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
         parts.push(`<circle cx="${dstX}" cy="${dstY}" r="1.9" fill="${col}" stroke="#ffffff" stroke-width="0.5"/>`);
 
@@ -522,6 +623,66 @@ function renderPanelAutoWiringSVG(layout, ctx) {
 
     parts.push(`</g>`);
   });
+
+  // 4b. Contactor / Relay Coil Return (A2 -> matching RCD Neutral Bar -XN#) & External A1 Control Lead
+  //     IEC 60947-4-1 / חוק החשמל: סליל 230V של מגען/ממסר חייב סגירת מעגל אפס (A2) לפס האפסים של אותו פחת
+  //     כדי שלא יגרום להקפצת פחת (עקיפת פחת).
+  const extCoilSet = new Set(graph.coilExternal || []);
+  let coilLane = 0;
+  posByKey.forEach((pos, key) => {
+    if (pos.item.role !== 'control' || !WIRING_COIL_KINDS.has(pos.item.ctrlKind)) return;
+    // Determine matching RCD Neutral Bar for A2 return
+    let nKey = null;
+    const tgtPos = pos.item.targetKey ? posByKey.get(pos.item.targetKey) : null;
+    if (tgtPos && tgtPos.item && tgtPos.item.rcdGroupId && nBarCenterByKey && nBarCenterByKey.has(tgtPos.item.rcdGroupId)) {
+      nKey = tgtPos.item.rcdGroupId;
+    } else if (pos.item.rcdGroupId && nBarCenterByKey && nBarCenterByKey.has(pos.item.rcdGroupId)) {
+      nKey = pos.item.rcdGroupId;
+    } else if (nBarCenterByKey && nBarCenterByKey.has('main')) {
+      nKey = 'main';
+    } else if (nBarCenterByKey && nBarCenterByKey.size > 0) {
+      nKey = nBarCenterByKey.keys().next().value;
+    }
+
+    if (nKey && nBarCenterByKey && TOP_N_H > 0) {
+      const barInfo = nBarCenterByKey.get(nKey);
+      if (barInfo) {
+        const targetBarX = typeof barInfo === 'number' ? barInfo : barInfo.x;
+        const targetPortY = typeof barInfo === 'number' ? (HEADER_H + 26) : barInfo.portY;
+        const a2X = pos.bx + 7;
+        const a2Y = pos.ry + BREAKER_H - 6;
+        const outY = pos.ry + BREAKER_H + 14 + (coilLane % 3) * 3.0;
+        const rightDuctX = railX0 + railW + 14 + (coilLane % 3) * 2.8;
+        const busY = HEADER_H + TOP_N_H - 12 - (coilLane % 3) * 2.6;
+        const dA2 = buildChamferedPath([
+          [a2X, a2Y], [a2X, outY], [rightDuctX, outY], [rightDuctX, busY], [targetBarX, busY], [targetBarX, targetPortY]
+        ], 4.5);
+        trackBox(rightHarness, rightDuctX, busY, outY);
+        parts.push(`<g class="auto-neutral-wire auto-coil-a2" data-wire-from="${esc(key)}" data-wire-to="nbar:${esc(nKey)}">`);
+        parts.push(`<path d="${dA2}" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>`);
+        parts.push(wiringConductorPath(dA2, 'N', 1.8));
+        parts.push(`<circle cx="${a2X}" cy="${a2Y}" r="1.8" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`<circle cx="${targetBarX}" cy="${targetPortY}" r="1.9" fill="${WIRING_PHASE_COLORS.N}" stroke="#ffffff" stroke-width="0.5"/>`);
+        parts.push(`</g>`);
+      }
+    }
+
+    // External A1 control command lead when no internal timer/relay drives this coil
+    if (extCoilSet.has(key)) {
+      const a1X = pos.bx + 7;
+      const a1Y = pos.ry + 4;
+      const stubY = Math.max(pos.rTopY + 4, pos.ry - 16);
+      const dA1 = `M ${a1X} ${stubY} L ${a1X} ${a1Y}`;
+      parts.push(`<g class="auto-wire-group auto-coil-a1" data-wire-from="ctrl-ext" data-wire-to="${esc(key)}" data-wire-kind="control">`);
+      parts.push(`<path d="${dA1}" fill="none" stroke="#ffffff" stroke-width="3.0" stroke-linecap="round" opacity="0.6"/>`);
+      parts.push(`<path d="${dA1}" fill="none" stroke="${WIRING_PHASE_COLORS.CTRL}" stroke-width="1.8" stroke-dasharray="3.5,2" stroke-linecap="round"/>`);
+      parts.push(`<circle cx="${a1X}" cy="${a1Y}" r="1.9" fill="${WIRING_PHASE_COLORS.CTRL}" stroke="#ffffff" stroke-width="0.5"/>`);
+      parts.push(`</g>`);
+      wireMarkers.push({ x: a1X, y: stubY - 4.2, label: 'A1' });
+    }
+    coilLane++;
+  });
+
 
   // 5. Sleek EPLAN Bundle Bands (אזיקוני צמה עדינים) — spaced cleanly ONLY on straight segments
   parts.push(`<g class="auto-wire-zipties" pointer-events="none">`);

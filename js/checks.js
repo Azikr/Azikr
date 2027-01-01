@@ -847,6 +847,37 @@ function analyzePanel() {
     });
   }
 
+  // v235: IEC 60947-4-1 / IEC 61095 / חוק החשמל — בדיקת מגענים ומודולי פיקוד (-KM / -KA / -KT)
+  const ctrlModsCheck = typeof getControlModules === 'function' ? getControlModules(state) : [];
+  if (ctrlModsCheck.length > 0 && typeof getControlModuleSpec === 'function') {
+    const switchKindsCheck = new Set(['contactor', 'relay', 'impulse', 'timeswitch', 'timeswitch_mech', 'timer']);
+    ctrlModsCheck.forEach(cm => {
+      const spec = getControlModuleSpec(cm.type);
+      if (!spec || !switchKindsCheck.has(spec.kind)) return;
+      const cmName = cm.label || spec.name;
+      if (!cm.targetKey) {
+        issues.push({
+          severity: 'warning',
+          target: { kind: 'panel', id: null },
+          msg: `מודול מיתוג/מגען "${cmName}" אינו משויך למעגל כוח או פיקוד — לפי IEC 60364 / חוק החשמל יש לחבר בטור אחרי מא"ז מגן ולסגור אפס סליל A2 לפס האפסים של הפחת.`
+        });
+        return;
+      }
+      if (String(cm.targetKey).startsWith('c:')) {
+        const cid = String(cm.targetKey).slice(2);
+        const circ = (state.circuits || []).find(x => x.id === cid);
+        const cmAmps = parseInt(spec.rating, 10) || 0;
+        if (circ && cmAmps > 0 && Number(circ.amps) > cmAmps) {
+          issues.push({
+            severity: 'error',
+            target: { kind: 'circuit', id: circ.id },
+            msg: `מודול "${cmName}" (${cmAmps}A) קטן מזרם המא"ז המגן עליו (${circ.amps}A במעגל "${circ.name}") — חריגה מ-IEC 60947-4-1 / חוק החשמל (אין הגנה מעומס יתר למגעים).`
+          });
+        }
+      }
+    });
+  }
+
   if (maxPhaseDemand > mainIn) {
     issues.push({
       severity: 'error',
