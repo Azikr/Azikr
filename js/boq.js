@@ -707,14 +707,38 @@ function buildBOM() {
     });
   }
 
-  // v194: Modular DIN-Rail Control & Automation Modules (קונטקטור, ריליי, שעון שבת, ממסר צעד, טיימר, ספק 24V)
+  // v194/v241: Modular DIN-Rail Control & Automation Modules (ABB ESB..N / EN..N, Relay, Time Switch, Impulse, Timer, 24V PSU)
   const ctrlModsBoq = typeof getControlModules === 'function' ? getControlModules(state) : [];
   ctrlModsBoq.forEach(cm => {
     const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
     if (!spec) return;
-    const effSub = (spec.kind === 'contactor' && (cm.amps || cm.contacts || cm.coilV))
-      ? `${cm.amps ? `${cm.amps}A ` : ''}${cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO')} ${cm.coilV || '230V AC'}`
-      : (cm.amps || cm.coilV ? `${cm.amps ? `${cm.amps}A ` : ''}${cm.coilV || spec.sub}` : spec.sub);
+    if (spec.kind === 'contactor' && typeof resolveAbbContactorSpec === 'function') {
+      const defAmps = parseInt(spec.rating, 10) || (spec.mods >= 3 ? 40 : 25);
+      const kmAbb = resolveAbbContactorSpec({
+        amps: Number(cm.amps) || defAmps,
+        opMode: cm.opMode || 'ESB',
+        contacts: cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO'),
+        coilV: cm.coilV || '230V AC/DC',
+        auxBlock: cm.auxBlock || ''
+      });
+      const modeHeb = kmAbb.hasManualOverride ? 'ידני/אוטומטי' : 'אוטומטי שקט';
+      addItem(
+        'מגען (Contactor)',
+        `ABB ${kmAbb.typeCode} (${kmAbb.amps}A ${kmAbb.contacts} ${kmAbb.coilV}, ${modeHeb})`,
+        kmAbb.dinModules,
+        { ...kmAbb, torqueNm: kmAbb.torqueMainNm }
+      );
+      if (kmAbb.auxSpec) {
+        addItem(
+          'אביזר מגען (מגע עזר)',
+          `ABB ${kmAbb.auxSpec.type} (${kmAbb.auxSpec.name})`,
+          kmAbb.auxSpec.mods,
+          { typeCode: kmAbb.auxSpec.type, orderCode: kmAbb.auxSpec.orderCode, weightKg: kmAbb.auxSpec.weightKg, torqueNm: 0.9 }
+        );
+      }
+      return;
+    }
+    const effSub = (cm.amps || cm.coilV ? `${cm.amps ? `${cm.amps}A ` : ''}${cm.coilV || spec.sub}` : spec.sub);
     addItem('מודול פיקוד ובקרה', `${spec.name} (${effSub}) — ${spec.mods} מודולים`, spec.mods);
   });
 
@@ -776,6 +800,37 @@ function buildBOM() {
     const mcbSpecTxt = cAbb
       ? `MCB ${cAbb.poles} ${c.amps}A אופיין ${cAbb.curve} (${cAbb.breakingKa}kA)`
       : `MCB ${c.poles} ${c.amps}A אופיין ${c.curve}`;
+    const pushCircuitContactorBoq = () => {
+      const is3pC = isThreePhasePoles(c.poles);
+      if (typeof resolveAbbContactorSpec === 'function') {
+        const kmAbb = resolveAbbContactorSpec({
+          amps: Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25),
+          opMode: c.kmOpMode || 'ESB',
+          contacts: c.kmContacts || (is3pC ? '4NO' : '2NO'),
+          coilV: c.kmCoilV || '230V AC/DC',
+          auxBlock: c.kmAux || ''
+        });
+        addItem(
+          'מגען (Contactor)',
+          `ABB ${kmAbb.typeCode} (${kmAbb.amps}A ${kmAbb.contacts} ${kmAbb.coilV})`,
+          kmAbb.dinModules,
+          { ...kmAbb, torqueNm: kmAbb.torqueMainNm }
+        );
+        if (kmAbb.auxSpec) {
+          addItem(
+            'אביזר מגען (מגע עזר)',
+            `ABB ${kmAbb.auxSpec.type} (${kmAbb.auxSpec.name})`,
+            kmAbb.auxSpec.mods,
+            { typeCode: kmAbb.auxSpec.type, orderCode: kmAbb.auxSpec.orderCode, weightKg: kmAbb.auxSpec.weightKg, torqueNm: 0.9 }
+          );
+        }
+      } else {
+        const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
+        const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
+        const kmV = c.kmCoilV || '230V AC';
+        addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, polesToCount(c.poles)));
+      }
+    };
     if (c.device === 'MCB') {
       addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
     } else if (c.device === 'RCBO') {
@@ -784,20 +839,14 @@ function buildBOM() {
       addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, polesToCount(c.poles) + 1));
     } else if (c.device === 'Contactor') {
       addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
-      const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
-      const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
-      const kmV = c.kmCoilV || '230V AC';
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, polesToCount(c.poles)));
+      pushCircuitContactorBoq();
     } else if (c.device === 'Timer') {
       addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
     } else if (c.device === 'TimerContactor') {
       addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
       addItem('שעון שבת / טיימר', 'שעון שבת מודולרי DIN 16A (עם רזרבת כוח)', 2);
-      const kmA = Number(c.kmAmps) || Math.max(20, c.amps);
-      const kmCt = c.kmContacts ? ` ${c.kmContacts}` : '';
-      const kmV = c.kmCoilV || '230V AC';
-      addItem('מגען (Contactor)', `Contactor ${c.poles} ${kmA}A${kmCt} ${kmV}`, Math.max(1, polesToCount(c.poles)));
+      pushCircuitContactorBoq();
     } else if (c.device === 'Reserve') {
       addItem('עתודה (ספייר)', `מקום / מא"ז עתודה ${c.poles} ${c.amps}A`, polesToCount(c.poles));
     }

@@ -158,21 +158,34 @@ function buildPanelDinLayout(analysis) {
       });
     }
     if (c.device === 'Contactor' || c.device === 'TimerContactor') {
-      const kmAmps = Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25);
-      const kmContacts = c.kmContacts || (is3PCirc ? '4NO' : '2NO');
-      const kmCoilShort = (c.kmCoilV || '230V').replace(/\s*AC(\/DC)?/i, '');
+      const kmAbb = typeof resolveAbbContactorSpec === 'function'
+        ? resolveAbbContactorSpec({
+            amps: Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25),
+            opMode: c.kmOpMode || 'ESB',
+            contacts: c.kmContacts || (is3PCirc ? '4NO' : '2NO'),
+            coilV: c.kmCoilV || '230V AC/DC',
+            auxBlock: c.kmAux || ''
+          })
+        : null;
+      const kmAmps = kmAbb ? kmAbb.amps : (Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25));
+      const kmContacts = kmAbb ? kmAbb.contacts : (c.kmContacts || (is3PCirc ? '4NO' : '2NO'));
+      const kmCoilShort = kmAbb ? kmAbb.coilShort : (c.kmCoilV || '230V').replace(/\s*AC(\/DC)?/i, '');
+      const kmWidth = kmAbb ? kmAbb.dinModules : (is3PCirc ? 3 : 2);
       items.push({
         itemKey: `ckm:${c.id}`,
         kind: 'circuit',
         id: c.id,
         role: 'control',
         ctrlKind: 'contactor',
-        width: is3PCirc ? 3 : 2,
+        width: kmWidth,
         code: `-KM${num}`,
         rating: `${kmAmps}A`,
         sub: `${kmContacts} ${kmCoilShort}`,
+        abbModel: kmAbb ? kmAbb.shortModel : '',
+        hasManualOverride: Boolean(kmAbb && kmAbb.hasManualOverride),
+        kmPoles: kmAbb ? kmAbb.poles : (is3PCirc ? 4 : 2),
         label: `מגען ${c.name || 'מעגל ' + num}`,
-        phase: is3PCirc ? '3~' : '230V',
+        phase: (kmAbb ? kmAbb.ueAcV >= 400 : is3PCirc) ? '3~' : '230V',
         accent: '#7c3aed',
         rcdGroupId: validRcdIdsSet.has(c.rcdGroupId) ? c.rcdGroupId : null,
         targetKey: ''
@@ -260,7 +273,7 @@ function buildPanelDinLayout(analysis) {
   const validRcdIds = validRcdIdsSet;
   state.circuits.filter(c => !mainDirectIds.has(c.id) && (c.device === 'RCBO' || !validRcdIds.has(c.rcdGroupId))).forEach(c => pushCircuit(c));
 
-  // 5. v194: Modular DIN-Rail Control & Automation Modules (Contactor, Relay, Time Switch, Impulse, Timer, 24V PSU)
+  // 5. v194/v241: Modular DIN-Rail Control & Automation Modules (ABB ESB..N / EN..N, Relay, Time Switch, Impulse, Timer, 24V PSU)
   const ctrlMods = typeof getControlModules === 'function' ? getControlModules(state) : [];
   if (ctrlMods.length > 0) {
     const prefixCounts = {};
@@ -268,25 +281,40 @@ function buildPanelDinLayout(analysis) {
       const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : null;
       if (!spec) return;
       prefixCounts[spec.prefix] = (prefixCounts[spec.prefix] || 0) + 1;
-      const effRating = cm.amps ? `${cm.amps}A` : spec.rating;
-      const coilShort = (cm.coilV || '230V').replace(/\s*AC(\/DC)?/i, '');
-      const effSub = (spec.kind === 'contactor' && (cm.contacts || cm.coilV))
-        ? `${cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO')} ${coilShort}`
+      const isKm = spec.kind === 'contactor';
+      const defAmps = parseInt(spec.rating, 10) || (spec.mods >= 3 ? 40 : 25);
+      const kmAbb = (isKm && typeof resolveAbbContactorSpec === 'function')
+        ? resolveAbbContactorSpec({
+            amps: Number(cm.amps) || defAmps,
+            opMode: cm.opMode || 'ESB',
+            contacts: cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO'),
+            coilV: cm.coilV || '230V AC/DC',
+            auxBlock: cm.auxBlock || ''
+          })
+        : null;
+      const effRating = kmAbb ? `${kmAbb.amps}A` : (cm.amps ? `${cm.amps}A` : spec.rating);
+      const coilShort = kmAbb ? kmAbb.coilShort : (cm.coilV || '230V').replace(/\s*AC(\/DC)?/i, '');
+      const effSub = kmAbb
+        ? `${kmAbb.contacts} ${kmAbb.coilShort}`
         : ((spec.kind === 'relay' || spec.kind === 'impulse') && cm.coilV
           ? `${(spec.sub || '').split(' ')[0]} ${coilShort}`
           : spec.sub);
+      const effWidth = kmAbb ? kmAbb.dinModules : spec.mods;
       items.push({
         itemKey: `cm:${cm.id}`,
         kind: 'control',
         id: cm.id,
         role: 'control',
         ctrlKind: spec.kind,
-        width: spec.mods,
+        width: effWidth,
         code: `${spec.prefix}${prefixCounts[spec.prefix]}`,
         rating: effRating,
         sub: effSub,
+        abbModel: kmAbb ? kmAbb.shortModel : '',
+        hasManualOverride: Boolean(kmAbb && kmAbb.hasManualOverride),
+        kmPoles: kmAbb ? kmAbb.poles : (spec.mods >= 3 ? 4 : 2),
         label: cm.label || spec.name,
-        phase: spec.kind === 'contactor' && spec.mods >= 3 ? '3~' : '230V',
+        phase: (kmAbb ? kmAbb.ueAcV >= 400 : (isKm && spec.mods >= 3)) ? '3~' : '230V',
         accent: spec.accent,
         targetKey: cm.targetKey || ''
       });
@@ -2119,30 +2147,64 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         }
 
         if (ck === 'contactor') {
-          // Modular Installation Contactor (-KM): Coil A1/A2 + Contacts diagram + Red I-ON status + 0-AUTO-I selector
-          parts.push(`<text x="${bx + 6}" y="${ry + 26.5}" fill="#7c3aed" font-size="6.0" font-weight="800" font-family="monospace">A1</text>`);
-          parts.push(`<text x="${bx + 6}" y="${ry + 133}" fill="#7c3aed" font-size="6.0" font-weight="800" font-family="monospace">A2</text>`);
-          const diagW = bw >= 110 ? 52 : 34;
-          parts.push(`<rect x="${bx + 6}" y="${ry + 50}" width="${diagW}" height="28" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>`);
-          // Coil symbol inside diagram box
-          parts.push(`<rect x="${bx + 10}" y="${ry + 58}" width="8" height="12" fill="none" stroke="#6d28d9" stroke-width="0.9"/>`);
-          const nContacts = item.width >= 3 ? 4 : 2;
-          for (let c = 0; c < nContacts; c++) {
-            const lx = bx + 23 + c * (bw >= 110 ? 8.5 : 7);
-            parts.push(`<line x1="${lx}" y1="${ry + 54}" x2="${lx}" y2="${ry + 61}" stroke="#334155" stroke-width="0.9"/>`);
-            parts.push(`<line x1="${lx - 2}" y1="${ry + 62}" x2="${lx}" y2="${ry + 67}" stroke="#334155" stroke-width="0.9"/>`);
-            parts.push(`<line x1="${lx}" y1="${ry + 67}" x2="${lx}" y2="${ry + 74}" stroke="#334155" stroke-width="0.9"/>`);
+          // Official ABB ESB..N (Automatic) & EN..N (Manual/Auto 0-AUTO-I) Installation Contactor faceplate
+          const abbLbl = item.abbModel || (item.width >= 3 ? 'ESB40-40N' : (item.width === 2 ? 'ESB25-40N' : 'ESB20-20N'));
+          const isEn = Boolean(item.hasManualOverride);
+          parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);
+          parts.push(`<text x="${bx + 5}" y="${ry + 133}" fill="#7c3aed" font-size="5.8" font-weight="800" font-family="monospace">A2</text>`);
+          if (bw < 60) {
+            // 1M Compact ABB ESB16..N / ESB20..N / EN20..N
+            parts.push(`<rect x="${bx + 4}" y="${ry + 47}" width="16" height="7" rx="1" fill="#dc2626"/>`);
+            parts.push(`<text x="${bx + 12}" y="${ry + 52.5}" text-anchor="middle" fill="#ffffff" font-size="4.8" font-weight="900" font-family="sans-serif">ABB</text>`);
+            parts.push(`<text x="${cxMid}" y="${ry + 62}" text-anchor="middle" fill="#0f172a" font-size="5.1" font-weight="800" font-family="monospace">${esc(abbLbl.slice(0, 9))}</text>`);
+            // Status window (Red I-ON)
+            parts.push(`<rect x="${bx + 6}" y="${ry + 67}" width="${bw - 12}" height="12" rx="1.8" fill="#0f172a"/>`);
+            parts.push(`<rect x="${bx + 9}" y="${ry + 69.5}" width="${bw - 18}" height="7" rx="1" fill="#dc2626"/>`);
+            parts.push(`<text x="${cxMid}" y="${ry + 75}" text-anchor="middle" fill="#ffffff" font-size="5.2" font-weight="800" font-family="monospace">ON</text>`);
+            if (isEn) {
+              // EN20..N 0-AUTO-I toggle
+              parts.push(`<rect x="${bx + 6}" y="${ry + 83}" width="${bw - 12}" height="20" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.7"/>`);
+              parts.push(`<text x="${cxMid}" y="${ry + 90}" text-anchor="middle" fill="#475569" font-size="4.6" font-weight="700" font-family="monospace">0 A I</text>`);
+              parts.push(`<rect x="${cxMid - 4}" y="${ry + 92}" width="8" height="8" rx="1.2" fill="#1e293b"/>`);
+            } else {
+              parts.push(`<text x="${cxMid}" y="${ry + 95}" text-anchor="middle" fill="#475569" font-size="5.2" font-weight="700" font-family="monospace">${esc(item.rating || '20A')}</text>`);
+            }
+            parts.push(`<text x="${cxMid}" y="${ry + 114}" text-anchor="middle" fill="#475569" font-size="5.0" font-weight="700" font-family="monospace">${esc((item.sub || '2NO').slice(0, 9))}</text>`);
+          } else {
+            // 2M / 3M / 6M ABB ESB25..N / ESB40..N / ESB63..N / ESB100..N & EN25..N / EN40..N
+            parts.push(`<rect x="${bx + 6}" y="${ry + 47}" width="18" height="7.5" rx="1" fill="#dc2626"/>`);
+            parts.push(`<text x="${bx + 15}" y="${ry + 52.8}" text-anchor="middle" fill="#ffffff" font-size="5.2" font-weight="900" font-family="sans-serif">ABB</text>`);
+            parts.push(`<text x="${bx + 27}" y="${ry + 53}" fill="#0f172a" font-size="6.0" font-weight="800" font-family="monospace">${esc(abbLbl)}</text>`);
+            const diagW = bw >= 110 ? 52 : 34;
+            parts.push(`<rect x="${bx + 6}" y="${ry + 58}" width="${diagW}" height="28" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>`);
+            // Coil symbol inside diagram box
+            parts.push(`<rect x="${bx + 10}" y="${ry + 66}" width="8" height="12" fill="none" stroke="#6d28d9" stroke-width="0.9"/>`);
+            const nContacts = Math.min(4, Math.max(2, Number(item.kmPoles) || (item.width >= 3 ? 4 : 2)));
+            for (let c = 0; c < nContacts; c++) {
+              const lx = bx + 23 + c * (bw >= 110 ? 8.5 : 6.2);
+              if (lx < bx + 6 + diagW - 2) {
+                parts.push(`<line x1="${lx}" y1="${ry + 62}" x2="${lx}" y2="${ry + 69}" stroke="#334155" stroke-width="0.9"/>`);
+                parts.push(`<line x1="${lx - 2}" y1="${ry + 70}" x2="${lx}" y2="${ry + 75}" stroke="#334155" stroke-width="0.9"/>`);
+                parts.push(`<line x1="${lx}" y1="${ry + 75}" x2="${lx}" y2="${ry + 82}" stroke="#334155" stroke-width="0.9"/>`);
+              }
+            }
+            // Right side: Red I-ON mechanical status window (+ 0-AUTO-I selector on EN..N)
+            const selX = bx + 6 + diagW + 5;
+            const selW = Math.max(26, (bx + bw - 6) - selX);
+            parts.push(`<rect x="${selX}" y="${ry + 58}" width="${selW}" height="14" rx="2" fill="#0f172a"/>`);
+            parts.push(`<rect x="${selX + 3}" y="${ry + 61}" width="${selW - 6}" height="8" rx="1" fill="#dc2626"/>`);
+            parts.push(`<text x="${selX + selW / 2}" y="${ry + 67.2}" text-anchor="middle" fill="#ffffff" font-size="5.8" font-weight="800" font-family="monospace">I-ON</text>`);
+            if (isEn) {
+              parts.push(`<rect x="${selX}" y="${ry + 76}" width="${selW}" height="26" rx="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>`);
+              parts.push(`<text x="${selX + selW / 2}" y="${ry + 84}" text-anchor="middle" fill="#475569" font-size="5.2" font-weight="700" font-family="monospace">0 AUTO I</text>`);
+              parts.push(`<rect x="${selX + selW / 2 - 5}" y="${ry + 87}" width="10" height="11" rx="1.5" fill="#1e293b"/>`);
+            } else {
+              parts.push(`<rect x="${selX}" y="${ry + 76}" width="${selW}" height="20" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.7"/>`);
+              parts.push(`<text x="${selX + selW / 2}" y="${ry + 85}" text-anchor="middle" fill="#475569" font-size="5.0" font-weight="700" font-family="monospace">AC/DC</text>`);
+              parts.push(`<text x="${selX + selW / 2}" y="${ry + 92.5}" text-anchor="middle" fill="#059669" font-size="4.8" font-weight="700" font-family="monospace">HUM-FREE</text>`);
+            }
+            parts.push(`<text x="${cxMid}" y="${ry + 114}" text-anchor="middle" fill="#475569" font-size="6.2" font-weight="700" font-family="monospace">${esc(item.sub || '230V~')}</text>`);
           }
-          // Right side: Red I-ON mechanical status window + 0-AUTO-I manual override selector
-          const selX = bx + 6 + diagW + 5;
-          const selW = Math.max(28, (bx + bw - 6) - selX);
-          parts.push(`<rect x="${selX}" y="${ry + 51}" width="${selW}" height="14" rx="2" fill="#0f172a"/>`);
-          parts.push(`<rect x="${selX + 3}" y="${ry + 54}" width="${selW - 6}" height="8" rx="1" fill="#dc2626"/>`);
-          parts.push(`<text x="${selX + selW / 2}" y="${ry + 60.2}" text-anchor="middle" fill="#ffffff" font-size="6.0" font-weight="800" font-family="monospace">I-ON</text>`);
-          parts.push(`<rect x="${selX}" y="${ry + 71}" width="${selW}" height="28" rx="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>`);
-          parts.push(`<text x="${selX + selW / 2}" y="${ry + 79.5}" text-anchor="middle" fill="#475569" font-size="5.6" font-weight="700" font-family="monospace">0 AUTO I</text>`);
-          parts.push(`<rect x="${selX + selW / 2 - 5}" y="${ry + 83}" width="10" height="12" rx="1.5" fill="#1e293b"/>`);
-          parts.push(`<text x="${cxMid}" y="${ry + 114}" text-anchor="middle" fill="#475569" font-size="6.2" font-weight="700" font-family="monospace">${esc(item.sub || '230V~')}</text>`);
         } else if (ck === 'relay') {
           // Control Relay 1M (-KA): Green LED + 16A rating + Teal TEST pushbutton + A1/A2 markings
           parts.push(`<text x="${bx + 5}" y="${ry + 26.5}" fill="#0d9488" font-size="5.8" font-weight="800" font-family="monospace">A1</text>`);

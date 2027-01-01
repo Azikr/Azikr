@@ -214,10 +214,23 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
     const spec = typeof getDistBlockSpec === 'function' ? getDistBlockSpec(db.model) : { mods: 4 };
     usedMods += (Number(spec.mods) || 4);
   });
+  let ctrlWatts = 0;
   const ctrlModsThermal = typeof getControlModules === 'function' ? getControlModules(state) : [];
   ctrlModsThermal.forEach(cm => {
     const spec = typeof getControlModuleSpec === 'function' ? getControlModuleSpec(cm.type) : { mods: 1 };
-    usedMods += (Number(spec.mods) || 1);
+    if (spec.kind === 'contactor' && typeof resolveAbbContactorSpec === 'function') {
+      const defAmps = parseInt(spec.rating, 10) || (spec.mods >= 3 ? 40 : 25);
+      const kmAbb = resolveAbbContactorSpec({
+        amps: Number(cm.amps) || defAmps,
+        opMode: cm.opMode || 'ESB',
+        contacts: cm.contacts || (spec.mods >= 3 ? '4NO' : '2NO'),
+        coilV: cm.coilV || '230V AC/DC'
+      });
+      usedMods += kmAbb.dinModules;
+      ctrlWatts += kmAbb.totalPowerLossW * rdf2;
+    } else {
+      usedMods += (Number(spec.mods) || 1);
+    }
   });
 
   state.circuits.forEach(c => {
@@ -234,12 +247,25 @@ function calculatePanelThermal(maxPhaseDemand, totalKw) {
     const activePoles = cIs3P ? 3 : 1;
     let w = ratedPerPole * activePoles * (loadFrac * loadFrac) * rdf2;
     if (c.device === 'RCBO') w += 0.9;
-    if (c.device === 'Contactor' || c.device === 'TimerContactor') w += 2.2;
-    if (c.device === 'Timer') w += 0.8;
+    if (c.device === 'Contactor' || c.device === 'TimerContactor') {
+      if (typeof resolveAbbContactorSpec === 'function') {
+        const kmAbb = resolveAbbContactorSpec({
+          amps: Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25),
+          opMode: c.kmOpMode || 'ESB',
+          contacts: c.kmContacts || (cIs3P ? '4NO' : '2NO'),
+          coilV: c.kmCoilV || '230V AC/DC'
+        });
+        usedMods += kmAbb.dinModules;
+        w += kmAbb.coilHoldW + (activePoles * kmAbb.powerLossPerPoleW * (loadFrac * loadFrac) * rdf2);
+      } else {
+        w += 2.2;
+      }
+    }
+    if (c.device === 'Timer' || c.device === 'TimerContactor') w += 0.8;
     circWatts += w;
   });
 
-  const auxWatts = (state.meta.hasMeter ? 1.5 : 0) + (state.meta.hasPhaseRelay ? 1.2 : 0);
+  const auxWatts = (state.meta.hasMeter ? 1.5 : 0) + (state.meta.hasPhaseRelay ? 1.2 : 0) + ctrlWatts;
   const wiringWatts = (mainWatts + rcdWatts + circWatts) * 0.15;
   const totalWatts = mainWatts + rcdWatts + circWatts + auxWatts + wiringWatts;
 
@@ -3251,38 +3277,69 @@ function renderInlineCircuitEditor(circuitId) {
       </select>
     </div>
     ${(c.device === 'Contactor' || c.device === 'TimerContactor') ? (() => {
-      const kmAmps = Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25);
-      const kmContacts = c.kmContacts || (is3pCirc ? '4NO' : '2NO');
-      const kmCoilV = c.kmCoilV || '230V AC';
-      const kmMods = is3pCirc ? 3 : 2;
+      const kmAbb = typeof resolveAbbContactorSpec === 'function'
+        ? resolveAbbContactorSpec({
+            amps: Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25),
+            opMode: c.kmOpMode || 'ESB',
+            contacts: c.kmContacts || (is3pCirc ? '4NO' : '2NO'),
+            coilV: c.kmCoilV || '230V AC/DC',
+            auxBlock: c.kmAux || ''
+          })
+        : null;
+      const kmAmps = kmAbb ? kmAbb.amps : (Number(c.kmAmps) || Math.max(25, Number(c.amps) || 25));
+      const kmOpMode = kmAbb ? kmAbb.opMode : (c.kmOpMode || 'ESB');
+      const kmContacts = kmAbb ? kmAbb.contacts : (c.kmContacts || (is3pCirc ? '4NO' : '2NO'));
+      const kmCoilV = kmAbb ? kmAbb.coilV : (c.kmCoilV || '230V AC/DC');
+      const kmMods = kmAbb ? kmAbb.dinModules : (is3pCirc ? 3 : 2);
+      const specRow = (typeof ABB_CONTACTOR_SPECS !== 'undefined' && ABB_CONTACTOR_SPECS[kmAmps]) || null;
+      const validContacts = specRow ? ((kmOpMode === 'EN' && specRow.enContactsList) ? specRow.enContactsList : specRow.contactsList) : ['2NO', '4NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'];
+      const kmCs = Number(c.crossSection) || 0;
+      const kmTermOk = !kmAbb || !kmCs || kmCs <= kmAbb.maxSolidMm2;
       return `
     <div class="p-1.5 rounded border border-[var(--border)] bg-[var(--secondary)]/50 space-y-1.5">
       <div class="flex items-center justify-between gap-1">
-        <span class="text-[10px] font-bold" style="color:#7c3aed;">נתוני קונטקטור (-KM${cIdx + 1})</span>
+        <span class="text-[10px] font-bold" style="color:#7c3aed;">נתוני קונטקטור ABB (-KM${cIdx + 1})</span>
         <span class="text-[9.5px] font-mono text-[var(--muted-foreground)]" dir="ltr">${kmMods}M • IEC 61095</span>
       </div>
       <div class="space-y-1">
-        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב מגען (In)</label>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">סדרה / מצב הפעלה</label>
+        <select id="inp-ci-km-mode" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          <option value="ESB" ${kmOpMode === 'ESB' ? 'selected' : ''}>ESB..N — אוטומטי (שקט AC/DC)</option>
+          <option value="EN" ${kmOpMode === 'EN' ? 'selected' : ''} ${specRow && !specRow.hasEN ? 'disabled' : ''}>EN..N — ידני/אוטומטי (0-AUTO-I)${specRow && !specRow.hasEN ? ' (20–40A)' : ''}</option>
+        </select>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב מגען (AC-1 / AC-7a)</label>
         <select id="inp-ci-km-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${[16, 20, 25, 32, 40, 63].map(a => `<option value="${a}" ${kmAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+          ${[16, 20, 25, 40, 63, 100].map(a => `<option value="${a}" ${kmAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
         </select>
       </div>
       <div class="space-y-1">
         <label class="block text-[10px] text-[var(--muted-foreground)]">תצורת מגעים</label>
         <select id="inp-ci-km-contacts" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${['2NO', '4NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'].map(ct => `<option value="${ct}" ${kmContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
+          ${validContacts.map(ct => `<option value="${ct}" ${kmContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
         </select>
       </div>
       <div class="space-y-1">
-        <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2)</label>
+        <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2 AC/DC)</label>
         <select id="inp-ci-km-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-          ${['230V AC', '24V AC/DC', '12V DC'].map(v => `<option value="${v}" ${kmCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
+          ${['230V AC/DC', '24V AC/DC', '12V AC/DC', '48V AC/DC', '110V AC/DC', '400V AC/DC'].map(v => `<option value="${v}" ${kmCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
         </select>
       </div>
       <div class="space-y-1">
-        <label class="block text-[10px] text-[var(--muted-foreground)]">דגם / מק"ט מגען</label>
-        <input id="inp-ci-km-model" type="text" value="${esc(c.kmModel || '')}" placeholder="${is3pCirc ? 'Hager ESC440 / ABB ESB40' : 'Hager ESC225 / ABB ESB25'}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+        <label class="block text-[10px] text-[var(--muted-foreground)]">מגע עזר צדדי (אופציונלי)</label>
+        <select id="inp-ci-km-aux" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+          <option value="" ${!c.kmAux ? 'selected' : ''}>ללא מגע עזר</option>
+          <option value="EH04-11N" ${c.kmAux === 'EH04-11N' ? 'selected' : ''}>EH04-11N (1NO+1NC • 0.5M)</option>
+          <option value="EH04-20N" ${c.kmAux === 'EH04-20N' ? 'selected' : ''}>EH04-20N (2NO • 0.5M)</option>
+        </select>
       </div>
+      ${kmAbb ? `<div class="p-1.5 rounded bg-[var(--background)] border ${kmTermOk ? 'border-[var(--border)]' : 'border-[var(--error)]'} text-[9.5px] font-mono ltr-num space-y-0.5">
+        <div class="font-bold text-[var(--foreground)]">ABB ${esc(kmAbb.typeCode)}</div>
+        <div class="text-[var(--muted-foreground)]">${esc(kmAbb.orderCode)} • ${kmAbb.torqueMainNm} Nm</div>
+        <div class="text-[var(--muted-foreground)]">AC-1: ${kmAbb.ac1Kw3p ? kmAbb.ac1Kw3p + 'kW (3~)' : kmAbb.ac1Kw1p + 'kW (1~)'} • LED≤${kmAbb.ledMaxAmpsPerPole}A/פאזה</div>
+        <div class="${kmTermOk ? 'text-[var(--muted-foreground)]' : 'text-[var(--error)] font-bold'}">${kmAbb.weightKg} kg • מהדק ≤${kmAbb.maxSolidMm2}mm² • P=${kmAbb.totalPowerLossW}W</div>
+      </div>` : ''}
     </div>`;
     })() : ''}
     <div class="space-y-1">
@@ -3417,10 +3474,11 @@ function renderInlineCircuitEditor(circuitId) {
     x.device = e.target.value;
     if (x.device === 'RCBO') x.rcdGroupId = 'none';
   }));
+  document.getElementById('inp-ci-km-mode')?.addEventListener('change', e => updC(x => { x.kmOpMode = e.target.value || 'ESB'; }));
   document.getElementById('inp-ci-km-amps')?.addEventListener('change', e => updC(x => { x.kmAmps = Number(e.target.value) || 25; }));
   document.getElementById('inp-ci-km-contacts')?.addEventListener('change', e => updC(x => { x.kmContacts = e.target.value; }));
   document.getElementById('inp-ci-km-coilv')?.addEventListener('change', e => updC(x => { x.kmCoilV = e.target.value; }));
-  document.getElementById('inp-ci-km-model')?.addEventListener('change', e => updC(x => { x.kmModel = e.target.value.trim(); }));
+  document.getElementById('inp-ci-km-aux')?.addEventListener('change', e => updC(x => { x.kmAux = e.target.value || ''; }));
   document.getElementById('inp-ci-poles').addEventListener('change', e => updC(x => {
     x.poles = e.target.value;
     if (x.poles === '3P' || x.poles === '4P') { x.phase = '3~'; x.cores = 5; }
@@ -3483,7 +3541,7 @@ function renderInlineCircuitEditor(circuitId) {
   });
 }
 
-// Inline Control Module Editor in right sidebar (Contactor, Relay, Time Switch, Timer, PSU, etc.)
+// Inline Control Module Editor in right sidebar (Contactor ABB ESB..N/EN..N, Relay, Time Switch, Timer, PSU, etc.)
 function renderInlineControlModuleEditor(cmId) {
   const host = getActiveInlineHost();
   if (!host) return;
@@ -3519,13 +3577,35 @@ function renderInlineControlModuleEditor(cmId) {
     plc: 'IEC 61131',
     dlb: 'IEC 61851'
   };
-  const stdStr = stdMap[spec.kind] || 'IEC 61439';
+  const isContactor = spec.kind === 'contactor';
+  const hasCoil = isContactor || spec.kind === 'relay' || spec.kind === 'impulse';
   const defaultAmps = parseInt(spec.rating, 10) || (spec.mods >= 3 ? 40 : 25);
-  const effAmps = Number(cm.amps) || defaultAmps;
   const defaultContacts = spec.mods >= 3 ? '4NO' : '2NO';
-  const effContacts = cm.contacts || defaultContacts;
-  const effCoilV = cm.coilV || '230V AC';
-  const phaseStr = spec.kind === 'contactor' && spec.mods >= 3 ? '3~ (400V)' : '230V AC';
+
+  const kmAbb = (isContactor && typeof resolveAbbContactorSpec === 'function')
+    ? resolveAbbContactorSpec({
+        amps: Number(cm.amps) || defaultAmps,
+        opMode: cm.opMode || 'ESB',
+        contacts: cm.contacts || defaultContacts,
+        coilV: cm.coilV || '230V AC/DC',
+        auxBlock: cm.auxBlock || ''
+      })
+    : null;
+
+  const effAmps = kmAbb ? kmAbb.amps : (Number(cm.amps) || defaultAmps);
+  const effOpMode = kmAbb ? kmAbb.opMode : (cm.opMode || 'ESB');
+  const effContacts = kmAbb ? kmAbb.contacts : (cm.contacts || defaultContacts);
+  const effCoilV = kmAbb ? kmAbb.coilV : (cm.coilV || '230V AC/DC');
+  const effMods = kmAbb ? kmAbb.dinModules : spec.mods;
+  const stdStr = kmAbb ? 'IEC 61095 / 60947-4-1' : (stdMap[spec.kind] || 'IEC 61439');
+  const phaseStr = isContactor
+    ? (kmAbb && kmAbb.ueAcV >= 400 ? '3~ (400V AC)' : '1~ (250V AC)')
+    : '230V AC';
+
+  const specRow = (isContactor && typeof ABB_CONTACTOR_SPECS !== 'undefined' && ABB_CONTACTOR_SPECS[effAmps]) || null;
+  const validContacts = specRow
+    ? ((effOpMode === 'EN' && specRow.enContactsList) ? specRow.enContactsList : specRow.contactsList)
+    : ['4NO', '2NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'];
 
   const circOpts = (state.circuits || [])
     .filter(c => c.device !== 'Reserve')
@@ -3543,9 +3623,6 @@ function renderInlineControlModuleEditor(cmId) {
     .map(it => `<option value="${esc(it.id)}" ${cm.type === it.id ? 'selected' : ''}>${esc(it.name)} (${it.mods}M)</option>`)
     .join('');
 
-  const isContactor = spec.kind === 'contactor';
-  const hasCoil = isContactor || spec.kind === 'relay' || spec.kind === 'impulse';
-
   host.classList.remove('hidden');
   host.setAttribute('data-inline-mode', 'control');
   host.innerHTML = `
@@ -3557,7 +3634,7 @@ function renderInlineControlModuleEditor(cmId) {
       <button id="btn-cm-close" type="button" title="סגור (Esc)" class="px-1 py-0.2 bg-[var(--secondary)] text-[10px] font-bold shrink-0">✕</button>
     </div>
     <div class="px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] text-[10px] flex items-center justify-between gap-1">
-      <span class="font-mono font-bold" dir="ltr">${spec.mods}M • ${esc(stdStr)}</span>
+      <span class="font-mono font-bold" dir="ltr">${effMods}M • ${esc(stdStr)}</span>
       <span class="text-[var(--muted-foreground)] font-mono" dir="ltr">${esc(phaseStr)}</span>
     </div>
     <div class="space-y-1">
@@ -3572,34 +3649,61 @@ function renderInlineControlModuleEditor(cmId) {
     </div>
     ${isContactor ? `
     <div class="space-y-1">
-      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
+      <label class="block text-[10px] text-[var(--muted-foreground)]">סדרת ABB / מצב הפעלה</label>
+      <select id="inp-cm-mode" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+        <option value="ESB" ${effOpMode === 'ESB' ? 'selected' : ''}>ESB..N — אוטומטי (שקט AC/DC)</option>
+        <option value="EN" ${effOpMode === 'EN' ? 'selected' : ''} ${specRow && !specRow.hasEN ? 'disabled' : ''}>EN..N — ידני/אוטומטי (0-AUTO-I)${specRow && !specRow.hasEN ? ' (20–40A)' : ''}</option>
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (AC-1 / AC-7a)</label>
       <select id="inp-cm-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-        ${[16, 20, 25, 32, 40, 63].map(a => `<option value="${a}" ${effAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+        ${[16, 20, 25, 40, 63, 100].map(a => `<option value="${a}" ${effAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
       </select>
     </div>
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">תצורת מגעים</label>
       <select id="inp-cm-contacts" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-        ${['4NO', '2NO', '2NO+2NC', '3NO+1NC', '1NO+1NC', '4NC'].map(ct => `<option value="${ct}" ${effContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
+        ${validContacts.map(ct => `<option value="${ct}" ${effContacts === ct ? 'selected' : ''}>${ct}</option>`).join('')}
       </select>
-    </div>` : (hasCoil ? `
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2 AC/DC)</label>
+      <select id="inp-cm-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['230V AC/DC', '24V AC/DC', '12V AC/DC', '48V AC/DC', '110V AC/DC', '400V AC/DC'].map(v => `<option value="${v}" ${effCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מגע עזר צדדי (אופציונלי)</label>
+      <select id="inp-cm-aux" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[10.5px]">
+        <option value="" ${!cm.auxBlock ? 'selected' : ''}>ללא מגע עזר</option>
+        <option value="EH04-11N" ${cm.auxBlock === 'EH04-11N' ? 'selected' : ''}>EH04-11N (1NO+1NC • 0.5M)</option>
+        <option value="EH04-20N" ${cm.auxBlock === 'EH04-20N' ? 'selected' : ''}>EH04-20N (2NO • 0.5M)</option>
+      </select>
+    </div>
+    ${kmAbb ? `<div class="p-1.5 rounded bg-[var(--secondary)]/60 border border-[var(--border)] text-[9.5px] font-mono ltr-num space-y-0.5">
+      <div class="font-bold text-[var(--foreground)]">ABB ${esc(kmAbb.typeCode)}</div>
+      <div class="text-[var(--muted-foreground)]">${esc(kmAbb.orderCode)} • ${kmAbb.torqueMainNm} Nm (סליל ${kmAbb.torqueCtrlNm} Nm)</div>
+      <div class="text-[var(--muted-foreground)]">AC-1: ${kmAbb.ac1Kw3p ? kmAbb.ac1Kw3p + 'kW (3~)' : kmAbb.ac1Kw1p + 'kW (1~)'}${kmAbb.ac3Kw3p ? ` • AC-3: ${kmAbb.ac3Kw3p}kW` : (kmAbb.ac3Kw1p ? ` • AC-3: ${kmAbb.ac3Kw1p}kW` : '')}</div>
+      <div class="text-[var(--muted-foreground)]">LED≤${kmAbb.ledMaxAmpsPerPole}A/פאזה • Cmax=${kmAbb.cMaxUf}µF • הפשטה ${kmAbb.stripMainMm}mm</div>
+      <div class="text-[var(--muted-foreground)]">${kmAbb.weightKg} kg • מהדק ≤${kmAbb.maxSolidMm2}mm² • P=${kmAbb.totalPowerLossW}W</div>
+    </div>` : ''}` : (hasCoil ? `
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">זרם נקוב (In)</label>
       <select id="inp-cm-amps" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
         ${[8, 10, 16, 20, 25].map(a => `<option value="${a}" ${effAmps === a ? 'selected' : ''}>${a}A</option>`).join('')}
+      </select>
+    </div>
+    <div class="space-y-1">
+      <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2)</label>
+      <select id="inp-cm-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
+        ${['230V AC', '24V AC/DC', '12V DC'].map(v => `<option value="${v}" ${effCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
       </select>
     </div>` : `
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">מפרט טכני</label>
       <div class="px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono text-[10.5px]" dir="ltr">${esc(spec.rating)} • ${esc(spec.sub)}</div>
     </div>`)}
-    ${hasCoil ? `
-    <div class="space-y-1">
-      <label class="block text-[10px] text-[var(--muted-foreground)]">מתח סליל (A1-A2)</label>
-      <select id="inp-cm-coilv" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-        ${['230V AC', '24V AC/DC', '12V DC'].map(v => `<option value="${v}" ${effCoilV === v ? 'selected' : ''}>${v}</option>`).join('')}
-      </select>
-    </div>` : ''}
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">שולט על (קישור פיקוד)</label>
       <select id="inp-cm-target" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]">
@@ -3609,8 +3713,8 @@ function renderInlineControlModuleEditor(cmId) {
       </select>
     </div>
     <div class="space-y-1">
-      <label class="block text-[10px] text-[var(--muted-foreground)]">יצרן / דגם (אופציונלי)</label>
-      <input id="inp-cm-model" type="text" value="${esc(cm.model || '')}" placeholder="${isContactor ? (spec.mods >= 3 ? 'Hager ESC440 / ABB ESB40' : 'Hager ESC225 / ABB ESB25') : 'דגם / מק"ט'}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
+      <label class="block text-[10px] text-[var(--muted-foreground)]">הערה / דגם מותאם (אופציונלי)</label>
+      <input id="inp-cm-model" type="text" value="${esc(cm.model || '')}" placeholder="${kmAbb ? `ברירת מחדל: ABB ${kmAbb.typeCode}` : 'דגם / מק"ט'}" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] text-[11px]" />
     </div>
     <div class="pt-1 border-t border-[var(--border)]">
       <button id="btn-cm-del" type="button" class="w-full py-1 border border-[var(--error)] text-[var(--error)] hover:bg-[var(--secondary)] font-semibold text-[10.5px]">מחק מודול מהלוח</button>
@@ -3640,11 +3744,14 @@ function renderInlineControlModuleEditor(cmId) {
       if (!x.label || (oldSpec && x.label === oldSpec.name)) x.label = newSpec.name;
       delete x.amps;
       delete x.contacts;
+      delete x.opMode;
     }
   }));
+  document.getElementById('inp-cm-mode')?.addEventListener('change', e => updCm(x => { x.opMode = e.target.value || 'ESB'; }));
   document.getElementById('inp-cm-amps')?.addEventListener('change', e => updCm(x => { x.amps = Number(e.target.value) || defaultAmps; }));
   document.getElementById('inp-cm-contacts')?.addEventListener('change', e => updCm(x => { x.contacts = e.target.value; }));
   document.getElementById('inp-cm-coilv')?.addEventListener('change', e => updCm(x => { x.coilV = e.target.value; }));
+  document.getElementById('inp-cm-aux')?.addEventListener('change', e => updCm(x => { x.auxBlock = e.target.value || ''; }));
   document.getElementById('inp-cm-target').addEventListener('change', e => updCm(x => { x.targetKey = e.target.value || ''; }));
   document.getElementById('inp-cm-model').addEventListener('change', e => updCm(x => { x.model = e.target.value.trim(); }));
   document.getElementById('btn-cm-del').addEventListener('click', () => {

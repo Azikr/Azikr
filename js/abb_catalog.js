@@ -354,3 +354,301 @@ function checkAbbTerminalCapacity(crossSectionMm2, abbSpec) {
   }
   return { ok: true, warn: false, maxSolid, maxFlex, suggestedSeries: null };
 }
+
+// ============================================================================
+// Official ABB Installation Contactors Catalog Engine (ESB..N / EN..N)
+// Source: ABB Catalog 2CDC103051C0201 Rev. C (Ateka / Afcon Israel)
+// ============================================================================
+const ABB_CONTACTOR_SPECS = {
+  16: {
+    amps: 16,
+    prefix: '1SBE',
+    ampDigit: '1',
+    mods2P: 1,
+    mods4P: 1,
+    hasEN: false,
+    contactsList: ['2NO', '2NC', '1NO+1NC'],
+    defaultContacts: '2NO',
+    ueAcV: 250,
+    uiV: 400,
+    ac1Kw1p: 3.7,
+    ac1Kw3p: null,
+    ac3Amps1p: 6,
+    ac3Kw1p: 0.9,
+    ac3Kw3p: null,
+    powerLossPerPoleW: 0.9,
+    coilHoldW: 2.5,
+    coilPullW: 2.5,
+    torqueMainNm: 1.2,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 10,
+    maxSolidMm2: 10,
+    maxFlexMm2: 6,
+    ledMaxAmpsPerPole: 3,
+    cMaxUf: 45,
+    weightKg: 0.140,
+    needsDistancePiece: false,
+    fuseGgA: 20
+  },
+  20: {
+    amps: 20,
+    prefix: '1SBE',
+    ampDigit: '2',
+    mods2P: 1,
+    mods4P: 1,
+    hasEN: true,
+    contactsList: ['2NO', '2NC', '1NO+1NC'],
+    enContactsList: ['2NO'],
+    defaultContacts: '2NO',
+    ueAcV: 250,
+    uiV: 400,
+    ac1Kw1p: 4.6,
+    ac1Kw3p: null,
+    ac3Amps1p: 9,
+    ac3Kw1p: 1.3,
+    ac3Kw3p: null,
+    powerLossPerPoleW: 1.4,
+    coilHoldW: 2.5,
+    coilPullW: 2.5,
+    torqueMainNm: 1.2,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 10,
+    maxSolidMm2: 10,
+    maxFlexMm2: 6,
+    ledMaxAmpsPerPole: 3,
+    cMaxUf: 45,
+    weightKg: 0.140,
+    needsDistancePiece: false,
+    fuseGgA: 20
+  },
+  25: {
+    amps: 25,
+    prefix: '1SAE',
+    ampDigit: '3',
+    mods2P: 2,
+    mods4P: 2,
+    hasEN: true,
+    contactsList: ['4NO', '4NC', '2NO+2NC', '3NO+1NC', '1NO+3NC', '3NO'],
+    enContactsList: ['4NO', '3NO+1NC', '3NO'],
+    defaultContacts: '4NO',
+    ueAcV: 400,
+    uiV: 500,
+    ac1Kw1p: 5.8,
+    ac1Kw3p: 17.3,
+    ac3Amps1p: 9,
+    ac3Kw1p: 1.3,
+    ac3Kw3p: 4.0,
+    powerLossPerPoleW: 2.0,
+    coilHoldW: 4.0,
+    coilPullW: 4.0,
+    torqueMainNm: 1.0,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 10,
+    maxSolidMm2: 10,
+    maxFlexMm2: 10,
+    ledMaxAmpsPerPole: 7,
+    cMaxUf: 100,
+    weightKg: 0.235,
+    weightEnKg: 0.240,
+    needsDistancePiece: true,
+    fuseGgA: 35
+  },
+  40: {
+    amps: 40,
+    prefix: '1SAE',
+    ampDigit: '4',
+    mods2P: 3,
+    mods4P: 3,
+    hasEN: true,
+    contactsList: ['4NO', '2NO+2NC', '3NO+1NC', '3NO', '2NO'],
+    enContactsList: ['4NO', '3NO+1NC', '3NO', '2NO'],
+    defaultContacts: '4NO',
+    ueAcV: 400,
+    uiV: 500,
+    ac1Kw1p: 9.2,
+    ac1Kw3p: 27.7,
+    ac3Amps1p: 22,
+    ac3Kw1p: 3.7,
+    ac3Kw3p: 11.0,
+    powerLossPerPoleW: 3.0,
+    coilHoldW: 5.0,
+    coilPullW: 5.0,
+    torqueMainNm: 2.5,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 13,
+    maxSolidMm2: 25,
+    maxFlexMm2: 16,
+    ledMaxAmpsPerPole: 20,
+    cMaxUf: 350,
+    weightKg: 0.405,
+    weightEnKg: 0.410,
+    needsDistancePiece: true,
+    fuseGgA: 63
+  },
+  63: {
+    amps: 63,
+    prefix: '1SAE',
+    ampDigit: '5',
+    mods2P: 3,
+    mods4P: 3,
+    hasEN: false,
+    contactsList: ['4NO', '3NO+1NC', '3NO', '2NO', '1NO+1NC'],
+    defaultContacts: '4NO',
+    ueAcV: 400,
+    uiV: 500,
+    ac1Kw1p: 14.5,
+    ac1Kw3p: 43.6,
+    ac3Amps1p: 30,
+    ac3Kw1p: 5.0,
+    ac3Kw3p: 15.0,
+    powerLossPerPoleW: 4.5,
+    coilHoldW: 5.0,
+    coilPullW: 70.0,
+    torqueMainNm: 2.5,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 13,
+    maxSolidMm2: 25,
+    maxFlexMm2: 16,
+    ledMaxAmpsPerPole: 30,
+    cMaxUf: 500,
+    weightKg: 0.405,
+    needsDistancePiece: true,
+    fuseGgA: 80
+  },
+  100: {
+    amps: 100,
+    prefix: '1SAE',
+    ampDigit: '6',
+    mods2P: 3,
+    mods4P: 6,
+    hasEN: false,
+    contactsList: ['4NO', '2NO'],
+    defaultContacts: '4NO',
+    ueAcV: 400,
+    uiV: 500,
+    ac1Kw1p: 23.0,
+    ac1Kw3p: 69.3,
+    ac3Amps1p: null,
+    ac3Kw1p: null,
+    ac3Kw3p: null,
+    powerLossPerPoleW: 6.0,
+    coilHoldW: 8.5,
+    coilPullW: 100.0,
+    torqueMainNm: 3.0,
+    torqueCtrlNm: 0.9,
+    stripMainMm: 15,
+    maxSolidMm2: 50,
+    maxFlexMm2: 35,
+    ledMaxAmpsPerPole: 45,
+    cMaxUf: 650,
+    weightKg: 0.810,
+    needsDistancePiece: true,
+    fuseGgA: 125
+  }
+};
+
+const ABB_CONTACTOR_COIL_CODES = {
+  '12': { code: '14', label: '12V AC/DC' },
+  '24': { code: '01', label: '24V AC/DC' },
+  '42': { code: '02', label: '42V AC/DC' },
+  '48': { code: '03', label: '48V AC/DC' },
+  '110': { code: '04', label: '110V AC/DC' },
+  '230': { code: '06', label: '230V AC/DC' },
+  '240': { code: '05', label: '240V AC/DC' },
+  '400': { code: '07', label: '400V AC/DC' }
+};
+
+const ABB_CONTACTOR_CONTACT_CODES = {
+  '2NO': { code: '20', no: 2, nc: 0, poles: 2 },
+  '2NC': { code: '02', no: 0, nc: 2, poles: 2 },
+  '1NO+1NC': { code: '11', no: 1, nc: 1, poles: 2 },
+  '3NO': { code: '30', no: 3, nc: 0, poles: 3 },
+  '4NO': { code: '40', no: 4, nc: 0, poles: 4 },
+  '4NC': { code: '04', no: 0, nc: 4, poles: 4 },
+  '2NO+2NC': { code: '22', no: 2, nc: 2, poles: 4 },
+  '3NO+1NC': { code: '31', no: 3, nc: 1, poles: 4 },
+  '1NO+3NC': { code: '13', no: 1, nc: 3, poles: 4 }
+};
+
+const ABB_CONTACTOR_ACCESSORIES = {
+  'EH04-11N': { type: 'EH04-11N', orderCode: '1SAE901901R1011', name: 'מגע עזר 1NO+1NC', mods: 0.5, weightKg: 0.040 },
+  'EH04-20N': { type: 'EH04-20N', orderCode: '1SAE901901R1020', name: 'מגע עזר 2NO',     mods: 0.5, weightKg: 0.040 },
+  'ESB-DIS':  { type: 'ESB-DIS',  orderCode: 'GHE3201902R0001', name: 'מרווח תרמי 0.5M', mods: 0.5, weightKg: 0.002 }
+};
+
+function resolveAbbContactorSpec(input) {
+  const inp = input || {};
+  const validAmps = [16, 20, 25, 40, 63, 100];
+  const rawAmps = Number(inp.amps) || 40;
+  const amps = validAmps.includes(rawAmps)
+    ? rawAmps
+    : (validAmps.find(a => a >= rawAmps) || 100);
+  const meta = ABB_CONTACTOR_SPECS[amps] || ABB_CONTACTOR_SPECS[40];
+
+  const wantEN = String(inp.opMode || 'ESB').toUpperCase() === 'EN';
+  const opMode = (wantEN && meta.hasEN) ? 'EN' : 'ESB';
+  const modeDigit = opMode === 'EN' ? '2' : '1';
+
+  // Normalize contacts to a valid configuration for this rating & mode
+  const allowedContacts = (opMode === 'EN' && meta.enContactsList) ? meta.enContactsList : meta.contactsList;
+  const rawContacts = String(inp.contacts || meta.defaultContacts).toUpperCase().replace(/\s+/g, '');
+  let contacts = allowedContacts.includes(rawContacts) ? rawContacts : meta.defaultContacts;
+  // If user asked for 2NO on 25A (4-pole frame), map cleanly to 4NO; if 4NO on 16/20A, map to 2NO
+  if (!allowedContacts.includes(contacts)) contacts = allowedContacts[0];
+  const cMeta = ABB_CONTACTOR_CONTACT_CODES[contacts] || ABB_CONTACTOR_CONTACT_CODES['4NO'];
+
+  // Parse coil voltage number (e.g. '230V AC/DC' -> '230')
+  const coilMatch = String(inp.coilV || '230V AC/DC').match(/(\d+)/);
+  const coilKey = (coilMatch && ABB_CONTACTOR_COIL_CODES[coilMatch[1]]) ? coilMatch[1] : '230';
+  const coilMeta = ABB_CONTACTOR_COIL_CODES[coilKey];
+
+  const dinModules = cMeta.poles <= 2 ? meta.mods2P : meta.mods4P;
+  const widthDigit = String(dinModules);
+  const typeCode = `${opMode}${amps}-${cMeta.code}N-${coilMeta.code}`;
+  const shortModel = `${opMode}${amps}-${cMeta.code}N`;
+  const orderCode = `${meta.prefix}${widthDigit}${meta.ampDigit}${modeDigit}111R${coilMeta.code}${cMeta.code}`;
+
+  const weightKg = (opMode === 'EN' && meta.weightEnKg) ? meta.weightEnKg : meta.weightKg;
+  const activePoles = cMeta.poles <= 2 ? 2 : (cMeta.poles === 3 ? 3 : 4);
+  const totalPowerLossW = Number((meta.coilHoldW + activePoles * meta.powerLossPerPoleW).toFixed(1));
+  const auxSpec = (inp.auxBlock && ABB_CONTACTOR_ACCESSORIES[inp.auxBlock]) ? ABB_CONTACTOR_ACCESSORIES[inp.auxBlock] : null;
+
+  return {
+    opMode,
+    hasManualOverride: opMode === 'EN',
+    amps,
+    contacts,
+    noCount: cMeta.no,
+    ncCount: cMeta.nc,
+    poles: cMeta.poles,
+    coilV: coilMeta.label,
+    coilShort: `${coilKey}V`,
+    coilCode: coilMeta.code,
+    dinModules,
+    typeCode,
+    shortModel,
+    orderCode,
+    standard: 'IEC/EN 61095 / 60947-4-1',
+    ueAcV: meta.ueAcV,
+    uiV: meta.uiV,
+    ac1Kw1p: meta.ac1Kw1p,
+    ac1Kw3p: meta.ac1Kw3p,
+    ac3Amps1p: meta.ac3Amps1p,
+    ac3Kw1p: meta.ac3Kw1p,
+    ac3Kw3p: meta.ac3Kw3p,
+    powerLossPerPoleW: meta.powerLossPerPoleW,
+    coilHoldW: meta.coilHoldW,
+    totalPowerLossW,
+    torqueMainNm: meta.torqueMainNm,
+    torqueCtrlNm: meta.torqueCtrlNm,
+    stripMainMm: meta.stripMainMm,
+    maxSolidMm2: meta.maxSolidMm2,
+    maxFlexMm2: meta.maxFlexMm2,
+    ledMaxAmpsPerPole: meta.ledMaxAmpsPerPole,
+    cMaxUf: meta.cMaxUf,
+    weightKg,
+    needsDistancePiece: meta.needsDistancePiece,
+    fuseGgA: meta.fuseGgA,
+    auxSpec
+  };
+}
