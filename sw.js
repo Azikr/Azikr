@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sld-cad-pwa-v246';
+const CACHE_NAME = 'sld-cad-pwa-v247';
 const ASSETS = [
   './',
   './index.html',
@@ -29,8 +29,9 @@ const ASSETS = [
   './js/vendor/three/RoomEnvironment.js',
   './js/vendor/three/BufferGeometryUtils.js',
   './assets/models/abb_s200_1p.glb',
-  './assets/models/abb_f204.glb',
-  './assets/models/abb_ds201.glb'
+  './assets/models/abb_f202.glb',
+  './assets/models/abb_busbar_12m.glb',
+  './assets/models/abb_ot63_f3.glb'
 ];
 
 self.addEventListener('install', (event) => {

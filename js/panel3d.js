@@ -46,11 +46,20 @@ let sceneRadius = 260;
 let camTween = null;
 
 // Cached official ABB GLB templates (normalized in mm: X=width centered, Y=height centered, Z=0 back -> +front)
-const abbTemplates = {
-  s200_1p: null,
-  f204: null,
-  ds201: null
+const ABB_MODEL_URLS = {
+  s200_1p:    './assets/models/abb_s200_1p.glb',
+  f204:       './assets/models/abb_f204.glb',
+  f202:       './assets/models/abb_f202.glb',
+  ds201:      './assets/models/abb_ds201.glb',
+  ovr_t2_3n:  './assets/models/abb_ovr_t2_3n.glb',
+  ovr_t2_1n:  './assets/models/abb_ovr_t2_1n.glb',
+  ot63_f3:    './assets/models/abb_ot63_f3.glb',
+  xt1_3p:     './assets/models/abb_xt1_3p.glb',
+  busbar_12m: './assets/models/abb_busbar_12m.glb'
 };
+const abbTemplates = {};
+const abbLoading = new Set();
+let gltfLoader = null;
 
 // Reusable animated current-flow pulse beads along energized 3D wires
 let flowPulses = [];
@@ -202,56 +211,60 @@ function initThreeRenderer() {
     handle3DClick(e, canvas);
   });
 
-  preloadAbbModels();
+  // Preload core S200 + Busbar immediately; all other ABB families lazy-load on demand!
+  ensureAbbModel('s200_1p');
+  ensureAbbModel('busbar_12m');
   return true;
 }
 
-function preloadAbbModels() {
-  if (panel3dState.modelsLoaded || panel3dState.modelsLoading) return;
-  panel3dState.modelsLoading = true;
-  const loader = new GLTFLoader();
-  const entries = [
-    ['s200_1p', './assets/models/abb_s200_1p.glb'],
-    ['f204',    './assets/models/abb_f204.glb'],
-    ['ds201',   './assets/models/abb_ds201.glb']
-  ];
-  let remaining = entries.length;
+function ensureAbbModel(key) {
+  if (!key || !ABB_MODEL_URLS[key]) return null;
+  if (abbTemplates[key]) return abbTemplates[key];
+  if (abbLoading.has(key)) return null;
+  if (!gltfLoader) gltfLoader = new GLTFLoader();
 
-  entries.forEach(([key, url]) => {
-    loader.load(
-      url,
-      gltf => {
-        const grp = gltf.scene;
-        grp.traverse(obj => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            if (obj.material) {
-              obj.material.envMapIntensity = 0.85;
-              obj.material.needsUpdate = true;
-            }
+  abbLoading.add(key);
+  panel3dState.modelsLoading = true;
+  panel3dState.modelsLoaded = false;
+  update3DHud();
+
+  gltfLoader.load(
+    ABB_MODEL_URLS[key],
+    gltf => {
+      const grp = gltf.scene;
+      grp.traverse(obj => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          if (obj.material) {
+            obj.material.envMapIntensity = 0.82;
+            obj.material.needsUpdate = true;
           }
-        });
-        abbTemplates[key] = grp;
-        remaining--;
-        if (remaining === 0) {
-          panel3dState.modelsLoaded = true;
-          panel3dState.modelsLoading = false;
-          if (panel3dState.active) renderPanel3D(true);
         }
-      },
-      undefined,
-      err => {
-        console.warn('[RazCAD 3D] Model load warning:', url, err);
-        remaining--;
-        if (remaining === 0) {
-          panel3dState.modelsLoaded = true;
-          panel3dState.modelsLoading = false;
-          if (panel3dState.active) renderPanel3D(true);
-        }
+      });
+      abbTemplates[key] = grp;
+      abbLoading.delete(key);
+      if (abbLoading.size === 0) {
+        panel3dState.modelsLoading = false;
+        panel3dState.modelsLoaded = true;
       }
-    );
-  });
+      if (panel3dState.active) {
+        panel3dState.needsRebuild = true;
+        renderPanel3D(true);
+      }
+    },
+    undefined,
+    err => {
+      console.warn('[RazCAD 3D] Model load warning:', key, err);
+      abbLoading.delete(key);
+      if (abbLoading.size === 0) {
+        panel3dState.modelsLoading = false;
+        panel3dState.modelsLoaded = true;
+      }
+      update3DHud();
+    }
+  );
+  return null;
 }
 
 function handle3DClick(e, canvas) {
@@ -519,99 +532,138 @@ function buildProceduralStudioModule(it, wMm, hMm, switchOn, xrayOn) {
   return grp;
 }
 
-// Build a single DIN device group using official ABB CAD GLB when applicable!
+// Build a single DIN device group using official ABB CAD GLB when applicable (with on-demand lazy loading)!
 function buildDinDevice3D(it, wMm, hMm, switchOn, xrayOn) {
   const grp = new THREE.Group();
   grp.userData.itemKey = it.itemKey;
 
   const role = it.role || 'mcb';
   const poles = Math.max(1, Number(it.poleCount) || Math.round(it.width) || 1);
-  const isMcbLike = role === 'mcb' || role === 'main';
+  const isMain = role === 'main';
+  const isMcbLike = role === 'mcb' || isMain;
   const isRcd = role === 'rcd';
   const isRcbo = role === 'rcbo';
+  const isSpd = role === 'spd';
+  const isSwitch = role === 'switch' || role === 'isolator' || (it.ctrlKind === 'isolator') || /מנתק|OT\d/i.test(it.label || it.rating || '');
+  const ampNum = parseInt(String(it.amp || it.rating || '').match(/(\d+)\s*A/i)?.[1] || '0', 10);
 
-  if (isRcd && poles >= 4 && abbTemplates.f204) {
-    // Official ABB F204 4P RCD CATIA V5 STEP -> GLB!
-    const m = cloneAbbTemplate('f204', xrayOn);
-    if (m) {
-      // Scale X gently if slot width differs slightly from 70.78mm
-      m.scale.set(wMm / 70.78, 1, 1);
-      grp.add(m);
-      // Overlay crisp ABB F204 decal on upper flat front face (exact upperFrontZ = 68.63mm)
-      const decalTex = makeAbbDecalTexture(it, wMm - 6, 20, switchOn);
-      const decal = new THREE.Mesh(
-        new THREE.PlaneGeometry(wMm - 6, 20),
-        new THREE.MeshStandardMaterial({
-          map: decalTex, roughness: 0.44, metalness: 0.02,
-          transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
-          polygonOffset: true, polygonOffsetFactor: -2
-        })
-      );
-      decal.position.set(0, 15.0, 69.05);
-      grp.add(decal);
-      return grp;
-    }
-  }
-
-  if ((isRcbo || (isRcd && poles <= 2)) && abbTemplates.ds201) {
-    // Official ABB DS201 2M RCBO CATIA V5 STEP -> GLB!
-    const m = cloneAbbTemplate('ds201', xrayOn);
-    if (m) {
-      m.scale.set(wMm / 35.0, 1, 1);
-      grp.add(m);
-      const decalTex = makeAbbDecalTexture(it, wMm - 4, 18, switchOn);
-      const decal = new THREE.Mesh(
-        new THREE.PlaneGeometry(wMm - 4, 18),
-        new THREE.MeshStandardMaterial({
-          map: decalTex, roughness: 0.44, metalness: 0.02,
-          transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
-          polygonOffset: true, polygonOffsetFactor: -2
-        })
-      );
-      decal.position.set(0, 15.5, 67.25);
-      grp.add(decal);
-      return grp;
-    }
-  }
-
-  if (isMcbLike && abbTemplates.s200_1p) {
-    // Official ABB S200 1P MCB CATIA V5 STEP -> GLB, instanced 1P/2P/3P/4P with real multi-pole tie-bar!
-    const nPoles = Math.max(1, Math.min(4, Math.round(it.width) || poles));
-    const singleW = wMm / nPoles;
-    for (let p = 0; p < nPoles; p++) {
-      const m = cloneAbbTemplate('s200_1p', xrayOn);
-      if (!m) continue;
-      m.scale.set((singleW - 0.15) / 17.4, 1, 1);
-      m.position.x = -wMm / 2 + (p + 0.5) * singleW;
-      grp.add(m);
-    }
-    // Authentic black interlocking handle tie-bar across multi-pole MCB toggles
-    if (nPoles >= 2) {
-      const tie = new THREE.Mesh(
-        new THREE.BoxGeometry(wMm - 5.5, 6.2, 6.5),
-        xrayOn ? new THREE.MeshStandardMaterial({ color: 0x181c22, transparent: true, opacity: 0.3 }) : MATS.abbBlack
-      );
-      tie.position.set(0, -10.5, 70.2);
-      tie.castShadow = true;
-      grp.add(tie);
-    }
-    // Crisp dynamic ABB S201/S203 faceplate decal on upper flat nose (exact upperFrontZ = 64.44mm)
-    const decalW = Math.max(13.5, wMm - 2.4);
-    const decalTex = makeAbbDecalTexture(it, decalW, 18.0, switchOn);
+  const addDecal = (dw, dh, yPos, zPos) => {
+    const decalTex = makeAbbDecalTexture(it, dw, dh, switchOn);
     const decal = new THREE.Mesh(
-      new THREE.PlaneGeometry(decalW, 18.0),
+      new THREE.PlaneGeometry(dw, dh),
       new THREE.MeshStandardMaterial({
         map: decalTex, roughness: 0.44, metalness: 0.02,
         transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
         polygonOffset: true, polygonOffsetFactor: -2
       })
     );
-    decal.position.set(0, 14.2, 64.85);
+    decal.position.set(0, yPos, zPos);
     grp.add(decal);
-    return grp;
+  };
+
+  // 1. Official ABB Tmax XT1 3P MCCB for heavy Main Breakers (> 63A / MCCB)
+  if (isMain && (ampNum > 63 || /MCCB|XT\d/i.test(it.rating || it.sub || ''))) {
+    ensureAbbModel('xt1_3p');
+    const m = cloneAbbTemplate('xt1_3p', xrayOn);
+    if (m) {
+      const sY = 104 / 130.0;
+      m.scale.set(Math.max(wMm, 72) / 76.2, sY, 0.78);
+      grp.add(m);
+      addDecal(Math.max(wMm, 66) - 8, 22, 18, 76.6);
+      return grp;
+    }
   }
 
-  // Studio PBR procedural module for Contactor, SPD, Distribution Block, Meter, Relay
+  // 2. Official ABB OT63/80F3 DIN-Rail Switch-Disconnector
+  if (isSwitch) {
+    ensureAbbModel('ot63_f3');
+    const m = cloneAbbTemplate('ot63_f3', xrayOn);
+    if (m) {
+      m.scale.set(wMm / 52.5, hMm / 91.0, 1);
+      grp.add(m);
+      addDecal(Math.max(14, wMm - 4), 18, 16, 72.5);
+      return grp;
+    }
+  }
+
+  // 3. Official ABB F204 4P RCD (CATIA V5 STEP -> GLB)
+  if (isRcd && poles >= 4) {
+    ensureAbbModel('f204');
+    const m = cloneAbbTemplate('f204', xrayOn);
+    if (m) {
+      m.scale.set(wMm / 70.78, 1, 1);
+      grp.add(m);
+      addDecal(wMm - 6, 20, 15.0, 69.05);
+      return grp;
+    }
+  }
+
+  // 4. Official ABB F202 2P RCD (Real 2-pole F202 CATIA STEP -> GLB!)
+  if (isRcd && poles <= 2) {
+    ensureAbbModel('f202');
+    const m = cloneAbbTemplate('f202', xrayOn);
+    if (m) {
+      m.scale.set(wMm / 35.0, 1, 1);
+      grp.add(m);
+      addDecal(wMm - 4, 18, 15.0, 66.8);
+      return grp;
+    }
+  }
+
+  // 5. Official ABB DS201 2M RCBO (CATIA V5 STEP -> GLB)
+  if (isRcbo) {
+    ensureAbbModel('ds201');
+    const m = cloneAbbTemplate('ds201', xrayOn);
+    if (m) {
+      m.scale.set(wMm / 35.0, 1, 1);
+      grp.add(m);
+      addDecal(wMm - 4, 18, 15.5, 67.25);
+      return grp;
+    }
+  }
+
+  // 6. Official ABB eOVR T2 3P+N / 1P+N Surge Protection Device (SPD)
+  if (isSpd) {
+    const key = (poles >= 3 || wMm >= 50) ? 'ovr_t2_3n' : 'ovr_t2_1n';
+    const baseW = key === 'ovr_t2_3n' ? 98.89 : 62.9;
+    ensureAbbModel(key);
+    const m = cloneAbbTemplate(key, xrayOn);
+    if (m) {
+      m.scale.set(wMm / baseW, hMm / 129.37, 1.0);
+      grp.add(m);
+      addDecal(Math.max(14, wMm - 5), 17, 16, 65.5);
+      return grp;
+    }
+  }
+
+  // 7. Official ABB S200 / S200M 1P-4P MCB (instanced with interlocking tie-bar!)
+  if (isMcbLike) {
+    ensureAbbModel('s200_1p');
+    if (abbTemplates.s200_1p) {
+      const nPoles = Math.max(1, Math.min(4, Math.round(it.width) || poles));
+      const singleW = wMm / nPoles;
+      for (let p = 0; p < nPoles; p++) {
+        const m = cloneAbbTemplate('s200_1p', xrayOn);
+        if (!m) continue;
+        m.scale.set((singleW - 0.15) / 17.4, 1, 1);
+        m.position.x = -wMm / 2 + (p + 0.5) * singleW;
+        grp.add(m);
+      }
+      if (nPoles >= 2) {
+        const tie = new THREE.Mesh(
+          new THREE.BoxGeometry(wMm - 5.5, 6.2, 6.5),
+          xrayOn ? new THREE.MeshStandardMaterial({ color: 0x181c22, transparent: true, opacity: 0.3 }) : MATS.abbBlack
+        );
+        tie.position.set(0, -10.5, 70.2);
+        tie.castShadow = true;
+        grp.add(tie);
+      }
+      addDecal(Math.max(13.5, wMm - 2.4), 18.0, 14.2, 64.85);
+      return grp;
+    }
+  }
+
+  // Studio PBR procedural module for Contactor, Distribution Block, Meter, Relay (or while GLB streams in)
   const proc = buildProceduralStudioModule(it, wMm, hMm, switchOn, xrayOn);
   grp.add(proc);
   return grp;
@@ -800,7 +852,7 @@ function rebuildThreePanelScene() {
     });
   });
 
-  // 4. White Insulated ABB PS3/12 Comb Busbars + Copper Fork Pins
+  // 4. Official ABB PS 4/12/16 Insulated Comb Busbars with Real Copper Fork Teeth
   (graph.combGroups || []).forEach(cg => {
     const src = posByKey.get(cg.fromKey);
     if (!src || !cg.items || cg.items.length === 0) return;
@@ -816,26 +868,20 @@ function rebuildThreePanelScene() {
     });
     if (!dsts.length) return;
 
-    const barY = src.yBot - 5.5;
+    const barY = src.yBot - 2.5;
     const combW = Math.max(16, maxX - minX);
-    const comb = new THREE.Mesh(new THREE.BoxGeometry(combW, 10, 9), MATS.combWhite);
-    comb.position.set((minX + maxX) / 2, barY, zComb);
-    comb.castShadow = true;
-    panelRoot.add(comb);
-
-    // Copper fork pins going up into the bottom terminals
-    const addPins = (pos, skipN) => {
-      const poles = Math.max(1, Number(pos.item.poleCount) || Math.round(pos.item.width) || 1);
-      for (let p = 0; p < poles; p++) {
-        if (skipN && ((poles >= 4 && p === poles - 1) || (poles === 2 && p === 1))) continue;
-        const px = pos.x0 + (p + 0.5) * (pos.w / poles);
-        const pin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 12, 3.0), MATS.copper);
-        pin.position.set(px, barY + 8, zComb - 2);
-        panelRoot.add(pin);
-      }
-    };
-    addPins(src, src.item.role === 'rcd');
-    dsts.forEach(dp => addPins(dp, false));
+    ensureAbbModel('busbar_12m');
+    const bbModel = cloneAbbTemplate('busbar_12m', xrayOn);
+    if (bbModel) {
+      bbModel.scale.set(combW / 212.3, 0.72, 0.72);
+      bbModel.position.set((minX + maxX) / 2, barY, zComb - 8);
+      panelRoot.add(bbModel);
+    } else {
+      const comb = new THREE.Mesh(new THREE.BoxGeometry(combW, 10, 9), MATS.combWhite);
+      comb.position.set((minX + maxX) / 2, barY - 3, zComb);
+      comb.castShadow = true;
+      panelRoot.add(comb);
+    }
   });
 
   // 5. True 3D Cylindrical Conductors (TubeGeometry along CatmullRomCurve3) routed behind DIN rails
