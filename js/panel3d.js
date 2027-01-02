@@ -537,17 +537,17 @@ function buildDinDevice3D(it, wMm, hMm, switchOn, xrayOn) {
       // Scale X gently if slot width differs slightly from 70.78mm
       m.scale.set(wMm / 70.78, 1, 1);
       grp.add(m);
-      // Overlay crisp ABB F204 decal on upper flat front face (Z ~ 64.2mm)
-      const decalTex = makeAbbDecalTexture(it, wMm - 5, 22, switchOn);
+      // Overlay crisp ABB F204 decal on upper flat front face (exact upperFrontZ = 68.63mm)
+      const decalTex = makeAbbDecalTexture(it, wMm - 6, 20, switchOn);
       const decal = new THREE.Mesh(
-        new THREE.PlaneGeometry(wMm - 5, 22),
+        new THREE.PlaneGeometry(wMm - 6, 20),
         new THREE.MeshStandardMaterial({
-          map: decalTex, roughness: 0.42, metalness: 0.02,
+          map: decalTex, roughness: 0.44, metalness: 0.02,
           transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
           polygonOffset: true, polygonOffsetFactor: -2
         })
       );
-      decal.position.set(0, 14.5, 64.6);
+      decal.position.set(0, 15.0, 69.05);
       grp.add(decal);
       return grp;
     }
@@ -559,16 +559,16 @@ function buildDinDevice3D(it, wMm, hMm, switchOn, xrayOn) {
     if (m) {
       m.scale.set(wMm / 35.0, 1, 1);
       grp.add(m);
-      const decalTex = makeAbbDecalTexture(it, wMm - 3.5, 19, switchOn);
+      const decalTex = makeAbbDecalTexture(it, wMm - 4, 18, switchOn);
       const decal = new THREE.Mesh(
-        new THREE.PlaneGeometry(wMm - 3.5, 19),
+        new THREE.PlaneGeometry(wMm - 4, 18),
         new THREE.MeshStandardMaterial({
-          map: decalTex, roughness: 0.42, metalness: 0.02,
+          map: decalTex, roughness: 0.44, metalness: 0.02,
           transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
           polygonOffset: true, polygonOffsetFactor: -2
         })
       );
-      decal.position.set(0, 15.5, 63.8);
+      decal.position.set(0, 15.5, 67.25);
       grp.add(decal);
       return grp;
     }
@@ -595,18 +595,18 @@ function buildDinDevice3D(it, wMm, hMm, switchOn, xrayOn) {
       tie.castShadow = true;
       grp.add(tie);
     }
-    // Crisp dynamic ABB S201/S203 faceplate decal on upper flat nose
+    // Crisp dynamic ABB S201/S203 faceplate decal on upper flat nose (exact upperFrontZ = 64.44mm)
     const decalW = Math.max(13.5, wMm - 2.4);
-    const decalTex = makeAbbDecalTexture(it, decalW, 18.5, switchOn);
+    const decalTex = makeAbbDecalTexture(it, decalW, 18.0, switchOn);
     const decal = new THREE.Mesh(
-      new THREE.PlaneGeometry(decalW, 18.5),
+      new THREE.PlaneGeometry(decalW, 18.0),
       new THREE.MeshStandardMaterial({
         map: decalTex, roughness: 0.44, metalness: 0.02,
         transparent: xrayOn, opacity: xrayOn ? 0.35 : 1,
         polygonOffset: true, polygonOffsetFactor: -2
       })
     );
-    decal.position.set(0, 14.0, 64.2);
+    decal.position.set(0, 14.2, 64.85);
     grp.add(decal);
     return grp;
   }
@@ -786,15 +786,15 @@ function rebuildThreePanelScene() {
       panelRoot.add(dev);
       clickableBreakers.push(dev);
 
-      // Small printed circuit ID tag right below the module on the rail/duct
+      // Small printed circuit ID tag cleanly below the comb busbar
       if (it.label || it.code) {
-        const tagW = Math.min(wMm - 1, 34);
+        const tagW = Math.min(wMm - 1.2, 34);
         const tagTex = makeLabelPlateTexture(it.label || it.code, it.rating || '', it.role === 'rcd' ? '#2563eb' : (it.role === 'main' ? '#dc2626' : '#0284c7'));
         const tag = new THREE.Mesh(
-          new THREE.PlaneGeometry(tagW, 10),
+          new THREE.PlaneGeometry(tagW, 9.5),
           new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.5 })
         );
-        tag.position.set(cx, rowY - BRK_H / 2 - 9.5, zBrk + 42);
+        tag.position.set(cx, rowY - BRK_H / 2 - 14.5, zBrk + 33);
         panelRoot.add(tag);
       }
     });
