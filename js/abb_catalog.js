@@ -652,3 +652,156 @@ function resolveAbbContactorSpec(input) {
     auxSpec
   };
 }
+
+// =========================================================================
+// OFFICIAL ABB RESIDUAL CURRENT PROTECTION CATALOG (פחתים.pdf — IEC 61008 / IEC 61009)
+// F200 RCCBs (AC, A, A AP-R High Immunity, A S Selective, B, B S) & DS201 / DS201 M / DS200 RCBOs
+// =========================================================================
+const ABB_RCD_AMP_CODE = { 16: '16', 25: '25', 40: '40', 63: '63', 80: '80', 100: '90', 125: '95' };
+const ABB_RCD_MA_DIGIT = { 10: '0', 30: '1', 100: '2', 300: '3', 500: '4', 1000: '5' };
+const ABB_RCD_MA_LABEL = { 10: '0.01', 30: '0.03', 100: '0.1', 300: '0.3', 500: '0.5', 1000: '1' };
+
+function resolveAbbRcdSpec(input) {
+  const inp = input || {};
+  const polesStr = String(inp.poles || '4P').toUpperCase();
+  const is4P = polesStr === '4P' || polesStr === '3P+N' || polesStr === '3P';
+  const polesNum = is4P ? 4 : 2;
+  const rawAmps = Number(inp.amps) || 40;
+  // Snap to nearest official F200 rating
+  const stdAmps = [16, 25, 40, 63, 80, 100, 125];
+  const amps = stdAmps.find(a => a >= rawAmps) || 125;
+  const rawMa = Number(inp.ma) || 30;
+  const stdMa = [10, 30, 100, 300, 500, 1000];
+  const ma = stdMa.find(v => v >= rawMa) || 300;
+  const rawType = String(inp.type || 'A').toUpperCase().trim();
+
+  // Map type to official F200 family: AC | A | AP-R | S (A S) | B | B S
+  let typeCodeDigit = '1'; // A
+  let typeTag = 'A';
+  let typeSuffix = '';
+  let surgeA = 250;
+  let selective = false;
+  let highImmunity = false;
+  let effectivePoles = polesNum;
+
+  if (rawType === 'AC') {
+    typeCodeDigit = '0'; typeTag = 'AC'; surgeA = 250;
+  } else if (rawType === 'AP-R' || rawType === 'APR' || rawType === 'A AP-R') {
+    typeCodeDigit = '4'; typeTag = 'A'; typeSuffix = ' AP-R'; surgeA = 3000; highImmunity = true;
+  } else if (rawType === 'S' || rawType === 'A S' || rawType === 'AS') {
+    typeCodeDigit = '2'; typeTag = 'A S'; surgeA = 5000; selective = true;
+  } else if (rawType === 'B S' || rawType === 'BS') {
+    typeCodeDigit = '8'; typeTag = 'B S'; surgeA = 5000; selective = true; effectivePoles = 4;
+  } else if (rawType === 'B') {
+    typeCodeDigit = '5'; typeTag = 'B'; surgeA = 3000; effectivePoles = 4;
+  } else {
+    typeCodeDigit = '1'; typeTag = 'A'; surgeA = 250;
+  }
+
+  const ampCode = ABB_RCD_AMP_CODE[amps] || '40';
+  const maDigit = ABB_RCD_MA_DIGIT[ma] || '1';
+  const maLbl = ABB_RCD_MA_LABEL[ma] || '0.03';
+
+  // F204 B / B S 125A uses 2CSF204{5|8}23R{ma}950; all other F200 use 2CSF20{2|4}{type}01R{ma}{amp}0
+  const midVer = ((typeCodeDigit === '5' || typeCodeDigit === '8') && amps === 125) ? '23' : '01';
+  const orderCode = `2CSF20${effectivePoles}${typeCodeDigit}${midVer}R${maDigit}${ampCode}0`;
+  const shortModel = `F20${effectivePoles} ${typeTag}${typeSuffix}`;
+  const typeCode = `F20${effectivePoles} ${typeTag}-${amps}/${maLbl}${typeSuffix}`;
+
+  const isTypeB = typeCodeDigit === '5' || typeCodeDigit === '8';
+  const weightKg = isTypeB
+    ? 0.500
+    : (effectivePoles === 2 ? 0.225 : (amps >= 125 ? 0.500 : (amps >= 80 ? 0.405 : 0.375)));
+  const torqueNm = amps >= 125 ? 3.0 : 2.8;
+  const maxWireSolidMm2 = amps > 63 ? 35 : 25;
+  const maxWireFlexMm2 = amps > 63 ? 35 : 25;
+
+  return {
+    seriesId: `F20${effectivePoles}`,
+    shortModel,
+    typeCode,
+    orderCode,
+    standard: 'IEC/EN 61008',
+    poles: `${effectivePoles}P`,
+    dinModules: effectivePoles,
+    amps,
+    ma,
+    type: rawType,
+    surgeA,
+    selective,
+    highImmunity,
+    breakingKa: 10,
+    weightKg,
+    torqueNm,
+    maxWireSolidMm2,
+    maxWireFlexMm2
+  };
+}
+
+function resolveAbbRcboSpec(input) {
+  const inp = input || {};
+  const polesStr = String(inp.poles || '1P+N').toUpperCase();
+  const is3or4P = polesStr === '3P' || polesStr === '3P+N' || polesStr === '4P';
+  const is2P = polesStr === '2P';
+  const amps = Math.max(2, Number(inp.amps) || 16);
+  const rawCurve = String(inp.curve || 'C').toUpperCase();
+  const curve = ['B', 'C', 'K'].includes(rawCurve) ? rawCurve : 'C';
+  const ka = Number(inp.ka) || 6;
+  const isM = ka >= 10;
+  const rawMa = Number(inp.rcdMa || inp.ma) || 30;
+  const ma = [10, 30, 100, 300].find(v => v >= rawMa) || 30;
+  const rawType = String(inp.rcdType || inp.type || 'A').toUpperCase().trim();
+
+  const isApr = rawType === 'AP-R' || rawType === 'APR';
+  const isAc = rawType === 'AC';
+  const typeDigit = isAc ? '0' : (isApr ? '4' : '1');
+  const typeLbl = isAc ? 'AC' : (isApr ? 'APR' : 'A');
+  const maDigit = ABB_RCD_MA_DIGIT[ma] || '1';
+  const curveDigit = ABB_CURVE_DIGIT[curve] || '4';
+  const amp2 = String(Math.round(amps)).padStart(2, '0');
+
+  let shortModel = '';
+  let typeCode = '';
+  let orderCode = '';
+  let dinModules = 2;
+  let weightKg = 0.240;
+
+  if (is3or4P || (is2P && amps > 40)) {
+    // DS200 / DS200 M (2P/3P/4P up to 63A)
+    const pNum = polesStr === '4P' || polesStr === '3P+N' ? 4 : (polesStr === '3P' ? 3 : 2);
+    const maLbl = ABB_RCD_MA_LABEL[ma] || '0.03';
+    shortModel = `DS20${pNum}${isM ? 'M' : ''}`;
+    typeCode = `DS20${pNum}${isM ? ' M' : ''} ${typeLbl}-${curve}${amps}/${maLbl}`;
+    orderCode = `2CSR2${isM ? '7' : '5'}${pNum}${typeDigit}01R${maDigit}${amp2}${curveDigit}`;
+    dinModules = pNum === 4 ? 4 : (pNum === 3 ? 4 : 2);
+    weightKg = pNum === 4 ? 0.780 : (pNum === 3 ? 0.610 : 0.440);
+  } else {
+    // DS201 / DS201 M (1P+N in 2M, 6kA / 10kA, up to 40A)
+    shortModel = `DS201${isM ? 'M' : ''} ${typeLbl}${ma}`;
+    typeCode = `DS201${isM ? ' M' : ''} ${curve}${amps} ${typeLbl}${ma}`;
+    orderCode = `2CSR2${isM ? '7' : '5'}5${typeDigit}40R${maDigit}${amp2}${curveDigit}`;
+    dinModules = 2;
+    weightKg = 0.240;
+  }
+
+  return {
+    seriesId: is3or4P ? 'DS200' : 'DS201',
+    shortModel,
+    typeCode,
+    orderCode,
+    standard: 'IEC/EN 61009',
+    poles: polesStr,
+    dinModules,
+    amps,
+    curve,
+    ma,
+    type: rawType,
+    surgeA: isApr ? 3000 : 250,
+    breakingKa: isM ? 10 : 6,
+    breakingStamp: isM ? '10000' : '6000',
+    weightKg,
+    torqueNm: 2.8,
+    maxWireSolidMm2: 25,
+    maxWireFlexMm2: 25
+  };
+}

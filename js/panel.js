@@ -2448,14 +2448,14 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<rect x="${bx + bw - 34}" y="${ry + 97}" width="22" height="14" rx="3" fill="url(#abbTestWhite)" stroke="#9ca3af" stroke-width="0.8"/>`);
         parts.push(`<text x="${bx + bw - 23}" y="${ry + 106.5}" text-anchor="middle" fill="#374151" font-size="7" font-weight="700">SET</text>`);
       } else if (item.role === 'rcbo') {
-        // Authentic Hager-Style 2M RCBO with blue accent stripe & blue T test button
+        // Authentic ABB DS201 / DS200 RCBO with blue accent stripe & blue T test button
         const leftX = bx + 6;
+        const rcboModel = (Number(item.ka) || 6) >= 10 ? (item.width >= 3 ? 'DS203M' : 'DS201M') : (item.width >= 3 ? 'DS203' : 'DS201');
         parts.push(`<rect x="${bx + 1.5}" y="${ry + 42}" width="${bw - 3}" height="4.5" fill="#2563eb"/>`);
         parts.push(`<text x="${leftX}" y="${ry + 38.5}" fill="#1e293b" font-size="6.8" font-weight="800" font-family="monospace">${esc(item.code)} ${esc(item.rating)}</text>`);
-        const rcboShortSub = item.width <= 2 ? String(item.sub || '').split('•').pop().trim() : item.sub;
-        parts.push(`<text x="${bx + bw - 5}" y="${ry + 38.5}" text-anchor="end" fill="#64748b" font-size="6.1" font-family="monospace">${esc(rcboShortSub)}</text>`);
+        parts.push(`<text x="${bx + bw - 5}" y="${ry + 38.5}" text-anchor="end" fill="#0369a1" font-size="6.0" font-weight="800" font-family="monospace">${esc(rcboModel)}</text>`);
 
-        // Left pole: Hager blue recessed square T (TEST) pushbutton
+        // Left pole: blue recessed square T (TEST) pushbutton
         const tbX = bx + 8;
         const tbY = ry + 54;
         parts.push(`<rect x="${tbX - 1}" y="${tbY - 1}" width="24" height="22" rx="2.5" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.7"/>`);
@@ -2478,14 +2478,20 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<text x="${rightPoleX + 21}" y="${ry + 62.2}" text-anchor="middle" fill="${rcboIcuFail ? '#b91c1c' : '#1f2937'}" font-size="6.4" font-weight="700" font-family="monospace">${rcboKaNum}</text>`);
         parts.push(renderAbbToggle(rightPoleX, ry + 75, MOD_W, 1, true));
       } else if (item.role === 'rcd') {
-        // Authentic Hager-Style 2M / 4M RCD with blue accent stripe & blue T test button
+        // Authentic ABB F200 (F202 / F204) 2M / 4M RCCB with blue accent stripe, T test button & IEC A/AP-R/S/B badges
         const leftX = bx + 8;
         const isWide = item.width >= 3;
-        parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5" fill="#2563eb"/>`);
-        parts.push(`<text x="${isWide ? leftX : (bx + 4.5)}" y="${ry + 39}" fill="#1e293b" font-size="${isWide ? '8.2' : '6.4'}" font-weight="800" font-family="monospace">${esc(item.code)}${isWide ? ' • ' : ' '}${esc(item.rating)}</text>`);
-        parts.push(`<text x="${bx + bw - (isWide ? 8 : 4.5)}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="${isWide ? '7' : '5.6'}" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
+        const subUp = String(item.sub || '').toUpperCase();
+        const isApr = subUp.includes('AP-R') || subUp.includes('APR');
+        const isSel = /\bS\b/.test(subUp) || subUp.includes('TYPE S') || subUp.includes('B S');
+        const isTypeB = /\bB\b/.test(subUp) || subUp.includes('B S');
+        const fModel = `F20${isWide ? '4' : '2'} ${isTypeB ? (isSel ? 'B S' : 'B') : (isApr ? 'AP-R' : (isSel ? 'A S' : 'A'))}`;
 
-        // Hager blue pill TEST button
+        parts.push(`<rect x="${bx + 1.5}" y="${ry + 43}" width="${bw - 3}" height="5" fill="${isSel ? '#0f766e' : '#2563eb'}"/>`);
+        parts.push(`<text x="${isWide ? leftX : (bx + 4.5)}" y="${ry + 39}" fill="#1e293b" font-size="${isWide ? '8.2' : '6.4'}" font-weight="800" font-family="monospace">${esc(item.code)}${isWide ? ' • ' : ' '}${esc(item.rating)}</text>`);
+        parts.push(`<text x="${bx + bw - (isWide ? 8 : 4.5)}" y="${ry + 39}" text-anchor="end" fill="#64748b" font-size="${isWide ? '6.8' : '5.5'}" font-weight="700" font-family="monospace">${esc(item.sub)}</text>`);
+
+        // Blue pill TEST button
         const tbX = isWide ? (bx + bw - 74) : (bx + 10);
         const tbY = ry + 57;
         parts.push(`<rect x="${tbX - 1.5}" y="${tbY - 1.5}" width="25" height="14" rx="7" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.7"/>`);
@@ -2493,16 +2499,28 @@ function generatePanelDinSVG(layout, analysis, forExport) {
         parts.push(`<text x="${tbX + 11}" y="${tbY + 8}" text-anchor="middle" fill="#ffffff" font-size="7.2" font-weight="800">T</text>`);
         parts.push(`<text x="${tbX + 11}" y="${tbY + 19.5}" text-anchor="middle" fill="#475569" font-size="5.5" font-family="monospace">TEST</text>`);
 
-        // Subtle IEC Type A/B waveform box & differential markings on clean white left area
+        // Official ABB F202/F204 series stamp + IEC waveform & [S] / AP-R / B badges
         const icoX = leftX;
         const icoY = ry + 61;
         if (isWide) {
-          parts.push(`<rect x="${icoX}" y="${icoY}" width="22" height="12" rx="1" fill="#ffffff" stroke="#64748b" stroke-width="0.75"/>`);
-          parts.push(`<path d="M${icoX + 2.5} ${icoY + 6} Q${icoX + 5.5} ${icoY + 1.5} ${icoX + 8.5} ${icoY + 6} T${icoX + 15} ${icoY + 6}" fill="none" stroke="#1f2937" stroke-width="0.95"/>`);
-          parts.push(`<path d="M${icoX + 15.5} ${icoY + 9.5} Q${icoX + 17.5} ${icoY + 5} ${icoX + 19.5} ${icoY + 9.5}" fill="none" stroke="#4b5563" stroke-width="0.85"/>`);
-          parts.push(`<text x="${icoX + 28}" y="${icoY + 9.5}" fill="#475569" font-size="7.2" font-family="monospace">400V~ 50Hz</text>`);
+          parts.push(`<text x="${icoX}" y="${ry + 57}" fill="#0369a1" font-size="6.6" font-weight="800" font-family="monospace">${esc(fModel)}</text>`);
+          parts.push(`<rect x="${icoX}" y="${icoY + 3}" width="22" height="12" rx="1" fill="#ffffff" stroke="#64748b" stroke-width="0.75"/>`);
+          parts.push(`<path d="M${icoX + 2.5} ${icoY + 9} Q${icoX + 5.5} ${icoY + 4.5} ${icoX + 8.5} ${icoY + 9} T${icoX + 15} ${icoY + 9}" fill="none" stroke="#1f2937" stroke-width="0.95"/>`);
+          parts.push(`<path d="M${icoX + 15.5} ${icoY + 12.5} Q${icoX + 17.5} ${icoY + 8} ${icoX + 19.5} ${icoY + 12.5}" fill="none" stroke="#4b5563" stroke-width="0.85"/>`);
+          if (isSel) {
+            parts.push(`<rect x="${icoX + 25}" y="${icoY + 3}" width="12" height="12" rx="1" fill="#f0fdfa" stroke="#0f766e" stroke-width="0.85"/>`);
+            parts.push(`<text x="${icoX + 31}" y="${icoY + 11.5}" text-anchor="middle" fill="#0f766e" font-size="7.2" font-weight="800" font-family="monospace">S</text>`);
+          } else if (isApr) {
+            parts.push(`<rect x="${icoX + 25}" y="${icoY + 3}" width="24" height="12" rx="2" fill="#ecfdf5" stroke="#059669" stroke-width="0.8"/>`);
+            parts.push(`<text x="${icoX + 37}" y="${icoY + 11.2}" text-anchor="middle" fill="#047857" font-size="5.8" font-weight="800" font-family="monospace">AP-R</text>`);
+          } else if (isTypeB) {
+            parts.push(`<rect x="${icoX + 25}" y="${icoY + 3}" width="14" height="12" rx="1" fill="#eff6ff" stroke="#1d4ed8" stroke-width="0.85"/>`);
+            parts.push(`<text x="${icoX + 32}" y="${icoY + 11.5}" text-anchor="middle" fill="#1d4ed8" font-size="7.2" font-weight="800" font-family="monospace">B</text>`);
+          }
+          parts.push(`<text x="${icoX}" y="${ry + 90}" fill="#475569" font-size="6.8" font-family="monospace">400V~ • 10kA</text>`);
         } else {
-          parts.push(`<text x="${leftX}" y="${ry + 92}" fill="#64748b" font-size="6.4" font-family="monospace">230V~</text>`);
+          parts.push(`<text x="${leftX}" y="${ry + 88}" fill="#0369a1" font-size="6.0" font-weight="800" font-family="monospace">${esc(fModel)}</text>`);
+          parts.push(`<text x="${leftX}" y="${ry + 99}" fill="#64748b" font-size="6.0" font-family="monospace">230V~</text>`);
         }
 
         // Subtle lower horizontal molded ridge line on RCD body

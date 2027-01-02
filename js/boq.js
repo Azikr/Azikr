@@ -692,7 +692,8 @@ function buildBOM() {
 
   if (state.meta.hasMainRcd) {
     const mr = getMainRcd();
-    addItem('ממסר פחת ראשי', `RCD ${mr.poles} ${mr.amps}A / ${mr.ma}mA Type ${mr.type}`, polesToCount(mr.poles));
+    const mrAbb = typeof resolveAbbRcdSpec === 'function' ? resolveAbbRcdSpec(mr) : null;
+    addItem('ממסר פחת ראשי', `RCD ${mr.poles} ${mr.amps}A / ${mr.ma}mA Type ${mr.type}`, polesToCount(mr.poles), mrAbb);
   }
 
   const effDbsBoq = typeof getEffectiveDistBlocks === 'function'
@@ -785,7 +786,8 @@ function buildBOM() {
   }
 
   state.rcdGroups.forEach(g => {
-    addItem('ממסר פחת', `RCD ${g.poles} ${g.amps}A / ${g.ma}mA Type ${g.type}`, polesToCount(g.poles));
+    const gAbb = typeof resolveAbbRcdSpec === 'function' ? resolveAbbRcdSpec(g) : null;
+    addItem('ממסר פחת', `RCD ${g.poles} ${g.amps}A / ${g.ma}mA Type ${g.type}`, polesToCount(g.poles), gAbb);
   });
 
   const validRcdIds = new Set(state.rcdGroups.map(g => g.id));
@@ -834,7 +836,10 @@ function buildBOM() {
     if (c.device === 'MCB') {
       addItem('מא"ז (MCB)', mcbSpecTxt, pCount, cAbb);
     } else if (c.device === 'RCBO') {
-      addItem('מא"ז משולב פחת (RCBO)', `RCBO ${c.poles} ${c.amps}A ${c.curve} / 30mA Type A`, Math.max(2, polesToCount(c.poles)));
+      const rcboAbb = typeof resolveAbbRcboSpec === 'function' ? resolveAbbRcboSpec(c) : null;
+      const rcboMa = (rcboAbb && rcboAbb.ma) || Number(c.rcdMa) || 30;
+      const rcboType = (c.rcdType || 'A');
+      addItem('מא"ז משולב פחת (RCBO)', `RCBO ${c.poles} ${c.amps}A ${c.curve || 'C'} / ${rcboMa}mA Type ${rcboType}`, rcboAbb ? rcboAbb.dinModules : Math.max(2, polesToCount(c.poles)), rcboAbb);
     } else if (c.device === 'MCCB') {
       addItem('מאמ"ת (MCCB)', `MCCB ${c.poles} ${c.amps}A`, Math.max(3, polesToCount(c.poles) + 1));
     } else if (c.device === 'Contactor') {
@@ -853,7 +858,8 @@ function buildBOM() {
     if (c.device !== 'Reserve' && c.device !== 'RCBO' && c.hasSeriesRcd) {
       const sr = getSeriesRcd(c);
       const srPoles = isThreePhasePoles(c.poles) ? '4P' : '2P';
-      addItem('ממסר פחת (מעגל בודד)', `RCD ${srPoles} ${sr.amps}A / ${sr.ma}mA Type ${sr.type}`, polesToCount(srPoles));
+      const srAbb = typeof resolveAbbRcdSpec === 'function' ? resolveAbbRcdSpec({ ...sr, poles: srPoles }) : null;
+      addItem('ממסר פחת (מעגל בודד)', `RCD ${srPoles} ${sr.amps}A / ${sr.ma}mA Type ${sr.type}`, polesToCount(srPoles), srAbb);
     }
   });
 

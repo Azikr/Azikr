@@ -2712,7 +2712,12 @@ function renderInlineNewRcd(initialRole) {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
       <select id="inp-nri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        ${['A', 'S', 'B', 'F'].map(t => `<option value="${t}" ${t === initType ? 'selected' : ''}>Type ${t}</option>`).join('')}
+        <option value="A" ${initType === 'A' ? 'selected' : ''}>Type A (תקני)</option>
+        <option value="AP-R" ${initType === 'AP-R' ? 'selected' : ''}>Type A AP-R (חסינות 3000A)</option>
+        <option value="S" ${initType === 'S' ? 'selected' : ''}>Type A S (סלקטיבי 5000A)</option>
+        <option value="B" ${initType === 'B' ? 'selected' : ''}>Type B (EV / ממירים)</option>
+        <option value="B S" ${initType === 'B S' ? 'selected' : ''}>Type B S (סלקטיבי EV)</option>
+        <option value="F" ${initType === 'F' ? 'selected' : ''}>Type F</option>
       </select>
     </div>
     ${!isMain ? `
@@ -2894,9 +2899,23 @@ function renderInlineRcdEditor(rcdId) {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
       <select id="inp-ri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono ltr-num text-[11px]">
-        ${['A', 'AC', 'B', 'F'].map(t => `<option value="${t}" ${g.type === t ? 'selected' : ''}>Type ${t}</option>`).join('')}
+        <option value="A" ${g.type === 'A' ? 'selected' : ''}>Type A (תקני)</option>
+        <option value="AP-R" ${g.type === 'AP-R' ? 'selected' : ''}>Type A AP-R (חסינות 3000A)</option>
+        <option value="S" ${g.type === 'S' ? 'selected' : ''}>Type A S (סלקטיבי 5000A)</option>
+        <option value="B" ${g.type === 'B' ? 'selected' : ''}>Type B (EV / ממירים)</option>
+        <option value="B S" ${g.type === 'B S' ? 'selected' : ''}>Type B S (סלקטיבי EV)</option>
+        <option value="F" ${g.type === 'F' ? 'selected' : ''}>Type F</option>
+        <option value="AC" ${g.type === 'AC' ? 'selected' : ''}>Type AC</option>
       </select>
     </div>
+    ${typeof resolveAbbRcdSpec === 'function' ? (() => {
+      const rAbb = resolveAbbRcdSpec(g);
+      return `<div class="p-1.5 rounded bg-[var(--secondary)]/60 border border-[var(--border)] text-[9.5px] font-mono ltr-num space-y-0.5">
+        <div class="font-bold text-[var(--foreground)]">ABB ${esc(rAbb.typeCode)}</div>
+        <div class="text-[var(--muted-foreground)]">${esc(rAbb.orderCode)} • ${rAbb.torqueNm} Nm</div>
+        <div class="text-[var(--muted-foreground)]">${rAbb.weightKg} kg • ${rAbb.surgeA}A (8/20μs) • ≤${rAbb.maxWireSolidMm2}mm²</div>
+      </div>`;
+    })() : ''}
     ${(() => {
       const feedOpts = typeof getRcdFeederOptions === 'function' ? getRcdFeederOptions(state, g.id) : [{ key: 'auto', label: '⚡ אוטומטי (תקני)' }];
       const curFeed = (g.fedFrom && feedOpts.some(o => o.key === g.fedFrom)) ? g.fedFrom : 'auto';
@@ -3196,13 +3215,23 @@ function renderInlineMainRcdEditor() {
     <div class="space-y-1">
       <label class="block text-[10px] text-[var(--muted-foreground)]">סוג (Type)</label>
       <select id="inp-mri-type" class="w-full px-1.5 py-1 bg-[var(--background)] border border-[var(--border)] font-mono text-[11px]">
-        <option value="S" ${mrType === 'S' ? 'selected' : ''}>Type S (סלקטיבי)</option>
-        <option value="A" ${mrType === 'A' ? 'selected' : ''}>Type A</option>
-        <option value="B" ${mrType === 'B' ? 'selected' : ''}>Type B</option>
+        <option value="S" ${mrType === 'S' ? 'selected' : ''}>Type A S (סלקטיבי 5000A)</option>
+        <option value="B S" ${mrType === 'B S' ? 'selected' : ''}>Type B S (סלקטיבי EV 5000A)</option>
+        <option value="AP-R" ${mrType === 'AP-R' ? 'selected' : ''}>Type A AP-R (חסינות 3000A)</option>
+        <option value="A" ${mrType === 'A' ? 'selected' : ''}>Type A (תקני)</option>
+        <option value="B" ${mrType === 'B' ? 'selected' : ''}>Type B (EV / ממירים)</option>
         <option value="F" ${mrType === 'F' ? 'selected' : ''}>Type F</option>
         <option value="AC" ${mrType === 'AC' ? 'selected' : ''}>Type AC</option>
       </select>
     </div>
+    ${typeof resolveAbbRcdSpec === 'function' ? (() => {
+      const mrAbb = resolveAbbRcdSpec({ poles: mrPoles, amps: mrAmps, ma: mrMa, type: mrType });
+      return `<div class="p-1.5 rounded bg-[var(--secondary)]/60 border border-[var(--border)] text-[9.5px] font-mono ltr-num space-y-0.5">
+        <div class="font-bold text-[var(--foreground)]">ABB ${esc(mrAbb.typeCode)}</div>
+        <div class="text-[var(--muted-foreground)]">${esc(mrAbb.orderCode)} • ${mrAbb.torqueNm} Nm</div>
+        <div class="text-[var(--muted-foreground)]">${mrAbb.weightKg} kg • ${mrAbb.surgeA}A (8/20μs) • ≤${mrAbb.maxWireSolidMm2}mm²</div>
+      </div>`;
+    })() : ''}
     ${!ampOk ? `<div class="px-1.5 py-1 rounded border border-red-500/40 bg-red-500/10 text-[10px] text-red-600 font-medium">⚠ זרם הפחת (${mrAmps}A) קטן מהמפסק הראשי (${mainIn}A)</div>` : ''}
     ${!selOk ? `<div class="px-1.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-600 font-medium">⚠ לסלקטיביות מול פחתי המשנה מומלץ ≥100mA Type S</div>` : `<div class="px-1.5 py-1 rounded border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 font-medium">✓ ${hasChildRcds ? 'סלקטיבי ותקני מול פחתי המשנה' : 'מותקן בטור אחרי -Q0'}</div>`}
     <div class="pt-1 border-t border-[var(--border)]">
